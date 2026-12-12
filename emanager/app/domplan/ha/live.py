@@ -1221,6 +1221,14 @@ class Runner:
                     self.store.snapshot(), now, self.notice)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
+        try:                                                  # falownik GivEnergy / GivTCP (sloty + docelowy SOC)
+            from .drivers import controller as _ctrl
+            if _ctrl(getattr(cfg, "inverter_brand", None)) == "givtcp":
+                from . import givtcp as GT
+                GT.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
+                        self.store.snapshot(), now, self.notice)
+        except Exception as e:  # noqa: BLE001 – GivTCP nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] GivTCP – błąd: {e}", "en": f"[eManager] GivTCP – error: {e}"})
         alarm = wd.step(FL.check(plan_state, f, trend), now, f, plan_state)
         prev = getattr(self.store, "alarm", None)
         self.store.alarm = alarm
@@ -1269,8 +1277,11 @@ class Runner:
         from . import apply as AP
         from .adapter import _w as win_txt
         try:
-            from .drivers import can_write
-            if not can_write(getattr(self.cfg, "inverter_brand", None)):   # Deye / Huawei: tylko odczyt i rady
+            from .drivers import can_write, controller
+            brand = getattr(self.cfg, "inverter_brand", None)
+            if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
+                return None
+            if controller(brand) == "givtcp":                              # GivEnergy ma własny sterownik (givtcp.step w pętli)
                 return None
             if self.store.control_copy().get("tryb") == "proba":     # Próba: ta sama decyzja, tylko wpis do dziennika
                 d = AP.dry_run(self.client, self.store, dict(self.cfg.entities.inverter or {}), snap,

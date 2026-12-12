@@ -159,6 +159,43 @@ class HAClient:
             raise HAError(f"Można ustawiać tylko tryb pracy grzałki (select.*_operating_mode), nie {entity_id}")
         self._req("POST", "/api/services/select/select_option", body={"entity_id": entity_id, "option": option})
 
+    # ---- Sterowanie falownikiem GivEnergy (GivTCP) ------------------------------------------------
+    # GivTCP ma inny model niż Solis: zamiast godzin/minut i prądu – sloty czasowe (time/select „HH:MM:SS”),
+    # docelowy SOC (number) i włącznik ładowania z sieci (switch albo tryb select). Zapis TYLKO tutaj, po
+    # potwierdzeniu, i TYLKO do encji z „givtcp” w nazwie i dozwolonym końcu – nic innego nie ruszamy.
+    GIVTCP_TIME_SUFFIX = ("_charge_start_time_slot_1", "_charge_end_time_slot_1")
+    GIVTCP_NUM_SUFFIX = ("_target_soc", "_charge_target_soc", "_charge_target_soc_1", "_battery_charge_rate", "_charge_rate")
+    GIVTCP_SWITCH_SUFFIX = ("_enable_ac_charge", "_ac_charge", "_enable_charge_schedule", "_enable_charge_target", "_enable_charge")
+    GIVTCP_MODE_SUFFIX = ("_mode", "_battery_power_mode", "_charge_control")
+
+    def _givtcp_ok(self, entity_id: str, domain: str, suffix: tuple) -> None:
+        if not entity_id.startswith(domain + ".") or "/" in entity_id:
+            raise HAError(f"Zła domena encji GivTCP: {entity_id}")
+        if "givtcp" not in entity_id.lower() or not entity_id.endswith(suffix):
+            raise HAError(f"Można sterować tylko encjami GivTCP (ładowanie/SOC), nie {entity_id}")
+
+    def set_givtcp(self, entity_id: str, value, *, confirmed: bool = False) -> None:
+        """Zapis jednej encji sterującej GivTCP (slot czasu / docelowy SOC / włącznik / tryb). Bez confirmed – odmowa."""
+        if not confirmed:
+            raise HAError(f"Zapis bez potwierdzenia użytkownika zablokowany: {entity_id}")
+        dom = entity_id.split(".", 1)[0]
+        if dom == "time":
+            self._givtcp_ok(entity_id, "time", self.GIVTCP_TIME_SUFFIX)
+            self._req("POST", "/api/services/time/set_value", body={"entity_id": entity_id, "time": str(value)})
+        elif dom == "select":
+            self._givtcp_ok(entity_id, "select", self.GIVTCP_TIME_SUFFIX + self.GIVTCP_MODE_SUFFIX)
+            self._req("POST", "/api/services/select/select_option", body={"entity_id": entity_id, "option": str(value)})
+        elif dom in ("number", "input_number"):
+            self._givtcp_ok(entity_id, dom, self.GIVTCP_NUM_SUFFIX)
+            v = int(value) if float(value).is_integer() else float(value)
+            self._req("POST", f"/api/services/{dom}/set_value", body={"entity_id": entity_id, "value": v})
+        elif dom == "switch":
+            self._givtcp_ok(entity_id, "switch", self.GIVTCP_SWITCH_SUFFIX)
+            svc = "turn_on" if value in (True, "on", "On", 1, "1") else "turn_off"
+            self._req("POST", f"/api/services/switch/{svc}", body={"entity_id": entity_id})
+        else:
+            raise HAError(f"Nieobsługiwana domena do sterowania GivTCP: {entity_id}")
+
     def logbook(self, message: str, entity_id: str | None = None) -> None:
         """Wpis w dzienniku HA (Logbook) – ślad zmiany widoczny też w historii encji. Nic nie steruje."""
         body = {"name": "eManager", "message": message}

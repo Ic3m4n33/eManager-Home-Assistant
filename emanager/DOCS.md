@@ -248,6 +248,25 @@ Hypervolt, Zaptec cloud: minimum 6 A) or have no current limit at all (Zappi, Oh
 schedules). If your charger supports OCPP, connect it over OCPP (below) to let eManager control it.
 
 
+
+#### GivEnergy control (GivTCP)
+
+eManager can control GivEnergy, not only read it. GivTCP works differently from Solis — instead of charge
+start/end hours and a charge current, it has a **charge time-slot** and a **target SOC**: the inverter charges
+from the grid during the slot until it reaches the target, then stops.
+
+eManager makes the same plan it would for any inverter and writes it the GivTCP way: charge time-slot 1
+start/end = the plan's cheap-window charge block, target SOC = the level the plan charges to, and grid charging
+on during the window / off outside it (self-use). It writes only values that differ, keeps to the daily write
+limit, logs every change and can notify. In **Monitor** mode it writes nothing; in **Trial** it only logs what
+it would do; in **Control** it writes (these are inverter register writes, so they count toward the write limit).
+
+Map these under Devices → inverter when you pick GivEnergy:
+- **Charge window start / end:** the `time` or `select` entities `…charge_start_time_slot_1` / `…charge_end_time_slot_1`.
+- **Charge target SOC:** the `number` entity `…target_soc` (or `…charge_target_soc`).
+- **Grid-charge enable:** the `switch` `…enable_ac_charge` (or your mode `select`).
+eManager finds these automatically when the GivTCP entity names are standard.
+
 #### Hot water: smart solar diversion (myenergi Eddi)
 
 In **Control** or **Trial** mode eManager can decide when to let the Eddi take surplus solar for hot water. Both the

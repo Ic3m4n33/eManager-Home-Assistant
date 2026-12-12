@@ -178,7 +178,14 @@ _GIVTCP = {
     "pv1_prad": ["pv_current_string_1"],
     "pv2_napiecie": ["pv_voltage_string_2"],
     "pv2_prad": ["pv_current_string_2"],
+    # Sterowanie (GivTCP): okno ładowania to sloty time/select, docelowy SOC to number, włącznik ładowania z sieci
+    "gt_ladowanie_start": ["_charge_start_time_slot_1$"],
+    "gt_ladowanie_koniec": ["_charge_end_time_slot_1$"],
+    "gt_docelowy_soc": ["_target_soc$", "_charge_target_soc$", "_charge_target_soc_1$"],
+    "gt_wlacz_ladowanie": ["_enable_ac_charge$", "_ac_charge$", "_enable_charge_schedule$", "_enable_charge_target$"],
 }
+# Role sterujące GivEnergy (GivTCP) – inny model niż Solis (sloty + docelowy SOC zamiast godzin/minut + prądu)
+_GIVTCP_CONTROL = ["gt_ladowanie_start", "gt_ladowanie_koniec", "gt_docelowy_soc", "gt_wlacz_ladowanie"]
 # Fox ESS przez foxess_modbus (HACS: nathanmarlor/foxess_modbus), bez prefiksu: sensor.battery_soc, sensor.pv_power_now…
 _FOXESS = {
     "bateria_procent": ["battery_soc"],
@@ -393,7 +400,8 @@ DRIVERS = {
                                      "Huawei has no house-load sensor – add a “Template” helper (Settings → Devices → Helpers); "
                                      "the recipe is in the Documentation. eManager reads and advises, it writes nothing."}},
     "givenergy_givtcp": {"label": {"pl": "GivEnergy – GivTCP", "en": "GivEnergy – GivTCP"},
-              "words": ["givtcp"], "patterns": _GIVTCP, "zapis": False, "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "zdrowie_baterii"],
+              "words": ["givtcp"], "patterns": _GIVTCP, "zapis": True, "sterownik": "givtcp",
+              "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "zdrowie_baterii"],
               "znaki": {"pl": "Dodatek GivTCP (lokalnie). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "GivTCP add-on (local). eManager reads and advises – you change the settings in the inverter's app."}},
     "foxess_modbus": {"label": {"pl": "Fox ESS – foxess_modbus", "en": "Fox ESS – foxess_modbus"},
               "words": [], "patterns": _FOXESS, "zapis": False, "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "zdrowie_baterii"],
@@ -416,12 +424,20 @@ def _hit(p: str, obj: str) -> bool:
 
 
 def can_write(brand: str | None) -> bool:
-    """Czy eManager umie zapisywać ustawienia tego falownika (dziś: Solis i SolaX – okno TOU i prądy)."""
+    """Czy eManager umie zapisywać ustawienia tego falownika (dziś: Solis i SolaX – okno TOU i prądy; GivEnergy – GivTCP)."""
     return (DRIVERS.get(brand) or {}).get("zapis", True)
+
+
+def controller(brand: str | None) -> str | None:
+    """Którym sterownikiem pisać do falownika: None = model Solis (okno TOU + prądy), „givtcp” = GivEnergy (sloty + SOC)."""
+    return (DRIVERS.get(brand) or {}).get("sterownik")
 
 
 def missing(brand: str, role: str) -> bool:
     """Tej roli w tej integracji nie ma – nie zgadujemy jej po słowach."""
+    # Role sterujące GivTCP istnieją tylko dla GivEnergy (inaczej zaśmiecałyby listę ról Solisa i reszty)
+    if role in _GIVTCP_CONTROL and controller(brand) != "givtcp":
+        return True
     return role in ((DRIVERS.get(brand) or {}).get("brak") or [])
 
 

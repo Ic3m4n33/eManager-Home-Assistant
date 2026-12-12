@@ -15,7 +15,7 @@ Home Assistant – żadne dane nie opuszczają domu.
 - Monitor / Trial / Control modes – it never touches the inverter unless you allow it
 - Fewest possible inverter writes (protects the inverter's EEPROM); every change is logged
 - Inverters: Solis and SolaX (ESPHome, Solax Modbus, Solis Modbus – read, advise and control);
-  Deye / Sunsynk (Solarman or the Sunsynk add-on), Huawei SUN2000, GivEnergy (GivTCP), Fox ESS, SolarEdge and
+  Deye / Sunsynk (Solarman or the Sunsynk add-on), GivEnergy (GivTCP – read, advise and control), Huawei SUN2000, Fox ESS, SolarEdge and
   Tesla Powerwall (read and advise); any other inverter by picking its entities
 - EV chargers: any OCPP charger (read and control); myenergi Zappi, Ohme, Wallbox, Easee, Hypervolt, Pod Point,
   Tesla Wall Connector and Zaptec cloud (read and advise)

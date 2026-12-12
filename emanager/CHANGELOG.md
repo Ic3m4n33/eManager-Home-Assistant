@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.0
+- **GivEnergy control (GivTCP)**: eManager can now set GivEnergy itself, not just advise. In Control (or Trial)
+  mode it executes the same plan it would for any inverter, written the GivTCP way: it sets charge time-slot 1
+  (start/end), the charge **target SOC**, and turns grid charging on in the cheap window / off outside it
+  (self-use). It writes only what changed, respects the daily write limit, logs every change and can notify.
+  Map the GivTCP entities under Devices → inverter: charge start/end slot (`time`/`select`), target SOC
+  (`number`) and the AC-charge switch (or mode `select`). Monitor mode still writes nothing.
 ## 0.18.0
 - **Octopus Energy tariffs, including Agile**: in the tariff settings pick **Octopus Energy** as the price source
   and choose your `event.octopus_energy_electricity_…_current_day_rates` entity. eManager then reads the real
