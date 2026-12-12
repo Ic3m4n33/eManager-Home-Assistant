@@ -626,7 +626,10 @@ const T = {
   st_exp:"Pobierz dane", st_exp_l:"Twoje dane z eManagera – do kopii zapasowej albo do porównania z innym narzędziem. Token Home Assistant nigdy nie jest dołączany.",
   st_exp_all:"Wszystko (JSON)", st_exp_all_d:"konfiguracja, urządzenia, plan z uzasadnieniem, przeliczenia, dziennik, dni i półgodziny",
   st_exp_days:"Historia dzień po dniu (CSV)", st_exp_days_d:"koszt, pobór, eksport, słońce, zużycie, bateria – otwiera się w Excelu",
-  st_exp_half:"Półgodziny (CSV)", st_exp_half_d:"zużycie domu, słońce i % baterii co 30 minut z ostatnich 62 dni", st_home:"Dom i taryfa", st_measured:"zmierzone {v} kWh", st_unset:"nie ustawiono",
+  st_exp_half:"Półgodziny (CSV)", st_exp_half_d:"zużycie domu, słońce i % baterii co 30 minut z ostatnich 62 dni",
+  st_bkp:"Kopia zapasowa", st_bkp_l:"Pobierz całą historię, nauczone dane i ustawienia do jednego pliku — i wgraj je na innej instalacji (np. przy przejściu na wersję z GitHuba). Bez terminala.",
+  st_bkp_dl:"Pobierz backup", st_bkp_rs:"Przywróć z pliku", st_bkp_confirm:"Przywrócić kopię? Obecne dane i ustawienia tej instalacji zostaną zastąpione.",
+  st_bkp_ok:"Przywrócono kopię ({n} plików). Odświeżam…", st_bkp_err:"Nie udało się wczytać kopii.", st_home:"Dom i taryfa", st_measured:"zmierzone {v} kWh", st_unset:"nie ustawiono",
   st_edit:"Zmień", st_edit_tariff:"Zmień taryfę", st_edit_batt:"Zmień baterię", st_devices:"Urządzenia i encje",
   st_devices_l:"Z jakich encji Home Assistant korzysta eManager i co teraz pokazują.", st_missing:"brak – wymagane",
   st_notif:"Powiadomienia", st_kinds:"Rodzaje", st_safe:"Co eManager może zrobić w Home Assistant",
@@ -931,7 +934,10 @@ const T = {
   st_exp:"Download your data", st_exp_l:"Your eManager data – as a backup, or to compare with another tool. Your Home Assistant token is never included.",
   st_exp_all:"Everything (JSON)", st_exp_all_d:"settings, devices, the plan and its reasons, calculation runs, log, days and half-hours",
   st_exp_days:"History by day (CSV)", st_exp_days_d:"cost, bought, exported, solar, use, battery – opens in Excel",
-  st_exp_half:"Half-hours (CSV)", st_exp_half_d:"house use, solar and battery % every 30 minutes for the last 62 days", st_home:"Home and tariff", st_measured:"measured {v} kWh", st_unset:"not set",
+  st_exp_half:"Half-hours (CSV)", st_exp_half_d:"house use, solar and battery % every 30 minutes for the last 62 days",
+  st_bkp:"Backup", st_bkp_l:"Download all your history, learned data and settings as one file — and load it on another install (for example when moving to the GitHub version). No terminal.",
+  st_bkp_dl:"Download backup", st_bkp_rs:"Restore from file", st_bkp_confirm:"Restore this backup? The current data and settings on this install will be replaced.",
+  st_bkp_ok:"Backup restored ({n} files). Refreshing…", st_bkp_err:"Couldn't read the backup.", st_home:"Home and tariff", st_measured:"measured {v} kWh", st_unset:"not set",
   st_edit:"Edit", st_edit_tariff:"Edit tariff", st_edit_batt:"Edit battery", st_devices:"Devices and entities",
   st_devices_l:"Which Home Assistant entities eManager uses, and what they show right now.", st_missing:"missing – required",
   st_notif:"Notifications", st_kinds:"Kinds", st_safe:"What eManager may do in Home Assistant",
@@ -1283,6 +1289,22 @@ function renderInner() {
   if (S.tab === "historia") bindHistory();
   bindClear();
   document.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => go(el.dataset.go));
+  // Kopia zapasowa: „Przywróć” otwiera wybór pliku, a po wczytaniu wysyła go do serwera i przeładowuje widok
+  const bkpBtn = document.querySelector("[data-bkp-restore]"), bkpFile = $("#bkpfile");
+  if (bkpBtn && bkpFile) {
+    bkpBtn.onclick = () => bkpFile.click();
+    bkpFile.onchange = async () => {
+      const f = bkpFile.files && bkpFile.files[0]; if (!f) return;
+      if (!confirm(tr("st_bkp_confirm"))) { bkpFile.value = ""; return; }
+      try {
+        const text = await f.text();
+        const r = await fetch("api/kopia/przywroc", {method: "POST", headers: {"Content-Type": "application/json"}, body: text}).then((x) => x.json());
+        if (r.ok) { toastOk(tr("st_bkp_ok", {n: r.ile})); setTimeout(() => location.reload(), 1200); }
+        else toastOk((r.blad && (r.blad[LANG] || r.blad.pl)) || tr("st_bkp_err"));
+      } catch (e) { toastOk(tr("st_bkp_err")); }
+      bkpFile.value = "";
+    };
+  }
 }
 
 // =====================================================================
@@ -1913,6 +1935,11 @@ function viewSettings() {
     <div class="sexp">${[["api/eksport", "st_exp_all", "st_exp_all_d"], ["api/eksport-dni.csv", "st_exp_days", "st_exp_days_d"],
       ["api/eksport-polgodziny.csv", "st_exp_half", "st_exp_half_d"]].map(([h, t, dd]) => `<a class="sexp-it" href="${h}?lang=${LANG}" download>
       <span class="ic">${icon("down", 18)}</span><span><b>${esc(tr(t))}</b><span class="small muted">${esc(tr(dd))}</span></span></a>`).join("")}</div></section>`;
+  // 1c) Kopia zapasowa: przenieś całą historię i ustawienia na inną instalację (np. z lokalnej na wersję z GitHuba) bez terminala
+  const backup = `<section class="card s12"><h2 class="sh">${icon("save", 18)}${esc(tr("st_bkp"))}</h2><p class="lead" style="margin-top:0">${esc(tr("st_bkp_l"))}</p>
+    <div class="srow-btns"><a class="btn ghost" href="api/kopia" download>${icon("down", 15)}${esc(tr("st_bkp_dl"))}</a>
+      <button class="btn ghost" data-bkp-restore>${icon("up", 15)}${esc(tr("st_bkp_rs"))}</button>
+      <input type="file" id="bkpfile" accept="application/json,.json" style="display:none"></div></section>`;
   // 2) Dom i taryfa
   const rates = (tar.taryfa || []).map((r) => `${r.od}–${r.do} · ${num(r.pensy, 2)} ${cur().minor}`).join("<br>");
   const home = `<section class="card s6"><h2 class="sh">${icon("pound", 18)}${esc(tr("st_home"))}</h2>
@@ -1963,7 +1990,7 @@ function viewSettings() {
   const tech = `<details class="card s12 fold"><summary>${esc(tr("st_tech"))}</summary><p class="muted small" style="margin:6px 0 0">${esc(tr("st_tech_l"))}</p>
     <div class="grid" style="margin-top:14px">${invNowCard(d)}${devices}</div></details>`;
   return `<div class="grid">${grp("st_g_status")}${diagCard()}${grp("st_g_how")}${controlCard()}${grp("st_g_home")}${home}${notif}
-    ${grp("st_g_app")}${app}${safe}${exp}${tech}</div>`;
+    ${grp("st_g_app")}${app}${safe}${exp}${backup}${tech}</div>`;
 }
 function bindSettings() {
   document.querySelectorAll("[data-sedit]").forEach((b) => b.onclick = () => {

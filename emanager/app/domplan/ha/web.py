@@ -238,6 +238,10 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if path == "/api/encje":
                 st = ha_states()
                 return self._json(DV.entity_list(st) if st else [])
+            if path == "/api/kopia":                  # Kopia zapasowa: pobierz cały stan jako plik (przenosiny bez terminala)
+                body = json.dumps(store.export_bundle(), ensure_ascii=False).encode()
+                fname = "emanager-backup-" + datetime.now().strftime("%Y-%m-%d") + ".json"
+                return self._send(200, body, filename=fname)
             return self._json({"blad": "nie ma takiej strony"}, 404)
 
         def _body(self) -> dict:
@@ -387,6 +391,18 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if runner is not None:
                     store.wake.set()              # pętla obliczeń rusza od razu
                 return self._json({"ok": True})
+            if path == "/api/kopia/przywroc":        # Kopia zapasowa: wgraj plik i przeładuj stan
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 16 * 1024 * 1024:             # kopia bywa duża (historia, raporty) – do 16 MiB
+                    return self._json({"ok": False, "blad": {"pl": "Plik za duży (>16 MB).", "en": "File too large (>16 MB)."}}, 413)
+                try:
+                    data = json.loads(self.rfile.read(n) or b"{}")
+                    restored = store.import_bundle(data)
+                except ValueError as ex:
+                    return self._json({"ok": False, "blad": {"pl": f"Nie wczytano kopii: {ex}", "en": f"Couldn't read the backup: {ex}"}}, 400)
+                if runner is not None:
+                    store.wake.set()                 # przelicz plan na przywróconych danych
+                return self._json({"ok": True, "pliki": restored, "ile": len(restored)})
             return self._json({"blad": "nie ma takiej strony"}, 404)
 
     srv = ThreadingHTTPServer((host, port), H)

@@ -136,6 +136,54 @@ class Store:
         tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
         os.replace(tmp, self._p(name))             # zapis atomowy
 
+    # ---- kopia zapasowa (eksport/import) – przeniesienie historii i ustawień bez terminala -----------------
+    # Wszystkie pliki stanu: nauczone dane, historia, dziennik zmian, raporty, urządzenia, taryfa, powiadomienia.
+    # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
+    BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
+                    "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
+                    "zapisy.json", "powiadomienia.json")
+
+    def export_bundle(self) -> dict:
+        """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
+        pliki = {}
+        for name in self.BACKUP_FILES:
+            p = self._p(name)
+            if p and p.exists():
+                try:
+                    pliki[name] = json.loads(p.read_text())
+                except (ValueError, OSError):
+                    pass
+        from .snapshot import VERSION
+        return {"app": "eManager", "wersja": VERSION, "czas": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "pliki": pliki}
+
+    def import_bundle(self, data: dict) -> list[str]:
+        """Wgraj kopię zapasową: zapisz pliki stanu i przeładuj pamięć. Zwraca nazwy przywróconych plików.
+        Przyjmuje tylko znane pliki (allowlist) i poprawny JSON – nic innego nie dotykamy."""
+        if not isinstance(data, dict) or not isinstance(data.get("pliki"), dict):
+            raise ValueError("Niepoprawny plik kopii (brak sekcji „pliki”).")
+        if not self.dir:
+            raise ValueError("Brak katalogu danych.")
+        restored = []
+        with self.lock:
+            for name, obj in data["pliki"].items():
+                if name not in self.BACKUP_FILES:
+                    continue                                   # tylko znane pliki stanu
+                self._save(name, obj)
+                restored.append(name)
+            if not restored:
+                raise ValueError("Kopia nie zawiera żadnych znanych danych eManagera.")
+            # wyczyść pamięć i wczytaj od nowa z właśnie zapisanych plików (historia to deque – inaczej by się podwoiła)
+            self.history.clear()
+            self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
+            self.devices = {"rdzen": {}, "dodatkowe": []}
+            self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
+                            "przycisk": True, "limit_dzienny": 4, "auto_prad": True}
+            self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
+            self._load()
+            self.cfg_dirty = True
+        self.wake.set()                                        # przelicz plan na przywróconych ustawieniach
+        return restored
+
     # ---- dziennik ------------------------------------------------------------
     def log(self, msg) -> None:
         """Wpis dziennika: tekst albo {"pl": ..., "en": ...} – interfejs pokazuje język wybrany przez użytkownika."""

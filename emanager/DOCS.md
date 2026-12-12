@@ -11,21 +11,21 @@ written as *English / Polish*.
 
 ## Contents
 
-1. [Install and update](#1-install-and-update)
-2. [First run: three steps](#2-first-run-three-steps)
-3. [The tabs](#3-the-tabs)
-4. [Devices: what to connect, and where](#4-devices-what-to-connect-and-where)
-5. [Power signs: charging, discharging, import, export](#5-power-signs-charging-discharging-import-export)
-5a. [How eManager knows what the battery is doing, and the battery watchdog](#5a-how-emanager-knows-what-the-battery-is-doing-and-the-battery-watchdog)
-6. [Solar forecast: with an API key or without](#6-solar-forecast-with-an-api-key-or-without)
-7. [Tariff and currency](#7-tariff--taryfa-prądu)
-8. [What the numbers mean](#8-what-the-numbers-mean)
-8a. [The options compared, and choosing one yourself](#8a-the-options-compared-and-choosing-one-yourself)
-9. [Why the numbers can differ from other apps](#9-why-the-numbers-can-differ-from-other-apps)
-10. [Sensors for your dashboards and automations](#10-sensors-for-your-dashboards-and-automations)
-10a. [Phone notifications](#10a-phone-notifications)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Safety and privacy](#12-safety-and-privacy)
+1. Install and update
+2. First run: three steps
+3. The tabs
+4. Devices: what to connect, and where
+5. Power signs: charging, discharging, import, export
+5a. How eManager knows what the battery is doing, and the battery watchdog
+6. Solar forecast: with an API key or without
+7. Tariff and currency
+8. What the numbers mean
+8a. The options compared, and choosing one yourself
+9. Why the numbers can differ from other apps
+10. Sensors for your dashboards and automations
+10a. Phone notifications
+11. Troubleshooting
+12. Safety and privacy
 
 ---
 
@@ -44,6 +44,14 @@ eManager is a local add-on.
 Your settings, history and what eManager has learned are kept across updates.
 
 ---
+
+
+### Backup and restore
+
+**Settings → Backup.** *Download backup* saves everything eManager knows — your history, the learned patterns,
+the change log, reports, devices and tariff — as one file. *Restore from file* loads it back on any install.
+Use it to move to the GitHub-installed version without losing your history: download a backup on the old install,
+restore it on the new one. The file never contains your Home Assistant token or address.
 
 ## 2. First run: three steps
 

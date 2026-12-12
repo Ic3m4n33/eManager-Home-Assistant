@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.0
+- **Backup & restore** (Settings → Backup): download all your history, learned data, change log, reports and
+  settings as one file, and restore it on another install — for example when moving from a manually-installed
+  add-on to the GitHub version. No terminal, nothing lost. The file never contains the Home Assistant token or URL.
+- Docs: the Contents list is now plain text (Home Assistant's doc viewer doesn't follow in-page links).
+- The add-on's "Visit … page for more details" now links to the GitHub repository.
 ## 0.19.0
 - **GivEnergy control (GivTCP)**: eManager can now set GivEnergy itself, not just advise. In Control (or Trial)
   mode it executes the same plan it would for any inverter, written the GivTCP way: it sets charge time-slot 1
