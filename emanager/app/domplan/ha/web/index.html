@@ -548,7 +548,7 @@ const T = {
   nc_pred:"przewidziane", nc_learned:"nauczone", nc_real:"realne", nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
   ht_title:"Ogrzewanie", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem (grzejesz olejem).",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
-  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.",
+  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Nie wykryto pokoi Wiser – sprawdź, czy integracja Wiser działa.",
   forecast:"prognoza", measured:"pomiar",
   runs:"Przebiegi", runs_lead:"Każde przeliczenie planu (zwykle co 30 minut).",
   r24:"Przebiegi (24 h)", e24:"Błędy (24 h)", avg_save:"Średnia oszczędność", dur:"Czas obliczeń",
@@ -563,7 +563,7 @@ const T = {
   old:"Plan ma już {n} min – sprawdź Ustawienia → Historia.",
   offline:"Brak połączenia z eManager. Sprawdź, czy dodatek działa.",
   busy:"Obliczenie już trwa.", kwh:"kWh", pkwh:"p/kWh",
-  tab_nauka:"Nauka",
+  tab_nauka:"Nauka", tab_ogrzewanie:"Ogrzewanie",
   su_kicker:"Pierwsze uruchomienie · {n} z {m} gotowe", su_title:"Witaj w eManager", su_lead:"Połącz trzy rzeczy, a eManager policzy pierwszy plan. Wszystko ustawisz tutaj – bez edytowania plików. eManager sam podpowie właściwe encje.",
   su_falownik:"Falownik i bateria", su_falownik_d:"% naładowania baterii, moc z paneli, zużycie domu oraz pojemność baterii i moc paneli.",
   su_pogoda:"Pogoda i prognoza słońca", su_pogoda_d:"Encja pogody z prognozą godzinową. Solcast lub inna prognoza słońca – jeśli masz.",
@@ -867,7 +867,7 @@ const T = {
   nc_pred:"predicted", nc_learned:"learned", nc_real:"actual", nc_wait:"The comparison appears after the first full days with measurements.",
   ht_title:"Heating", ht_readonly:"Overview only – eManager doesn't control heating (you heat with oil).",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
-  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off",
+  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No Wiser rooms detected – check the Wiser integration is working.",
   forecast:"forecast", measured:"measured",
   runs:"Runs", runs_lead:"Every recalculation of the plan (usually every 30 minutes).",
   r24:"Runs (24 h)", e24:"Errors (24 h)", avg_save:"Average saving", dur:"Calculation time",
@@ -882,7 +882,7 @@ const T = {
   old:"The plan is {n} min old – check Settings → History.",
   offline:"Can't reach eManager. Check the add-on is running.",
   busy:"A calculation is already running.", kwh:"kWh", pkwh:"p/kWh",
-  tab_nauka:"Learning",
+  tab_nauka:"Learning", tab_ogrzewanie:"Heating",
   su_kicker:"First run · {n} of {m} done", su_title:"Welcome to eManager", su_lead:"Connect three things and eManager will work out its first plan. Everything is set here – no file editing. eManager suggests the right entities itself.",
   su_falownik:"Inverter and battery", su_falownik_d:"Battery %, solar power, house use, plus battery capacity and solar size.",
   su_pogoda:"Weather and solar forecast", su_pogoda_d:"A weather entity with an hourly forecast. Solcast or another solar forecast – if you have one.",
@@ -1175,6 +1175,8 @@ const S = { status: null, data: null, hist: null, log: null, offline: false, tab
 // Pasek zakładek: 5 najważniejszych widoków. Urządzenia, dziennik zmian i historia są w Ustawieniach (koło zębate)
 // jako podstrony – adresy #urzadzenia, #zmiany, #historia działają jak dawniej (linki, powiadomienia).
 const TABS = [["teraz", "home"], ["plan", "chart"], ["raporty", "gauge"], ["dlaczego", "q"], ["nauka", "brain"]];
+// zakładka „Ogrzewanie" dochodzi tylko, gdy skonfigurowano urządzenie ogrzewania (Wiser)
+function tabsList() { const t = TABS.slice(); if (S.data && S.data.ogrzewanie) t.push(["ogrzewanie", "heat"]); return t; }
 const SETS = [["ustawienia", "gear"], ["urzadzenia", "grid"], ["zmiany", "edit"], ["historia", "clock"]];
 const inSettings = (t) => SETS.some(([k]) => k === t);
 
@@ -1215,7 +1217,7 @@ function renderHeader() {
   sb.setAttribute("aria-pressed", String(inSettings(S.tab))); sb.onclick = () => go("ustawienia");
   const b = $("#refresh"), busy = S.status && S.status.trwa;
   b.disabled = !!busy; b.innerHTML = busy ? `<span class="spin"></span>${esc(tr("running"))}` : `${icon("refresh", 16)}${esc(tr("refresh"))}`;
-  const tabs = TABS.map(([k, ic]) => [k, ic, tr("tab_" + k)]);
+  const tabs = tabsList().map(([k, ic]) => [k, ic, tr("tab_" + k)]);
   $("#seg").innerHTML = tabs.map(([k, , l]) => `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${esc(l)}</button>`).join("");
   $("#tabbar").innerHTML = tabs.map(([k, ic, l]) => `<button role="tab" aria-selected="${S.tab === k}" data-tab="${k}">${icon(ic, 24)}<span>${esc(l)}</span></button>`).join("");
   document.querySelectorAll("[data-tab]").forEach((el) => el.onclick = () => go(el.dataset.tab));
@@ -1223,7 +1225,7 @@ function renderHeader() {
 function go(tab) { if (location.hash !== "#" + tab) location.hash = tab; else route(); }
 async function route() {
   let t = (location.hash || "#teraz").slice(1); if (t === "prognozy") t = "nauka";
-  S.tab = TABS.some(([k]) => k === t) || inSettings(t) ? t : "teraz";
+  S.tab = tabsList().some(([k]) => k === t) || inSettings(t) ? t : "teraz";
   if (S.tab === "ustawienia") { S.dev = null; S.notif = null; render(); await loadSettings(); }
   if (S.tab === "historia" && !S.hist) await loadHistory();
   if (S.tab === "zmiany") await loadCtrl();
@@ -1299,7 +1301,7 @@ function renderInner() {
     bindHistory(); bindClear();
     return;
   }
-  v.innerHTML = ({teraz: viewNow, plan: viewPlan, raporty: viewReports, urzadzenia: viewDevices, dlaczego: viewWhy, nauka: viewLearn, historia: viewHistory, zmiany: viewChanges})[S.tab]();
+  v.innerHTML = ({teraz: viewNow, plan: viewPlan, raporty: viewReports, urzadzenia: viewDevices, dlaczego: viewWhy, nauka: viewLearn, ogrzewanie: viewHeating, historia: viewHistory, zmiany: viewChanges})[S.tab]();
   if (S.tab === "urzadzenia") { bindDevices(); loadNotify(); }
   if (S.tab === "raporty") bindReports();
   if (S.tab === "plan") drawPlan();
@@ -1476,7 +1478,6 @@ function viewNow() {
       ${invFirst ? `<div class="bsub">${inv}</div>` : ""}${nightBody(d)}${invFirst ? "" : `<div class="bsub">${inv}</div>`}</section>
     ${evCard()}
     ${eddiCard()}
-    ${heatCard()}
     <section class="card s8" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
@@ -1788,6 +1789,11 @@ function heatCard() {
       <h2>${icon("heat", 18)} ${esc(tr("ht_title"))}</h2><span class="muted small">${esc(sub)}</span></div>
     <p class="muted small" style="margin:2px 0 10px">${esc(tr("ht_readonly"))}</p>
     ${rooms}${hwRow}</section>`;
+}
+// Zakładka Ogrzewanie: pełny podgląd (karta z pokojami); miejsce na przyszłe doradztwo / powiązanie z olejem
+function viewHeating() {
+  const card = heatCard();
+  return `<div class="grid">${card || `<section class="card s12"><h2>${icon("heat", 18)} ${esc(tr("ht_title"))}</h2><p class="muted">${esc(tr("ht_none"))}</p></section>`}</div>`;
 }
 // Teraz: ładowarka w trybie Sterowanie / Próba – co robi i „Ładuj teraz”
 function evCard() {
