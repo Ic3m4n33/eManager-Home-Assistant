@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.27.0
+- **Home heating overview (Wiser).** The Now tab shows a read-only heating card: every Wiser room with its temperature and whether it's calling for heat, plus hot water and overall demand. Rooms are detected automatically — just add a "Home heating" device (Wiser), nothing else to configure. eManager doesn't control heating (with an oil boiler it saves no electricity).
+
+## 0.26.0
+- **Learning screen: forecast vs actual charts.** The Learning tab now shows two day-by-day charts up front — solar (forecast vs measured) and use (actual, predicted and learned). "Learned" is the raw forecast after the learning correction, so you can watch it sit closer to reality than the plain prediction. The comparison window is extended to 14 days.
+
 ## 0.25.0
 - **Setup status card** in Settings: an at-a-glance checklist of what's connected and what's left — required for the plan (inverter, weather, tariff) and optional extras (fuse, notifications, EV, hot water) — each with a quick edit/add button. Turns a bare "missing device" error into a friendly checklist.
 
