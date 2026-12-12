@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 HISTORY_KEEP = 7 * 48          # ok. 7 dni przebiegów co 30 min
-FORECAST_KEEP_DAYS = 10
+FORECAST_KEEP_DAYS = 21
 LOG_KEEP = 600
 HALVES_KEEP = 62                               # dni z półgodzinami (widok „Doba” wstecz)
 MODES = ("doradca", "proba", "sterowanie")     # sterowanie: automatycznie tylko okno ładowania (powrót do taniego okna)

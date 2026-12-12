@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.25.0"
+VERSION = "0.26.0"
 LANGS = ("pl", "en")
 
 
@@ -178,6 +178,9 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                 continue
             by_day.setdefault(t.strftime("%Y-%m-%d"), []).append((t, f, zu, pv))
         today = res.now.strftime("%Y-%m-%d")
+        # korekta z nauki (błąd zużycia per godzina) – żeby pokazać „nauczone" vs „przewidziane" vs „realne”
+        lrn = getattr(res, "learned", None)
+        _bias = lrn.load_bias if (lrn is not None and getattr(lrn, "load_active", False)) else None
         for day in sorted(by_day):
             rows = by_day[day]
             if day == today:
@@ -187,8 +190,9 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                 porownanie["dni"].append({
                     "data": day,
                     "pv_prog": round(sum(f["pv"] for _, f, _, _ in rows), 1), "pv": round(sum(r[3] for r in rows), 1),
-                    "zu_prog": round(sum(f["zu"] for _, f, _, _ in rows), 1), "zu": round(sum(r[2] for r in rows), 1)})
-        porownanie["dni"] = porownanie["dni"][-7:]
+                    "zu_prog": round(sum(f["zu"] for _, f, _, _ in rows), 1), "zu": round(sum(r[2] for r in rows), 1),
+                    "zu_nauka": round(sum(max(0.02, f["zu"] + _bias[t.hour]) for t, f, _, _ in rows), 1) if _bias else None})
+        porownanie["dni"] = porownanie["dni"][-14:]
 
     it = res.intent
     by = {e.key: e for e in d.evaluations}
