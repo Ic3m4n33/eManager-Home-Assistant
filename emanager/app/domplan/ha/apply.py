@@ -1,0 +1,375 @@
+"""Przycisk „Zastosuj”: zapis zmian do falownika – WYŁĄCZNIE po naciśnięciu i potwierdzeniu przez użytkownika.
+
+Zasady (każda sprawdzana tu, po stronie serwera – nie ufamy przeglądarce):
+- zapisujemy dokładnie to, co karta pokazała przy ostatnim przeliczeniu (podpis = czas przeliczenia),
+- tylko dozwolone ustawienia: okno TOU (godziny i minuty), prąd ładowania TOU, maks. prąd rozładowania,
+  i tylko w bezpiecznych granicach (godzina 0–23, minuta 0–59, prąd 0…max encji, najwyżej 100 A),
+- PRZED każdym zapisem świeży odczyt: wartość już taka sama → bez zapisu (każdy zapis zużywa pamięć falownika),
+- PO zapisie odczyt kontrolny (falownik po RS485 potrzebuje chwili); wynik trafia do śladu.
+
+Ślad każdej zmiany: dziennik „Zmiany w falowniku” w eManager (zapisy.json), wpis w dzienniku Home Assistant
+(Logbook – widoczny także w historii zmienionej encji) i czujnik sensor.emanager_ostatnia_zmiana_falownika.
+"""
+from __future__ import annotations
+
+import threading
+import time as _time
+import uuid
+from datetime import datetime
+
+# rola → (min, max, etykieta PL, etykieta EN)
+LIMITS = {
+    "ladowanie_start_godzina": (0, 23, "Start ładowania – godzina", "Charge start – hour"),
+    "ladowanie_start_minuta": (0, 59, "Start ładowania – minuta", "Charge start – minute"),
+    "ladowanie_stop_godzina": (0, 23, "Koniec ładowania – godzina", "Charge end – hour"),
+    "ladowanie_stop_minuta": (0, 59, "Koniec ładowania – minuta", "Charge end – minute"),
+    "prad_ladowania_tou": (0, 100, "Prąd ładowania TOU", "TOU charge current"),
+    "max_prad_rozladowania": (0, 100, "Maks. prąd rozładowania", "Max discharge current"),
+}
+SENSOR = "sensor.emanager_ostatnia_zmiana_falownika"
+VERIFY_S = 90           # ile czekamy na potwierdzenie z falownika
+VERIFY_EVERY_S = 3
+
+
+class ApplyError(Exception):
+    def __init__(self, pl: str, en: str, code: int = 400):
+        super().__init__(en)
+        self.msg, self.code = {"pl": pl, "en": en}, code
+
+
+def pending(snap: dict | None) -> list[dict]:
+    """Zmiany pokazane na karcie: najpierw „teraz”, a gdy ich brak – „zmień przed …”."""
+    snap = snap or {}
+    return list(snap.get("zmiany") or []) or list((snap.get("zmiany_przed") or {}).get("zmiany") or [])
+
+
+def _num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _window(txt) -> tuple[int, int, int, int]:
+    """„01:00–08:00” → (1, 0, 8, 0)."""
+    a, b = str(txt).replace("-", "–").split("–")
+    (h1, m1), (h2, m2) = (int(x) for x in a.strip().split(":")), (int(x) for x in b.strip().split(":"))
+    return h1, m1, h2, m2
+
+
+def targets(changes: list[dict], inv: dict) -> list[dict]:
+    """Zmiany z karty → pojedyncze zapisy [{rola, encja, ustaw}]. Niedozwolona zmiana → ApplyError (nic nie zapisujemy)."""
+    out = []
+    for c in changes:
+        k, want = c.get("klucz"), c.get("powinno")
+        if k == "chg.window":
+            try:
+                vals = _window(want)
+            except (ValueError, TypeError):
+                raise ApplyError(f"Nieczytelne okno ładowania: {want}", f"Unreadable charge window: {want}")
+            roles = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
+            out += [{"rola": r, "ustaw": float(v)} for r, v in zip(roles, vals)]
+        elif k in ("chg.tou_current", "chg.tou_zero"):
+            out.append({"rola": "prad_ladowania_tou", "ustaw": _num(want)})
+        elif k in ("chg.hold", "chg.discharge_restore"):
+            out.append({"rola": "max_prad_rozladowania", "ustaw": _num(want)})
+        else:
+            raise ApplyError("Tej zmiany eManager nie zapisuje (np. eksport baterii) – ustaw ją ręcznie.",
+                             "eManager doesn't write this change (e.g. battery export) – set it by hand.")
+    for w in out:
+        lo, hi, _, _ = LIMITS[w["rola"]]
+        w["encja"] = inv.get(w["rola"])
+        if not w["encja"]:
+            raise ApplyError(f"Brak encji: {LIMITS[w['rola']][2]} – przypisz ją w Urządzeniach.",
+                             f"No entity for: {LIMITS[w['rola']][3]} – map it in Devices.")
+        if w["ustaw"] is None or not lo <= w["ustaw"] <= hi:
+            raise ApplyError(f"Wartość poza zakresem: {LIMITS[w['rola']][2]} = {w['ustaw']}",
+                             f"Value out of range: {LIMITS[w['rola']][3]} = {w['ustaw']}")
+    return out
+
+
+def _same(a, b) -> bool:
+    return a is not None and b is not None and abs(a - b) < 0.01
+
+
+def _fmt(v) -> str:
+    return "?" if v is None else f"{v:.0f}" if float(v).is_integer() else f"{v:g}"
+
+
+def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: datetime | None = None,
+          verify: bool = True, source: str = "przycisk", changes: list | None = None, on_done=None) -> dict:
+    """Zapisz zmiany z karty. seen = czas przeliczenia, które użytkownik widział (inny → odmowa: plan się zmienił).
+    source „auto” = tryb Sterowanie (wybrane zmiany podaje auto()); on_done(wpis) – po odczycie kontrolnym."""
+    if source == "przycisk" and not store.control.get("przycisk", True):
+        raise ApplyError("Przycisk „Zastosuj” jest wyłączony w Ustawieniach → Tryb.",
+                         "The Apply button is switched off in Settings → Mode.", 403)
+    if not snap or snap.get("czas") != seen:
+        raise ApplyError("Plan właśnie się przeliczył – sprawdź kartę jeszcze raz i naciśnij ponownie.",
+                         "The plan has just been recalculated – check the card again and press once more.", 409)
+    changes = pending(snap) if changes is None else changes
+    if not changes:
+        raise ApplyError("Nic do zmiany – ustawienia są zgodne z planem.", "Nothing to change – the settings match the plan.", 409)
+    plan = targets(changes, inv)
+    now = now or datetime.now()
+    entry = {"id": uuid.uuid4().hex[:12], "czas": now.strftime("%Y-%m-%dT%H:%M:%S"), "zrodlo": source,
+             "plan_czas": seen, "zmiany": [], "wynik": "ok"}
+    for w in plan:
+        lo, hi, pl, en = LIMITS[w["rola"]]
+        rec = {"rola": w["rola"], "co": {"pl": pl, "en": en}, "encja": w["encja"], "ustaw": w["ustaw"]}
+        try:
+            st = client.state(w["encja"])           # świeży odczyt – nie z pamięci podręcznej
+        except Exception as e:  # noqa: BLE001
+            rec.update(bylo=None, stan="blad", blad=str(e)[:200])
+            entry["zmiany"].append(rec)
+            continue
+        cur = _num((st or {}).get("state"))
+        rec["bylo"] = cur
+        a = (st or {}).get("attributes") or {}
+        emax = _num(a.get("max"))
+        if emax is not None and w["ustaw"] > emax:      # granica samej encji (np. 62 A)
+            rec.update(stan="blad", blad=f"max {emax:g}")
+        elif _same(cur, w["ustaw"]):
+            rec["stan"] = "juz"                          # już tak ustawione – bez zapisu
+        else:
+            try:
+                client.set_number(w["encja"], w["ustaw"], confirmed=True)
+                rec["stan"] = "wyslane"
+            except Exception as e:  # noqa: BLE001
+                rec.update(stan="blad", blad=str(e)[:200])
+        entry["zmiany"].append(rec)
+    sent = [r for r in entry["zmiany"] if r["stan"] == "wyslane"]
+    if any(r["stan"] == "blad" for r in entry["zmiany"]):
+        entry["wynik"] = "blad"
+    elif not sent:
+        entry["wynik"] = "juz"
+    entry["opis"] = {lg: _summary(changes, lg) for lg in ("pl", "en")}
+    store.add_write(entry)
+    _trace(client, store, entry)
+    if sent and verify:
+        threading.Thread(target=verify_writes, args=(client, store, entry["id"]), kwargs={"on_done": on_done},
+                         daemon=True).start()
+    else:
+        if not sent:
+            store.wake.set()
+        if on_done is not None and (entry["wynik"] == "blad" or not verify):
+            on_done(entry)
+    return entry
+
+
+def _summary(changes: list[dict], lg: str) -> str:
+    return "; ".join(f"{(c.get('co') or {}).get(lg, c.get('klucz'))}: {_v(c.get('teraz'))} → {_v(c.get('powinno'))}" for c in changes)
+
+
+def _v(x):
+    return _fmt(x) if isinstance(x, (int, float)) else ("?" if x is None else str(x))
+
+
+def verify_writes(client, store, wid: str, timeout: float = VERIFY_S, every: float = VERIFY_EVERY_S, on_done=None) -> dict | None:
+    """Odczyt kontrolny: czy falownik przyjął wartości. Potem przeliczenie planu (nowe ustawienia)."""
+    end = _time.monotonic() + timeout
+    while True:
+        entry = next((w for w in store.writes_copy() if w.get("id") == wid), None)
+        if entry is None:
+            return None
+        todo = [r for r in entry["zmiany"] if r["stan"] == "wyslane"]
+        ok = set()
+        for r in todo:
+            try:
+                if _same(_num((client.state(r["encja"]) or {}).get("state")), r["ustaw"]):
+                    ok.add(r["encja"] + r["rola"])
+            except Exception:  # noqa: BLE001
+                pass
+        last = _time.monotonic() >= end
+
+        def upd(w, ok=ok, last=last):
+            for r in w["zmiany"]:
+                if r["stan"] == "wyslane" and r["encja"] + r["rola"] in ok:
+                    r["stan"] = "potwierdzone"
+                elif r["stan"] == "wyslane" and last:
+                    r["stan"] = "niepotwierdzone"
+            if any(r["stan"] == "niepotwierdzone" for r in w["zmiany"]) and w["wynik"] == "ok":
+                w["wynik"] = "niepotwierdzone"
+        entry = store.update_write(wid, upd)
+        if not any(r["stan"] == "wyslane" for r in entry["zmiany"]):
+            _trace(client, store, entry, logbook=False)
+            store.wake.set()                           # nowe ustawienia falownika → przelicz plan
+            if on_done is not None:
+                try:
+                    on_done(entry)
+                except Exception:  # noqa: BLE001 – powiadomienie nie może zatrzymać pętli
+                    pass
+            return entry
+        _time.sleep(every)
+
+
+def _trace(client, store, entry: dict, logbook: bool = True) -> None:
+    """Ślad w Home Assistant: wpis w dzienniku (Logbook) przy zmienionej encji + czujnik z ostatnią zmianą.
+    Błąd tutaj nie cofa zapisu – ślad w eManager (zapisy.json) jest już zapisany."""
+    sent = [r for r in entry["zmiany"] if r["stan"] in ("wyslane", "potwierdzone", "niepotwierdzone")]
+    if logbook:
+        how = "automatic – Control" if entry.get("zrodlo") == "auto" else "Apply"
+        for r in sent:
+            try:
+                client.logbook(f"eManager ({how}): {r['co']['en']} {_fmt(r['bylo'])} → {_fmt(r['ustaw'])}", r["encja"])
+            except Exception:  # noqa: BLE001
+                pass
+    today = entry["czas"][:10]
+    n_today = sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == today
+                  for r in w["zmiany"] if r["stan"] in ("wyslane", "potwierdzone", "niepotwierdzone"))
+    if not sent:
+        return
+    try:
+        client.publish(SENSOR, entry["czas"].replace("T", " ")[:16], {
+                "friendly_name": "eManager – ostatnia zmiana w falowniku", "icon": "mdi:file-document-edit-outline",
+                "zmiany": entry["opis"]["pl"], "changes": entry["opis"]["en"], "wynik": entry["wynik"],
+                "zapisy_dzis": n_today,
+                "szczegoly": [{"encja": r["encja"], "bylo": r["bylo"], "ustawiono": r["ustaw"], "stan": r["stan"]} for r in entry["zmiany"]]})
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# ---- zmiany zrobione POZA eManager (aplikacja falownika, HA, automatyzacja) – też w śladzie ----------------------
+WATCH = (("okno", "Okno ładowania", "Charge window"), ("prad_tou", "Prąd ładowania TOU", "TOU charge current"),
+         ("max_rozl", "Maks. prąd rozładowania", "Max discharge current"))
+
+
+def external_changes(prev: dict | None, cur: dict | None, writes: list[dict], now: datetime) -> dict | None:
+    """Porównaj ustawienia falownika z poprzednim przeliczeniem. Zmiana, której nie wyjaśnia niedawny zapis
+    eManager (≤ 15 min, ta sama wartość docelowa) → wpis „zmienione poza eManager”."""
+    if not prev or not cur:
+        return None
+    recent = [w for w in writes if w.get("zrodlo") in ("przycisk", "auto")
+              and (now - datetime.fromisoformat(w["czas"])).total_seconds() <= 900]
+    mine = {r["rola"]: r["ustaw"] for w in recent for r in w["zmiany"]}
+    out = []
+    for key, pl, en in WATCH:
+        a, b = prev.get(key), cur.get(key)
+        if a is None or b is None or a == b:
+            continue
+        if key == "okno" and b and all(r in mine for r in LIMITS if r.startswith("ladowanie_")):
+            try:
+                h1, m1, h2, m2 = _window(b)
+                if (mine["ladowanie_start_godzina"], mine["ladowanie_start_minuta"],
+                        mine["ladowanie_stop_godzina"], mine["ladowanie_stop_minuta"]) == (h1, m1, h2, m2):
+                    continue
+            except (ValueError, TypeError):
+                pass
+        role = {"prad_tou": "prad_ladowania_tou", "max_rozl": "max_prad_rozladowania"}.get(key)
+        if role and role in mine and _same(_num(b), mine[role]):
+            continue
+        out.append({"rola": key, "co": {"pl": pl, "en": en}, "encja": None, "bylo": a, "ustaw": b, "stan": "zewnetrzna"})
+    if not out:
+        return None
+    return {"id": uuid.uuid4().hex[:12], "czas": now.strftime("%Y-%m-%dT%H:%M:%S"), "zrodlo": "zewnetrzna",
+            "zmiany": out, "wynik": "zewnetrzna",
+            "opis": {lg: "; ".join(f"{r['co'][lg]}: {_v(r['bylo'])} → {_v(r['ustaw'])}" for r in out) for lg in ("pl", "en")}}
+
+
+# ---- tryb Sterowanie: zmiany automatyczne ------------------------------------------------------------------
+# Wybór użytkownika: automatycznie TYLKO okno ładowania i TYLKO powrót do taniego okna z taryfy (np. 01:00–08:00).
+# Wszystko inne (prąd TOU, trzymanie baterii, okno poza tanim oknem) zostaje radą z przyciskiem „Zastosuj”.
+AUTO_LIMITS = (2, 4, 6)          # ile wartości dziennie wolno zapisać do pamięci falownika (EEPROM)
+AUTO_LIMIT_DEFAULT = 4           # pełna zmiana okna to najwyżej 4 wartości (godz./min. startu i końca)
+AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automatyka wstrzymana do jutra
+
+
+def writes_today(store, day: str) -> int:
+    """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu."""
+    return sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == day and w.get("zrodlo") in ("przycisk", "auto")
+               and w.get("urzadzenie") != "ev"                     # ładowarka nie ma pamięci EEPROM falownika
+               for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
+
+
+def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False) -> dict | None:
+    """WSPÓLNA decyzja Sterowania i Próby (Próba = dokładnie to samo, tylko bez zapisu): czy teraz zapisać
+    powrót okna TOU do taniego okna. Świeży odczyt każdej wartości – liczą się tylko te, które się różnią.
+    → None (nic do zrobienia) albo {"stan": "zapis" | "limit" | "pauza", "zmiany", "zapisy": [{rola, encja, bylo,
+    ustaw}], "ile", "uzyte", "limit"}. dry=True: limit liczony z zapisów, które Próba by dziś zrobiła."""
+    c = store.control_copy()
+    if not (c.get("urzadzenia") or {}).get("falownik") or not snap:
+        return None
+    # okno – tylko powrót do taniego okna; prąd TOU (gdy włączone) – tylko 0 A albo pełny prąd z planu
+    auto_a = c.get("auto_prad", True)
+    ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
+          or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))]
+    if not ch:
+        return None
+    day = now.strftime("%Y-%m-%d")
+    if not dry:
+        writes = store.writes_copy()
+        if any(r.get("stan") == "wyslane" for w in writes[-5:] for r in w.get("zmiany") or []):
+            return None                                   # poprzedni zapis jeszcze w sprawdzaniu
+        fails = [w for w in writes if w.get("zrodlo") == "auto" and str(w.get("czas", ""))[:10] == day
+                 and w.get("wynik") in ("blad", "niepotwierdzone")]
+        if len(fails) >= AUTO_FAILS_PAUSE:
+            return {"stan": "pauza", "zmiany": ch, "zapisy": [], "ile": 0, "uzyte": 0, "limit": 0}
+    out = []
+    for w in targets(ch, inv):                            # które wartości naprawdę trzeba zapisać
+        try:
+            cur = _num((client.state(w["encja"]) or {}).get("state"))
+        except Exception:  # noqa: BLE001
+            cur = None
+        if not _same(cur, w["ustaw"]):
+            out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
+                        "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
+    if not out:
+        return None
+    limit = c.get("limit_dzienny") or AUTO_LIMIT_DEFAULT
+    used = (sum(x.get("ile", 0) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
+                and str(x.get("czas", ""))[:10] == day) if dry else writes_today(store, day))
+    return {"stan": "limit" if used + len(out) > limit else "zapis", "zmiany": ch, "zapisy": out,
+            "ile": len(out), "uzyte": used, "limit": limit}
+
+
+def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime) -> dict | None:
+    """Próba: co Sterowanie zrobiłoby TERAZ – wpis do dziennika próby (bez zapisu do falownika). Ta sama sytuacja
+    tego samego dnia – jeden wpis (nie co przeliczenie)."""
+    if store.control_copy().get("tryb") != "proba":
+        return None
+    d = decide(client, store, inv, snap, cheap, now, dry=True)
+    if not d:
+        return None
+    day = now.strftime("%Y-%m-%d")
+    sig = d["stan"] + "|" + ";".join(f"{w['encja']}={w['ustaw']}" for w in d["zapisy"])
+    if any(x.get("dry") and x.get("sig") == sig and str(x.get("czas", ""))[:10] == day for x in store.trial_copy()):
+        return None
+    entry = {"czas": (snap or {}).get("czas") or now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig, "stan": d["stan"],
+             "zmiany": [{"co": w["co"], "encja": w["encja"], "teraz": w["bylo"], "powinno": w["ustaw"]} for w in d["zapisy"]],
+             "ile": d["ile"], "uzyte": d["uzyte"], "limit": d["limit"], "oszczednosc_p": (snap or {}).get("oszczednosc_p")}
+    store.add_trial(entry)
+    return entry
+
+
+def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, notice=None) -> dict | None:
+    """Po każdym przeliczeniu w trybie Sterowanie: jeśli plan potrzebuje powrotu okna TOU do taniego okna –
+    zapisz to sam (tylko różniące się wartości), z limitem dziennym, odczytem kontrolnym i powiadomieniem.
+    notice(klucz, pl, en) – powiadomienie na telefony. Zwraca wpis zapisu albo None (nic do zrobienia / nie wolno)."""
+    if store.control_copy().get("tryb") != "sterowanie":
+        return None
+    d = decide(client, store, inv, snap, cheap, now)
+    if not d:
+        return None
+    day, ch = now.strftime("%Y-%m-%d"), d["zmiany"]
+    if d["stan"] == "pauza":
+        if notice:
+            notice("auto_pauza:" + day,
+                   "Sterowanie wstrzymane do jutra: falownik dwa razy nie przyjął zmiany okna ładowania. Sprawdź ustawienia i ustaw okno sam.",
+                   "Control paused until tomorrow: the inverter twice didn't take the charge-window change. Check it and set the window yourself.")
+        return None
+    if d["stan"] == "limit":
+        if notice:
+            notice("auto_limit:" + day,
+                   f"Limit zapisów na dziś ({d['limit']}) – eManager NIE zmienił okna ładowania ({ch[0]['teraz']} → {ch[0]['powinno']}). "
+                   "Ustaw je sam albo naciśnij „Zastosuj”.",
+                   f"Daily write limit ({d['limit']}) reached – eManager did NOT change the charge window ({ch[0]['teraz']} → {ch[0]['powinno']}). "
+                   "Set it yourself or press Apply.")
+        return None
+
+    def done(e):
+        if not notice:
+            return
+        ok = e.get("wynik") in ("ok", "juz")
+        notice("auto:" + e["id"],
+               f"eManager zmienił: {e['opis']['pl']}" + (" – potwierdzone." if ok else " – falownik NIE potwierdził, sprawdź ustawienia."),
+               f"eManager changed: {e['opis']['en']}" + (" – confirmed." if ok else " – the inverter did NOT confirm it; check the settings."))
+    return apply(client, store, inv, snap, snap.get("czas"), now=now, source="auto", changes=ch, on_done=done)

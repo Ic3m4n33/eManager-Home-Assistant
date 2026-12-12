@@ -1,0 +1,46 @@
+# eManager – home energy advisor for Home Assistant
+
+eManager plans your home battery for the next 48 hours: when to charge it from the grid on the cheap rate, how
+far, and when the sun will do the job instead. It explains every decision in plain language and shows what it
+saves. It runs locally as a Home Assistant add-on – nothing leaves your home.
+
+**PL:** eManager planuje baterię domową na 48 godzin: kiedy i do ilu ładować z sieci w taniej taryfie, a kiedy
+zrobi to słońce. Każdą decyzję tłumaczy prostymi słowami i pokazuje, ile oszczędza. Działa lokalnie jako dodatek
+Home Assistant – żadne dane nie opuszczają domu.
+
+## Features
+- 48-hour battery plan with an exact optimiser (30-minute slots, inverter limits, clipping, efficiency)
+- Tested against many realistic futures (solar forecast range, usage range) – safe on a "bad day"
+- Learns your home: usage by time of day, weekends and bank holidays, battery capacity and efficiency
+- Monitor / Trial / Control modes – it never touches the inverter unless you allow it
+- Fewest possible inverter writes (protects the inverter's EEPROM); every change is logged
+- Inverters: Solis and SolaX (ESPHome, Solax Modbus, Solis Modbus – read, advise and control);
+  Deye / Sunsynk (Solarman or the Sunsynk add-on), Huawei SUN2000, GivEnergy (GivTCP), Fox ESS, SolarEdge and
+  Tesla Powerwall (read and advise); any other inverter by picking its entities
+- EV chargers: any OCPP charger (read and control); myenergi Zappi, Ohme, Wallbox, Easee, Hypervolt, Pod Point,
+  Tesla Wall Connector and Zaptec cloud (read and advise)
+- Tariffs: fixed-period or **Octopus Energy including Agile** (real half-hourly prices from the Octopus integration)
+- Other devices: Solcast, weather, heating oil; myenergi Eddi hot water (smart solar diversion in Control mode)
+- Currencies: £ / € / zł / $
+- Polish and English, light and dark theme
+
+## Install
+1. In Home Assistant: **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, paste this repository's URL.
+2. Install **eManager** and start it; open it from the sidebar.
+3. On the **Devices** tab connect your inverter and battery, weather and solar forecast, and set your tariff.
+   eManager detects most entities by itself.
+4. Start in **Monitor** mode (advice only). Switch to Trial or Control when you're happy with the advice.
+
+**Full documentation:** [`emanager/DOCS.md`](emanager/DOCS.md) – also shown on the add-on's **Documentation** tab in Home Assistant.
+
+## Requirements
+- Home Assistant OS or Supervised (add-ons), aarch64 or amd64
+- A battery inverter visible in Home Assistant (battery %, solar power, house load as a minimum)
+- Optional: Solcast PV Forecast, a weather integration, the Workday integration
+
+## License
+
+Source-available – see [`LICENSE`](LICENSE). You may view, install, run and modify eManager for
+**personal, non-commercial home use**. Redistribution and commercial use need the author's written
+permission. Contributions back to this repository are welcome. No warranty; eManager offers advice, not
+professional energy, financial or electrical advice.

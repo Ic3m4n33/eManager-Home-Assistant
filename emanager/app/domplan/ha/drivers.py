@@ -1,0 +1,490 @@
+"""Sterowniki (profile) falownika: jak nazywają się encje w danej integracji i jak czytać ich znaki.
+
+eManager rozmawia z falownikiem przez Home Assistant, więc „sterownik” to wiedza o integracji:
+  • wzorce nazw encji dla każdego odczytu i ustawienia (wykrywanie bez zgadywania),
+  • konwencja znaków (bateria / sieć) – eManager i tak sprawdza je bilansem energii,
+  • (etap sterowania) które encje są do zapisu i w jakich jednostkach.
+
+Obsługiwane połączenia z Solisem:
+  • Solax Modbus (wills106) – RS485 → Ethernet (Modbus TCP), wtyczka Solis
+  • Solis Modbus (Pho3niX90) – RS485 → Ethernet / USB
+  • ESPHome – moduł RS485 na ESP32 (własna konfiguracja; wzorce obejmują typowe nazwy PL/EN)
+oraz SolaX przez Solax Modbus, Deye / Sunsynk przez Solarman (davidrapan/ha-solarman)
+i Huawei SUN2000 przez Huawei Solar (wlcrs/huawei_solar).
+
+Wzorzec kończący się na „$” = nazwa encji musi się na nim KOŃCZYĆ (np. Solarman nazywa poziom baterii
+po prostu „sensor.inverter_battery” – samo „battery” pasowałoby do wszystkiego).
+Klucz „brak” = role, których ta integracja nie ma (nie zgadujemy ich po słowach – lepiej puste niż złe).
+Klucz „zapis” = False → eManager tylko czyta i doradza; nic nie zapisuje do tego falownika.
+"""
+from __future__ import annotations
+
+# rola → fragmenty nazw encji (od najbardziej charakterystycznych). Dopasowanie = wysoki wynik w wykrywaniu.
+_SOLAX_MODBUS = {
+    "bateria_procent": ["battery_capacity", "battery_soc"],
+    "moc_pv": ["pv_power_total", "pv_total_power", "total_pv_power"],
+    "zuzycie_domu": ["house_load", "load_power"],
+    "moc_baterii": ["battery_power_charge", "battery_power"],
+    "moc_sieci_falownik": ["measured_power", "grid_power"],
+    "prad_ladowania_tou": ["timed_charge_current", "charge_current_1", "battery_charge_max_current"],
+    "prad_rozladowania_tou": ["timed_discharge_current", "discharge_current_1", "battery_discharge_max_current"],
+    "ladowanie_start_godzina": ["timed_charge_start_hours", "charge_start_time_1", "charging_period_1_start"],
+    "ladowanie_start_minuta": ["timed_charge_start_minutes"],
+    "ladowanie_stop_godzina": ["timed_charge_end_hours", "charge_end_time_1", "charging_period_1_end"],
+    "ladowanie_stop_minuta": ["timed_charge_end_minutes"],
+    "tryby": ["energy_storage_control_switch", "storage_control", "charger_use_mode", "work_mode"],
+    "status_falownika": ["run_mode", "inverter_status", "operating_status"],
+    "energia_import_dzis": ["today_s_import_energy", "grid_import_today", "import_energy_today"],
+    "energia_eksport_dzis": ["today_s_export_energy", "grid_export_today", "export_energy_today"],
+    "prad_baterii": ["battery_current"],
+    "zdrowie_baterii": ["battery_soh", "bms_battery_soh", "battery_state_of_health"],
+    "temperatura_baterii": ["battery_temperature", "bms_battery_temperature"],
+    "napiecie_baterii": ["battery_voltage"],
+    "min_soc_falownika": ["battery_minimum_capacity", "overdischarge_soc", "battery_minimum_soc"],
+    "wymuszenie_soc_falownika": ["force_charge_soc", "battery_force_charge_soc"],
+    "pv1_napiecie": ["pv_voltage_1", "pv1_voltage", "dc_voltage_1"],
+    "pv1_prad": ["pv_current_1", "pv1_current", "dc_current_1"],
+    "pv2_napiecie": ["pv_voltage_2", "pv2_voltage", "dc_voltage_2"],
+    "pv2_prad": ["pv_current_2", "pv2_current", "dc_current_2"],
+    "bms_limit_ladowania": ["bms_charge_current_limit", "battery_charge_current_limit", "bms_charge_limit"],
+    "bms_limit_rozladowania": ["bms_discharge_current_limit", "battery_discharge_current_limit", "bms_discharge_limit"],
+}
+_SOLIS_MODBUS = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["total_dc_output", "pv_total", "total_pv_power"],
+    "zuzycie_domu": ["house_load", "household_load", "load_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["ac_grid_port_power", "meter_total_active_power", "grid_power"],
+    "prad_ladowania_tou": ["time_charging_charge_current", "timed_charge_current"],
+    "prad_rozladowania_tou": ["time_charging_discharge_current", "timed_discharge_current"],
+    "ladowanie_start_godzina": ["time_charging_charge_start_hour", "charge_start_hour"],
+    "ladowanie_start_minuta": ["time_charging_charge_start_minute", "charge_start_minute"],
+    "ladowanie_stop_godzina": ["time_charging_charge_end_hour", "charge_end_hour"],
+    "ladowanie_stop_minuta": ["time_charging_charge_end_minute", "charge_end_minute"],
+    "tryby": ["energy_storage_control", "storage_control_switch", "work_mode"],
+    "status_falownika": ["inverter_status", "operating_status", "current_status"],
+    "energia_import_dzis": ["daily_energy_imported", "grid_import_today", "today_imported"],
+    "energia_eksport_dzis": ["daily_energy_exported", "grid_export_today", "today_exported"],
+    "prad_baterii": ["battery_current"],
+    "zdrowie_baterii": ["battery_soh", "bms_battery_soh", "battery_health"],
+    "temperatura_baterii": ["battery_temperature", "bms_battery_temperature"],
+    "napiecie_baterii": ["battery_voltage"],
+    "min_soc_falownika": ["overdischarge_soc", "battery_overdischarge_soc", "minimum_soc"],
+    "wymuszenie_soc_falownika": ["force_charge_soc", "battery_force_charge_soc"],
+    "pv1_napiecie": ["pv_voltage_1", "pv1_voltage", "dc_voltage_1"],
+    "pv1_prad": ["pv_current_1", "pv1_current", "dc_current_1"],
+    "pv2_napiecie": ["pv_voltage_2", "pv2_voltage", "dc_voltage_2"],
+    "pv2_prad": ["pv_current_2", "pv2_current", "dc_current_2"],
+    "bms_limit_ladowania": ["bms_charge_current_limit", "battery_charge_current_limit", "bms_charge_limit"],
+    "bms_limit_rozladowania": ["bms_discharge_current_limit", "battery_discharge_current_limit", "bms_discharge_limit"],
+}
+_ESPHOME = {   # typowe nazwy z konfiguracji ESPHome (polskie i angielskie)
+    "bateria_procent": ["poziom_naladowania_baterii", "battery_soc", "battery_level", "bateria_soc"],
+    "moc_pv": ["aktualna_moc_pv", "moc_pv", "pv_power", "solar_power"],
+    "zuzycie_domu": ["aktualne_zuzycie_domu", "zuzycie_domu", "house_load", "load_power"],
+    "moc_baterii": ["kierunek_baterii", "moc_baterii", "battery_power"],
+    "moc_sieci_falownik": ["sygnowana_moc_licznika", "moc_licznika", "meter_power", "grid_power"],
+    "prad_ladowania_tou": ["tou_prad_ladowania", "max_prad_ladowanie_tou", "prad_ladowania", "charge_current"],
+    "prad_rozladowania_tou": ["tou_prad_rozladowania", "prad_rozladowania", "discharge_current"],
+    "ladowanie_start_godzina": ["tou_start_ladowania_h", "ladowanie_start_godzina", "charge_start_hour"],
+    "ladowanie_start_minuta": ["tou_start_ladowania_m", "ladowanie_start_minuta", "charge_start_minute"],
+    "ladowanie_stop_godzina": ["tou_zakonczenia_ladowania_h", "tou_zakonczenia_ladownia_h", "ladowanie_stop_godzina", "charge_end_hour"],
+    "ladowanie_stop_minuta": ["tou_zakonczenia_ladowania_m", "tou_zakonczenia_ladownia_m", "ladowanie_stop_minuta", "charge_end_minute"],
+    "tryby": ["wszystkie_aktywne_tryby", "aktywne_tryby", "tryb_bitmaska", "storage_mode"],
+    "status_falownika": ["status_pracy", "working_status", "inverter_status"],
+    "energia_import_dzis": ["pobor_z_sieci_dzisiaj", "pobor_dzisiaj", "import_dzisiaj", "grid_import_today"],
+    "energia_eksport_dzis": ["oddanie_do_sieci_dzisiaj", "oddanie_dzisiaj", "eksport_dzisiaj", "grid_export_today"],
+    "prad_baterii": ["prad_baterii", "bateria_prad", "battery_current"],
+    "zdrowie_baterii": ["zdrowie_baterii", "soh_baterii", "stan_zdrowia_baterii", "battery_soh", "battery_health", "bms_soh"],
+    "temperatura_baterii": ["temperatura_baterii", "bateria_temperatura", "battery_temperature"],
+    "napiecie_baterii": ["napiecie_baterii", "bateria_napiecie", "battery_voltage"],
+    "min_soc_falownika": ["min_rozladowanie_baterii_soc", "min_rozladowanie", "overdischarge_soc", "min_soc"],
+    "wymuszenie_soc_falownika": ["wymuszanie_ladowania_baterii_soc", "wymuszanie_ladowania", "force_charge_soc"],
+    "pv1_napiecie": ["pv1_napiecie", "napiecie_pv1", "pv1_voltage"],
+    "pv1_prad": ["pv1_prad", "prad_pv1", "pv1_current"],
+    "pv2_napiecie": ["pv2_napiecie", "napiecie_pv2", "pv2_voltage"],
+    "pv2_prad": ["pv2_prad", "prad_pv2", "pv2_current"],
+    "bms_limit_ladowania": ["bms_limit_pradu_ladowania", "bms_limit_ladowania", "bms_charge_current_limit"],
+    "bms_limit_rozladowania": ["bms_limit_pradu_rozladowania", "bms_limit_rozladowania", "bms_discharge_current_limit"],
+}
+
+# Deye / Sunsynk / Sol-Ark przez Solarman (HACS: davidrapan/ha-solarman), profil deye_p3 (3 fazy, np. SUN-8K-SG04LP3)
+# albo deye_hybrid (1 faza). Domyślna nazwa urządzenia „Inverter” → sensor.inverter_battery, sensor.inverter_pv_power…
+_DEYE_SOLARMAN = {
+    "bateria_procent": ["inverter_battery$", "battery_soc", "_battery$"],
+    "moc_pv": ["pv_power"],
+    "zuzycie_domu": ["load_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power", "external_power"],
+    "prad_ladowania_tou": ["battery_grid_charging_current"],
+    "prad_rozladowania_tou": ["battery_max_discharging_current"],
+    "tryby": ["work_mode", "energy_pattern"],
+    "status_falownika": ["device_state", "running_status"],
+    "energia_import_dzis": ["today_energy_import"],
+    "energia_eksport_dzis": ["today_energy_export"],
+    "prad_baterii": ["battery_current"],
+    "zdrowie_baterii": ["battery_soh", "battery_bms_soh", "battery_state_of_health"],
+    "temperatura_baterii": ["battery_temperature", "battery_bms_temperature"],
+    "napiecie_baterii": ["battery_voltage"],
+    "min_soc_falownika": ["battery_shutdown_soc"],
+    "pv1_napiecie": ["pv1_voltage"],
+    "pv1_prad": ["pv1_current"],
+    "pv2_napiecie": ["pv2_voltage"],
+    "pv2_prad": ["pv2_current"],
+    "bms_limit_ladowania": ["battery_bms_charging_current_limit", "bms_charging_current_limit", "bms_charge_current_limit"],
+    "bms_limit_rozladowania": ["battery_bms_discharging_current_limit", "bms_discharging_current_limit", "bms_discharge_current_limit"],
+}
+# Huawei SUN2000 (+ LUNA2000) przez Huawei Solar (HACS: wlcrs/huawei_solar). Urządzenia w HA: „Inverter”,
+# „Batteries”, „Power meter” → sensor.inverter_input_power, sensor.batteries_state_of_capacity, sensor.power_meter_active_power…
+# Huawei nie ma czujnika zużycia domu – trzeba pomocnika „Szablon” (opis w DOCS.md); wzorce łapią typowe nazwy.
+_HUAWEI_SOLAR = {
+    "bateria_procent": ["batteries_state_of_capacity", "battery_state_of_capacity", "battery_1_state_of_capacity"],
+    "moc_pv": ["inverter_input_power", "input_power"],
+    "zuzycie_domu": ["house_consumption", "house_load", "home_consumption", "house_power", "load_power"],
+    "moc_baterii": ["batteries_charge_discharge_power", "battery_charge_discharge_power", "battery_1_charge_discharge_power"],
+    "moc_sieci_falownik": ["power_meter_active_power", "grid_active_power", "meter_active_power"],
+    "tryby": ["batteries_working_mode", "working_mode"],
+    "status_falownika": ["inverter_device_status", "device_status"],
+    "energia_import_dzis": ["grid_imported_daily", "grid_import_daily", "power_supply_from_grid_today"],
+    "energia_eksport_dzis": ["grid_exported_daily", "grid_export_daily", "feed_in_to_grid_today"],
+    "prad_baterii": ["batteries_bus_current", "battery_1_bus_current"],
+    "zdrowie_baterii": ["batteries_state_of_health", "battery_1_state_of_health", "state_of_health"],
+    "temperatura_baterii": ["battery_1_temperature", "batteries_temperature", "bms_temperature"],
+    "napiecie_baterii": ["batteries_bus_voltage", "battery_1_bus_voltage"],
+    "min_soc_falownika": ["batteries_end_of_discharge_soc", "end_of_discharge_soc"],
+    "pv1_napiecie": ["pv_1_voltage", "pv1_voltage"],
+    "pv1_prad": ["pv_1_current", "pv1_current"],
+    "pv2_napiecie": ["pv_2_voltage", "pv2_voltage"],
+    "pv2_prad": ["pv_2_current", "pv2_current"],
+}
+_TOU_ROLES = ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta"]
+
+# --- Najpopularniejsze w Wielkiej Brytanii (tylko odczyt i rady) ---
+# GivEnergy przez GivTCP (dodatek): sensor.givtcp_<numer seryjny>_soc, …_pv_power, …_load_power, …_grid_power
+_GIVTCP = {
+    "bateria_procent": ["_soc$"],
+    "moc_pv": ["_pv_power$"],
+    "zuzycie_domu": ["_load_power$"],
+    "moc_baterii": ["_battery_power$"],
+    "moc_sieci_falownik": ["_grid_power$"],
+    "status_falownika": ["invertor_status", "inverter_status"],
+    "tryby": ["mode_select", "battery_power_mode"],
+    "energia_import_dzis": ["import_energy_today_kwh"],
+    "energia_eksport_dzis": ["export_energy_today_kwh"],
+    "temperatura_baterii": ["battery_temperature"],
+    "napiecie_baterii": ["battery_voltage"],
+    "min_soc_falownika": ["battery_power_reserve"],
+    "pv1_napiecie": ["pv_voltage_string_1"],
+    "pv1_prad": ["pv_current_string_1"],
+    "pv2_napiecie": ["pv_voltage_string_2"],
+    "pv2_prad": ["pv_current_string_2"],
+}
+# Fox ESS przez foxess_modbus (HACS: nathanmarlor/foxess_modbus), bez prefiksu: sensor.battery_soc, sensor.pv_power_now…
+_FOXESS = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["pv_power_now"],
+    "zuzycie_domu": ["load_power"],
+    "moc_baterii": ["invbatpower", "battery_power"],
+    "moc_sieci_falownik": ["grid_ct"],
+    "status_falownika": ["inverter_state"],
+    "tryby": ["work_mode"],
+    "energia_import_dzis": ["grid_consumption_energy_today"],
+    "energia_eksport_dzis": ["feed_in_energy_today"],
+    "temperatura_baterii": ["battery_temp", "bms_cell_temp_high"],
+    "napiecie_baterii": ["invbatvolt", "battery_voltage"],
+    "prad_baterii": ["invbatcurrent", "battery_current"],
+    "min_soc_falownika": ["min_soc_on_grid", "min_soc"],
+    "pv1_napiecie": ["pv1_voltage"],
+    "pv1_prad": ["pv1_current"],
+    "pv2_napiecie": ["pv2_voltage"],
+    "pv2_prad": ["pv2_current"],
+}
+# Sunsynk (i Deye) przez dodatek kellerza/sunsynk (MQTT), zwykle z prefiksem „ss_”: sensor.ss_battery_soc…
+_SUNSYNK = {
+    "bateria_procent": ["battery_soc", "battery_1_bms_soc"],
+    "moc_pv": ["pv_power"],
+    "zuzycie_domu": ["load_power", "essential_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_ct_power", "grid_power"],
+    "status_falownika": ["overall_state"],
+    "energia_import_dzis": ["day_grid_import"],
+    "energia_eksport_dzis": ["day_grid_export"],
+    "prad_baterii": ["battery_current"],
+    "zdrowie_baterii": ["battery_bms_soh"],
+    "temperatura_baterii": ["battery_temperature"],
+    "napiecie_baterii": ["battery_voltage"],
+    "min_soc_falownika": ["battery_shutdown_capacity"],
+    "pv1_napiecie": ["pv1_voltage"],
+    "pv1_prad": ["pv1_current"],
+    "pv2_napiecie": ["pv2_voltage"],
+    "pv2_prad": ["pv2_current"],
+}
+# SolarEdge przez SolarEdge Modbus Multi (HACS: WillCodeForCats): sensor.solaredge_i1_…, …_b1_…, …_m1_…
+# Słońce i zużycie domu najlepiej z pomocników „Szablon” (przepis w DOCS.md) – wzorce łapią ich typowe nazwy.
+_SOLAREDGE = {
+    "bateria_procent": ["b1_state_of_energy"],
+    "moc_pv": ["power_solar_generation", "solar_panel_production", "i1_dc_power"],
+    "zuzycie_domu": ["power_consumption", "house_consumption", "home_consumption", "load_power"],
+    "moc_baterii": ["b1_dc_power"],
+    "moc_sieci_falownik": ["m1_ac_power"],
+    "status_falownika": ["i1_status"],
+    "zdrowie_baterii": ["b1_state_of_health"],
+    "temperatura_baterii": ["b1_temperature"],
+}
+# Tesla Powerwall (wbudowana integracja HA): sensor.powerwall_charge, …_solar_power, …_load_power (moce w kW)
+_POWERWALL = {
+    "bateria_procent": ["powerwall_charge"],
+    "moc_pv": ["powerwall_solar_power", "powerwall_solar_now"],
+    "zuzycie_domu": ["powerwall_load_power", "powerwall_load_now"],
+    "moc_baterii": ["powerwall_battery_power", "powerwall_battery_now"],
+    "moc_sieci_falownik": ["powerwall_site_power", "powerwall_site_now"],
+    "min_soc_falownika": ["powerwall_backup_reserve"],
+}
+_NO_CONTROL = _TOU_ROLES + ["prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania", "wymuszenie_soc_falownika"]
+
+# Ładowarka przez OCPP (integracja „OCPP” z HACS – serwer OCPP w Home Assistant, wszystko lokalnie).
+# Nazwy encji = identyfikator ładowarki (domyślnie „charger”) + nazwa pomiaru, np. sensor.charger_power_active_import.
+_OCPP = {
+    "moc": ["power_active_import"],
+    "stan": ["status_connector"],
+    "energia_sesji": ["energy_session"],
+    "limit_pradu": ["maximum_current"],
+    "sterowanie": ["charge_control"],
+    "bateria_auta": ["_soc"],
+}
+
+# --- Ładowarki samochodu popularne w UK (tylko odczyt i rady; sterowanie limitem prądu – przez OCPP) ---
+# Integracje chmurowe nie przyjmują limitu 0 A (Wallbox, Hypervolt, Zaptec min. 6 A) albo nie mają limitu w amperach
+# (Zappi, Ohme, Pod Point – tryby / harmonogramy). Dlatego eManager je czyta, ale nie zapisuje.
+_EV_READONLY = ["limit_pradu", "sterowanie"]
+# myenergi Zappi (HACS: CJNE/ha-myenergi): sensor.myenergi_zappi_<numer>_power_ct_internal_load, …_plug_status…
+_EV_ZAPPI = {
+    "moc": ["power_ct_internal_load"],
+    "podlaczony": ["plug_status"],
+    "stan": ["_status$"],
+    "tryb": ["charge_mode"],
+    "energia_sesji": ["charge_added_session"],
+}
+# Ohme (wbudowana integracja HA): sensor.ohme_home_pro_power (kW), …_status, select …_charge_mode, …_vehicle_battery
+_EV_OHME = {
+    "moc": ["_power$"],
+    "stan": ["_status$"],
+    "tryb": ["charge_mode"],
+    "bateria_auta": ["vehicle_battery"],
+    "energia_sesji": ["session_energy", "_energy$"],
+}
+# Wallbox (wbudowana integracja HA): sensor.wallbox_<nazwa>_charging_power (kW), …_added_energy, …_status_description
+_EV_WALLBOX = {
+    "moc": ["charging_power"],
+    "stan": ["status_description"],
+    "energia_sesji": ["added_energy"],
+    "bateria_auta": ["state_of_charge"],
+    "limit_pradu": ["maximum_charging_current", "max_charging_current"],
+    "sterowanie": ["pause_resume"],
+}
+# Easee (HACS: nordicopen/easee_hass): sensor.<ładowarka>_power, …_status, …_session_energy, switch …_is_enabled
+_EV_EASEE = {
+    "moc": ["_power$"],
+    "stan": ["_status$"],
+    "energia_sesji": ["session_energy"],
+    "sterowanie": ["is_enabled"],
+}
+# Hypervolt (HACS: gndean/home-assistant-hypervolt-charger): sensor.hypervolt_ev_power, …_session_energy, select …_charge_mode
+_EV_HYPERVOLT = {
+    "moc": ["ev_power"],
+    "stan": ["charging_readiness"],
+    "tryb": ["charge_mode"],
+    "energia_sesji": ["session_energy"],
+    "limit_pradu": ["max_current"],
+    "sterowanie": ["hypervolt_charging"],
+}
+# Pod Point (HACS: mattrayner/pod-point-home-assistant-component): sensor.psl_<numer>_status, binary_sensor …_cable_status,
+# switch …_charging_allowed. Pod Point nie podaje mocy na żywo – moc z miernika na obwodzie (np. Emporia) wybierz ręcznie.
+_EV_PODPOINT = {
+    "stan": ["_status$"],
+    "podlaczony": ["cable_status"],
+    "tryb": ["charge_mode"],
+    "energia_sesji": ["current_energy"],
+    "sterowanie": ["charging_allowed"],
+}
+# Tesla Wall Connector (wbudowana integracja HA): sensor.tesla_wall_connector_power, …_session_energy, …_vehicle_connected
+_EV_TESLA = {
+    "moc": ["wall_connector_power", "_power$"],
+    "podlaczony": ["vehicle_connected"],
+    "stan": ["_status$", "_state$"],
+    "energia_sesji": ["session_energy"],
+}
+# Zaptec przez chmurę (HACS: custom-components/zaptec): sensor.<nazwa>_charge_power, …_charger_mode, …_session_energy
+_EV_ZAPTEC = {
+    "moc": ["charge_power"],
+    "stan": ["charger_mode"],
+    "energia_sesji": ["session_energy"],
+    "limit_pradu": ["charger_max_current", "available_current"],
+    "sterowanie": ["_charging$"],
+}
+
+DRIVERS = {
+    "ocpp": {"kat": "ev", "label": {"pl": "OCPP – lokalnie (np. Zaptec Go 2)", "en": "OCPP – local (e.g. Zaptec Go 2)"},
+             "words": [], "patterns": _OCPP,
+             "znaki": {"pl": "Ładowarka łączy się z Home Assistant (integracja OCPP), bez chmury producenta.",
+                       "en": "The charger talks to Home Assistant (OCPP integration), without the maker's cloud."}},
+    "zappi": {"kat": "ev", "label": {"pl": "myenergi Zappi", "en": "myenergi Zappi"}, "words": ["zappi"], "patterns": _EV_ZAPPI, "zapis": False,
+              "brak": _EV_READONLY + ["bateria_auta"],
+              "znaki": {"pl": "Integracja myenergi (HACS). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "myenergi integration (HACS). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "ohme": {"kat": "ev", "label": {"pl": "Ohme", "en": "Ohme"}, "words": ["ohme"], "patterns": _EV_OHME, "zapis": False,
+              "brak": _EV_READONLY + ["podlaczony"],
+              "znaki": {"pl": "Wbudowana integracja Ohme. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Built-in Ohme integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "wallbox": {"kat": "ev", "label": {"pl": "Wallbox", "en": "Wallbox"}, "words": ["wallbox"], "patterns": _EV_WALLBOX, "zapis": False,
+              "brak": ["podlaczony", "tryb"],
+              "znaki": {"pl": "Wbudowana integracja Wallbox. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Built-in Wallbox integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "easee": {"kat": "ev", "label": {"pl": "Easee", "en": "Easee"}, "words": [], "patterns": _EV_EASEE, "zapis": False,
+              "brak": ["limit_pradu", "podlaczony", "tryb", "bateria_auta"],
+              "znaki": {"pl": "Integracja Easee (HACS). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Easee integration (HACS). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "hypervolt": {"kat": "ev", "label": {"pl": "Hypervolt", "en": "Hypervolt"}, "words": ["hypervolt"], "patterns": _EV_HYPERVOLT, "zapis": False,
+              "brak": ["podlaczony", "bateria_auta"],
+              "znaki": {"pl": "Integracja Hypervolt (HACS). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Hypervolt integration (HACS). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "podpoint": {"kat": "ev", "label": {"pl": "Pod Point", "en": "Pod Point"}, "words": ["psl_", "pod_point", "podpoint"], "patterns": _EV_PODPOINT, "zapis": False,
+              "brak": ["moc", "limit_pradu", "bateria_auta"],
+              "znaki": {"pl": "Integracja Pod Point (HACS) – bez mocy na żywo. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Pod Point integration (HACS) – no live power. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "tesla": {"kat": "ev", "label": {"pl": "Tesla Wall Connector", "en": "Tesla Wall Connector"}, "words": ["wall_connector"], "patterns": _EV_TESLA, "zapis": False,
+              "brak": _EV_READONLY + ["tryb", "bateria_auta"],
+              "znaki": {"pl": "Wbudowana integracja Tesla Wall Connector. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Built-in Tesla Wall Connector integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "zaptec_go": {"kat": "ev", "label": {"pl": "Zaptec Go", "en": "Zaptec Go"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
+              "brak": ["podlaczony", "tryb", "bateria_auta"],
+              "znaki": {"pl": "Integracja Zaptec (HACS, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Zaptec integration (HACS, cloud). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "zaptec_go2": {"kat": "ev", "label": {"pl": "Zaptec Go 2", "en": "Zaptec Go 2"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
+              "brak": ["podlaczony", "tryb", "bateria_auta"],
+              "znaki": {"pl": "Integracja Zaptec (HACS, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
+                        "en": "Zaptec integration (HACS, cloud). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "solis_solax_modbus": {"label": {"pl": "Solis – Solax Modbus (RS485 → Ethernet)", "en": "Solis – Solax Modbus (RS485 → Ethernet)"},
+                           "words": ["solax", "solis"], "patterns": _SOLAX_MODBUS,
+                           "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
+    "solis_modbus": {"label": {"pl": "Solis – Solis Modbus (RS485 → Ethernet)", "en": "Solis – Solis Modbus (RS485 → Ethernet)"},
+                     "words": ["solis"], "patterns": _SOLIS_MODBUS, "znaki": None},
+    "solis_esphome": {"label": {"pl": "Solis – ESPHome (RS485)", "en": "Solis – ESPHome (RS485)"},
+                      "words": [], "patterns": _ESPHOME,
+                      "znaki": {"pl": "Typowo: bateria minus = ładowanie, licznik minus = pobór.", "en": "Typically: battery minus = charging, meter minus = import."}},
+    "solax_modbus": {"label": {"pl": "SolaX – Solax Modbus", "en": "SolaX – Solax Modbus"},
+                     "words": ["solax"], "patterns": _SOLAX_MODBUS,
+                     "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
+    "deye_solarman": {"label": {"pl": "Deye / Sunsynk – Solarman (np. SUN-8K-SG04LP3)", "en": "Deye / Sunsynk – Solarman (e.g. SUN-8K-SG04LP3)"},
+                      "words": [], "patterns": _DEYE_SOLARMAN, "zapis": False,
+                      "brak": _TOU_ROLES + ["max_prad_rozladowania", "wymuszenie_soc_falownika"],
+                      "znaki": {"pl": "Integracja Solarman (HACS). eManager czyta i doradza – ustawienia (Time of Use) zmieniasz w falowniku "
+                                      "lub w aplikacji. Znaki baterii i sieci eManager sprawdza sam.",
+                                "en": "Solarman integration (HACS). eManager reads and advises – you change the settings (Time of Use) on the "
+                                      "inverter or in its app. eManager checks the battery and grid signs itself."}},
+    "huawei_solar": {"label": {"pl": "Huawei SUN2000 – Huawei Solar (Modbus)", "en": "Huawei SUN2000 – Huawei Solar (Modbus)"},
+                     "words": [], "patterns": _HUAWEI_SOLAR, "zapis": False,
+                     "brak": _TOU_ROLES + ["prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania",
+                                           "wymuszenie_soc_falownika", "bms_limit_ladowania", "bms_limit_rozladowania"],
+                     "znaki": {"pl": "Integracja Huawei Solar (HACS). Bateria plus = ładowanie, licznik plus = oddawanie. "
+                                     "Huawei nie podaje zużycia domu – dodaj pomocnika „Szablon” (Ustawienia → Urządzenia → Pomocnicy), "
+                                     "przepis jest w Dokumentacji. eManager czyta i doradza, nic nie zapisuje.",
+                               "en": "Huawei Solar integration (HACS). Battery plus = charging, meter plus = export. "
+                                     "Huawei has no house-load sensor – add a “Template” helper (Settings → Devices → Helpers); "
+                                     "the recipe is in the Documentation. eManager reads and advises, it writes nothing."}},
+    "givenergy_givtcp": {"label": {"pl": "GivEnergy – GivTCP", "en": "GivEnergy – GivTCP"},
+              "words": ["givtcp"], "patterns": _GIVTCP, "zapis": False, "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "zdrowie_baterii"],
+              "znaki": {"pl": "Dodatek GivTCP (lokalnie). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "GivTCP add-on (local). eManager reads and advises – you change the settings in the inverter's app."}},
+    "foxess_modbus": {"label": {"pl": "Fox ESS – foxess_modbus", "en": "Fox ESS – foxess_modbus"},
+              "words": [], "patterns": _FOXESS, "zapis": False, "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "zdrowie_baterii"],
+              "znaki": {"pl": "Integracja foxess_modbus (HACS, lokalnie). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "foxess_modbus integration (HACS, local). eManager reads and advises – you change the settings in the inverter's app."}},
+    "sunsynk_kellerza": {"label": {"pl": "Sunsynk / Deye – dodatek Sunsynk (kellerza)", "en": "Sunsynk / Deye – Sunsynk add-on (kellerza)"},
+              "words": [], "patterns": _SUNSYNK, "zapis": False, "brak": _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania"],
+              "znaki": {"pl": "Dodatek Sunsynk (kellerza, MQTT). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "Sunsynk add-on (kellerza, MQTT). eManager reads and advises – you change the settings in the inverter's app."}},
+    "solaredge_modbus": {"label": {"pl": "SolarEdge – SolarEdge Modbus Multi", "en": "SolarEdge – SolarEdge Modbus Multi"},
+              "words": ["solaredge"], "patterns": _SOLAREDGE, "zapis": False, "brak": _NO_CONTROL + ["tryby", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "napiecie_baterii", "min_soc_falownika", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
+              "znaki": {"pl": "SolarEdge Modbus Multi (HACS). Licznik plus = oddawanie. Słońce i zużycie domu – pomocniki „Szablon” z Dokumentacji. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "SolarEdge Modbus Multi (HACS). Meter plus = export. Solar and house load – “Template” helpers from the Documentation. eManager reads and advises – you change the settings in the inverter's app."}},
+    "tesla_powerwall": {"label": {"pl": "Tesla Powerwall", "en": "Tesla Powerwall"},
+              "words": ["powerwall"], "patterns": _POWERWALL, "zapis": False, "brak": _NO_CONTROL + ["tryby", "status_falownika", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii", "temperatura_baterii", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
+              "znaki": {"pl": "Wbudowana integracja Powerwall. Bateria plus = rozładowanie, „site” plus = pobór z sieci. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "Built-in Powerwall integration. Battery plus = discharging, “site” plus = grid import. eManager reads and advises – you change the settings in the inverter's app."}},
+}
+
+
+def _hit(p: str, obj: str) -> bool:
+    """Wzorzec pasuje do nazwy encji: „…$” = nazwa się nim kończy, inaczej = zawiera."""
+    return obj.endswith(p[:-1]) if p.endswith("$") else p in obj
+
+
+def can_write(brand: str | None) -> bool:
+    """Czy eManager umie zapisywać ustawienia tego falownika (dziś: Solis i SolaX – okno TOU i prądy)."""
+    return (DRIVERS.get(brand) or {}).get("zapis", True)
+
+
+def missing(brand: str, role: str) -> bool:
+    """Tej roli w tej integracji nie ma – nie zgadujemy jej po słowach."""
+    return role in ((DRIVERS.get(brand) or {}).get("brak") or [])
+
+
+def pattern_bonus(brand: str, role: str, entity_id: str) -> float:
+    """Dodatkowe punkty w wykrywaniu: nazwa pasuje do wzorca sterownika (pierwszy wzorzec = najwięcej)."""
+    drv = DRIVERS.get(brand) or {}
+    pats = drv.get("patterns", {}).get(role) or []
+    obj = entity_id.split(".", 1)[-1].lower()
+    # ładowarka z charakterystycznym słowem marki (np. „zappi”): wzorzec liczy się tylko dla jej encji –
+    # inaczej „…_status” Eddi z tej samej integracji myenergi wyglądałby jak stan Zappi
+    if drv.get("kat") == "ev" and drv.get("words") and not any(w in obj for w in drv["words"]):
+        return 0.0
+    for i, p in enumerate(pats):
+        if _hit(p, obj):
+            return 30.0 - 5 * i                # wyraźnie ponad zwykłe dopasowanie słów; kolejność wzorców decyduje
+    return 0.0
+
+
+def owned_by_other(brand: str, role: str, entity_id: str) -> bool:
+    """Encja pasuje do wzorca INNEJ roli (a nie tej) – np. „run_mode” to status, nie „tryby”."""
+    pats = (DRIVERS.get(brand) or {}).get("patterns", {})
+    obj = entity_id.split(".", 1)[-1].lower()
+    if any(_hit(p, obj) for p in pats.get(role, [])):
+        return False
+    return any(_hit(p, obj) for r, ps in pats.items() if r != role for p in ps)
+
+
+def guess(entity_ids: list[str]) -> str | None:
+    """Który sterownik pasuje do encji w HA: najwięcej trafień wzorców ról rdzenia (min. 3 z 5),
+    a przy remisie – najwięcej rozpoznanych ról w ogóle (np. Deye i ESPHome mają podobne nazwy mocy,
+    ale tylko Deye zna „battery_shutdown_soc”, „today_energy_import”…)."""
+    best, score = None, (0, 0, 0)
+    sens = [e.split(".", 1)[-1].lower() for e in entity_ids if e.startswith("sensor.")]
+    alls = [e.split(".", 1)[-1].lower() for e in entity_ids]
+    for key, drv in DRIVERS.items():
+        if drv.get("kat", "falownik") != "falownik":
+            continue
+        pats = drv["patterns"]
+        core = sum(1 for role in ("bateria_procent", "moc_pv", "zuzycie_domu", "moc_baterii", "moc_sieci_falownik")
+                   if any(_hit(p, o) for p in pats.get(role, []) for o in sens))
+        extra = sum(1 for ps in pats.values() if any(_hit(p, o) for p in ps for o in alls))
+        if drv["words"] and not any(w in e for w in drv["words"] for e in entity_ids):
+            core = extra = 0
+        safe = 0 if drv.get("zapis", True) else 1        # remis → bezpieczniej sterownik, który nic nie zapisuje
+        if (core, extra, safe) > score:
+            best, score = key, (core, extra, safe)
+    return best if score[0] >= 3 else None
+
+
+def guess_ev(entity_ids: list[str]) -> str | None:
+    """Ładowarka: OCPP (moc „power_active_import” i stan „status_connector”), a jeśli nie – szablon ładowarki
+    z najwięcej trafieniami wzorców (min. 2 role i słowo marki w nazwach, gdy marka je ma)."""
+    ids = [e.lower() for e in entity_ids]
+    if any("power_active_import" in e for e in ids) and any("status_connector" in e for e in ids):
+        return "ocpp"
+    objs = [e.split(".", 1)[-1] for e in ids]
+    best, score = None, 0
+    for key, drv in DRIVERS.items():
+        if drv.get("kat") != "ev" or key == "ocpp":
+            continue
+        if drv["words"] and not any(w in e for w in drv["words"] for e in ids):
+            continue
+        hits = sum(1 for ps in drv["patterns"].values() if any(_hit(p, o) for p in ps for o in objs))
+        if hits > score:
+            best, score = key, hits
+    return best if score >= 2 else None

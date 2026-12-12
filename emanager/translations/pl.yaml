@@ -1,0 +1,37 @@
+configuration:
+  encje:
+    name: Encje
+    description: "Czujniki z Twojego HA: poziom baterii (%), moc PV (W), zużycie domu (W), pogoda. Opcjonalnie: temperatura zewnętrzna, Solcast, olej (L)."
+  falownik:
+    name: Ustawienia falownika (tylko odczyt)
+    description: "Encje okna i prądu ładowania TOU – eManager je czyta, żeby wiedzieć, co falownik robi teraz. Nigdy ich nie zmienia."
+  taryfa_import:
+    name: Taryfa – import
+    description: Okresy i ceny w pensach za kWh.
+  eksport_pensy:
+    name: Eksport (p/kWh)
+  tanie_okno_od:
+    name: Tanie okno – od
+  tanie_okno_do:
+    name: Tanie okno – do
+  moc_paneli_kwp:
+    name: Moc paneli (kWp)
+  pojemnosc_baterii_kwh:
+    name: Pojemność baterii (kWh)
+  dni_historii:
+    name: Dni historii
+    description: "Ile dni historii do nauki prognoz (min. 14). HA musi je przechowywać – recorder: purge_keep_days: 35."
+  cena_oleju_za_litr:
+    name: Cena oleju (£/L)
+  ryzyko:
+    name: Podejście do ryzyka
+    description: "auto = eManager co noc sprawdza na Twoich danych, które podejście byłoby najtańsze (zalecane). cautious = zapas na pochmurny dzień, balanced = zrównoważone, bold = zakłada dobrą prognozę."
+  jezyk:
+    name: Język
+    description: "Język czujników sensor.emanager_* i domyślny język interfejsu (w interfejsie można go zmienić przyciskiem PL / EN)."
+  co_ile_minut:
+    name: Co ile minut
+    description: Przebiegi wyrównane do slotów taryfy (np. 30 → o :01 i :31).
+  tylko_log:
+    name: Tylko dziennik
+    description: Nie publikuj czujników – wynik tylko w zakładce Dziennik.

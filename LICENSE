@@ -1,0 +1,74 @@
+eManager Source-Available License
+Version 1.0
+
+Copyright (c) 2026 YOUR NAME. All rights reserved.
+
+"Software" means the eManager add-on in this repository: its source code,
+documentation, configuration and all other files, in whole or in part.
+"You" means any person or organisation exercising rights under this License.
+"Personal, non-commercial use" means running the Software in your own home
+on your own Home Assistant installation, for your own benefit and that of
+the people living in your household, without any payment or commercial gain.
+
+
+1. GRANT
+
+Subject to the terms below, the copyright holder grants You a worldwide,
+royalty-free, non-exclusive, non-transferable licence to:
+
+  (a) view and study the source code;
+  (b) install and run the Software for Personal, non-commercial use; and
+  (c) modify the Software and run Your modified version for Personal,
+      non-commercial use.
+
+
+2. RESTRICTIONS
+
+You may NOT, without the prior written permission of the copyright holder:
+
+  (a) redistribute, publish, share, upload, mirror or otherwise make the
+      Software or any part of it (original or modified) available to any
+      other person or organisation, whether free of charge or not;
+  (b) sell, rent, lease, sublicense, or offer the Software as a hosted or
+      managed service to others;
+  (c) use the Software, or anything derived from it, for any commercial
+      purpose or commercial advantage; or
+  (d) remove, alter or obscure this License, the copyright notice, or any
+      authorship or attribution notices.
+
+For clarity: contributing changes back to this repository (for example in a
+pull request to the original project) is permitted and encouraged, and is
+not "redistribution" under clause 2(a).
+
+
+3. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. eManager reads your
+energy devices and offers advice; it is not professional energy, financial
+or electrical advice. You are responsible for any change You apply to your
+own equipment.
+
+
+4. LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+5. TERMINATION
+
+This License ends automatically if You breach any of its terms. On
+termination You must stop using the Software and delete all copies in Your
+possession. Sections 3 and 4 survive termination.
+
+
+6. RESERVED RIGHTS
+
+All rights not expressly granted in this License are reserved by the
+copyright holder. For any use beyond Personal, non-commercial use —
+including redistribution or any commercial use — contact the copyright
+holder for a separate licence.
