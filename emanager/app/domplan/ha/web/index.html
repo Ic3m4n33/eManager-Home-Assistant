@@ -1266,7 +1266,7 @@ function renderInner() {
   renderHeader(); renderBanner();
   const v = $("#view"), d = S.data, s = S.status || {};
   if (!d && S.tab === "urzadzenia") { v.innerHTML = viewDevices(); bindDevices(); return; }
-  if (S.tab === "ustawienia") { v.innerHTML = viewSettings(); bindSettings(); bindClear();
+  if (S.tab === "ustawienia") { v.innerHTML = viewSettings(); bindSettings(); bindClear(); bindBackup();
     document.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => go(el.dataset.go)); return; }
   if (!d) {
     if (s.blad && s.blad.klucz === "e.setup") { v.innerHTML = viewSetup(s.blad.brakuje || []); bindSetup(); return; }
@@ -1289,22 +1289,26 @@ function renderInner() {
   if (S.tab === "historia") bindHistory();
   bindClear();
   document.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => go(el.dataset.go));
-  // Kopia zapasowa: „Przywróć” otwiera wybór pliku, a po wczytaniu wysyła go do serwera i przeładowuje widok
+  bindBackup();
+}
+
+// Kopia zapasowa: „Przywróć” otwiera wybór pliku, a po wczytaniu wysyła go do serwera i przeładowuje widok.
+// Karta jest tylko w Ustawieniach (ten widok kończy się wcześniejszym return), więc wiążemy ją osobną funkcją.
+function bindBackup() {
   const bkpBtn = document.querySelector("[data-bkp-restore]"), bkpFile = $("#bkpfile");
-  if (bkpBtn && bkpFile) {
-    bkpBtn.onclick = () => bkpFile.click();
-    bkpFile.onchange = async () => {
-      const f = bkpFile.files && bkpFile.files[0]; if (!f) return;
-      if (!confirm(tr("st_bkp_confirm"))) { bkpFile.value = ""; return; }
-      try {
-        const text = await f.text();
-        const r = await fetch("api/kopia/przywroc", {method: "POST", headers: {"Content-Type": "application/json"}, body: text}).then((x) => x.json());
-        if (r.ok) { toastOk(tr("st_bkp_ok", {n: r.ile})); setTimeout(() => location.reload(), 1200); }
-        else toastOk((r.blad && (r.blad[LANG] || r.blad.pl)) || tr("st_bkp_err"));
-      } catch (e) { toastOk(tr("st_bkp_err")); }
-      bkpFile.value = "";
-    };
-  }
+  if (!bkpBtn || !bkpFile) return;
+  bkpBtn.onclick = () => bkpFile.click();
+  bkpFile.onchange = async () => {
+    const f = bkpFile.files && bkpFile.files[0]; if (!f) return;
+    if (!confirm(tr("st_bkp_confirm"))) { bkpFile.value = ""; return; }
+    try {
+      const text = await f.text();
+      const r = await fetch("api/kopia/przywroc", {method: "POST", headers: {"Content-Type": "application/json"}, body: text}).then((x) => x.json());
+      if (r.ok) { toastOk(tr("st_bkp_ok", {n: r.ile})); setTimeout(() => location.reload(), 1200); }
+      else toastOk((r.blad && (r.blad[LANG] || r.blad.pl)) || tr("st_bkp_err"));
+    } catch (e) { toastOk(tr("st_bkp_err")); }
+    bkpFile.value = "";
+  };
 }
 
 // =====================================================================

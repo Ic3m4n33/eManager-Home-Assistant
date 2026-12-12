@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.20.1
+- Fix: the "Restore from file" button in Settings → Backup did nothing when clicked (the Settings view skipped its wiring). Restore now works.
+
 ## 0.20.0
 - **Backup & restore** (Settings → Backup): download all your history, learned data, change log, reports and
   settings as one file, and restore it on another install — for example when moving from a manually-installed
