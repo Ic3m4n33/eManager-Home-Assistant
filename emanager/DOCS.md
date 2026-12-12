@@ -526,6 +526,7 @@ is consistently 10 % too high, eManager scales it down.
 
 ## 7. Tariff / *Taryfa prądu*
 
+- **Tariff presets:** pick your plan (UK: Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux; Poland: G11, G12, G12w, G13) and eManager fills the time bands, cheap window and currency. Adjust the rates to your bill.
 - **Price source / Źródło cen:** **Custom** (type in your rate rows) or **Octopus Energy**. With Octopus Energy,
   pick your `event.octopus_energy_electricity_…_current_day_rates` entity (from the Octopus Energy integration,
   BottlecapDave). eManager reads the real half-hourly import prices for today and tomorrow and plans against the

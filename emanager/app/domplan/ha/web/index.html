@@ -717,6 +717,7 @@ const T = {
   ev_dep_l:"Gotowe na (wyjazd)", ev_dep_d:"Po tej godzinie eManager nie zaczyna ładowania. Puste = bez ograniczenia.",
   t_rates:"Stawki za import", t_from:"Od", t_to:"Do", t_price:"p/kWh", t_add:"Dodaj stawkę", t_export:"Eksport (p/kWh)",
   t_cur:"Waluta", t_cur_h:"Symbol przy kwotach. Ceny wpisujesz w jednostce drobnej (pensy / centy / grosze).",
+  t_preset:"Gotowa taryfa", t_preset_h:"Wybierz plan — wypełni godziny, tanie okno i walutę. Stawki (grosze/pensy) popraw pod swój rachunek.", t_preset_pick:"— wybierz plan —", t_preset_uk:"UK / Irlandia Płn.", t_preset_pl:"Polska",
   t_src:"Źródło cen", t_src_h:"Skąd eManager bierze ceny prądu.", t_src_custom:"Własne stawki (wpisane)", t_src_octopus:"Octopus Energy (automatycznie)",
   t_oct_import:"Encja cen importu (Octopus)", t_oct_import_h:"event.octopus_energy_electricity_…_current_day_rates z integracji Octopus Energy. eManager czyta ceny na dziś i jutro co 30 minut.",
   t_oct_export:"Encja cen eksportu (opcjonalnie)", t_oct_export_h:"Dla Agile Export / Flux: …_export_current_day_rates. Puste = stała cena eksportu niżej.",
@@ -1028,6 +1029,7 @@ const T = {
   ev_dep_l:"Ready by (departure)", ev_dep_d:"After this time eManager won't start charging. Empty = no limit.",
   t_rates:"Import rates", t_from:"From", t_to:"To", t_price:"p/kWh", t_add:"Add rate", t_export:"Export (p/kWh)",
   t_cur:"Currency", t_cur_h:"Symbol shown with amounts. Enter prices in the minor unit (pence / cents / grosze).",
+  t_preset:"Tariff preset", t_preset_h:"Pick a plan — it fills the hours, cheap window and currency. Adjust the rates (pence/grosze) to your bill.", t_preset_pick:"— pick a plan —", t_preset_uk:"UK / N. Ireland", t_preset_pl:"Poland",
   t_src:"Price source", t_src_h:"Where eManager gets electricity prices.", t_src_custom:"Custom rates (typed in)", t_src_octopus:"Octopus Energy (automatic)",
   t_oct_import:"Import rates entity (Octopus)", t_oct_import_h:"event.octopus_energy_electricity_…_current_day_rates from the Octopus Energy integration. eManager reads today's and tomorrow's half-hourly prices.",
   t_oct_export:"Export rates entity (optional)", t_oct_export_h:"For Agile Export / Flux: …_export_current_day_rates. Empty = the flat export price below.",
@@ -2608,6 +2610,25 @@ function bindPickers() {
     else if (ev.key === "Escape") { ev.stopPropagation(); cbClose(); }
   });
 }
+// Gotowe taryfy (presety): wypełniają pasma godzinowe, tanie okno i walutę. Stawki są przybliżone – user poprawia pod rachunek.
+const PRESETS = {
+  uk: [
+    {id: "flat", n_pl: "Stała stawka", n_en: "Flat / single rate", waluta: "GBP", taryfa: [["00:00", "00:00", 28]], okno: ["00:00", "00:00"]},
+    {id: "eco7", n_pl: "Economy 7", n_en: "Economy 7", waluta: "GBP", taryfa: [["00:30", "07:30", 18], ["07:30", "00:30", 30]], okno: ["00:30", "07:30"]},
+    {id: "eco10", n_pl: "Economy 10", n_en: "Economy 10", waluta: "GBP", taryfa: [["00:00", "05:00", 18], ["05:00", "13:00", 30], ["13:00", "16:00", 18], ["16:00", "20:00", 30], ["20:00", "22:00", 18], ["22:00", "00:00", 30]], okno: ["00:00", "05:00"]},
+    {id: "powerni", n_pl: "Power NI – Economy 7 (NI)", n_en: "Power NI – Economy 7 (NI)", waluta: "GBP", taryfa: [["01:00", "08:00", 20], ["08:00", "01:00", 37]], okno: ["01:00", "08:00"]},
+    {id: "go", n_pl: "Octopus Go", n_en: "Octopus Go", waluta: "GBP", taryfa: [["00:30", "05:30", 9], ["05:30", "00:30", 30]], okno: ["00:30", "05:30"]},
+    {id: "igo", n_pl: "Octopus Intelligent Go", n_en: "Octopus Intelligent Go", waluta: "GBP", taryfa: [["23:30", "05:30", 7], ["05:30", "23:30", 30]], okno: ["23:30", "05:30"]},
+    {id: "cosy", n_pl: "Octopus Cosy", n_en: "Octopus Cosy", waluta: "GBP", taryfa: [["00:00", "04:00", 26], ["04:00", "07:00", 12], ["07:00", "13:00", 26], ["13:00", "16:00", 12], ["16:00", "19:00", 40], ["19:00", "22:00", 26], ["22:00", "00:00", 12]], okno: ["04:00", "07:00"]},
+    {id: "flux", n_pl: "Octopus Flux", n_en: "Octopus Flux", waluta: "GBP", taryfa: [["00:00", "02:00", 28], ["02:00", "05:00", 16], ["05:00", "16:00", 28], ["16:00", "19:00", 35], ["19:00", "00:00", 28]], okno: ["02:00", "05:00"], eksport: 25},
+  ],
+  pl: [
+    {id: "g11", n_pl: "Taryfa G11 (jednostrefowa)", n_en: "Tariff G11 (single zone)", waluta: "PLN", taryfa: [["00:00", "00:00", 90]], okno: ["00:00", "00:00"]},
+    {id: "g12", n_pl: "Taryfa G12 (dzień/noc)", n_en: "Tariff G12 (day/night)", waluta: "PLN", taryfa: [["06:00", "13:00", 110], ["13:00", "15:00", 65], ["15:00", "22:00", 110], ["22:00", "06:00", 65]], okno: ["22:00", "06:00"]},
+    {id: "g12w", n_pl: "Taryfa G12w (weekend)", n_en: "Tariff G12w (weekend)", waluta: "PLN", taryfa: [["06:00", "13:00", 110], ["13:00", "15:00", 65], ["15:00", "22:00", 110], ["22:00", "06:00", 65]], okno: ["22:00", "06:00"]},
+    {id: "g13", n_pl: "Taryfa G13 (trójstrefowa)", n_en: "Tariff G13 (three zones)", waluta: "PLN", taryfa: [["00:00", "07:00", 60], ["07:00", "13:00", 120], ["13:00", "16:00", 70], ["16:00", "19:00", 90], ["19:00", "22:00", 120], ["22:00", "00:00", 60]], okno: ["00:00", "07:00"]},
+  ],
+};
 function renderSheet() {
   const sh = S.sheet; if (!sh || !S.dev) return;
   const K = S.dev.katalog, d = sh.dev, c = d.kategoria ? K.kategorie[d.kategoria] : null;
@@ -2632,6 +2653,11 @@ function renderSheet() {
       const p = d.parametry;
       const oc = (S.dev && S.dev.octopus) || {import: [], eksport: []}, src = p.zrodlo || "custom";
       const osel = (id, list, val, none) => `<select id="${id}"><option value="">${esc(none)}</option>${(list||[]).map((e)=>`<option value="${e}" ${val===e?"selected":""}>${esc(e.replace("event.octopus_energy_electricity_",""))}</option>`).join("")}</select>`;
+      f += `<div class="field"><label for="tpreset">${esc(tr("t_preset"))}</label><div class="h">${esc(tr("t_preset_h"))}</div>
+        <select id="tpreset"><option value="">${esc(tr("t_preset_pick"))}</option>
+          <optgroup label="${esc(tr("t_preset_uk"))}">${PRESETS.uk.map((x) => `<option value="uk:${x.id}">${esc(x["n_" + LANG] || x.n_en)}</option>`).join("")}</optgroup>
+          <optgroup label="${esc(tr("t_preset_pl"))}">${PRESETS.pl.map((x) => `<option value="pl:${x.id}">${esc(x["n_" + LANG] || x.n_en)}</option>`).join("")}</optgroup>
+        </select></div>`;
       f += `<div class="field"><label for="tsrc">${esc(tr("t_src"))}</label><div class="h">${esc(tr("t_src_h"))}</div>
         <select id="tsrc">${[["custom","t_src_custom"],["octopus","t_src_octopus"]].map(([v,k])=>`<option value="${v}" ${src===v?"selected":""}>${esc(tr(k))}</option>`).join("")}</select></div>
         <div id="octoBox" style="${src==="octopus"?"":"display:none"}">
@@ -2732,6 +2758,17 @@ function bindSheet() {
   bindPickers();                                    // pola wyboru encji (lista z wyszukiwarką)
   const db = $("#db"); if (db) db.onchange = async () => { readForm(); if (!d.id) { d.encje = {}; await detect(true); } renderSheet(); };
   const ts = $("#tsrc"); if (ts) ts.onchange = () => { readForm(); renderSheet(); };   // Custom ↔ Octopus: pokaż/ukryj wybór encji
+  const tp = $("#tpreset"); if (tp) tp.onchange = () => {    // gotowa taryfa: wypełnij pasma, tanie okno i walutę (stawki do poprawy)
+    const [grp, id] = tp.value.split(":"); const px = ((PRESETS[grp] || []).find((x) => x.id === id));
+    if (!px) return;
+    readForm();
+    d.parametry.taryfa = px.taryfa.map((r) => ({od: r[0], do: r[1], pensy: r[2]}));
+    d.parametry.tanie_okno = px.okno || ["00:00", "00:00"];
+    d.parametry.waluta = px.waluta;
+    d.parametry.zrodlo = "custom";
+    if (px.eksport != null) d.parametry.eksport_pensy = px.eksport;
+    renderSheet();
+  };
   document.querySelectorAll("#sheet [data-capuse]").forEach((b) => b.onclick = () => { readForm(); d.parametry.pojemnosc_baterii_kwh = Number(b.dataset.capuse); renderSheet(); });
   document.querySelectorAll("#sheet [data-delrate]").forEach((b) => b.onclick = () => { readForm(); d.parametry.taryfa.splice(+b.dataset.delrate, 1); renderSheet(); });
   document.querySelectorAll("#sheet [data-rate]").forEach((el) => el.addEventListener("change", () => {

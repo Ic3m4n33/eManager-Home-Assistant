@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+- **Tariff presets (UK + Poland).** In the tariff settings, pick your plan from a dropdown and eManager fills the
+  time bands, cheap window and currency for you — no more typing hours by hand. UK: Flat, Economy 7/10, Power NI,
+  Octopus Go / Intelligent Go / Cosy / Flux. Poland: G11, G12, G12w, G13. The rates are typical starting values;
+  adjust the pence/grosze to match your bill.
 ## 0.23.0
 - **EV charge optimiser.** The car charger now plans, not just pauses. In Control/Trial mode eManager charges the
   car in the cheap window up to a **target %** (reading the car's battery from Home Assistant) and stops there. New
