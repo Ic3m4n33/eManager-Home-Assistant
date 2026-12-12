@@ -1,0 +1,403 @@
+"""Pamięć aplikacji dla interfejsu (GUI): ostatni wynik, historia przebiegów,
+archiwum prognoz (do porównania „prognoza vs rzeczywistość”) i dziennik.
+
+Wszystko w /data (dodatek HA) – przetrwa restart. Dostęp z dwóch wątków
+(obliczenia + serwer WWW), więc każda operacja jest pod blokadą.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from collections import deque
+from datetime import datetime, timedelta
+from pathlib import Path
+
+HISTORY_KEEP = 7 * 48          # ok. 7 dni przebiegów co 30 min
+FORECAST_KEEP_DAYS = 10
+LOG_KEEP = 600
+HALVES_KEEP = 62                               # dni z półgodzinami (widok „Doba” wstecz)
+MODES = ("doradca", "proba", "sterowanie")     # sterowanie: automatycznie tylko okno ładowania (powrót do taniego okna)
+CONTROL_DEVICES = {"falownik": True, "ev": False, "ciepla_woda": False}
+TRIAL_KEEP = 300
+WRITES_KEEP = 500                 # ślad zmian w falowniku (zapisy.json)
+INTERVALS = (5, 10, 15, 30)                     # co ile minut pełne przeliczenie (wybór w aplikacji)
+
+
+class Store:
+    def __init__(self, folder: str | Path | None = None):
+        self.dir = Path(folder) if folder else None
+        self.lock = threading.Lock()
+        self.wake = threading.Event()             # „Przelicz teraz” budzi pętlę
+        self.latest: dict | None = None
+        self.running = False
+        self.next_run: datetime | None = None
+        self.last_error: dict | None = None
+        self.history: deque = deque(maxlen=HISTORY_KEEP)
+        self.forecasts: dict[str, dict] = {}      # „2026-12-07T13:30” → {pv, zu, zrobiona}
+        self.logs: deque = deque(maxlen=LOG_KEEP)
+        self.devices: dict = {"rdzen": {}, "dodatkowe": []}   # zmiany urządzeń z interfejsu
+        self.cfg_dirty = False                                 # rdzeń zmieniony → przed przebiegiem odśwież konfigurację
+        self.replay: dict | None = None                        # powtórka minionych dni + autostrojenie (raz na dobę)
+        self.replay_running = False
+        self.days: dict[str, dict] = {}          # „2026-12-08” → statystyki dnia (trwałe, do raportów; ~400 dni)
+        self.halves: dict[str, dict] = {}        # „2026-12-08” → półgodziny {zu, pv, soc} po 48 (trwałe; ~62 dni)
+        # tryb pracy: „doradca” (tylko odczyt) albo „proba” (zapisuje w dzienniku, co BY zmienił – nadal bez zapisów)
+        self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
+                              "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
+                              "limit_dzienny": 4,    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
+                              "auto_prad": True}     # Sterowanie: także prąd TOU (0 A w słoneczne noce / pełny)
+        self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
+        self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
+        self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
+        self.trial: list = []                     # dziennik próby: kiedy i co eManager zmieniłby w urządzeniach
+        self.notify: dict = {}                     # ustawienia powiadomień na telefon
+        self.notify_sent: dict = {}                # co i kiedy już wysłano (żeby nie powtarzać)
+        self._load()
+
+    # ---- trwałość ------------------------------------------------------------
+    def _p(self, name):
+        return self.dir / name if self.dir else None
+
+    def _load(self):
+        if not self.dir:
+            return
+        try:
+            h = self._p("historia.json")
+            if h.exists():
+                self.history.extend(json.loads(h.read_text()))
+            f = self._p("prognozy.json")
+            if f.exists():
+                self.forecasts = json.loads(f.read_text())
+            s = self._p("ostatni.json")
+            if s.exists():
+                self.latest = json.loads(s.read_text())
+            u = self._p("urzadzenia.json")
+            if u.exists():
+                self.devices = json.loads(u.read_text())
+            r = self._p("powtorka.json")
+            if r.exists():
+                self.replay = json.loads(r.read_text())
+            dn = self._p("dni.json")
+            if dn.exists():
+                self.days = json.loads(dn.read_text())
+            try:                                   # osobno: uszkodzony plik półgodzin nie blokuje reszty
+                ph = self._p("polgodziny.json")
+                if ph.exists():
+                    self.halves = json.loads(ph.read_text())
+            except (ValueError, OSError):
+                self.halves = {}
+            try:
+                sc = self._p("sterowanie.json")
+                if sc.exists():
+                    raw = json.loads(sc.read_text())
+                    c = raw.get("ustawienia") or {}
+                    self.control = {"tryb": c.get("tryb") if c.get("tryb") in MODES else "doradca",
+                                    "urzadzenia": {**CONTROL_DEVICES, **{k: bool(v) for k, v in (c.get("urzadzenia") or {}).items()
+                                                                         if k in CONTROL_DEVICES}},
+                                    "debug": bool(c.get("debug")),
+                                    "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
+                                    "przycisk": c.get("przycisk", True) is not False,
+                                    "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4,
+                                    "auto_prad": c.get("auto_prad", True) is not False}
+                    self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
+            except (ValueError, OSError):
+                pass
+            try:
+                ep = self._p("ev.json")
+                if ep.exists():
+                    self.ev = dict(json.loads(ep.read_text()) or {})
+            except (ValueError, OSError):
+                pass
+            try:
+                dp = self._p("eddi.json")
+                if dp.exists():
+                    self.eddi = dict(json.loads(dp.read_text()) or {})
+            except (ValueError, OSError):
+                pass
+            try:
+                zp = self._p("zapisy.json")
+                if zp.exists():
+                    self.writes = list(json.loads(zp.read_text()) or [])[-WRITES_KEEP:]
+            except (ValueError, OSError):
+                pass
+            nt = self._p("powiadomienia.json")
+            if nt.exists():
+                raw = json.loads(nt.read_text())
+                self.notify, self.notify_sent = raw.get("ustawienia", {}), raw.get("wyslane", {})
+        except (ValueError, OSError):
+            pass                                   # uszkodzony plik → zaczynamy od nowa
+
+    def _save(self, name, obj):
+        if not self.dir:
+            return
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = self._p(name + ".tmp")
+        tmp.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+        os.replace(tmp, self._p(name))             # zapis atomowy
+
+    # ---- dziennik ------------------------------------------------------------
+    def log(self, msg) -> None:
+        """Wpis dziennika: tekst albo {"pl": ..., "en": ...} – interfejs pokazuje język wybrany przez użytkownika."""
+        if isinstance(msg, dict):
+            parts = {lg: [x for x in str(v).rstrip("\n").split("\n") if x.strip()] for lg, v in msg.items()}
+            n = max((len(v) for v in parts.values()), default=0)
+            rows = [{lg: (v[i] if i < len(v) else "") for lg, v in parts.items()} for i in range(n)]
+        else:
+            rows = [x for x in str(msg).rstrip("\n").split("\n") if x.strip()]
+        with self.lock:
+            for part in rows:
+                txt = " ".join(part.values()) if isinstance(part, dict) else part
+                self.logs.append({"czas": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "tekst": part,
+                                  "blad": "BŁĄD" in txt or "ERROR" in txt})
+
+    # ---- wyniki ----------------------------------------------------------------
+    def archive_forecasts(self, slots: list[tuple], made: datetime) -> None:
+        """Zapamiętaj prognozę na sloty z najbliższych 24 h – tylko PIERWSZĄ dla danego slotu
+        (to prognoza „na dzień przed”, czyli ta, na której opiera się plan)."""
+        with self.lock:
+            for row in slots:
+                t, pv, zu = row[:3]
+                k = t.strftime("%Y-%m-%dT%H:%M")
+                old = self.forecasts.get(k)
+                if old is not None and len(row) >= 6 and row[5]:
+                    # źródło, którego nie było przy pierwszym zapisie (np. Solcast „jutro” chwilowo puste, dodany
+                    # później, limit API) – dopisz jego PIERWSZĄ dostępną prognozę; istniejących wartości nie ruszamy.
+                    # Bez tego takie źródło nigdy nie miało „pełnych dni” i zostawało na „ocena za 0/5 dni”.
+                    zr = old.setdefault("zrodla", {})
+                    for i, v in row[5].items():
+                        if v is not None and i not in zr:
+                            zr[i] = round(v, 4)
+                if old is None:
+                    f = {"pv": round(pv, 4), "zu": round(zu, 4), "zrobiona": made.strftime("%Y-%m-%dT%H:%M")}
+                    if len(row) >= 5 and row[3] is not None:          # pasmo Solcast P10/P90
+                        f["pv10"], f["pv90"] = round(row[3], 4), round(row[4], 4)
+                    if len(row) >= 6 and row[5]:                      # każde źródło prognozy słońca osobno
+                        f["zrodla"] = {i: round(v, 4) for i, v in row[5].items() if v is not None}
+                    self.forecasts[k] = f
+            cut = (made - timedelta(days=FORECAST_KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M")
+            self.forecasts = {k: v for k, v in self.forecasts.items() if k >= cut}
+            self._save("prognozy.json", self.forecasts)
+
+    def set_result(self, snapshot: dict, entry: dict) -> None:
+        with self.lock:
+            # ślad: ustawienia falownika zmienione POZA eManager od poprzedniego przeliczenia (np. TOU w aplikacji)
+            try:
+                from .apply import external_changes
+                ext = external_changes((self.latest or {}).get("ustawienia_falownika"), snapshot.get("ustawienia_falownika"),
+                                       self.writes, datetime.fromisoformat(snapshot["czas"]))
+            except (KeyError, ValueError, TypeError):
+                ext = None
+            if ext:
+                self.writes.append(ext)
+                self.writes = self.writes[-WRITES_KEEP:]
+                self._save("zapisy.json", self.writes)
+            self.latest = snapshot
+            self.last_error = None
+            self.history.append(entry)
+            self._record_trial(snapshot)
+            self._save("ostatni.json", snapshot)
+            self._save("historia.json", list(self.history))
+
+    def set_error(self, text, entry: dict, key: str | None = None, items=None) -> None:
+        """key/items: rodzaj błędu (np. „e.setup” + czego brakuje) – interfejs pokazuje wtedy przewodnik."""
+        with self.lock:
+            self.last_error = {"czas": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "tekst": text,
+                               "klucz": key, "brakuje": items}
+            self.history.append(entry)
+            self._save("historia.json", list(self.history))
+
+    def set_devices(self, devices: dict, core_changed: bool) -> None:
+        with self.lock:
+            self.devices = devices
+            if core_changed:
+                self.cfg_dirty = True
+            self._save("urzadzenia.json", devices)
+
+    def set_replay(self, rep: dict) -> None:
+        with self.lock:
+            self.replay = rep
+            self._save("powtorka.json", rep)
+
+    def replay_copy(self) -> dict | None:
+        with self.lock:
+            return json.loads(json.dumps(self.replay)) if self.replay else None
+
+    # ---- statystyki dni (raporty) ------------------------------------------------
+    def record_days(self, days: list[dict], extra: dict | None = None) -> None:
+        """Zapamiętaj statystyki dni (z pomiarów) na stałe; extra: {data: {pole: wartość}} – np. pojemność baterii."""
+        with self.lock:
+            for d in days:
+                old = self.days.get(d["data"], {})
+                self.days[d["data"]] = {**old, **{k: v for k, v in d.items() if k != "dzis"}}
+            for day, vals in (extra or {}).items():
+                self.days.setdefault(day, {}).update(vals)
+            for k in sorted(self.days)[:-400]:
+                del self.days[k]
+            self._save("dni.json", self.days)
+
+    def days_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.days))
+
+    def record_halves(self, halves: dict) -> None:
+        """Zapamiętaj półgodzinne pomiary dni (słońce, zużycie, % baterii) – do widoku „Doba” wstecz.
+        Nowa wartość zastępuje starą tylko, gdy jest (brak pomiaru nie kasuje zapisanego)."""
+        if not halves:
+            return
+        with self.lock:
+            for day, cols in halves.items():
+                old = self.halves.get(day, {})
+                self.halves[day] = {k: [n if n is not None else (old.get(k) or [None] * 48)[i] for i, n in enumerate(v)]
+                                    for k, v in cols.items()}
+            for k in sorted(self.halves)[:-HALVES_KEEP]:
+                del self.halves[k]
+            self._save("polgodziny.json", self.halves)
+
+    def halves_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.halves))
+
+    # ---- powiadomienia ------------------------------------------------------------
+    def set_notify(self, settings: dict) -> None:
+        with self.lock:
+            self.notify = settings
+            self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
+
+    def mark_sent(self, key: str, value: str) -> None:
+        with self.lock:
+            self.notify_sent[key] = value
+            self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
+
+    def devices_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.devices))
+
+    # ---- odczyt dla serwera WWW ---------------------------------------------------
+    # ---- tryb pracy i próba --------------------------------------------------------
+    def control_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.control))
+
+    def set_control(self, c: dict) -> None:
+        with self.lock:
+            old = self.control.get("tryb")
+            self.control = c
+            if c["tryb"] == "proba" and old != "proba":
+                self.trial.append({"czas": datetime.now().strftime("%Y-%m-%dT%H:%M"), "start": True, "zmiany": []})
+            self._save_control()
+
+    # ---- ślad zmian w falowniku (przycisk „Zastosuj”) ----------------------------------
+    def add_write(self, entry: dict) -> None:
+        with self.lock:
+            self.writes.append(entry)
+            self.writes = self.writes[-WRITES_KEEP:]
+            self._save("zapisy.json", self.writes)
+
+    def update_write(self, wid: str, fn) -> dict | None:
+        """Zmień wpis (np. po odczycie kontrolnym) – fn(wpis) modyfikuje go w miejscu."""
+        with self.lock:
+            for w in reversed(self.writes):
+                if w.get("id") == wid:
+                    fn(w)
+                    self._save("zapisy.json", self.writes)
+                    return json.loads(json.dumps(w))
+        return None
+
+    def ev_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.ev))
+
+    def ev_update(self, **kw) -> None:
+        with self.lock:
+            self.ev.update(kw)
+            self._save("ev.json", self.ev)
+
+    def eddi_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.eddi))
+
+    def eddi_update(self, **kw) -> None:
+        with self.lock:
+            self.eddi.update(kw)
+            self._save("eddi.json", self.eddi)
+
+    def _last_write(self) -> dict | None:
+        """Ostatnia zmiana w falowniku (dla karty na „Teraz”) – bez szczegółów."""
+        w = next((x for x in reversed(self.writes) if x.get("wynik") != "juz"), None)
+        if not w:
+            return None
+        return {"czas": w.get("czas"), "zrodlo": w.get("zrodlo"), "wynik": w.get("wynik"), "opis": w.get("opis"),
+                "sprawdzam": any(r.get("stan") == "wyslane" for r in w.get("zmiany") or [])}
+
+    def writes_copy(self) -> list:
+        with self.lock:
+            return json.loads(json.dumps(self.writes))
+
+    def trial_copy(self) -> list:
+        with self.lock:
+            return json.loads(json.dumps(self.trial))
+
+    def _save_control(self) -> None:
+        self._save("sterowanie.json", {"ustawienia": self.control, "proba": self.trial[-TRIAL_KEEP:]})
+
+    def _record_trial(self, snap: dict) -> None:
+        """Próba: raz dziennie wieczorem (od 20:00) wpis „sprawdzone” – widać, że eManager pracuje, także gdy nic nie
+        zmienia. Co Sterowanie by ZAPISAŁO, dopisuje apply.dry_run() (ta sama decyzja co Sterowanie, bez zapisu)."""
+        if self.control.get("tryb") != "proba" or not self.control["urzadzenia"].get("falownik"):
+            return
+        from .apply import pending
+        day, hh = str(snap.get("czas") or "")[:10], str(snap.get("czas") or "")[11:13]
+        if day and hh >= "20" and not any(x.get("sprawdzenie") and str(x.get("czas", ""))[:10] == day for x in self.trial):
+            self.trial.append({"czas": snap.get("czas"), "sprawdzenie": True, "zmiany": pending(snap),
+                               "opcje": len((snap.get("decyzja") or {}).get("opcje") or []),
+                               "decyzja": (snap.get("decyzja") or {}).get("nazwa"), "oszczednosc_p": snap.get("oszczednosc_p")})
+            self.trial = self.trial[-TRIAL_KEEP:]
+            self._save_control()
+
+    def add_trial(self, entry: dict) -> None:
+        with self.lock:
+            self.trial.append(entry)
+            self.trial = self.trial[-TRIAL_KEEP:]
+            self._save_control()
+
+    def status(self) -> dict:
+        with self.lock:
+            return {"trwa": self.running, "powtorka": self.replay_running,
+                    "sterowanie": {"tryb": self.control.get("tryb"), "debug": self.control.get("debug"),
+                                   "przycisk": self.control.get("przycisk", True)},
+                    "ostatni_zapis": self._last_write(),
+                    "ev": {k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma")},
+                    "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka")},
+                    "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
+                    "blad": self.last_error, "ma_wynik": self.latest is not None,
+                    "alarm": getattr(self, "alarm", None)}
+
+    def snapshot(self) -> dict | None:
+        with self.lock:
+            return self.latest
+
+    def clear_errors(self) -> int:
+        """Usuń zapisane błędy (przebiegi z błędem, ostatni błąd, oznaczenia w dzienniku) – przed ponownym sprawdzeniem."""
+        with self.lock:
+            before = len(self.history)
+            kept = [h for h in self.history if h.get("ok")]
+            self.history.clear()
+            self.history.extend(kept)
+            self.last_error = None
+            for row in self.logs:
+                row["blad"] = False
+            self._save("historia.json", list(self.history))
+            return before - len(kept)
+
+    def history_list(self) -> list:
+        with self.lock:
+            return list(self.history)
+
+    def log_list(self, n: int = 300) -> list:
+        with self.lock:
+            return list(self.logs)[-n:]
+
+    def forecasts_copy(self) -> dict:
+        with self.lock:
+            return dict(self.forecasts)

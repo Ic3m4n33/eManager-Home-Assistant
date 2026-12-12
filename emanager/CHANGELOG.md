@@ -1,0 +1,96 @@
+# Changelog
+
+## 0.18.0
+- **Octopus Energy tariffs, including Agile**: in the tariff settings pick **Octopus Energy** as the price source
+  and choose your `event.octopus_energy_electricity_…_current_day_rates` entity. eManager then reads the real
+  half-hourly prices for today and tomorrow straight from the Octopus Energy integration and plans against the
+  actual price curve – no need to type rate rows. Agile Export / Flux export prices work too (pick the
+  `…_export_current_day_rates` entity). Beyond tomorrow the plan falls back to the average (or your typed rates).
+  Prices are read only; nothing is written anywhere.
+
+## 0.17.0
+- **Smart hot-water control (myenergi Eddi)**: in Control or Trial mode eManager now decides when to let the Eddi
+  take surplus solar for hot water. The battery comes first – water can be heated cheaply at night or by oil – so the
+  Eddi is only allowed to divert when the forecast is **optimistic**: the plan (the same 24-member forecast ensemble
+  as the rest of eManager) expects the battery to reach almost full **and** leave spare solar that would otherwise be
+  exported at ~10 p. It switches the Eddi's operating mode between *Normal* and *Stopped*, at most once or twice a day.
+  The **Hot water (Eddi)** switch unlocks once an Eddi with an operating-mode entity is in Devices.
+- **Currencies**: pick **£ / € / zł / $** in the tariff settings. Every amount in the app, the change log and the
+  published sensors uses it. Prices are still entered in the minor unit (pence / cents / grosze).
+- **English add-on description** in the store.
+- **Source-available licence** (`LICENSE`) and a documentation contents list on GitHub.
+
+## 0.16.0
+- **EV chargers popular in the UK, ready to connect**: templates for **myenergi Zappi, Ohme, Wallbox, Easee,
+  Hypervolt, Pod Point, Tesla Wall Connector** and **Zaptec (cloud)**. eManager recognises the integration from the
+  entity names and fills in power, status, car connected, mode and session energy by itself; most chargers now show
+  up under **Found in your home**. They are read-and-advise: the plan counts the car, but eManager writes nothing to
+  them.
+- **Control stays OCPP-only**: eManager pauses the car by setting the current limit to 0 A, which cloud integrations
+  refuse or don't offer. A charger whose current limit comes from OCPP (`…_maximum_current`) is still controlled even
+  if its brand was picked as, for example, Zaptec Go 2. The Documentation has a table of chargers and integrations.
+
+## 0.15.4
+- **Settings, tidied up**: four plain groups – **Status**, **How eManager works**, **Your home**, **App and data** –
+  half the length it was. When everything works, the diagnostics show one green line with *Show details*; a problem
+  opens them by itself. Rarely used options (detailed log, how often to recalculate) sit under *More options*. The
+  technical view (inverter now with entity names, every device's entities) is folded at the bottom.
+- Notifications show phones by name (*Pixel 8*, *iPad*) and the kinds as small labels instead of one long sentence.
+
+## 0.15.3
+- **Fewer tabs**: the tab bar now has five – Now, Plan, Reports, Why, Learning. **Devices, Change log and History**
+  moved into **Settings** (gear icon): a switch at the top moves between General · Devices · Change log · History
+  (two by two on a phone). Old links such as `#urzadzenia`, `#zmiany` and `#historia` still open the right page.
+- Solar forecast sources: a source that needs no key now says **"no API required" / "nie potrzeba klucza API"**.
+
+## 0.15.2
+- **"eManager vs reality" no longer shows nonsense percentages** such as "-1803 %". The percentage of the possible
+  saving is shown only after 3 days of comparison, when there was at least 20 p a day to save between fixed TOU
+  and the perfect plan, and only between -100 % and 100 %. Otherwise the card shows the difference in pounds a day against fixed TOU – for
+  example after a single day with a power cut or a battery swap.
+
+## 0.15.1
+- **New option: "Use the battery earlier"**. Inside its charge window the inverter keeps the battery for later,
+  so a battery that is full at 06:00 still leaves the house on the grid until 08:00. eManager now costs ending
+  the window as soon as charging is done, across the same 24 possible futures as every other option, and
+  suggests it (e.g. *01:00–08:00 → 01:00–06:00*) only when it is cheaper – typically a full battery before a
+  sunny day, whose energy would otherwise push solar out to the grid at the export price. In winter the battery's
+  energy is worth more in the day, so the normal window stays. When the full window is needed again, eManager
+  puts it back.
+
+## 0.15.0
+- **Deye and Huawei inverters, ready to connect**: two new drivers in **Devices → Inverter and battery → Brand**.
+  *Deye / Sunsynk – Solarman* (Solarman integration, profiles `deye_p3` / `deye_hybrid`, e.g. SUN-8K-SG04LP3) and
+  *Huawei SUN2000 – Huawei Solar* (Huawei Solar integration). eManager recognises the integration from the entity
+  names and fills in battery level, solar, house load, battery and grid power, daily import/export, battery
+  current, voltage, temperature and health, minimum level, BMS limits and PV strings by itself.
+- **Deye and Huawei are read-and-advise**: eManager plans and tells you what to set; Apply and Control don't write
+  to these inverters (their schedules work differently from Solis). Fields the integration doesn't have stay empty
+  instead of being guessed.
+- **The most popular UK inverters too** (read and advise): *GivEnergy – GivTCP*, *Fox ESS – foxess_modbus*,
+  *Sunsynk / Deye – Sunsynk add-on (kellerza)*, *SolarEdge – SolarEdge Modbus Multi* and *Tesla Powerwall*. Each is
+  recognised from its entity names and filled in automatically; SolarEdge gets two Template helpers in the
+  Documentation. When two drivers match equally, eManager picks the one that never writes.
+- **Huawei house load**: a step-by-step Template helper in the Documentation (no files to edit).
+- **Better detection for everyone**: a phone or vacuum battery can't be taken for the home battery any more, a daily
+  energy sensor (kWh) is never taken for a power reading (W), and when two drivers match equally the one that
+  recognises more of your entities wins.
+
+## 0.14.4
+- **Installs on older x86 computers and virtual machines too**: NumPy is held below 2.4, whose ready-made x86
+  packages need an x86-64-v2 processor and stopped the add-on with "NumPy was built with baseline optimizations
+  (X86_V2) but your machine doesn't support". No change on HA Yellow / Raspberry Pi.
+
+## 0.14.3 – first public release
+- **Plan for the next 48 hours** for a home battery with solar and a time-of-use tariff: when to charge from the
+  grid, how far, and when the sun will do it instead – with plain-language reasons and the money involved.
+- **Brain**: exact optimiser over battery levels in 30-minute slots (inverter AC limit and clipping, efficiency,
+  optional battery wear cost), tested against 27 realistic futures; risk measured as a "bad day" (CVaR).
+- **Learns your home**: usage model (time of day, weekends and UK bank holidays, temperature), solar forecast
+  correction, measured battery capacity and efficiency.
+- **Three modes**: Monitor (advice only), Trial (dry run of automatic control) and Control (sets the charge window
+  itself, only when needed, within a daily write limit to protect the inverter's EEPROM). Every change is logged.
+- **Devices**: connect your inverter, battery, solar forecast (Solcast), weather, tariff, hot water (myenergi
+  Eddi), heating oil and an OCPP EV charger from the app – with automatic entity detection for Solis
+  (ESPHome, Solax Modbus, Solis Modbus).
+- **Screens**: Now, Plan, Reports, Devices, Why, Learning, History, Changes; Polish and English; light and dark.

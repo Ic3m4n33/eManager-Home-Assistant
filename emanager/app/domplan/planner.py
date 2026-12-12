@@ -1,0 +1,290 @@
+"""48-hour battery planner (dynamic programming over battery energy).
+
+For each 30-minute slot the planner chooses one universal BatteryState and how
+far to charge/discharge. It minimises the electricity bill plus a small penalty
+every time the state changes, so the plan stays stable and the inverter is not
+re-written for tiny gains.
+"""
+from __future__ import annotations
+
+import math
+
+from dataclasses import dataclass
+
+from .model import (SLOT_HOURS, BatteryState, HeatSource, HotWaterSpec,
+                    SiteSpec, Slot, SlotPlan)
+
+STEP_KWH = 0.1  # battery energy resolution (~1% of a 9.6 kWh battery)
+
+
+@dataclass
+class Flows:
+    import_kwh: float
+    export_kwh: float
+    curtailed_kwh: float
+    grid_to_battery_kwh: float
+
+    def cost(self, slot: Slot) -> float:
+        return self.import_kwh * slot.import_p - self.export_kwh * slot.export_p
+
+
+def slot_flows(site: SiteSpec, slot: Slot, delta_kwh: float,
+               hours: float = SLOT_HOURS) -> Flows:
+    """Energy flows in one slot for a given change in stored battery energy.
+
+    Hybrid (DC-coupled) model: PV can charge the battery on the DC side, but
+    everything leaving the inverter on the AC side is limited to inverter_ac_w.
+    """
+    b = site.battery
+    ac_cap = site.inverter_ac_w / 1000 * hours
+    export_cap = site.export_limit_w / 1000 * hours
+    pv, load = slot.pv_kwh, slot.load_kwh
+    grid_to_bat = 0.0
+
+    if delta_kwh > 0:
+        need = delta_kwh / b.charge_eff
+        pv_to_bat = min(pv, need)
+        grid_to_bat = need - pv_to_bat
+        ac_out = min(pv - pv_to_bat, ac_cap)
+        curtailed = (pv - pv_to_bat) - ac_out
+    else:
+        out = -delta_kwh * b.discharge_eff
+        ac_out = min(pv + out, ac_cap)
+        curtailed = max(pv + out - ac_cap, 0.0)  # (only PV is ever really curtailed)
+
+    net = load - ac_out + grid_to_bat
+    imp = max(net, 0.0)
+    exp = max(-net, 0.0)
+    if exp > export_cap:
+        curtailed += exp - export_cap
+        exp = export_cap
+    return Flows(imp, exp, curtailed, grid_to_bat)
+
+
+def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
+                  hours: float = SLOT_HOURS, max_discharge_w: float | None = None) -> float:
+    """What plain self-use would do to the battery this slot."""
+    b = site.battery
+    max_ch = b.max_charge_w / 1000 * hours
+    max_dis = (b.max_discharge_w if max_discharge_w is None else max_discharge_w) / 1000 * hours
+    surplus = slot.pv_kwh - slot.load_kwh
+    if surplus >= 0:
+        stored = min(surplus, max_ch) * b.charge_eff
+        return min(stored, b.capacity_kwh - soc_kwh)
+    stored_out = min(-surplus / b.discharge_eff, max_dis)
+    return -min(stored_out, soc_kwh - b.min_kwh)
+
+
+def _grid(x: float) -> int:
+    return int(round(x / STEP_KWH))
+
+
+DEFAULT_ENTRY_PENALTY = {
+    # Pence-equivalent cost of switching INTO a state. Roughly proportional to the
+    # number of inverter writes it takes, so the plan only changes state when the
+    # saving is worth the EEPROM wear.
+    BatteryState.NORMAL: 1.0,
+    BatteryState.CHARGE: 3.0,
+    BatteryState.HOLD: 6.0,
+    BatteryState.EXPORT: 8.0,
+    BatteryState.OFF: 3.0,
+}
+
+
+@dataclass
+class PlannerConfig:
+    entry_penalty_p: dict = None       # see DEFAULT_ENTRY_PENALTY
+    # Device behaviour: slots where NORMAL cannot discharge the battery (e.g. Solis
+    # holds the battery inside its TOU charge window even at 0 A). From the adapter.
+    normal_blocks_discharge: object = None   # callable(Slot) -> bool
+    export_allowed: object = None            # callable(Slot) -> bool
+    # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
+    # rewrite its charge window to grid-charge outside the cheap period.
+    extra_entry_penalty: object = None       # callable(Slot, BatteryState) -> float
+    end_value_p_per_kwh: float | None = None  # value of energy left at the end of the horizon
+
+    def __post_init__(self):
+        if self.entry_penalty_p is None:
+            self.entry_penalty_p = dict(DEFAULT_ENTRY_PENALTY)
+
+
+def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
+         cfg: PlannerConfig | None = None,
+         current_state: BatteryState = BatteryState.NORMAL) -> list[SlotPlan]:
+    """Backward dynamic programming over (battery level, previous state).
+
+    Controlled moves (CHARGE / EXPORT / HOLD) land exactly on the energy grid.
+    Self-use (NORMAL) follows the exact physical flow and the value of the
+    resulting level is interpolated between grid points, so rounding can neither
+    create nor destroy energy (the optimiser cannot exploit rounding).
+    """
+    cfg = cfg or PlannerConfig()
+    b = site.battery
+    lo, hi = _grid(b.min_kwh), _grid(b.capacity_kwh)
+    states = list(BatteryState)
+    NORMAL = states.index(BatteryState.NORMAL)
+    max_ch = _grid(b.max_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
+    max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
+    end_value = cfg.end_value_p_per_kwh
+    if end_value is None:
+        end_value = min(s.import_p for s in slots) * b.discharge_eff
+
+    ac_cap = site.inverter_ac_w / 1000 * SLOT_HOURS
+    wear = getattr(b, "wear_p_per_kwh", 0.0) or 0.0   # koszt zużycia baterii za każdą przepływającą kWh
+    n = len(slots)
+    INF = float("inf")
+    V_next = {s: [s * STEP_KWH * -end_value] * len(states) for s in range(lo, hi + 1)}
+    choice: list[dict] = [None] * n
+
+    def normal_delta(slot: Slot, soc: float, blocked: bool) -> float:
+        nd = natural_delta(site, slot, soc)
+        return 0.0 if blocked and nd < 0 else nd
+
+    def interp(V: dict, x: float, si: int) -> float:
+        x = min(max(x, lo), hi)
+        i0 = int(math.floor(x))
+        w = x - i0
+        if w < 1e-9 or i0 >= hi:
+            return V[min(i0, hi)][si]
+        return (1 - w) * V[i0][si] + w * V[i0 + 1][si]
+
+    for t in range(n - 1, -1, -1):
+        slot = slots[t]
+        V_t, ch_t = {}, {}
+        flows_cache: dict[int, Flows] = {}   # controlled-move flows depend on slot and step only
+        blocked = bool(cfg.normal_blocks_discharge and cfg.normal_blocks_discharge(slot))
+        entry_cost = [cfg.entry_penalty_p[st] + (cfg.extra_entry_penalty(slot, st)
+                      if cfg.extra_entry_penalty else 0.0) for st in states]
+        ac_room = max(ac_cap - slot.pv_kwh, 0.0)
+        can_export = not cfg.export_allowed or cfg.export_allowed(slot)
+
+        for s in range(lo, hi + 1):
+            best_state = [INF] * len(states)
+            arg_state = [None] * len(states)
+
+            # NORMAL: exact self-use flow, interpolated value
+            nd = normal_delta(slot, s * STEP_KWH, blocked)
+            f = slot_flows(site, slot, nd)
+            best_state[NORMAL] = f.cost(slot) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
+            arg_state[NORMAL] = (None, BatteryState.NORMAL)
+            nat = nd / STEP_KWH
+
+            options: dict[int, BatteryState] = {}
+            if nd < -1e-9:
+                options[0] = BatteryState.HOLD
+            for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1):
+                options[d] = BatteryState.CHARGE
+            if can_export:
+                for d in range(-min(max_dis, s - lo), min(math.ceil(nat), 0)):
+                    if -d * STEP_KWH * b.discharge_eff <= ac_room + 1e-9:
+                        options[d] = BatteryState.EXPORT
+
+            for d, st in options.items():
+                f = flows_cache.get(d)
+                if f is None:
+                    f = flows_cache[d] = slot_flows(site, slot, d * STEP_KWH)
+                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9:
+                    continue  # solar alone does this - that is just NORMAL
+                si = states.index(st)
+                tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
+                v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][si]
+                if v < best_state[si]:
+                    best_state[si] = v
+                    arg_state[si] = (d, st)
+
+            best_by_prev = [INF] * len(states)
+            arg_by_prev = [None] * len(states)
+            for pi in range(len(states)):
+                for si in range(len(states)):
+                    if arg_state[si] is None:
+                        continue
+                    v = best_state[si] + (0.0 if pi == si else entry_cost[si])
+                    if v < best_by_prev[pi]:
+                        best_by_prev[pi] = v
+                        arg_by_prev[pi] = arg_state[si]
+            V_t[s] = best_by_prev
+            ch_t[s] = arg_by_prev
+        V_next = V_t
+        choice[t] = ch_t
+
+    # forward pass with the exact battery level
+    soc = min(max(soc_kwh, lo * STEP_KWH), hi * STEP_KWH)
+    prev = states.index(current_state)
+    out: list[SlotPlan] = []
+    for t, slot in enumerate(slots):
+        s = min(max(_grid(soc), lo), hi)
+        d, st = choice[t][s][prev]
+        if st is BatteryState.NORMAL:
+            blocked = bool(cfg.normal_blocks_discharge and cfg.normal_blocks_discharge(slot))
+            delta = normal_delta(slot, soc, blocked)
+        else:
+            delta = (s + d) * STEP_KWH - soc
+        f = slot_flows(site, slot, delta)
+        out.append(SlotPlan(slot, st, soc, soc + delta,
+                            f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
+        soc += delta
+        prev = states.index(st)
+    return out
+
+
+def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
+    """Choose the cheapest heat source for each day's hot water and update the plan.
+
+    Order of preference is purely by cost per kWh of heat:
+      curtailed solar (free) -> exported solar (lose export rate) ->
+      grid immersion (import rate) vs oil (oil price / boiler efficiency).
+    Battery energy is never used for the immersion.
+    """
+    oil_p = hw.oil_pence_per_kwh_heat
+    slot_cap = hw.diverter_max_w / 1000 * SLOT_HOURS
+    days: dict = {}
+    for i, p in enumerate(plans):
+        if p.slot.start.hour < hw.ready_by_hour:
+            days.setdefault(p.slot.start.date(), []).append(i)
+
+    for idxs in days.values():
+        # Only plan days whose full window (from midnight) is in the horizon
+        if plans[idxs[0]].slot.start.hour != 0:
+            continue
+        chunks = []  # (cost_p_per_kwh, slot_index, kind, kwh)
+        for i in idxs:
+            p = plans[i]
+            if p.curtailed_kwh > 0:
+                chunks.append((0.0, i, "curtailed", min(p.curtailed_kwh, slot_cap)))
+            if p.export_kwh > 0:
+                chunks.append((p.slot.export_p, i, "export", p.export_kwh))
+            chunks.append((p.slot.import_p, i, "grid", slot_cap))
+        chunks.sort(key=lambda c: c[0])
+
+        need = hw.daily_need_kwh
+        used_in_slot: dict[int, float] = {}
+        for cost, i, kind, kwh in chunks:
+            if need <= 1e-9 or cost >= oil_p:
+                break
+            room = slot_cap - used_in_slot.get(i, 0.0)
+            take = min(kwh, need, room)
+            if take <= 1e-9:
+                continue
+            p = plans[i]
+            if kind == "curtailed":
+                p.curtailed_kwh -= take
+                p.diverted_curtailed_kwh += take
+                src = HeatSource.SOLAR
+            elif kind == "export":
+                p.export_kwh -= take
+                src = HeatSource.SOLAR
+            else:
+                p.import_kwh += take
+                src = HeatSource.GRID
+            p.cost_p += cost * take
+            p.heat_cost_p += cost * take
+            p.heat_source, p.heat_kwh = src, p.heat_kwh + take
+            used_in_slot[i] = used_in_slot.get(i, 0.0) + take
+            need -= take
+
+        if need > 1e-9:  # the rest comes from oil, just before it is needed
+            p = plans[idxs[-1]]
+            p.heat_source = HeatSource.OIL if p.heat_kwh == 0 else p.heat_source
+            p.heat_kwh += need
+            p.heat_cost_p += need * oil_p
+            p.oil_cost_p += need * oil_p

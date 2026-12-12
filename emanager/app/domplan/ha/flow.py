@@ -1,0 +1,273 @@
+"""Przepływ energii TERAZ – dane do żywego schematu (słońce, sieć, bateria, dom i urządzenia).
+
+Różne integracje podają znaki mocy różnie (bateria: „+” = ładowanie albo rozładowanie; sieć: „+” = pobór
+albo oddawanie). Zamiast pytać o to użytkownika, eManager ustala znaki sam:
+  • gdy zna i baterię, i sieć – wybiera kombinację znaków, przy której bilans się zgadza
+    (słońce + pobór z sieci = dom + ładowanie baterii),
+  • gdy zna tylko jedno z nich – kierunek baterii bierze z tego, czy % baterii rośnie, czy maleje,
+  • gdy nie zna żadnego – sieć i bateria są „nieznane” (schemat pokazuje tylko słońce i dom).
+Wszystkie moce w watach. Konwencja wyniku: bateria > 0 = ładowanie, sieć > 0 = pobór z sieci.
+"""
+from __future__ import annotations
+
+from collections import deque
+
+from datetime import datetime
+
+POWER_ROLES = ("moc", "moc_sieci")          # odczyt mocy urządzenia dodatkowego
+
+
+def watts(states: dict, eid: str | None) -> float | None:
+    """Stan encji jako waty (kW → W); None, gdy brak lub niedostępna."""
+    st = states.get(eid) if eid else None
+    if not st:
+        return None
+    try:
+        v = float(st.get("state"))
+    except (TypeError, ValueError):
+        return None
+    unit = (st.get("attributes") or {}).get("unit_of_measurement", "W")
+    return v * 1000 if unit == "kW" else v
+
+
+# Konwencja znaków czujników nauczona przy większej mocy (gdy bilans jednoznacznie wskazuje kierunek).
+# Przy małej mocy (np. 100 W w nocy) straty falownika są tej samej wielkości co moc baterii i sam bilans
+# nie rozstrzyga – wtedy używamy nauczonej konwencji. Klucz: (encja baterii, encja sieci) → (znak baterii, znak sieci).
+LEARNED: dict[tuple, tuple[int, int]] = {}
+LEARN_W = 500.0          # od tej mocy baterii bilans jest jednoznaczny
+
+
+BAL_N = 6                   # tyle kolejnych złych bilansów, zanim pokażemy ostrzeżenie
+_BAL: "deque[bool]" = deque(maxlen=BAL_N)
+LEARN_N = 3                 # tyle jednoznacznych, zgodnych odczytów, zanim zapamiętamy konwencję znaków
+_SEEN: dict[tuple, list] = {}   # klucz czujników → ostatnie jednoznaczne odczyty (kandydaci konwencji)
+
+
+def _learn(key, ranked, cost, tol, thr) -> None:
+    """Zapamiętaj konwencję znaków tylko, gdy odczyt jest jednoznaczny (najlepszy wariant zamyka bilans, każdy inny
+    jest wyraźnie gorszy) – i to LEARN_N razy z rzędu tak samo. Sprzeczne jednoznaczne odczyty zaczynają od nowa
+    (np. po zmianie czujnika)."""
+    best = ranked[0]
+    clear = cost(best) <= max(2 * tol, 0.10 * thr) and all(cost(s) >= cost(best) + max(500.0, 0.25 * thr) for s in ranked[1:])
+    if not clear:
+        return
+    seen = _SEEN.setdefault(key, [])
+    if seen and seen[-1] != best:
+        seen.clear()
+    seen.append(best)
+    del seen[:-LEARN_N]
+    if len(seen) >= LEARN_N:
+        LEARNED[key] = best
+
+
+def noise_w(pv: float, load: float, batt: float, grid: float) -> float:
+    """Dopuszczalny „ujemny” błąd bilansu – niedokładność czujników (straty falownika są zawsze dodatnie)."""
+    return max(60.0, 0.04 * (pv + load + abs(batt) + abs(grid)))
+
+
+def resolve(pv: float, load: float, batt: float | None, grid: float | None, soc_trend: int = 0, key: tuple | None = None):
+    """→ (bateria W [+ ładowanie], sieć W [+ pobór], czy bateria znana, czy sieć znana).
+
+    Znaki czujników baterii i sieci bywają odwrotne (Solis: minus = ładowanie / pobór). Ustalamy je z bilansu
+    słońce + sieć = dom + bateria (+ straty):
+      1. wygrywa wariant z NAJMNIEJSZĄ różnicą; ujemna różnica (dom dostaje więcej, niż wpływa) liczy się
+         podwójnie, ale NIE wyklucza wariantu – odczyty licznika i baterii nie są z tej samej chwili (np. o 01:00
+         bateria rusza z ładowaniem: −0,56 kW przy ładowaniu vs +5,56 kW przy „rozładowaniu” – to ładowanie),
+      2. nauczona konwencja czujników (znaki się nie zmieniają) obowiązuje przy KAŻDEJ mocy – chyba że bilans
+         wyraźnie jej przeczy,
+      3. przy małej mocy (< LEARN_W) rozstrzyga trend % baterii (zmierzony w ostatnich minutach), jeśli jest,
+      4. konwencję zapamiętujemy dopiero po LEARN_N jednoznacznych, zgodnych odczytach przy dużej mocy."""
+    if batt is not None and grid is not None:
+        tol = noise_w(pv, load, batt, grid)
+        thr = pv + load + abs(batt) + abs(grid)
+        combos = [(sb, sg) for sb in (1, -1) for sg in (1, -1)]
+
+        def cost(s):
+            r = pv + s[1] * grid - load - s[0] * batt
+            return abs(r) * (2.0 if r < -tol else 1.0)
+
+        ranked = sorted(combos, key=cost)
+        best = ranked[0]
+        small = abs(batt) < LEARN_W
+        if small and soc_trend:
+            # mała moc: liczy się kierunek, w którym naprawdę zmienia się % baterii
+            agree = [s for s in ranked if (s[0] * batt) * soc_trend > 0]
+            if agree:
+                best = agree[0]
+        elif key and key in LEARNED:
+            L = LEARNED[key]
+            if cost(L) <= cost(best) + max(300.0, 0.10 * thr):    # nauczona konwencja – o ile bilans wyraźnie nie przeczy
+                best = L
+        elif len(ranked) > 1 and soc_trend:
+            # bez nauki: przy prawie równym bilansie dwóch kierunków baterii rozstrzyga trend %
+            alt = next((s for s in ranked[1:] if s[0] != best[0]), None)
+            if alt and cost(alt) - cost(best) <= tol and (alt[0] * batt) * soc_trend > 0 and (best[0] * batt) * soc_trend < 0:
+                best = alt
+        if key and not small and abs(grid) >= 100:
+            _learn(key, ranked, cost, tol, thr)
+        return best[0] * batt, best[1] * grid, True, True
+    if batt is not None:
+        b = batt
+        if soc_trend and b * soc_trend < 0:                  # % rośnie, a moc mówi „rozładowanie” → odwrotny znak
+            b = -b
+        elif not soc_trend and abs(load - pv + b) > abs(load - pv - b):
+            b = -b                                           # bez trendu: wersja, przy której sieć jest mniejsza
+        return b, load - pv + b, True, True
+    if grid is not None:
+        g = grid
+        b = pv + g - load
+        if soc_trend and b * soc_trend < 0 and (pv - g - load) * soc_trend >= 0:
+            g = -g                                           # kierunek baterii z trendu % → znak sieci
+        elif not soc_trend and abs(pv - g - load) < abs(b):
+            g = -g
+        return pv + g - load, g, True, True
+    return None, None, False, False
+
+
+def estimate(pv: float, load: float, soc_trend: int):
+    """Bez czujników mocy baterii i sieci: kierunek z tego, czy % baterii rośnie / maleje / stoi.
+    → (bateria W albo None, sieć W, kierunek baterii) – wartości przybliżone (≈)."""
+    short = max(0.0, load - pv)
+    if soc_trend < 0:                       # bateria oddaje – pokrywa to, czego brakuje
+        return -short, 0.0, "discharge"
+    if soc_trend > 0:                       # bateria się ładuje; z sieci co najmniej to, czego brakuje domowi
+        surplus = max(0.0, pv - load)
+        return (surplus if surplus > 15 else None), short, "charge"
+    return 0.0, short - max(0.0, pv - load), "idle"   # stoi: dom z sieci, nadwyżka słońca do sieci
+
+
+def _f(x):
+    """Liczba ze stanu encji (None, gdy niedostępna)."""
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return round(v, 1)
+
+
+def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: dict | None = None,
+            now: datetime | None = None) -> dict:
+    """Wszystko, czego potrzebuje schemat: węzły rdzenia + każde urządzenie z odczytem mocy.
+    auto: encje mocy baterii / sieci znalezione automatycznie (gdy użytkownik ich nie wskazał)."""
+    E, inv = cfg.entities, cfg.entities.inverter or {}
+    auto = dict(auto or {})
+    pv = max(0.0, watts(states, E.pv_power) or 0.0)
+    load = max(0.0, watts(states, E.load_power) or 0.0)
+    b_id = inv.get("moc_baterii") or auto.get("moc_baterii")
+    g_id = inv.get("moc_sieci_falownik") or auto.get("moc_sieci_falownik")
+    batt_raw, grid_raw = watts(states, b_id), watts(states, g_id)
+    extra = []
+    for d in devices:
+        if d.get("rdzen"):
+            continue
+        role = next((r for r in POWER_ROLES if d["encje"].get(r)), None)
+        if not role:
+            continue
+        w = watts(states, d["encje"][role])
+        if d["kategoria"] == "licznik" and role == "moc_sieci":
+            if grid_raw is None:
+                grid_raw = w                                  # licznik sieci zastępuje brakujący odczyt z falownika
+            continue
+        extra.append({"id": d["id"], "kategoria": d["kategoria"], "marka": d.get("marka"),
+                      "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w))})
+    batt, grid, bk, gk = resolve(pv, load, batt_raw, grid_raw, soc_trend, key=(b_id, g_id))
+    # encje znalezione automatycznie muszą „zamknąć bilans” – inaczej to nie te czujniki
+    if auto and batt_raw is not None and grid_raw is not None:
+        err = abs(pv + grid - load - batt)
+        if err > max(200.0, 0.25 * (pv + load + abs(batt) + abs(grid))):
+            batt_raw = grid_raw = None
+            auto = {}
+            batt, grid, bk, gk = None, None, False, False
+    # samosprawdzenie: słońce + pobór z sieci powinno ≈ dom + ładowanie baterii (różnica = straty falownika itp.)
+    check = None
+    if bk and batt_raw is not None and grid_raw is not None:
+        diff = pv + grid - load - batt
+        # dodatnia różnica = straty falownika (zwykle 50–150 W); ujemna ponad niedokładność czujników = coś się nie zgadza
+        tol = noise_w(pv, load, batt, grid)
+        ok_now = -tol <= diff <= max(250.0, 0.15 * (pv + load + abs(batt) + abs(grid)))
+        # chwilowa różnica (np. bateria rusza o 01:00, odczyty z różnych chwil) to nie błąd czujników –
+        # ostrzegamy dopiero, gdy utrzymuje się przez BAL_N kolejnych odczytów (~30 s)
+        _BAL.append(ok_now)
+        ok = ok_now or len(_BAL) < BAL_N or any(list(_BAL)[-BAL_N:])
+        check = {"roznica_w": round(diff), "ok": ok, "straty": ok_now and diff >= 0}
+    approx, kier = False, None
+    if not bk:                                            # brak czujników → przybliżenie z trendu % baterii
+        batt, grid, kier = estimate(pv, load, soc_trend)
+        approx = True
+    # koszt TERAZ (pensy na godzinę): pobór × cena w tej chwili, oddawanie × cena eksportu
+    tariff, price, exp_p, cost_ph = getattr(cfg, "tariff", None), None, None, None
+    if tariff is not None and tariff.import_rates and grid is not None:
+        price, exp_p = tariff.import_at(now or datetime.now()), tariff.export_pence
+        cost_ph = round(grid / 1000 * price if grid >= 0 else grid / 1000 * exp_p, 1)
+    # obciążenie przyłącza: prąd przez bezpiecznik w amperach (230 V) – w obie strony, bo oddawanie też go obciąża
+    fuse, conn = float(getattr(cfg, "main_fuse_a", 0) or 0), None
+    if fuse and grid is not None and not approx:
+        amps = abs(grid) / 230.0
+        conn = {"a": round(amps, 1), "max": fuse, "proc": round(100 * amps / fuse)}
+    soc = None
+    try:
+        soc = float(states.get(E.soc, {}).get("state"))
+    except (TypeError, ValueError):
+        pass
+    return {"czas": datetime.now().strftime("%H:%M:%S"), "pv": round(pv), "dom": round(load),
+            "bateria": None if batt is None else round(batt), "siec": None if grid is None else round(grid),
+            "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,
+            "soc": soc, "urzadzenia": extra, "bilans": check, "przylacze": conn,
+            "cena_teraz": price, "eksport_cena": exp_p, "koszt_teraz_ph": cost_ph,
+            "status": (states.get(inv.get("status_falownika")) or {}).get("state") if inv.get("status_falownika") else None,
+            "prad_baterii_a": _f((states.get(inv.get("prad_baterii")) or {}).get("state")) if inv.get("prad_baterii") else None,
+            "soh": _f((states.get(inv.get("zdrowie_baterii")) or {}).get("state")) if inv.get("zdrowie_baterii") else None,
+            "temp_baterii_c": _f((states.get(inv.get("temperatura_baterii")) or {}).get("state")) if inv.get("temperatura_baterii") else None,
+            "napiecie_baterii_v": _f((states.get(inv.get("napiecie_baterii")) or {}).get("state")) if inv.get("napiecie_baterii") else None,
+            "auto": {k: v for k, v in auto.items() if v and not inv.get(k) and (k != "moc_baterii" or batt_raw is not None)},
+            "brakuje": [r for r, v in (("moc_baterii", batt_raw), ("moc_sieci_falownik", grid_raw)) if v is None]}
+
+
+# ----------------------------------------------------------------------------------------------
+# Strażnik: czy bateria robi to, co zakłada plan? (co minutę, niezależnie od interfejsu)
+# ----------------------------------------------------------------------------------------------
+def plan_state_now(snapshot: dict | None, now: datetime) -> str | None:
+    """Stan baterii z planu dla bieżącej półgodziny (plan liczony co 30 min, więc bierzemy właściwy slot)."""
+    if not snapshot:
+        return None
+    key = now.strftime("%Y-%m-%dT%H:") + ("00" if now.minute < 30 else "30")
+    return next((p["stan"] for p in snapshot.get("plan", []) if p.get("t") == key), None)
+
+
+def check(plan_state: str | None, f: dict, soc_trend: int) -> str | None:
+    """→ klucz problemu albo None. Moc baterii z czujnika (dokładnie) albo z trendu % (gdy brak czujnika).
+    Progi 200 W i 97 % odcinają szum pomiaru i ostatnie procenty, gdy bateria „dobija” do pełna."""
+    if not plan_state or f.get("bateria_znana") is False:
+        return None
+    b = None if f.get("przyblizone") else f.get("bateria")
+    soc = f.get("soc")
+    discharging = (b is not None and b < -200) or (b is None and soc_trend < 0)
+    charging = (b is not None and b > 200) or (b is None and soc_trend > 0)
+    grid_in = (f.get("siec") or 0) > 200 and not f.get("przyblizone")
+    if plan_state == "charge" and discharging and (soc is None or soc < 97):
+        return "a.discharge_on_charge"            # miało się ładować z sieci, a bateria oddaje
+    if plan_state == "hold" and discharging:
+        return "a.discharge_on_hold"              # bateria miała stać (oszczędzana na droższe godziny)
+    if plan_state in ("normal", "hold") and charging and grid_in and f.get("pv", 0) < (b or 0):
+        return "a.grid_charge_unplanned"          # ładuje się z sieci poza planem (np. drogą taryfą)
+    return None
+
+
+class Watchdog:
+    """Sprawdza co minutę. Alarm dopiero po 3 kolejnych rozbieżnościach (żeby chwilowe skoki nie straszyły),
+    znika sam, gdy wszystko wraca do normy."""
+
+    NEED = 3
+
+    def __init__(self):
+        self.count, self.key, self.since = 0, None, None
+
+    def step(self, key: str | None, now: datetime, f: dict, plan_state: str | None) -> dict | None:
+        if key and key == self.key:
+            self.count += 1
+        else:
+            self.key, self.count, self.since = key, (1 if key else 0), (now if key else None)
+        if not key or self.count < self.NEED:
+            return None
+        return {"klucz": key, "od": self.since.strftime("%H:%M"), "bateria_w": f.get("bateria"),
+                "siec_w": f.get("siec"), "plan": plan_state, "soc": f.get("soc")}

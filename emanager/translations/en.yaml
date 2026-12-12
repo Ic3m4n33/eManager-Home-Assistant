@@ -1,0 +1,37 @@
+configuration:
+  encje:
+    name: Entities
+    description: "Your HA sensors: battery level (%), PV power (W), house load (W), weather. Optional: outdoor temperature, Solcast, oil (L)."
+  falownik:
+    name: Inverter settings (read only)
+    description: "TOU charge window and current entities - read to know what the inverter does now. Never changed."
+  taryfa_import:
+    name: Import tariff
+    description: Periods and prices in pence per kWh.
+  eksport_pensy:
+    name: Export (p/kWh)
+  tanie_okno_od:
+    name: Cheap window - from
+  tanie_okno_do:
+    name: Cheap window - to
+  moc_paneli_kwp:
+    name: PV size (kWp)
+  pojemnosc_baterii_kwh:
+    name: Battery capacity (kWh)
+  dni_historii:
+    name: History days
+    description: "Days of history for forecast training (min 14). HA must keep them - recorder: purge_keep_days: 35."
+  cena_oleju_za_litr:
+    name: Oil price (£/L)
+  ryzyko:
+    name: Risk attitude
+    description: "auto = every night eManager checks on your own data which approach would have been cheapest (recommended). cautious = keeps a reserve for a dull day, balanced, bold = trusts a good forecast."
+  jezyk:
+    name: Language
+    description: "Language of the sensor.emanager_* sensors and the default interface language (switch any time with PL / EN in the interface)."
+  co_ile_minut:
+    name: Run every (minutes)
+    description: Runs are aligned to tariff slots (e.g. 30 → at :01 and :31).
+  tylko_log:
+    name: Log only
+    description: Do not publish sensors - results appear only in the Log tab.
