@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.21.0
+- Add "Debug log" download (Settings → Backup): version, mode, devices with entities, last error and recent log entries – for troubleshooting. Never contains the HA token or URL.
+
 ## 0.20.1
 - Fix: the "Restore from file" button in Settings → Backup did nothing when clicked (the Settings view skipped its wiring). Restore now works.
 

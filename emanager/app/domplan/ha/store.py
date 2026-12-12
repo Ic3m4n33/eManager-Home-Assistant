@@ -446,6 +446,20 @@ class Store:
         with self.lock:
             return list(self.logs)[-n:]
 
+    def debug_bundle(self) -> dict:
+        """Zrzut do debugowania (do pobrania): wersja, tryb, urządzenia z encjami, ostatni błąd, ostatnie wpisy.
+        BEZ tokenu i adresu HA – bezpieczny do wysłania."""
+        from .snapshot import VERSION
+        with self.lock:
+            devs = json.loads(json.dumps(self.devices))
+            snap = self.latest or {}
+            return {"app": "eManager", "wersja": VERSION, "czas": datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
+                    "sterowanie": dict(self.control), "urzadzenia": devs,
+                    "ostatni_blad": self.last_error,
+                    "ostatnie_przeliczenie": {"czas": snap.get("czas"), "decyzja": (snap.get("decyzja") or {}).get("nazwa")},
+                    "dni_danych": len(self.days), "polgodziny_dni": len(self.halves),
+                    "wpisy": list(self.logs)[-400:]}
+
     def forecasts_copy(self) -> dict:
         with self.lock:
             return dict(self.forecasts)

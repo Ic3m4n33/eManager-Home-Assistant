@@ -242,6 +242,10 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 body = json.dumps(store.export_bundle(), ensure_ascii=False).encode()
                 fname = "emanager-backup-" + datetime.now().strftime("%Y-%m-%d") + ".json"
                 return self._send(200, body, filename=fname)
+            if path == "/api/debug":                  # Log do debugowania: wersja, tryb, urządzenia, błąd, wpisy (bez tokenu)
+                body = json.dumps(store.debug_bundle(), ensure_ascii=False, indent=2).encode()
+                fname = "emanager-debug-" + datetime.now().strftime("%Y-%m-%d-%H%M") + ".json"
+                return self._send(200, body, filename=fname)
             return self._json({"blad": "nie ma takiej strony"}, 404)
 
         def _body(self) -> dict:

@@ -628,7 +628,7 @@ const T = {
   st_exp_days:"Historia dzień po dniu (CSV)", st_exp_days_d:"koszt, pobór, eksport, słońce, zużycie, bateria – otwiera się w Excelu",
   st_exp_half:"Półgodziny (CSV)", st_exp_half_d:"zużycie domu, słońce i % baterii co 30 minut z ostatnich 62 dni",
   st_bkp:"Kopia zapasowa", st_bkp_l:"Pobierz całą historię, nauczone dane i ustawienia do jednego pliku — i wgraj je na innej instalacji (np. przy przejściu na wersję z GitHuba). Bez terminala.",
-  st_bkp_dl:"Pobierz backup", st_bkp_rs:"Przywróć z pliku", st_bkp_confirm:"Przywrócić kopię? Obecne dane i ustawienia tej instalacji zostaną zastąpione.",
+  st_bkp_dl:"Pobierz backup", st_bkp_rs:"Przywróć z pliku", st_dbg:"Log debugowania", st_bkp_confirm:"Przywrócić kopię? Obecne dane i ustawienia tej instalacji zostaną zastąpione.",
   st_bkp_ok:"Przywrócono kopię ({n} plików). Odświeżam…", st_bkp_err:"Nie udało się wczytać kopii.", st_home:"Dom i taryfa", st_measured:"zmierzone {v} kWh", st_unset:"nie ustawiono",
   st_edit:"Zmień", st_edit_tariff:"Zmień taryfę", st_edit_batt:"Zmień baterię", st_devices:"Urządzenia i encje",
   st_devices_l:"Z jakich encji Home Assistant korzysta eManager i co teraz pokazują.", st_missing:"brak – wymagane",
@@ -936,7 +936,7 @@ const T = {
   st_exp_days:"History by day (CSV)", st_exp_days_d:"cost, bought, exported, solar, use, battery – opens in Excel",
   st_exp_half:"Half-hours (CSV)", st_exp_half_d:"house use, solar and battery % every 30 minutes for the last 62 days",
   st_bkp:"Backup", st_bkp_l:"Download all your history, learned data and settings as one file — and load it on another install (for example when moving to the GitHub version). No terminal.",
-  st_bkp_dl:"Download backup", st_bkp_rs:"Restore from file", st_bkp_confirm:"Restore this backup? The current data and settings on this install will be replaced.",
+  st_bkp_dl:"Download backup", st_bkp_rs:"Restore from file", st_dbg:"Debug log", st_bkp_confirm:"Restore this backup? The current data and settings on this install will be replaced.",
   st_bkp_ok:"Backup restored ({n} files). Refreshing…", st_bkp_err:"Couldn't read the backup.", st_home:"Home and tariff", st_measured:"measured {v} kWh", st_unset:"not set",
   st_edit:"Edit", st_edit_tariff:"Edit tariff", st_edit_batt:"Edit battery", st_devices:"Devices and entities",
   st_devices_l:"Which Home Assistant entities eManager uses, and what they show right now.", st_missing:"missing – required",
@@ -1943,6 +1943,7 @@ function viewSettings() {
   const backup = `<section class="card s12"><h2 class="sh">${icon("save", 18)}${esc(tr("st_bkp"))}</h2><p class="lead" style="margin-top:0">${esc(tr("st_bkp_l"))}</p>
     <div class="srow-btns"><a class="btn ghost" href="api/kopia" download>${icon("down", 15)}${esc(tr("st_bkp_dl"))}</a>
       <button class="btn ghost" data-bkp-restore>${icon("up", 15)}${esc(tr("st_bkp_rs"))}</button>
+      <a class="btn ghost" href="api/debug" download>${icon("save", 15)}${esc(tr("st_dbg"))}</a>
       <input type="file" id="bkpfile" accept="application/json,.json" style="display:none"></div></section>`;
   // 2) Dom i taryfa
   const rates = (tar.taryfa || []).map((r) => `${r.od}–${r.do} · ${num(r.pensy, 2)} ${cur().minor}`).join("<br>");
