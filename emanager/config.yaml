@@ -4,7 +4,7 @@
 # Install: Settings → Add-ons → Add-on Store → ⋮ → Repositories → paste this repository's URL.
 # ==========================================================================
 name: "eManager – energy advisor"
-version: "0.26.0"
+version: "0.27.0"
 slug: emanager
 description: "Plans your battery, solar, hot water and tariff 48 h ahead to cut your bill. Advises by default; changes inverter settings only when you tap Apply or turn on Control mode."
 url: "https://github.com/Ic3m4n33/eManager-Home-Assistant"

@@ -256,6 +256,14 @@ CATALOG = {
                       ["moc", "temperatura", "temp_zasilania", "tryb"],
                       {"daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
                        "samsung": ("Samsung", ["samsung"]), "vaillant": ("Vaillant", ["vaillant", "mypyllant"]), "inny": ({"pl": "Inna", "en": "Other"}, [])}),
+    "ogrzewanie": C("Ogrzewanie domu", "Home heating", "heat",
+                    "Podgląd ogrzewania po pokojach (Wiser): temperatury i co teraz grzeje, plus ciepła woda. "
+                    "Pokoje wykrywane są same z integracji – nic nie musisz wybierać. Tylko odczyt: eManager nie steruje "
+                    "ogrzewaniem (przy ogrzewaniu olejowym nie oszczędza to prądu).",
+                    "Room-by-room heating overview (Wiser): temperatures and what's calling for heat, plus hot water. "
+                    "Rooms are detected automatically from the integration – nothing to pick. Read only: eManager does not "
+                    "control heating (with oil it saves no electricity).",
+                    [], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
     "gniazdko": C("Gniazdko / urządzenie", "Smart plug / appliance", "plug", "Pralka, zmywarka, osuszacz – wszystko na inteligentnym gniazdku.",
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),

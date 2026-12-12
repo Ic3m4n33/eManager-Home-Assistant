@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.26.0"
+VERSION = "0.27.0"
 LANGS = ("pl", "en")
 
 
@@ -194,6 +194,8 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "zu_nauka": round(sum(max(0.02, f["zu"] + _bias[t.hour]) for t, f, _, _ in rows), 1) if _bias else None})
         porownanie["dni"] = porownanie["dni"][-14:]
 
+    from . import heating as HE
+    dev_list = (store.devices_copy() or {}).get("dodatkowe", []) if store is not None else []
     it = res.intent
     by = {e.key: e for e in d.evaluations}
     return {
@@ -232,6 +234,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "raporty": _reports(res, cfg, store),
         "prognozy": prognozy,
         "porownanie": porownanie,
+        "ogrzewanie": HE.overview(getattr(res, "heat_states", {}), dev_list),
         "uzycie": _usage(act, res.now),
         "falownik_teraz": getattr(res, "inverter_view", None),
         "ostrzezenia": bi(lambda lg: [tx(k, lg, **v) for k, v in res.warning_keys]),

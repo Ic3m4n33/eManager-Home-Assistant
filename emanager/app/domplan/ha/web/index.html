@@ -546,6 +546,9 @@ const T = {
   nc_sun:"Słońce: prognoza vs rzeczywistość", nc_sun_l:"Suma na dobę — jasny pasek: prognoza, ciemny: zmierzone.",
   nc_use:"Zużycie: przewidziane · nauczone · realne", nc_use_l:"Suma na dobę. Nauczone = prognoza po korekcie z nauki; powinna leżeć bliżej realnej niż przewidziane.",
   nc_pred:"przewidziane", nc_learned:"nauczone", nc_real:"realne", nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
+  ht_title:"Ogrzewanie", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem (grzejesz olejem).",
+  ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
+  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.",
   forecast:"prognoza", measured:"pomiar",
   runs:"Przebiegi", runs_lead:"Każde przeliczenie planu (zwykle co 30 minut).",
   r24:"Przebiegi (24 h)", e24:"Błędy (24 h)", avg_save:"Średnia oszczędność", dur:"Czas obliczeń",
@@ -862,6 +865,9 @@ const T = {
   nc_sun:"Solar: forecast vs actual", nc_sun_l:"Daily totals — light bar: forecast, dark: measured.",
   nc_use:"Use: predicted · learned · actual", nc_use_l:"Daily totals. 'Learned' is the forecast after the learning correction — it should sit closer to actual than 'predicted'.",
   nc_pred:"predicted", nc_learned:"learned", nc_real:"actual", nc_wait:"The comparison appears after the first full days with measurements.",
+  ht_title:"Heating", ht_readonly:"Overview only – eManager doesn't control heating (you heat with oil).",
+  ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
+  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off",
   forecast:"forecast", measured:"measured",
   runs:"Runs", runs_lead:"Every recalculation of the plan (usually every 30 minutes).",
   r24:"Runs (24 h)", e24:"Errors (24 h)", avg_save:"Average saving", dur:"Calculation time",
@@ -1470,6 +1476,7 @@ function viewNow() {
       ${invFirst ? `<div class="bsub">${inv}</div>` : ""}${nightBody(d)}${invFirst ? "" : `<div class="bsub">${inv}</div>`}</section>
     ${evCard()}
     ${eddiCard()}
+    ${heatCard()}
     <section class="card s8" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
@@ -1756,6 +1763,31 @@ function eddiCard() {
   if (!e.stan || e.stan === "nieznany_tryb" || md === "doradca") return "";
   const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)});
   return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
+}
+// Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
+function heatCard() {
+  const h = (S.data || {}).ogrzewanie;
+  if (!h || !h.pokoje || !h.pokoje.length) return "";
+  const tt = (v) => v == null ? "—" : num(v, 1) + "°";
+  const rooms = h.pokoje.map((r) => `<div class="row" style="align-items:center;gap:10px">
+      <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
+        <span style="width:9px;height:9px;border-radius:50%;flex:none;background:${r.grzeje ? "var(--orange)" : "var(--sep)"}"></span>
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.nazwa)}</span></span>
+      <span class="small muted" style="white-space:nowrap">${esc(r.grzeje ? tr("ht_on") : tr("ht_idle"))}</span>
+      <b style="width:52px;text-align:right;font-variant-numeric:tabular-nums">${tt(r.temp)}</b>
+      <span class="small muted" style="width:76px;text-align:right">${esc(tr("ht_target"))} ${tt(r.cel)}</span></div>`).join("");
+  const hw = h.ciepla_woda;
+  const hwRow = hw ? `<div class="row" style="align-items:center;gap:10px;border-top:1px solid var(--sep);margin-top:4px;padding-top:8px">
+      <span style="flex:1;display:flex;align-items:center;gap:8px">${icon("water", 15)}${esc(tr("ht_hw"))}</span>
+      <span class="chip" style="background:color-mix(in srgb,${hw.wlaczona ? "var(--orange)" : "var(--gray)"} 14%,transparent);color:${hw.wlaczona ? "var(--orange)" : "var(--muted)"}">${esc(hw.wlaczona == null ? tr("ht_idle") : hw.wlaczona ? tr("ht_hw_on") : tr("ht_hw_off"))}</span>
+      ${hw.temp != null ? `<b style="width:52px;text-align:right">${tt(hw.temp)}</b>` : ""}</div>` : "";
+  const sub = [tr("ht_sub", {g: h.grzeje, n: h.pokoi}),
+               h.srednia_temp != null ? tr("ht_avg") + " " + num(h.srednia_temp, 1) + "°" : "",
+               h.zapotrzebowanie != null ? tr("ht_demand") + " " + h.zapotrzebowanie + "%" : ""].filter(Boolean).join(" · ");
+  return `<section class="card s12"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <h2>${icon("heat", 18)} ${esc(tr("ht_title"))}</h2><span class="muted small">${esc(sub)}</span></div>
+    <p class="muted small" style="margin:2px 0 10px">${esc(tr("ht_readonly"))}</p>
+    ${rooms}${hwRow}</section>`;
 }
 // Teraz: ładowarka w trybie Sterowanie / Próba – co robi i „Ładuj teraz”
 function evCard() {
@@ -2388,11 +2420,11 @@ let rsz; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setT
 const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)", "#1d1d1f"], olej: ["var(--orange)", "#fff"],
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
   pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
-  domownicy: ["var(--indigo, var(--purple))", "#fff"]};
+  domownicy: ["var(--indigo, var(--purple))", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
 const KEY_ROLES = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
   olej: ["olej_litry"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc", "podlaczony", "energia_sesji"],
   pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc", "przelacznik"], licznik: ["moc_sieci", "energia_import", "energia_eksport"],
-  prognoza_pv: ["pv_dzis", "pv_jutro"], domownicy: ["osoba_1", "osoba_2", "dzien_roboczy"]};
+  prognoza_pv: ["pv_dzis", "pv_jutro"], domownicy: ["osoba_1", "osoba_2", "dzien_roboczy"], ogrzewanie: []};
 async function loadDevices() { try { S.dev = await getJSON("api/urzadzenia"); } catch (e) { S.dev = null; } }
 function fmtState(st) {
   if (!st) return null;
