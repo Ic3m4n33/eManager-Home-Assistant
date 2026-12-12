@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0
+- **EV charge optimiser.** The car charger now plans, not just pauses. In Control/Trial mode eManager charges the
+  car in the cheap window up to a **target %** (reading the car's battery from Home Assistant) and stops there. New
+  per-charger options under Devices: **Charge car to (%)**, **Use surplus solar** (charge from free daytime export,
+  house battery first), and **Ready by (departure)** (don't start after that time). Still fuse-aware, still "Charge
+  now", still OCPP-only control. Set the car's battery-SOC entity on the charger to use the target.
 ## 0.22.0
 - The daily write-limit knob is gone from the screen. The limit is now a silent, inverter-aware safety cap: lower for inverters whose settings wear EEPROM (Solis, SolaX), looser for others (GivEnergy). In normal use it is never reached; it only guards against a runaway loop.
 

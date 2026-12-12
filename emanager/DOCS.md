@@ -257,6 +257,20 @@ schedules). If your charger supports OCPP, connect it over OCPP (below) to let e
 
 
 
+
+#### EV charge optimiser
+
+The car charger plans, not just pauses. In **Control** or **Trial** mode eManager charges the car in the cheap
+window up to a **target %** and stops there, reading the car's battery level from Home Assistant.
+
+Set these under **Devices → your charger**:
+- **Charge car to (%)** — eManager charges until the car's battery reaches this level, then pauses. 0 or empty = just charge whenever the window is cheap.
+- **Car battery (SOC) entity** — map the car's battery-% sensor (often from the car's own integration, not the charger). Needed for the target.
+- **Use surplus solar** — during the day, when you're exporting, charge the car from the free surplus. The house battery comes first (if it's still charging there's no surplus for the car).
+- **Ready by (departure)** — after this time eManager won't start a charge.
+
+It still keeps the car within your main fuse, still offers **Charge now**, and controls only over OCPP (current limit, 0 A to pause). Monitor mode writes nothing; Trial logs what it would do.
+
 #### GivEnergy control (GivTCP)
 
 eManager can control GivEnergy, not only read it. GivTCP works differently from Solis — instead of charge

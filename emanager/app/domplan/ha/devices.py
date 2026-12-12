@@ -275,13 +275,14 @@ CATALOG = {
 }
 
 OPTIONAL_PARAMS = {"cena_baterii_gbp", "cykle_baterii",       # mogą zostać puste
-                   "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "limit_eksportu_w"}
+                   "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "limit_eksportu_w", "cel_proc"}
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 CORE_PARAMS = {"falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp": (0.3, 100), "min_bateria_proc": (0, 60),
                             "cena_baterii_gbp": (0, 100000), "cykle_baterii": (100, 50000),
                             "moc_ladowania_w": (100, 30000), "moc_rozladowania_w": (100, 30000),
                             "limit_falownika_w": (500, 30000), "limit_eksportu_w": (0, 30000)},
-               "olej": {"cena_oleju_za_litr": (0, 5)}}
+               "olej": {"cena_oleju_za_litr": (0, 5)},
+               "ev": {"cel_proc": (0, 100)}}          # cel ładowania auta (%); 0/puste = ładuj zawsze w tanim oknie
 
 
 # ----------------------------------------------------------------------------------------------
@@ -615,6 +616,20 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         params = {"taryfa": rates, "eksport_pensy": float(p.get("eksport_pensy", 0)), "tanie_okno": cw,
                   "oplata_stala_pensy": st, "waluta": cur, "bezpiecznik_a": fuse,
                   "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp}
+    if cat == "ev":                              # optymalizator auta: nadwyżka słońca (tak/nie) i godzina wyjazdu
+        q = dev.get("parametry") or {}
+        params["slonce"] = bool(q.get("slonce"))
+        w = (q.get("wyjazd") or "").strip()
+        if w:
+            try:
+                hh, mm = (int(x) for x in w.split(":")[:2])
+                if not (0 <= hh <= 23 and 0 <= mm <= 59):
+                    raise ValueError
+                params["wyjazd"] = f"{hh:02d}:{mm:02d}"
+            except (ValueError, IndexError):
+                raise DeviceError(f"Zła godzina wyjazdu: {w}", f"Bad departure time: {w}") from None
+        else:
+            params["wyjazd"] = None
     if cat == "falownik":                        # data wymiany / rozbudowy baterii (pomiary pojemności od nowa)
         bo = (dev.get("parametry") or {}).get("bateria_od")
         if bo:

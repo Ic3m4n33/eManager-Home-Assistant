@@ -415,7 +415,7 @@ class Store:
                     "sterowanie": {"tryb": self.control.get("tryb"), "debug": self.control.get("debug"),
                                    "przycisk": self.control.get("przycisk", True)},
                     "ostatni_zapis": self._last_write(),
-                    "ev": {k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma")},
+                    "ev": {k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma", "cel", "soc")},
                     "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka")},
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,

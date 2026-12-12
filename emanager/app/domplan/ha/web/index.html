@@ -444,7 +444,7 @@ const T = {
   ct_a_l:"Także prąd ładowania TOU", ct_a_d:"0 A w noce, gdy jutrzejsze słońce naładuje baterię; pełny prąd w pozostałe. Najwyżej 1 zapis na noc.",
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
-  ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
+  ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"nadwyżka słońca na wodę – tylko gdy prognoza optymistyczna (bateria prawie pełna)", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
   wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – prognoza słońca za słaba, taniej z nocy lub oleju",
@@ -712,6 +712,9 @@ const T = {
   del:"Usuń urządzenie", del_sure:"Na pewno usunąć?", saved:"Zapisano.", saved_recalc:"Zapisano. Przeliczam plan z nowymi ustawieniami…",
   removed:"Urządzenie usunięte.", ha_off:"Brak połączenia z Home Assistant – nie widać odczytów.",
   p_pojemnosc_baterii_kwh:"Pojemność baterii (kWh)", p_moc_paneli_kwp:"Moc paneli (kWp)", p_cena_oleju_za_litr:"Cena oleju (£ za litr)",
+  p_cel_proc:"Ładuj auto do (%)", ph_cel_proc:"0 lub puste = ładuj zawsze w tanim oknie. Inaczej eManager ładuje, aż bateria auta osiągnie ten %.",
+  ev_solar_l:"Dobierz nadwyżkę słońca", ev_solar_d:"W dzień, gdy jest eksport, ładuj auto z darmowego słońca (bateria domu ma pierwszeństwo).",
+  ev_dep_l:"Gotowe na (wyjazd)", ev_dep_d:"Po tej godzinie eManager nie zaczyna ładowania. Puste = bez ograniczenia.",
   t_rates:"Stawki za import", t_from:"Od", t_to:"Do", t_price:"p/kWh", t_add:"Dodaj stawkę", t_export:"Eksport (p/kWh)",
   t_cur:"Waluta", t_cur_h:"Symbol przy kwotach. Ceny wpisujesz w jednostce drobnej (pensy / centy / grosze).",
   t_src:"Źródło cen", t_src_h:"Skąd eManager bierze ceny prądu.", t_src_custom:"Własne stawki (wpisane)", t_src_octopus:"Octopus Energy (automatycznie)",
@@ -752,7 +755,7 @@ const T = {
   ct_a_l:"Also the TOU charge current", ct_a_d:"0 A on nights when tomorrow's sun will fill the battery; full current otherwise. At most 1 write a night.",
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
-  ev_bezpiecznik:"paused – no headroom on the main fuse", ev_now:"Charge now", ev_back:"Back to the cheap window",
+  ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"surplus solar to water – only when the forecast is optimistic (battery nearly full)", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
   wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – solar forecast too weak; night-rate or oil is cheaper",
@@ -1020,6 +1023,9 @@ const T = {
   del:"Remove device", del_sure:"Really remove?", saved:"Saved.", saved_recalc:"Saved. Recalculating the plan with the new settings…",
   removed:"Device removed.", ha_off:"No connection to Home Assistant – readings not visible.",
   p_pojemnosc_baterii_kwh:"Battery capacity (kWh)", p_moc_paneli_kwp:"Solar size (kWp)", p_cena_oleju_za_litr:"Oil price (£ per litre)",
+  p_cel_proc:"Charge car to (%)", ph_cel_proc:"0 or empty = always charge in the cheap window. Otherwise eManager charges until the car reaches this %.",
+  ev_solar_l:"Use surplus solar", ev_solar_d:"During the day, when exporting, charge the car from free solar (the house battery comes first).",
+  ev_dep_l:"Ready by (departure)", ev_dep_d:"After this time eManager won't start charging. Empty = no limit.",
   t_rates:"Import rates", t_from:"From", t_to:"To", t_price:"p/kWh", t_add:"Add rate", t_export:"Export (p/kWh)",
   t_cur:"Currency", t_cur_h:"Symbol shown with amounts. Enter prices in the minor unit (pence / cents / grosze).",
   t_src:"Price source", t_src_h:"Where eManager gets electricity prices.", t_src_custom:"Custom rates (typed in)", t_src_octopus:"Octopus Energy (automatic)",
@@ -1746,9 +1752,9 @@ function evCard() {
   const e = (S.status || {}).ev || {}, md = modeNow();
   if (!e.stan || e.stan === "brak_auta" || md === "doradca") return "";
   const until = e.teraz_do ? hm(parseT(e.teraz_do)) : "";
-  const txt = tr("ev_" + e.stan, {a: num(e.prad || 0), t: until, w: cwTxtCtl().split("–")[0]});
+  const txt = tr("ev_" + e.stan, {a: num(e.prad || 0), t: until, w: cwTxtCtl().split("–")[0], c: num(e.cel || 0), s: num(e.soc || 0)});
   const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0">${esc(tr("ev_back"))}</button>`
-    : e.stan === "czeka" ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
+    : (e.stan === "czeka" || e.stan === "po_wyjezdzie") ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
   return `<section class="card s12"><div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
     <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
@@ -2662,6 +2668,14 @@ function renderSheet() {
             <button class="link" data-act="bcundo">${esc(tr("bc_undo"))}</button></div>`
           : `<button class="btn ghost" data-act="bcnow">${icon("batt", 15)}${esc(tr("bc_btn"))}</button>`}</div>`;
       }
+      // Optymalizator auta: nadwyżka słońca + godzina wyjazdu (cel % renderuje się wyżej z parametrów)
+      if (d.kategoria === "ev") {
+        const q = d.parametry || {};
+        f += `<label class="switch msw" style="margin-top:6px"><input type="checkbox" id="ev_slonce" ${q.slonce ? "checked" : ""}><span><b>${esc(tr("ev_solar_l"))}</b>
+          <span class="small muted">${esc(tr("ev_solar_d"))}</span></span></label>
+          <div class="field"><label for="ev_wyjazd">${esc(tr("ev_dep_l"))}</label><div class="h">${esc(tr("ev_dep_d"))}</div>
+          <input id="ev_wyjazd" type="time" value="${q.wyjazd || ""}"></div>`;
+      }
     }
     body = f;
     foot = (d.id && !d.rdzen ? `<button class="btn danger" data-act="del" style="margin-right:auto">${esc(sh.sure ? tr("del_sure") : tr("del"))}</button>` : "")
@@ -2681,6 +2695,8 @@ function readForm() {
   const d = S.sheet.dev;
   document.querySelectorAll("#sheet [data-role]").forEach((el) => d.encje[el.dataset.role] = el.value || null);
   document.querySelectorAll("#sheet [data-param]").forEach((el) => d.parametry[el.dataset.param] = el.value === "" ? null : Number(el.value));
+  const es = $("#ev_slonce"); if (es) d.parametry.slonce = es.checked;         // optymalizator auta
+  const ew = $("#ev_wyjazd"); if (ew) d.parametry.wyjazd = ew.value || null;
   const dn = $("#dn"); if (dn) d.nazwa = dn.value.trim();
   const db = $("#db"); if (db) d.marka = db.value;
   if (d.kategoria === "taryfa") {
