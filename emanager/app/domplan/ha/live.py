@@ -1277,21 +1277,22 @@ class Runner:
         from . import apply as AP
         from .adapter import _w as win_txt
         try:
-            from .drivers import can_write, controller
+            from .drivers import can_write, controller, write_cap
             brand = getattr(self.cfg, "inverter_brand", None)
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
                 return None
             if controller(brand) == "givtcp":                              # GivEnergy ma własny sterownik (givtcp.step w pętli)
                 return None
+            cap = write_cap(brand)                                   # cichy bezpiecznik zapisów (zależny od falownika)
             if self.store.control_copy().get("tryb") == "proba":     # Próba: ta sama decyzja, tylko wpis do dziennika
                 d = AP.dry_run(self.client, self.store, dict(self.cfg.entities.inverter or {}), snap,
-                               win_txt(*self.cfg.cheap_window), self.local_now())
+                               win_txt(*self.cfg.cheap_window), self.local_now(), cap=cap)
                 if d:
                     self.log({"pl": f"[eManager] PRÓBA: Sterowanie by teraz zapisało {d['ile']} wartości ({d['stan']})",
                               "en": f"[eManager] TRIAL: Control would now write {d['ile']} values ({d['stan']})"})
                 return None
             e = AP.auto(self.client, self.store, dict(self.cfg.entities.inverter or {}), snap,
-                        win_txt(*self.cfg.cheap_window), self.local_now(), self.notice)
+                        win_txt(*self.cfg.cheap_window), self.local_now(), self.notice, cap=cap)
         except AP.ApplyError as ex:
             self.log({"pl": f"[eManager] sterowanie: {ex.msg['pl']}", "en": f"[eManager] control: {ex.msg['en']}"})
             return None

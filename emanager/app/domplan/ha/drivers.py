@@ -375,12 +375,12 @@ DRIVERS = {
                            "words": ["solax", "solis"], "patterns": _SOLAX_MODBUS,
                            "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
     "solis_modbus": {"label": {"pl": "Solis – Solis Modbus (RS485 → Ethernet)", "en": "Solis – Solis Modbus (RS485 → Ethernet)"},
-                     "words": ["solis"], "patterns": _SOLIS_MODBUS, "znaki": None},
+                     "words": ["solis"], "patterns": _SOLIS_MODBUS, "znaki": None, "eeprom": True},
     "solis_esphome": {"label": {"pl": "Solis – ESPHome (RS485)", "en": "Solis – ESPHome (RS485)"},
-                      "words": [], "patterns": _ESPHOME,
+                      "words": [], "patterns": _ESPHOME, "eeprom": True,
                       "znaki": {"pl": "Typowo: bateria minus = ładowanie, licznik minus = pobór.", "en": "Typically: battery minus = charging, meter minus = import."}},
     "solax_modbus": {"label": {"pl": "SolaX – Solax Modbus", "en": "SolaX – Solax Modbus"},
-                     "words": ["solax"], "patterns": _SOLAX_MODBUS,
+                     "words": ["solax"], "patterns": _SOLAX_MODBUS, "eeprom": True,
                      "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
     "deye_solarman": {"label": {"pl": "Deye / Sunsynk – Solarman (np. SUN-8K-SG04LP3)", "en": "Deye / Sunsynk – Solarman (e.g. SUN-8K-SG04LP3)"},
                       "words": [], "patterns": _DEYE_SOLARMAN, "zapis": False,
@@ -431,6 +431,17 @@ def can_write(brand: str | None) -> bool:
 def controller(brand: str | None) -> str | None:
     """Którym sterownikiem pisać do falownika: None = model Solis (okno TOU + prądy), „givtcp” = GivEnergy (sloty + SOC)."""
     return (DRIVERS.get(brand) or {}).get("sterownik")
+
+
+# Cichy dzienny bezpiecznik zapisów (niewidoczny w UI) – chroni przed pętlą/błędem, w normalnej pracy nigdy nie bije.
+# Solis/SolaX zapisują TOU do EEPROM o ograniczonej trwałości → niższy próg; reszta (GivEnergy) → luźny próg.
+WRITE_CAP_EEPROM = 20
+WRITE_CAP_OTHER = 60
+
+
+def write_cap(brand: str | None) -> int:
+    """Maksymalna liczba zapisów do falownika na dobę (bezpiecznik). Zależny od sterownika."""
+    return WRITE_CAP_EEPROM if (DRIVERS.get(brand) or {}).get("eeprom") else WRITE_CAP_OTHER
 
 
 def missing(brand: str, role: str) -> bool:

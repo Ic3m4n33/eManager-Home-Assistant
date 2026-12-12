@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.22.0
+- The daily write-limit knob is gone from the screen. The limit is now a silent, inverter-aware safety cap: lower for inverters whose settings wear EEPROM (Solis, SolaX), looser for others (GivEnergy). In normal use it is never reached; it only guards against a runaway loop.
+
 ## 0.21.0
 - Add "Debug log" download (Settings → Backup): version, mode, devices with entities, last error and recent log entries – for troubleshooting. Never contains the HA token or URL.
 

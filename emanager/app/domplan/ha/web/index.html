@@ -440,7 +440,7 @@ const T = {
   ap_s_blad:"błąd", ap_s_zewnetrzna:"zmienione poza eManager", ap_last:"Ostatnia zmiana: {t}",
   wr_title:"Zmiany w falowniku", wr_lead:"Każda zmiana ustawień falownika: z przycisku „Zastosuj” i zrobiona poza eManager (aplikacja, HA). Także w dzienniku Home Assistant i w czujniku sensor.emanager_ostatnia_zmiana_falownika.",
   wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_src_przycisk:"Zastosuj", wr_src_zewnetrzna:"poza eManager",
-  ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w} i prąd TOU (0 A w słoneczne noce), gdy plan tego potrzebuje. Najwyżej {n} zapisów dziennie, każdy sprawdzony, zapisany w zakładce Zmiany i wysłany na telefon.",
+  ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w} i prąd TOU (0 A w słoneczne noce), gdy plan tego potrzebuje. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
   ct_a_l:"Także prąd ładowania TOU", ct_a_d:"0 A w noce, gdy jutrzejsze słońce naładuje baterię; pełny prąd w pozostałe. Najwyżej 1 zapis na noc.",
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
@@ -748,7 +748,7 @@ const T = {
   ap_s_blad:"error", ap_s_zewnetrzna:"changed outside eManager", ap_last:"Last change: {t}",
   wr_title:"Changes on the inverter", wr_lead:"Every change to the inverter's settings: from the Apply button and made outside eManager (inverter app, HA). Also in the Home Assistant logbook and in sensor.emanager_ostatnia_zmiana_falownika.",
   wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_src_przycisk:"Apply", wr_src_zewnetrzna:"outside eManager",
-  ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w} and the TOU current (0 A on sunny nights) by itself when the plan needs it. At most {n} writes a day, each checked, logged on the Changes tab and sent to your phone.",
+  ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w} and the TOU current (0 A on sunny nights) by itself when the plan needs it. Every change is checked, logged on the Changes tab and sent to your phone.",
   ct_a_l:"Also the TOU charge current", ct_a_d:"0 A on nights when tomorrow's sun will fill the battery; full current otherwise. At most 1 write a night.",
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
@@ -1753,18 +1753,11 @@ function evCard() {
     <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 function cwTxtCtl() { return (((S.data || {}).ustawienia || {}).tanie_okno || ["01:00", "08:00"]).join("–"); }
-// Sterowanie: co robi sam, limit zapisów (pamięć falownika), ile zapisano dziś
+// Sterowanie: co robi sam (bezpiecznik zapisów jest teraz cichy, zależny od falownika – bez suwaka w UI)
 function ctlBox(C) {
-  const u = C.ustawienia, lim = u.limit_dzienny || 4, today = new Date().toISOString().slice(0, 10);
-  const sent = (r) => ["wyslane", "potwierdzone", "niepotwierdzone"].includes(r.stan);
-  const used = (C.zapisy || []).filter((w) => String(w.czas).slice(0, 10) === today && ["przycisk", "auto"].includes(w.zrodlo))
-    .reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
+  const u = C.ustawienia;
   return `<h3 class="rsec">${esc(tr("ct_title"))}</h3><p class="muted small" style="margin:-4px 0 8px">${esc(tr("ct_d", {w: cwTxtCtl()}))}</p>
-    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="small">${esc(tr("ct_lim"))}</span>
-    <div class="seg2" role="tablist">${[2, 4, 6].map((v) => `<button role="tab" data-lim="${v}" aria-selected="${lim === v}">${v}</button>`).join("")}</div>
-    <span class="small muted">${esc(tr("ct_used", {n: used, l: lim}))}</span></div>
-    <p class="muted small" style="margin:6px 0 0">${esc(tr("ct_lim_d"))}</p>
-    <label class="switch msw" style="margin-top:10px"><input type="checkbox" id="cauto_a" ${u.auto_prad !== false ? "checked" : ""}><span><b>${esc(tr("ct_a_l"))}</b>
+    <label class="switch msw" style="margin-top:4px"><input type="checkbox" id="cauto_a" ${u.auto_prad !== false ? "checked" : ""}><span><b>${esc(tr("ct_a_l"))}</b>
       <span class="small muted">${esc(tr("ct_a_d"))}</span></span></label>`;
 }
 function controlCard() {
@@ -1800,7 +1793,7 @@ function controlCard() {
     <div class="tls">${rows || `<p class="muted small">${esc(tr("tl_empty"))}</p>`}</div>` : "";
   return `<section class="card s12"><h2 class="sh">${icon("shield", 18)}${esc(tr("md_title"))}</h2><p class="lead" style="margin-top:0">${esc(tr("md_lead"))}</p>
     <div class="mopts">${opt("doradca", "info")}${opt("proba", "chart")}${opt("sterowanie", "bolt")}</div>
-    ${S.ctrlAsk && !ctl ? `<div class="ctlask"><b>${esc(tr("ct_q"))}</b><p class="small muted" style="margin:4px 0 10px">${esc(tr("ct_q_d", {w: cwTxtCtl(), n: u.limit_dzienny || 4}))}</p>
+    ${S.ctrlAsk && !ctl ? `<div class="ctlask"><b>${esc(tr("ct_q"))}</b><p class="small muted" style="margin:4px 0 10px">${esc(tr("ct_q_d", {w: cwTxtCtl()}))}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ctlYes">${icon("bolt", 16)}${esc(tr("ct_yes"))}</button><button class="btn ghost" id="ctlNo">${esc(tr("ap_no"))}</button></div></div>` : ""}
     ${ctl ? ctlBox(C) : ""}
     <h3 class="rsec">${esc(tr("cd_title"))}</h3>
@@ -1856,7 +1849,6 @@ function bindControl() {
   if (cy) cy.onclick = () => { S.ctrlAsk = false;
     saveCtrl({tryb: "sterowanie", potwierdzam: true, urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {falownik: true})}); };
   if (cn) cn.onclick = () => { S.ctrlAsk = false; render(); };
-  document.querySelectorAll("[data-lim]").forEach((b) => b.onclick = () => saveCtrl({limit_dzienny: Number(b.dataset.lim)}));
   const ca = $("#cauto_a"); if (ca) ca.onchange = () => saveCtrl({auto_prad: ca.checked});
   document.querySelectorAll("[data-cdev]").forEach((el) => el.onchange = () =>
     saveCtrl({urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {[el.dataset.cdev]: el.checked})}));

@@ -151,8 +151,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "laduj" if want else "autokonsumpcja", "zmiany": 0}
 
     from . import apply as AP
+    from .drivers import write_cap
     day = now.strftime("%Y-%m-%d")
-    limit = c.get("limit_dzienny") or AP.AUTO_LIMIT_DEFAULT
+    limit = write_cap(getattr(cfg, "inverter_brand", None))   # cichy bezpiecznik (GivEnergy nie zużywa EEPROM → luźny)
     used = AP.writes_today(store, day)
     dry = mode == "proba"
 

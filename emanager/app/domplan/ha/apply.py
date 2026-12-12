@@ -280,7 +280,7 @@ def writes_today(store, day: str) -> int:
                for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
 
 
-def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False) -> dict | None:
+def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:
     """WSPÓLNA decyzja Sterowania i Próby (Próba = dokładnie to samo, tylko bez zapisu): czy teraz zapisać
     powrót okna TOU do taniego okna. Świeży odczyt każdej wartości – liczą się tylko te, które się różnią.
     → None (nic do zrobienia) albo {"stan": "zapis" | "limit" | "pauza", "zmiany", "zapisy": [{rola, encja, bylo,
@@ -314,19 +314,19 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
     if not out:
         return None
-    limit = c.get("limit_dzienny") or AUTO_LIMIT_DEFAULT
+    limit = cap or c.get("limit_dzienny") or AUTO_LIMIT_DEFAULT   # bezpiecznik zależny od falownika (niewidoczny w UI)
     used = (sum(x.get("ile", 0) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
                 and str(x.get("czas", ""))[:10] == day) if dry else writes_today(store, day))
     return {"stan": "limit" if used + len(out) > limit else "zapis", "zmiany": ch, "zapisy": out,
             "ile": len(out), "uzyte": used, "limit": limit}
 
 
-def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime) -> dict | None:
+def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, cap: int | None = None) -> dict | None:
     """Próba: co Sterowanie zrobiłoby TERAZ – wpis do dziennika próby (bez zapisu do falownika). Ta sama sytuacja
     tego samego dnia – jeden wpis (nie co przeliczenie)."""
     if store.control_copy().get("tryb") != "proba":
         return None
-    d = decide(client, store, inv, snap, cheap, now, dry=True)
+    d = decide(client, store, inv, snap, cheap, now, dry=True, cap=cap)
     if not d:
         return None
     day = now.strftime("%Y-%m-%d")
@@ -340,13 +340,13 @@ def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: dateti
     return entry
 
 
-def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, notice=None) -> dict | None:
+def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, notice=None, cap: int | None = None) -> dict | None:
     """Po każdym przeliczeniu w trybie Sterowanie: jeśli plan potrzebuje powrotu okna TOU do taniego okna –
     zapisz to sam (tylko różniące się wartości), z limitem dziennym, odczytem kontrolnym i powiadomieniem.
     notice(klucz, pl, en) – powiadomienie na telefony. Zwraca wpis zapisu albo None (nic do zrobienia / nie wolno)."""
     if store.control_copy().get("tryb") != "sterowanie":
         return None
-    d = decide(client, store, inv, snap, cheap, now)
+    d = decide(client, store, inv, snap, cheap, now, cap=cap)
     if not d:
         return None
     day, ch = now.strftime("%Y-%m-%d"), d["zmiany"]
