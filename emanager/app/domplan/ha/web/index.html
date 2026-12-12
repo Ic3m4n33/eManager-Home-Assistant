@@ -695,6 +695,7 @@ const T = {
   tune_wait:"Potrzeba co najmniej 3 pełnych dni porównania.", tune_pick:"Wybrane przez autostrojenie", tune_setting:"Używane teraz",
   cmp_capture_l:"możliwej oszczędności", cmp_same_fixed:"tyle samo co stałe TOU", cmp_more_fixed:"{p} dziennie drożej niż stałe TOU", cmp_less_fixed:"{p} dziennie taniej niż stałe TOU", cmp_regret:"{p} dziennie mniej niż plan idealny (znający pogodę z góry)",
   fcq_t:"Jakość prognoz",
+  sc_title:"Status konfiguracji", sc_req:"Potrzebne do planu", sc_opt:"Opcjonalne — lepszy plan", sc_ok:"gotowe", sc_todo:"do ustawienia", sc_add:"Dodaj", sc_set:"Ustaw",
   st_g_status:"Stan", dg_more:"Pokaż szczegóły", st_g_how:"Jak działa eManager", st_g_home:"Twój dom", st_g_app:"Aplikacja i dane", st_more:"Więcej opcji",
   st_tech:"Szczegóły techniczne: falownik teraz, urządzenia i encje", st_tech_l:"Dokładne wartości z falownika, z jakich liczb liczy plan i z jakich encji Home Assistant korzysta eManager.",
   tab_urzadzenia:"Urządzenia", set_ustawienia:"Ogólne", set_urzadzenia:"Urządzenia", set_zmiany:"Dziennik zmian", set_historia:"Historia",
@@ -1007,6 +1008,7 @@ const T = {
   tune_wait:"Needs at least 3 full days of comparison.", tune_pick:"Chosen by self-tuning", tune_setting:"In use now",
   cmp_capture_l:"of the possible saving", cmp_same_fixed:"the same as fixed TOU", cmp_more_fixed:"{p} a day more than fixed TOU", cmp_less_fixed:"{p} a day less than fixed TOU", cmp_regret:"{p} a day short of the perfect plan (one that knew the weather in advance)",
   fcq_t:"Forecast quality",
+  sc_title:"Setup status", sc_req:"Needed for the plan", sc_opt:"Optional — better plan", sc_ok:"ready", sc_todo:"to set up", sc_add:"Add", sc_set:"Set",
   st_g_status:"Status", dg_more:"Show details", st_g_how:"How eManager works", st_g_home:"Your home", st_g_app:"App and data", st_more:"More options",
   st_tech:"Technical details: inverter now, devices and entities", st_tech_l:"Exact values from the inverter, the numbers the plan uses and the Home Assistant entities eManager reads.",
   tab_urzadzenia:"Devices", set_ustawienia:"General", set_urzadzenia:"Devices", set_zmiany:"Change log", set_historia:"History",
@@ -1916,6 +1918,28 @@ function invNowCard(d) {
 // „notify.mobile_app_pixel_8” → „Pixel 8” (pełna nazwa usługi w podpowiedzi)
 const phoneName = (x) => { const n = String(x).replace(/^notify\./, "").replace(/^mobile_app_/, "").replace(/_/g, " ").trim();
   return n.replace(/^./, (c) => c.toUpperCase()).replace(/\b(iphone|ipad)\b/gi, (m) => "i" + m.slice(1, 2).toUpperCase() + m.slice(2).toLowerCase()); };
+// Status konfiguracji: checklista „co podłączone / czego brakuje” – wymagane do planu + opcjonalne (lepszy plan)
+function setupCard() {
+  const D = S.dev, N = S.notif || {}; if (!D) return "";
+  const devs = D.urzadzenia || [], dev = (k) => devs.find((x) => x.kategoria === k);
+  const inv = dev("falownik"), wx = dev("pogoda"), tarD = dev("taryfa"), tar = (tarD || {}).parametry || {};
+  const tariffOk = !!((tar.taryfa && tar.taryfa.length) || (tar.zrodlo === "octopus" && tar.octopus_import));
+  const req = [["su_falownik", "batt", !!(inv && (inv.encje || {}).bateria_procent), inv],
+    ["su_pogoda", "sun", !!(wx && Object.values(wx.encje || {}).some(Boolean)), wx],
+    ["su_taryfa", "pound", tariffOk, tarD]];
+  const opt = [["t_fuse", "shield", !!tar.bezpiecznik_a, tarD, "tfuse"], ["st_notif", "bell", (((N.ustawienia || {}).uslugi) || []).length > 0, null],
+    ["cd_ev", "car", !!dev("ev"), dev("ev")], ["cd_ciepla_woda", "water", !!dev("ciepla_woda"), dev("ciepla_woda")]];
+  const done = req.filter((r) => r[2]).length;
+  const line = (label, ic, ok, target, focus, optional) => {
+    const act = ok ? (target && target.id ? `<button class="link" data-sedit="${esc(target.id)}"${focus ? ` data-focus="${focus}"` : ""}>${esc(tr("st_edit"))}</button>` : "")
+      : `<button class="link" ${target && target.id ? `data-sedit="${esc(target.id)}"${focus ? ` data-focus="${focus}"` : ""}` : `data-go="urzadzenia"`}>${esc(tr(optional ? "sc_add" : "sc_set"))}</button>`;
+    return `<div class="srow" style="align-items:center"><span style="display:flex;gap:9px;align-items:center">${icon(ok ? "check" : ic, 16, ok ? 'style="color:var(--green)"' : 'style="color:var(--orange)"')}${esc(tr(label))}</span>
+      <span style="display:flex;gap:10px;align-items:center"><span class="small ${ok ? "muted" : "warnv"}">${esc(tr(ok ? "sc_ok" : "sc_todo"))}</span>${act}</span></div>`;
+  };
+  return `<section class="card s12"><h2 class="sh">${icon("check", 18)}${esc(tr("sc_title"))}<span class="muted small" style="font-weight:400;margin-left:8px">${done}/${req.length}</span></h2>
+    <div class="small muted" style="margin:2px 0 2px">${esc(tr("sc_req"))}</div>${req.map((r) => line(r[0], r[1], r[2], r[3], null, false)).join("")}
+    <div class="small muted" style="margin:12px 0 2px">${esc(tr("sc_opt"))}</div>${opt.map((r) => line(r[0], r[1], r[2], r[3], r[4], true)).join("")}</section>`;
+}
 function viewSettings() {
   const d = S.data || {}, s = S.status || {}, D = S.dev, N = S.notif;
   if (!D || !N) return `<div class="card empty"><div class="spin" style="width:32px;height:32px;margin:auto;border-width:3px;color:var(--blue)"></div><div class="big">${esc(tr("loading"))}</div></div>`;
@@ -1994,7 +2018,7 @@ function viewSettings() {
   const grp = (k) => `<div class="s12 sgrp">${esc(tr(k))}</div>`;
   const tech = `<details class="card s12 fold"><summary>${esc(tr("st_tech"))}</summary><p class="muted small" style="margin:6px 0 0">${esc(tr("st_tech_l"))}</p>
     <div class="grid" style="margin-top:14px">${invNowCard(d)}${devices}</div></details>`;
-  return `<div class="grid">${grp("st_g_status")}${diagCard()}${grp("st_g_how")}${controlCard()}${grp("st_g_home")}${home}${notif}
+  return `<div class="grid">${setupCard()}${grp("st_g_status")}${diagCard()}${grp("st_g_how")}${controlCard()}${grp("st_g_home")}${home}${notif}
     ${grp("st_g_app")}${app}${safe}${exp}${backup}${tech}</div>`;
 }
 function bindSettings() {

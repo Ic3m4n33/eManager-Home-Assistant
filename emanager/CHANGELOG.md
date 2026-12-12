@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.25.0
+- **Setup status card** in Settings: an at-a-glance checklist of what's connected and what's left — required for the plan (inverter, weather, tariff) and optional extras (fuse, notifications, EV, hot water) — each with a quick edit/add button. Turns a bare "missing device" error into a friendly checklist.
+
 ## 0.24.0
 - **Tariff presets (UK + Poland).** In the tariff settings, pick your plan from a dropdown and eManager fills the
   time bands, cheap window and currency for you — no more typing hours by hand. UK: Flat, Economy 7/10, Power NI,
