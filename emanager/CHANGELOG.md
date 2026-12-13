@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.29.0
+- **Risk attitude is now self-tuning by default.** eManager already works out each night which approach (cautious / balanced / bold) would have been cheapest on your real days - now it applies that automatically, so it adapts on its own instead of sitting on a fixed setting. A new "Risk attitude" control in Settings lets you override when you want: "bold" charges less from the grid and leans more on the battery, while "automatic" (the default) keeps picking the cheapest for you.
+
 ## 0.28.0
 - **Heating moved to its own tab.** The Wiser heating overview is no longer on the Now tab — it now has a dedicated "Heating" tab that appears only when a heating device is set up. Room-by-room temperatures, what's calling for heat, and hot water, all in one place (and room for more heating features later).
 

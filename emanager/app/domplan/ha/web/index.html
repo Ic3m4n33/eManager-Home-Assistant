@@ -556,6 +556,7 @@ const T = {
   log:"Dziennik", log_lead:"Ostatnie wpisy – przydatne, gdy coś nie działa.", only_err:"Tylko błędy", copy:"Kopiuj", copied:"Skopiowano",
     version:"Wersja", batt_cap:"Pojemność baterii", pv_size:"Moc paneli", tariff:"Taryfa", export:"Eksport", cheap_win:"Tanie okno",
   risk:"Podejście do ryzyka", hist_days:"Dni historii", entities:"Encje Home Assistant", inverter:"Falownik (tylko odczyt)",
+  st_risk_l:"Jak mocno eManager wykorzystuje baterię. Automatyczne: co noc sam wybiera najtańsze podejście. Odważne: ładuje mniej z sieci, używa więcej baterii.",
   risk_cautious:"ostrożne", risk_balanced:"zrównoważone", risk_bold:"odważne", risk_auto:"automatyczne",
   loading:"Liczę pierwszy plan…", loading_lead:"Pierwsze uruchomienie pobiera historię z Home Assistant – zwykle do 2 minut.",
   failed:"Nie udało się policzyć planu", failed_lead:"Szczegóły poniżej. eManager spróbuje ponownie przy następnym przebiegu.",
@@ -875,6 +876,7 @@ const T = {
   log:"Log", log_lead:"Latest entries – useful when something isn't working.", only_err:"Errors only", copy:"Copy", copied:"Copied",
     version:"Version", batt_cap:"Battery capacity", pv_size:"Solar size", tariff:"Tariff", export:"Export", cheap_win:"Cheap window",
   risk:"Risk attitude", hist_days:"History days", entities:"Home Assistant entities", inverter:"Inverter (read only)",
+  st_risk_l:"How hard eManager uses the battery. Automatic: it picks the cheapest approach each night. Bold: charges less from the grid, uses more of it.",
   risk_cautious:"cautious", risk_balanced:"balanced", risk_bold:"bold", risk_auto:"automatic",
   loading:"Working out the first plan…", loading_lead:"The first run downloads history from Home Assistant – usually under 2 minutes.",
   failed:"Couldn't work out a plan", failed_lead:"Details below. eManager will try again at the next run.",
@@ -2062,13 +2064,31 @@ function viewSettings() {
   const grp = (k) => `<div class="s12 sgrp">${esc(tr(k))}</div>`;
   const tech = `<details class="card s12 fold"><summary>${esc(tr("st_tech"))}</summary><p class="muted small" style="margin:6px 0 0">${esc(tr("st_tech_l"))}</p>
     <div class="grid" style="margin-top:14px">${invNowCard(d)}${devices}</div></details>`;
-  return `<div class="grid">${setupCard()}${grp("st_g_status")}${diagCard()}${grp("st_g_how")}${controlCard()}${grp("st_g_home")}${home}${notif}
+  return `<div class="grid">${setupCard()}${grp("st_g_status")}${diagCard()}${grp("st_g_how")}${controlCard()}${riskCard(d)}${grp("st_g_home")}${home}${notif}
     ${grp("st_g_app")}${app}${safe}${exp}${backup}${tech}</div>`;
+}
+// Podejście do ryzyka: selektor w Ustawieniach (silnik już to zna; domyślnie „automatyczne” = samo się stroi)
+function riskCard(d) {
+  const cur = (d.ryzyko && d.ryzyko.ustawienie) || "auto";
+  const opts = ["auto", "cautious", "balanced", "bold"];
+  const now = (cur === "auto" && d.ryzyko && d.ryzyko.uzyte) ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("risk_auto_now", {v: tr("risk_" + d.ryzyko.uzyte)}))}</p>` : "";
+  return `<section class="card s6"><h2 class="sh">${icon("shield", 18)}${esc(tr("risk"))}</h2>
+    <p class="lead" style="margin-top:0">${esc(tr("st_risk_l"))}</p>
+    <div class="seg2" role="tablist">${opts.map((r) => `<button role="tab" aria-selected="${cur === r}" data-risk="${r}">${esc(tr("risk_" + r))}</button>`).join("")}</div>${now}</section>`;
+}
+async function setRisk(v) {
+  const devs = (await getJSON("api/urzadzenia")).urzadzenia || [];
+  const inv = devs.find((x) => x.rdzen && x.kategoria === "falownik");
+  if (!inv) return;
+  inv.parametry = {...(inv.parametry || {}), ryzyko: v};
+  await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(inv)});
+  await loadState(); render();
 }
 function bindSettings() {
   document.querySelectorAll("[data-sedit]").forEach((b) => b.onclick = () => {
     const d = (S.dev.urzadzenia || []).find((x) => x.id === b.dataset.sedit || (x.rdzen && x.kategoria === b.dataset.sedit));
     if (d) openSheet(JSON.parse(JSON.stringify(d)), b.dataset.focus); });
+  document.querySelectorAll("[data-risk]").forEach((b) => b.onclick = () => setRisk(b.dataset.risk));
   bindControl();
   ensureHR();
 }

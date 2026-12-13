@@ -85,7 +85,7 @@ class LiveConfig:
             battery_kwh=float(raw.get("pojemnosc_baterii_kwh", 10.0)),
             history_days=int(raw.get("dni_historii", 21)),
             cheap_window=(_t(cw["od"]), _t(cw["do"])),
-            lang=raw.get("jezyk", "pl"), risk=raw.get("ryzyko", "balanced"),
+            lang=raw.get("jezyk", "pl"), risk=raw.get("ryzyko", "auto"),
             oil_price_per_litre=float(raw.get("cena_oleju_za_litr", 1.0)),
             standing_pence=float(tar.get("oplata_stala_pensy") or 0),
             currency=str(tar.get("waluta") or "GBP"),

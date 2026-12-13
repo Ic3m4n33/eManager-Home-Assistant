@@ -414,7 +414,7 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
     inv = {"bateria_procent": E.soc, "moc_pv": E.pv_power, "zuzycie_domu": E.load_power, **(E.inverter or {})}
     devs = [
         {"id": "falownik", "kategoria": "falownik", "rdzen": True, "encje": inv,
-         "parametry": {"pojemnosc_baterii_kwh": cfg.battery_kwh, "moc_paneli_kwp": cfg.pv_kwp,
+         "parametry": {"pojemnosc_baterii_kwh": cfg.battery_kwh, "moc_paneli_kwp": cfg.pv_kwp, "ryzyko": cfg.risk,
                        "min_bateria_proc": getattr(cfg, "battery_min_pct", 20.0),
                        "bateria_od": getattr(cfg, "battery_since", None),
                        "cena_baterii_gbp": getattr(cfg, "battery_price_gbp", None),
@@ -493,6 +493,8 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
                      ("limit_falownika_w", "inverter_ac_w"), ("limit_eksportu_w", "export_limit_w")):
             if k in p:                                # puste = wyłączone (koszt zużycia 0)
                 kw[f] = float(p[k]) if p[k] not in (None, "") else None
+        if p.get("ryzyko") in ("auto", "cautious", "balanced", "bold"):   # podejście do ryzyka z interfejsu
+            kw["risk"] = str(p["ryzyko"])
     if "pogoda" in ov:
         e = ov["pogoda"].get("encje", {})
         for role, f in (("pogoda", "weather"), ("temperatura_zewnetrzna", "outdoor_temp"),
@@ -588,6 +590,8 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
             if not lo <= v <= hi:
                 raise DeviceError(f"{k}: wartość poza zakresem {lo}–{hi}", f"{k}: value out of range {lo}–{hi}")
             params[k] = v
+    if cat == "falownik" and (dev.get("parametry") or {}).get("ryzyko") in ("auto", "cautious", "balanced", "bold"):
+        params["ryzyko"] = dev["parametry"]["ryzyko"]   # enum – nie liczba, więc poza pętlą CORE_PARAMS
     if cat == "taryfa":
         p = dev.get("parametry") or {}
         src = str(p.get("zrodlo") or "custom")
