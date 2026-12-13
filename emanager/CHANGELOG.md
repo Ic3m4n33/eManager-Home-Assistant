@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.30.0
+- **"Typical charge power" now comes from your inverter settings, not a guess from history.** The "charging slower than usual" alert used to compare against the fastest half-hours it had ever seen (which over-read: solar charging the battery on DC, plus older data), so a normal night at the inverter's real ceiling looked slow. Now it uses the inverter's charge / AC limit, and grid charging in the plan is capped by the inverter's AC rating too - so the plan's charge timing is accurate and the false alert stops. Set "charge power" / "inverter limit" in Settings - inverter for it to match your hardware.
+- **Risk attitude: instant selection and a full-width card.** Picking an option now highlights immediately (the save and replan run in the background) instead of waiting ~30s, and the card spans the row so it no longer looks lopsided.
+
 ## 0.29.0
 - **Risk attitude is now self-tuning by default.** eManager already works out each night which approach (cautious / balanced / bold) would have been cheapest on your real days - now it applies that automatically, so it adapts on its own instead of sitting on a fixed setting. A new "Risk attitude" control in Settings lets you override when you want: "bold" charges less from the grid and leans more on the battery, while "automatic" (the default) keeps picking the cheapest for you.
 

@@ -55,7 +55,8 @@ INV_RT = 0.95           # straty przetwarzania w falowniku (AC↔DC) w obie stro
 
 def power_limits(cfg) -> tuple[dict, dict]:
     """Limity mocy z ustawień (Urządzenia → Falownik i bateria) – (do BatterySpec, do SiteSpec).
-    Puste pola = domyślne wartości modelu (Solis RHI-3K). Ładowanie z sieci ma ten sam limit co ładowanie baterii."""
+    Puste pola = domyślne wartości modelu (Solis RHI-3K). Ładowanie z sieci idzie przez falownik (AC),
+    więc nie przekroczy jego limitu – capujemy je limitem falownika, nawet jeśli bateria przyjęłaby więcej (DC)."""
     bat, site = {}, {}
     if getattr(cfg, "charge_w", None):
         bat["max_charge_w"] = site["grid_charge_w"] = float(cfg.charge_w)
@@ -63,6 +64,8 @@ def power_limits(cfg) -> tuple[dict, dict]:
         bat["max_discharge_w"] = float(cfg.discharge_w)
     if getattr(cfg, "inverter_ac_w", None):
         site["inverter_ac_w"] = float(cfg.inverter_ac_w)
+        if "grid_charge_w" in site:                     # ładowanie z sieci ≤ limit falownika AC
+            site["grid_charge_w"] = min(site["grid_charge_w"], float(cfg.inverter_ac_w))
     if getattr(cfg, "export_limit_w", None):
         site["export_limit_w"] = float(cfg.export_limit_w)
     return bat, site

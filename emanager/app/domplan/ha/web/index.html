@@ -2072,17 +2072,23 @@ function riskCard(d) {
   const cur = (d.ryzyko && d.ryzyko.ustawienie) || "auto";
   const opts = ["auto", "cautious", "balanced", "bold"];
   const now = (cur === "auto" && d.ryzyko && d.ryzyko.uzyte) ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("risk_auto_now", {v: tr("risk_" + d.ryzyko.uzyte)}))}</p>` : "";
-  return `<section class="card s6"><h2 class="sh">${icon("shield", 18)}${esc(tr("risk"))}</h2>
+  return `<section class="card s12"><h2 class="sh">${icon("shield", 18)}${esc(tr("risk"))}</h2>
     <p class="lead" style="margin-top:0">${esc(tr("st_risk_l"))}</p>
     <div class="seg2" role="tablist">${opts.map((r) => `<button role="tab" aria-selected="${cur === r}" data-risk="${r}">${esc(tr("risk_" + r))}</button>`).join("")}</div>${now}</section>`;
 }
-async function setRisk(v) {
-  const devs = (await getJSON("api/urzadzenia")).urzadzenia || [];
-  const inv = devs.find((x) => x.rdzen && x.kategoria === "falownik");
-  if (!inv) return;
-  inv.parametry = {...(inv.parametry || {}), ryzyko: v};
-  await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(inv)});
-  await loadState(); render();
+function setRisk(v) {
+  // od razu zaznacz wybór (bez czekania na przeliczenie) – zapis i replan lecą w tle
+  document.querySelectorAll("[data-risk]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.risk === v)));
+  (async () => {
+    try {
+      const devs = (await getJSON("api/urzadzenia")).urzadzenia || [];
+      const inv = devs.find((x) => x.rdzen && x.kategoria === "falownik");
+      if (!inv) return;
+      inv.parametry = {...(inv.parametry || {}), ryzyko: v};
+      await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(inv)});
+      await getJSON("api/przelicz", {method: "POST"});       // przelicz plan z nowym ryzykiem (w tle)
+    } catch (e) {}
+  })();
 }
 function bindSettings() {
   document.querySelectorAll("[data-sedit]").forEach((b) => b.onclick = () => {

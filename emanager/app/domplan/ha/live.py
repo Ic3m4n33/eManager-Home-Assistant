@@ -582,7 +582,10 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win) -> dict:
         elif (pv.get(t) or 0.0) < 0.05 and d >= 2 and slot_now - t <= timedelta(hours=24):
             forced.append({"czas": t.strftime("%Y-%m-%dT%H:%M"), "kwh": round(kwh, 2),
                            "koszt_p": round(kwh * cfg.tariff.import_at(t), 1)})
-    rate = round(statistics.median(sorted(rises)[-6:]), 2) if len(rises) >= 3 else None
+    # Typowa moc ładowania bierzemy z USTAWIEŃ FALOWNIKA (moc ładowania / limit falownika AC – to on narzuca sufit).
+    # Historyczny szacunek z przyrostów % jest tylko zapasem, gdy nic nie ustawiono (bywa zawyżony: słońce, stare dane).
+    conf = min([w for w in (getattr(cfg, "charge_w", None), getattr(cfg, "inverter_ac_w", None)) if w], default=None)
+    rate = round(conf / 1000, 2) if conf else (round(statistics.median(sorted(rises)[-6:]), 2) if len(rises) >= 3 else None)
     out = {"typowa_moc_kw": rate, "wymuszone": forced}
     # ostatnia noc – gdy tanie okno już się dziś skończyło
     end = slot_now.replace(hour=win[1].hour, minute=win[1].minute)
