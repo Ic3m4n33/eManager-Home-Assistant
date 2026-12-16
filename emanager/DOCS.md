@@ -11,6 +11,8 @@ written as *English / Polish*.
 
 ## Contents
 
+Start here: **What to expect — will it save you money?** (just below)
+
 1. Install and update
 2. First run: three steps
 3. The tabs
@@ -26,6 +28,39 @@ written as *English / Polish*.
 10a. Phone notifications
 11. Troubleshooting
 12. Safety and privacy
+
+---
+
+## What to expect — will it save you money?
+
+eManager's job is to buy electricity when it is cheapest and lean on your own solar when it is free, then
+carry that energy through the expensive part of the day. **How much that saves depends on three things that are
+outside the app** — your tariff, your season and your inverter:
+
+- **Your tariff decides how much there is to optimise.** On a tariff with many prices through the day
+  (half-hourly / "agile" style) eManager has real decisions to make and can save a lot. On a simple **two-rate
+  tariff** — a day rate plus a cheap night window, such as Economy 7 — there is exactly one good move: fill the
+  battery in the cheap window and use it through the day. So eManager's plan comes out close to a plain timer,
+  and the *extra* saving over a timer is small. That is not the app failing; with only two prices there is
+  little to optimise.
+- **The season decides how much solar there is to place.** In spring and summer, when the panels make more than
+  the house uses, eManager leaves room in the battery so the sun fills it for free instead of exporting it
+  cheaply — real money. In a dark winter there is almost no surplus solar, so this lever does nothing and the
+  battery simply fills on the cheap rate.
+- **Your inverter decides how fast the battery can help.** The battery can only cover the house as fast as the
+  inverter's AC power limit allows. When the house draws more than that, the rest comes from the grid *even with
+  a full battery*. eManager cannot change this — it is hardware. A bigger inverter is what unlocks those evening
+  peaks, not the app.
+
+**So, honestly:** on a fixed two-rate tariff in winter, eManager works out to about the same as setting the
+cheap window by hand — the savings over a timer are small, because there is little to squeeze. It earns its keep
+when you have **surplus solar** (spring–summer), a **tariff with more than two prices**, or an **EV** to
+schedule. eManager is a planner and advisor; it cannot beat the limits of your tariff, the weather or your
+inverter.
+
+**A full battery in the evening is not waste.** If the battery is still high at night, that is cheap-rate and
+solar energy stored and ready — it carries over, and you buy less the next day. A battery sitting high in winter
+usually means your home did not need all of it, not that eManager ignored it.
 
 ---
 
@@ -597,6 +632,22 @@ be after the night charge and which inverter settings would need changing (for e
 50 → 0*). eManager never changes the inverter itself, so you, your inverter app or your automation stay in
 control.
 
+### Risk attitude / *Nastawienie do ryzyka*
+
+**Devices → Risk attitude** sets how boldly eManager uses the battery:
+
+| Setting | What it does |
+|---|---|
+| **Automatic** (recommended) | each night eManager picks the cheapest of the options above for the forecast it has — cautious when the weather is uncertain, bolder when the sun is a safe bet |
+| **Cautious** | always plans for a dull, busy day: charges more from the grid and keeps more in reserve |
+| **Balanced** | always plans for the most likely day |
+| **Bold** | always assumes sun and lower use: charges less from the grid and leans more on the battery and solar |
+
+Leave it on **Automatic** unless you have a reason not to — a fixed choice overrides eManager's own judgement.
+**Bold** in a dark winter, for example, charges less from the grid betting on sun that does not come, so you
+reach a cold evening with a half-empty battery and buy at the day rate — usually dearer than Automatic.
+Automatic already turns bold by itself on the days when the sun is reliable, and stays cautious when it is not.
+
 ## 9. Why the numbers can differ from other apps
 
 Different apps answer slightly different questions. Before comparing, check three things:
@@ -654,6 +705,7 @@ Notifications are the only thing eManager sends to Home Assistant apart from its
 | Diagram shows **≈** | add Battery power and Grid power (section 4) |
 | "Readings don't add up" | check you picked **power (W)** sensors, not daily energy (kWh) |
 | An old error stays in History | **History → Clear errors and check again** |
+| **The battery stays high / "eManager isn't doing anything"** | on a simple two-rate tariff in winter the best plan is close to a plain timer, and a high battery is stored cheap/solar energy, not waste — see **What to expect** at the top |
 
 When asking for help, the **History → Log** with **Copy** is the most useful thing to send.
 

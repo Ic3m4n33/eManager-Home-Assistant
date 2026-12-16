@@ -24,6 +24,16 @@ Home Assistant – żadne dane nie opuszczają domu.
 - Currencies: £ / € / zł / $
 - Polish and English, light and dark theme
 
+## What to expect
+
+How much eManager saves depends on your **tariff**, **season** and **inverter**, not on the app alone. With a
+half-hourly / agile tariff, surplus summer solar, or an EV to schedule, it has real decisions to make and saves
+the most. On a simple **two-rate tariff** (a day rate plus a cheap night window, e.g. Economy 7) in winter, the
+best plan is close to a plain timer, so the *extra* saving over a timer is small — with only two prices there is
+little to optimise. A battery that stays high in the evening is cheap-rate and solar energy stored for the next
+day, not waste. eManager is a planner and advisor; it cannot beat the limits of your tariff, the weather or your
+inverter. See **What to expect** in the [documentation](emanager/DOCS.md).
+
 ## Install
 1. In Home Assistant: **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, paste this repository's URL.
 2. Install **eManager** and start it; open it from the sidebar.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.32.0
+- **Clearer documentation.** A new "What to expect — will it save you money?" section (docs and README) explains honestly how much eManager can save and why that depends on your tariff, season and inverter rather than the app — so a two-rate tariff in winter comes out close to a plain timer, while surplus solar, a multi-price tariff or an EV is where it earns its keep. Added a plain-language guide to the **Risk attitude** setting (automatic / cautious / balanced / bold) and a troubleshooting note on why a battery can sit high without that being waste. No behaviour change.
+
 ## 0.31.0
 - **"Charging slower than usual" alert fixed.** It now compares against your inverter's real charge ceiling - the one eManager already works out (the "the inverter is the limit" line in diagnostics) - instead of an over-read history estimate that picked up solar-boosted and older nights. So a normal night at the inverter's max no longer shows as slow. Automatic, nothing to set.
 
