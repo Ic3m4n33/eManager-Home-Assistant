@@ -465,11 +465,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
     soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
-    report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win)
+    amps = D._num((states.get((E.inverter or {}).get("prad_ladowania_tou") or "") or {}).get("state"))
+    cap_kw = min(3.124, amps * 50 / 1000) if amps else 3.124     # realny sufit ładowania z falownika (prąd TOU / domyślny model RHI-3K)
+    report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
-        amps = D._num((states.get((E.inverter or {}).get("prad_ladowania_tou") or "") or {}).get("state"))
-        default_kw = min(3.124, amps * 50 / 1000) if amps else 3.124
-        night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), default_kw))
+        night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
     if capacity is None:
         from .capacity import from_entities
         capacity = from_entities(states)
@@ -560,7 +560,7 @@ def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, 
         adapter.view, brain.last_key = v0, key0
 
 
-def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win) -> dict:
+def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -> dict:
     """Ładowanie baterii z ostatnich nocy: typowa moc (z przyrostu % w tanim oknie), ostatnia noc (kiedy pełna,
     ile % na koniec okna) i ładowania WYMUSZONE poza tanim oknem bez słońca (np. falownik ratuje baterię przy 15%)."""
     import statistics
@@ -582,10 +582,12 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win) -> dict:
         elif (pv.get(t) or 0.0) < 0.05 and d >= 2 and slot_now - t <= timedelta(hours=24):
             forced.append({"czas": t.strftime("%Y-%m-%dT%H:%M"), "kwh": round(kwh, 2),
                            "koszt_p": round(kwh * cfg.tariff.import_at(t), 1)})
-    # Typowa moc ładowania bierzemy z USTAWIEŃ FALOWNIKA (moc ładowania / limit falownika AC – to on narzuca sufit).
-    # Historyczny szacunek z przyrostów % jest tylko zapasem, gdy nic nie ustawiono (bywa zawyżony: słońce, stare dane).
+    # Typowa moc ładowania = efektywny sufit falownika (to on ogranicza ładowanie z sieci, nie bateria):
+    # najpierw z USTAWIEŃ, a gdy puste – z realnego limitu, który apka i tak zna (prąd ładowania TOU / domyślny model).
+    # Historyczny szacunek z przyrostów % jest tylko ostatecznym zapasem (bywa zawyżony: słońce DC, stare dane).
     conf = min([w for w in (getattr(cfg, "charge_w", None), getattr(cfg, "inverter_ac_w", None)) if w], default=None)
-    rate = round(conf / 1000, 2) if conf else (round(statistics.median(sorted(rises)[-6:]), 2) if len(rises) >= 3 else None)
+    best = (conf / 1000) if conf else cap_kw
+    rate = round(best, 2) if best else (round(statistics.median(sorted(rises)[-6:]), 2) if len(rises) >= 3 else None)
     out = {"typowa_moc_kw": rate, "wymuszone": forced}
     # ostatnia noc – gdy tanie okno już się dziś skończyło
     end = slot_now.replace(hour=win[1].hour, minute=win[1].minute)

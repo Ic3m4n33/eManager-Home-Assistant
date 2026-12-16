@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.31.0
+- **"Charging slower than usual" alert fixed.** It now compares against your inverter's real charge ceiling - the one eManager already works out (the "the inverter is the limit" line in diagnostics) - instead of an over-read history estimate that picked up solar-boosted and older nights. So a normal night at the inverter's max no longer shows as slow. Automatic, nothing to set.
+
 ## 0.30.0
 - **"Typical charge power" now comes from your inverter settings, not a guess from history.** The "charging slower than usual" alert used to compare against the fastest half-hours it had ever seen (which over-read: solar charging the battery on DC, plus older data), so a normal night at the inverter's real ceiling looked slow. Now it uses the inverter's charge / AC limit, and grid charging in the plan is capped by the inverter's AC rating too - so the plan's charge timing is accurate and the false alert stops. Set "charge power" / "inverter limit" in Settings - inverter for it to match your hardware.
 - **Risk attitude: instant selection and a full-width card.** Picking an option now highlights immediately (the save and replan run in the background) instead of waiting ~30s, and the card spans the row so it no longer looks lopsided.
