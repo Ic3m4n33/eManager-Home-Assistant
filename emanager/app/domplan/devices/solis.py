@@ -206,7 +206,7 @@ class SolisAdapter(BatteryAdapter):
                 g.write(now, CHG_I, 0, f"target {target:.0f}% reached - stop charging", critical=True)
                 notes.append(f"Target {target:.0f}% reached")
             else:
-                g.write(now, CHG_I, amps(intent.power_w), f"charge to {target:.0f}%")
+                g.write(now, CHG_I, AMP_MAX, f"charge to {target:.0f}% (full inverter current)")
         else:
             if in_chg:
                 g.write(now, CHG_I, 0, f"no grid charge in window ({st.value})", critical=True)

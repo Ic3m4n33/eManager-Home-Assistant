@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 from ..model import BatteryState, Intent, Slot
 
 BATTERY_V = 51.2          # napięcie nominalne baterii 48 V (Dyness A48100)
-MAX_A = 62.0              # maks. prąd ładowania RHI-3K (≈3,1 kW)
+MAX_A = 62.5              # maks. prąd ładowania/rozładowania RHI-3K (limit rejestru falownika)
 
 
 def in_window(t: time, start: time, end: time) -> bool:
@@ -124,11 +124,13 @@ class ReadOnlyHAAdapter:
                 ch.append(PlannedChange("chg.tou_zero", e.get("prad_ladowania_tou"), _r(v.charge_a), 0.0))
 
         if st is BatteryState.CHARGE:
-            amps = float(round(min(MAX_A, (intent.power_w or 3124) / BATTERY_V)))
+            # ładowanie zawsze pełnym prądem falownika (62.5 A); falownik i tak ogranicza moc (~3,1 kW),
+            # a ładowanie częściowe kończy prąd 0 A po osiągnięciu celu
+            amps = MAX_A
             if in_win and full:
                 self.avoided.append("skip.full")
-            elif v.charge_a is not None and v.charge_a >= amps - 1:
-                # wyższy prąd niż potrzeba nic nie zmienia – falownik i tak ogranicza ładowanie (np. 63 A → 61 A to zbędny zapis)
+            elif v.charge_a is not None and v.charge_a >= amps - 0.5:
+                # już ustawione maksimum (tolerancja 0.5 A) – bez zapisu
                 self.avoided.append("skip.same")
             else:
                 ch.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a), amps))
@@ -199,7 +201,7 @@ class ReadOnlyHAAdapter:
             # prąd 0 A = falownik w ogóle nie ładuje z sieci; za niski prąd zgłasza osobno karta „Dziś w nocy” (czy zdąży)
             if v.charge_a is not None and v.charge_a <= 0:
                 out.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a),
-                                         float(round(min(MAX_A, 3124 / BATTERY_V)))))
+                                         MAX_A))
                 when.append(a)
         elif (v.charge_a or 0) > 0:
             first = next((p for p in day if in_tou(p) and p.slot.start > now), None)
@@ -211,7 +213,7 @@ class ReadOnlyHAAdapter:
         return min(when), out
 
 def _r(x):
-    return None if x is None else float(round(x))
+    return None if x is None else round(float(x) * 2) / 2     # krok 0.5 A (np. 62.5 A falownika)
 
 
 def _w(a: time | None, b: time | None) -> str | None:
