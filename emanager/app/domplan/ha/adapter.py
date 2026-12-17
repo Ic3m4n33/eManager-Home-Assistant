@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 from ..model import BatteryState, Intent, Slot
 
 BATTERY_V = 51.2          # napięcie nominalne baterii 48 V (Dyness A48100)
-MAX_A = 62.5              # maks. prąd ładowania/rozładowania RHI-3K (limit rejestru falownika)
+MAX_A = 62.5              # zapas, gdy encja falownika nie podaje swojego maksimum (Solis RHI-3K: 62.5 A)
 
 
 def in_window(t: time, start: time, end: time) -> bool:
@@ -33,6 +33,17 @@ class InverterView:
     modes: str = ""
     discharge_a: float | None = None        # prąd rozładowania TOU (jeśli encja jest)
     max_discharge_a: float | None = None    # maks. prąd rozładowania (0 = bateria „wstrzymana”)
+    charge_a_max: float | None = None       # najwyższy prąd ładowania TOU, jaki przyjmuje falownik (atrybut „max” encji)
+    discharge_a_max: float | None = None    # to samo dla maks. prądu rozładowania
+
+    @property
+    def full_charge_a(self) -> float:
+        """Pełny prąd ładowania: maksimum encji falownika (każda marka podaje swoje), inaczej MAX_A."""
+        return self.charge_a_max if self.charge_a_max and self.charge_a_max > 0 else MAX_A
+
+    @property
+    def full_discharge_a(self) -> float:
+        return self.discharge_a_max if self.discharge_a_max and self.discharge_a_max > 0 else MAX_A
 
     def window(self, fallback: tuple[time, time]) -> tuple[time, time]:
         if self.charge_start is not None and self.charge_end is not None:
@@ -71,6 +82,14 @@ class ReadOnlyHAAdapter:
             h, m = num(h_role), num(m_role)
             return time(int(h) % 24, int(m or 0) % 60) if h is not None else None
 
+        def top(role):
+            e = self.entities.get(role)
+            try:
+                v = float(((states.get(e) or {}).get("attributes") or {}).get("max")) if e else None
+            except (TypeError, ValueError):
+                return None
+            return v if v is not None and 0 < v <= 100 else None
+
         e_modes = self.entities.get("tryby")
         self.view = InverterView(
             charge_a=num("prad_ladowania_tou"),
@@ -79,6 +98,8 @@ class ReadOnlyHAAdapter:
             modes=str(states.get(e_modes, {}).get("state", "")) if e_modes else "",
             discharge_a=num("prad_rozladowania_tou"),
             max_discharge_a=num("max_prad_rozladowania"),
+            charge_a_max=top("prad_ladowania_tou"),
+            discharge_a_max=top("max_prad_rozladowania"),
         )
         return self.view
 
@@ -124,9 +145,9 @@ class ReadOnlyHAAdapter:
                 ch.append(PlannedChange("chg.tou_zero", e.get("prad_ladowania_tou"), _r(v.charge_a), 0.0))
 
         if st is BatteryState.CHARGE:
-            # ładowanie zawsze pełnym prądem falownika (62.5 A); falownik i tak ogranicza moc (~3,1 kW),
-            # a ładowanie częściowe kończy prąd 0 A po osiągnięciu celu
-            amps = MAX_A
+            # ładowanie zawsze pełnym prądem falownika (maksimum jego encji, np. Solis RHI-3K 62.5 A); falownik
+            # i tak ogranicza moc sam, a ładowanie częściowe kończy prąd 0 A po osiągnięciu celu
+            amps = v.full_charge_a
             if in_win and full:
                 self.avoided.append("skip.full")
             elif v.charge_a is not None and v.charge_a >= amps - 0.5:
@@ -148,7 +169,7 @@ class ReadOnlyHAAdapter:
                 need_charge_zero()
             if v.max_discharge_a is not None and v.max_discharge_a <= 0 and not in_win:
                 # wcześniejsze „wstrzymanie” zostawiło 0 A – przywróć rozładowanie
-                ch.append(PlannedChange("chg.discharge_restore", e.get("max_prad_rozladowania"), 0.0, MAX_A))
+                ch.append(PlannedChange("chg.discharge_restore", e.get("max_prad_rozladowania"), 0.0, v.full_discharge_a))
         elif st is BatteryState.HOLD:
             if in_win:
                 # W oknie ładowania falownik i tak NIE rozładowuje baterii → prąd rozładowania bez zmian.
@@ -201,7 +222,7 @@ class ReadOnlyHAAdapter:
             # prąd 0 A = falownik w ogóle nie ładuje z sieci; za niski prąd zgłasza osobno karta „Dziś w nocy” (czy zdąży)
             if v.charge_a is not None and v.charge_a <= 0:
                 out.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a),
-                                         MAX_A))
+                                         v.full_charge_a))
                 when.append(a)
         elif (v.charge_a or 0) > 0:
             first = next((p for p in day if in_tou(p) and p.slot.start > now), None)
