@@ -34,8 +34,8 @@ class HeatSource(str, Enum):
 class BatterySpec:
     capacity_kwh: float = 9.6
     reserve_pct: float = 20.0
-    max_charge_w: float = 3124.0
-    max_discharge_w: float = 3124.0
+    max_charge_w: float = 3200.0
+    max_discharge_w: float = 3200.0
     charge_eff: float = 0.95
     discharge_eff: float = 0.95
     wear_p_per_kwh: float = 0.0     # zużycie baterii: pensy za każdą kWh włożoną LUB wyjętą (0 = nie liczymy)
@@ -51,8 +51,8 @@ class SiteSpec:
 
     battery: BatterySpec = field(default_factory=BatterySpec)
     inverter_ac_w: float = 3000.0      # AC output limit (Solis RHI-3K)
-    export_limit_w: float = 3124.0
-    grid_charge_w: float = 3124.0      # max power drawn from grid to charge
+    export_limit_w: float = 3200.0
+    grid_charge_w: float = 3200.0      # max power drawn from grid to charge
 
 
 @dataclass(frozen=True)

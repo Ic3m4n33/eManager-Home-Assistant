@@ -13,7 +13,7 @@ from datetime import datetime, time, timedelta
 from ..model import BatteryState, Intent, Slot
 
 BATTERY_V = 51.2          # napięcie nominalne baterii 48 V (Dyness A48100)
-MAX_A = 62.0              # maks. prąd ładowania RHI-3K (≈3,1 kW)
+MAX_A = 62.5              # maks. prąd ładowania RHI-3K (zakres rejestru 0–62,5 A)
 
 
 def in_window(t: time, start: time, end: time) -> bool:
@@ -124,7 +124,8 @@ class ReadOnlyHAAdapter:
                 ch.append(PlannedChange("chg.tou_zero", e.get("prad_ladowania_tou"), _r(v.charge_a), 0.0))
 
         if st is BatteryState.CHARGE:
-            amps = float(round(min(MAX_A, (intent.power_w or 3124) / BATTERY_V)))
+            # prąd z mocy z planu (domyślnie 3200 W / 51,2 V = 62,5 A = pełny prąd RHI-3K), zaokrąglony do kroku 0,5 A
+            amps = min(MAX_A, round((intent.power_w or 3200) / BATTERY_V * 2) / 2)
             if in_win and full:
                 self.avoided.append("skip.full")
             elif v.charge_a is not None and v.charge_a >= amps - 1:
@@ -199,7 +200,7 @@ class ReadOnlyHAAdapter:
             # prąd 0 A = falownik w ogóle nie ładuje z sieci; za niski prąd zgłasza osobno karta „Dziś w nocy” (czy zdąży)
             if v.charge_a is not None and v.charge_a <= 0:
                 out.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a),
-                                         float(round(min(MAX_A, 3124 / BATTERY_V)))))
+                                         MAX_A))
                 when.append(a)
         elif (v.charge_a or 0) > 0:
             first = next((p for p in day if in_tou(p) and p.slot.start > now), None)
@@ -211,7 +212,8 @@ class ReadOnlyHAAdapter:
         return min(when), out
 
 def _r(x):
-    return None if x is None else float(round(x))
+    # zaokrąglenie do 0,5 A (krok rejestru prądu) – 62,5 A zostaje 62,5, a nie 62
+    return None if x is None else round(float(x) * 2) / 2
 
 
 def _w(a: time | None, b: time | None) -> str | None:

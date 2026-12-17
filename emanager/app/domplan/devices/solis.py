@@ -49,7 +49,7 @@ SOLIS_RHI_3K = DeviceProfile(
     brand="Solis",
     model="RHI-3K-48ES-5G",
     site=SiteSpec(battery=BatterySpec(capacity_kwh=9.6, reserve_pct=20.0),
-                  inverter_ac_w=3000, export_limit_w=3124, grid_charge_w=3124),
+                  inverter_ac_w=3000, export_limit_w=3200, grid_charge_w=3200),
     native_states=frozenset({BatteryState.NORMAL, BatteryState.CHARGE, BatteryState.EXPORT}),
     emulated_states=frozenset({BatteryState.HOLD, BatteryState.OFF}),
     native_target_soc=False,

@@ -466,7 +466,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
     amps = D._num((states.get((E.inverter or {}).get("prad_ladowania_tou") or "") or {}).get("state"))
-    cap_kw = min(3.124, amps * 50 / 1000) if amps else 3.124     # realny sufit ładowania z falownika (prąd TOU / domyślny model RHI-3K)
+    cap_kw = min(3.2, amps * 50 / 1000) if amps else 3.2     # realny sufit ładowania z falownika (prąd TOU / domyślny model RHI-3K)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
         night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))

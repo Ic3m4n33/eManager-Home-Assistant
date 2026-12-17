@@ -114,7 +114,7 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     lc = _val("bms_limit_ladowania")
     if lc is not None and lc >= 0:
         vb2 = _val("napiecie_baterii")
-        inv_a = 3124 / vb2 if vb2 and 20 <= vb2 <= 1000 else None
+        inv_a = 3200 / vb2 if vb2 and 20 <= vb2 <= 1000 else None
         if inv_a and lc < inv_a - 1:
             add("info", _b("Ładowanie baterii", "Battery charging"),
                 _b(f"BMS pozwala teraz na {lc:.0f} A – mniej niż falownik (~{inv_a:.0f} A). Ogranicza bateria "

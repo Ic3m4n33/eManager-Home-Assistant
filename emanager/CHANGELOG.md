@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.1
+- **Full TOU charge current (62.5 A) on Solis RHI-3K.** When grid charging is planned at full power, eManager now recommends / sets the TOU charge current to the inverter's full 62.5 A (previously it worked out 61 A from 3124 W / 51.2 V and rounded to whole amps). Currents are now rounded to the register's 0.5 A step.
+- **Default Solis RHI-3K power limit raised from 3124 W to 3200 W** (charge, discharge, grid charge and export defaults when those settings are left empty). Values you entered yourself in Settings are not changed.
+
 ## 0.32.0
 - **Clearer documentation.** A new "What to expect — will it save you money?" section (docs and README) explains honestly how much eManager can save and why that depends on your tariff, season and inverter rather than the app — so a two-rate tariff in winter comes out close to a plain timer, while surplus solar, a multi-price tariff or an EV is where it earns its keep. Added a plain-language guide to the **Risk attitude** setting (automatic / cautious / balanced / bold) and a troubleshooting note on why a battery can sit high without that being waste. No behaviour change.
 

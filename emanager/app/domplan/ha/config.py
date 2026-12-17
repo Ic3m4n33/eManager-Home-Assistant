@@ -53,7 +53,7 @@ class LiveConfig:
     inverter_brand: str | None = None     # sterownik falownika (Urządzenia) – czy eManager może do niego zapisywać
     battery_price_gbp: float | None = None   # cena baterii (£) – do kosztu zużycia w planie (puste = bez kosztu zużycia)
     battery_cycles: float | None = None      # deklarowana liczba pełnych cykli (np. 6000)
-    # limity mocy (W) – puste = wartości dla Solis RHI-3K (ładowanie/rozładowanie/eksport 3124 W, wyjście AC 3000 W)
+    # limity mocy (W) – puste = wartości dla Solis RHI-3K (ładowanie/rozładowanie/eksport 3200 W, wyjście AC 3000 W)
     charge_w: float | None = None
     discharge_w: float | None = None
     inverter_ac_w: float | None = None
