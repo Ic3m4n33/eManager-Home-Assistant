@@ -128,7 +128,8 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 
 
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
-             cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None) -> LiveResult:
+             cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
+             mode: str | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”)."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -504,7 +505,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
                      water_control=water_ctrl, heat_states=heat_states)
     if publish:
-        _publish(client, cfg, res)
+        _publish(client, cfg, res, mode)
     return res
 
 
@@ -993,12 +994,21 @@ def _neutral_oil(recs):
     return [DayOil(datetime.combine(d, datetime.min.time()), 0.0, 8.0) for d in days]
 
 
-def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult) -> None:
+# etykieta trybu w atrybutach sensor.emanager_* – PRAWDZIWY tryb z ustawień (wcześniej na sztywno „doradca”)
+MODE_LABEL = {"doradca": "monitor (zmiany tylko po potwierdzeniu)", "proba": "próba (tylko dziennik, bez zapisu)",
+              "sterowanie": "sterowanie (eManager sam zmienia ustawienia)"}
+
+
+def _mode_label(mode: str | None) -> str:
+    return MODE_LABEL.get(mode or "doradca", MODE_LABEL["doradca"])
+
+
+def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None = None) -> None:
     L = cfg.lang
     d = r.decision
     plan24 = [{"czas": p.slot.start.strftime("%H:%M"), "stan": name(p.state.value, L),
                "bateria_proc": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in d.chosen.plan[:48]]
-    common = {"zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M"), "tryb": "doradca (bez zapisu)"}
+    common = {"zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M"), "tryb": _mode_label(mode)}
     client.publish("sensor.emanager_decyzja", name(d.chosen.key, L)[:250], {
         **common, "friendly_name": "eManager – decyzja", "icon": "mdi:brain",
         "powody": [reason_text(k, v, L) for k, v in d.reasons],
@@ -1047,12 +1057,12 @@ def _method_text(n, m, u, L) -> str:
     return f"{label} (średni błąd {m:.1f} {'L/dzień' if L == 'pl' and u == 'L/day' else u})" if u else label
 
 
-def publish_error(client: HAClient, msg: str) -> None:
+def publish_error(client: HAClient, msg: str, mode: str | None = None) -> None:
     """Błąd też trafia do HA – karta na dashboardzie pokaże go zamiast starej decyzji."""
     try:
         client.publish("sensor.emanager_decyzja", "błąd", {
             "friendly_name": "eManager – decyzja", "icon": "mdi:alert-circle-outline",
-            "zaktualizowano": datetime.now().strftime("%Y-%m-%d %H:%M"), "tryb": "doradca (bez zapisu)",
+            "zaktualizowano": datetime.now().strftime("%Y-%m-%d %H:%M"), "tryb": _mode_label(mode),
             "powody": [], "ostrzezenia": [msg[:500]]})
     except Exception:  # noqa: BLE001 – HA może być chwilowo niedostępny
         pass
@@ -1120,7 +1130,8 @@ class Runner:
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache,
-                         archive=self.store.forecasts_copy(), risk_auto=tuned)
+                         archive=self.store.forecasts_copy(), risk_auto=tuned,
+                         mode=self.store.control_copy().get("tryb"))
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))
@@ -1139,7 +1150,7 @@ class Runner:
                                  key=e.key if isinstance(e, LiveError) else None,
                                  items=e.items if isinstance(e, LiveError) else None)
             if self.publish:
-                publish_error(self.client, str(e))
+                publish_error(self.client, str(e), self.store.control_copy().get("tryb"))
         finally:
             self.store.running = False
             self._busy.release()

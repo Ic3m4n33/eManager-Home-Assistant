@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.32.2
+- **Fix: the `tryb` (mode) attribute on the `sensor.emanager_*` sensors now shows your real mode** (Monitor / Trial / Control). It was hard-coded to "advisor (no writes)", so in Control mode the sensors wrongly said eManager wasn't changing anything. Display only - control itself was unaffected.
+
 ## 0.32.1
 - **Full TOU charge current (62.5 A) on Solis RHI-3K.** When grid charging is planned at full power, eManager now recommends / sets the TOU charge current to the inverter's full 62.5 A (previously it worked out 61 A from 3124 W / 51.2 V and rounded to whole amps). Currents are now rounded to the register's 0.5 A step.
 - **Default Solis RHI-3K power limit raised from 3124 W to 3200 W** (charge, discharge, grid charge and export defaults when those settings are left empty). Values you entered yourself in Settings are not changed.
