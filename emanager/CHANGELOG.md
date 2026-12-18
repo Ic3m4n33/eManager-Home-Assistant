@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.2
+- **3D model matches the real layout.** The battery (two modules) and the inverter now sit on the left wall of the house, halfway along it. The box on the front of the garage, next to the door, is now the **car charger (wallbox)**.
+- **View turned slightly to the left**, so the left wall with the battery and inverter is visible. Power to and from the battery now runs down the left wall.
+- **The car charges from the wallbox.** With a car charger set up as a device, the car parks on the drive in front of the garage and its wire runs from the house to the wallbox, whose light glows while charging.
+
 ## 0.35.1
 - **New, cleaner look for the 3D model.** Power now runs along thin glowing wires with "comets" (bright head, fading tail) moving in the direction of the flow – more of them when more power flows. Calm, minimal surroundings (concrete plot, no plants), a neutral background, and warm light from the windows and porch at night.
 - **New labels on the model:** an icon, the value and a short note – e.g. "3.30 kW importing", "35% +2.90 kW". On phones the note is hidden so the house stays visible.

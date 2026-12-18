@@ -102,8 +102,8 @@ export function mount(host) {
   // rzut izometryczny (kamera ortograficzna) – makieta zawsze w całości, bez zniekształceń perspektywy
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 300);
   const TARGET = P(.6, 3.0, .4);
-  // widok stały, od frontu (lekko z prawej i z góry): cały dom, garaż, bateria, słup i urządzenia w kadrze; makieta się nie obraca
-  camera.position.copy(TARGET).add(P(14, 21, 40));
+  // widok stały, od frontu (lekko z lewej i z góry – widać baterie na lewej ścianie): cały dom, garaż, bateria, słup i urządzenia w kadrze; makieta się nie obraca
+  camera.position.copy(TARGET).add(P(-14, 21, 40));
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(TARGET); controls.enabled = false; controls.enableDamping = false; controls.update();
   canvas.style.touchAction = "auto";                               // przewijanie strony palcem po makiecie działa normalnie
@@ -208,7 +208,7 @@ export function mount(host) {
     pnl.rotation.x = slope; pnl.castShadow = true; house.add(pnl);
   }
 
-  // ---- GARAŻ: osobny, szczyt od frontu, biała brama roletowa; bateria i falownik na ścianie obok bramy ----
+  // ---- GARAŻ: osobny, szczyt od frontu, biała brama roletowa; ładowarka auta (wallbox) na ścianie obok bramy ----
   const gar = new THREE.Group(); gar.position.set(7.4, 0, -2.6); scene.add(gar);
   const GW = 5.6, GD = 6, GH = 2.7, GR = 1.7;
   add(new THREE.BoxGeometry(GW, GH, GD), wallM, 0, GH / 2, 0, gar);
@@ -220,15 +220,27 @@ export function mount(host) {
   const slats = canvasTex(64, 256, (g, w, h) => { g.fillStyle = "#f4f5f6"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.09)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); });
   add(new THREE.BoxGeometry(3.6, 2.1, .06), mat(0xffffff, { map: slats, roughness: .4 }), -.3, 1.05, GD / 2 + .03, gar);
   [[-1, 1], [1, 1]].forEach(([sx]) => { for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(.42, .3, .14), stoneM, sx * (GW / 2 - .19), .3 + i * .42, GD / 2 + .02, gar); });
-  // bateria (2 moduły) i falownik – na froncie garażu, po prawej od bramy
-  const batt = new THREE.Group(); batt.position.set(gar.position.x + 2.0, 0, gar.position.z + GD / 2 + .42); scene.add(batt);
-  add(new THREE.BoxGeometry(.85, 2.0, .5), mat(0xf4f6f9, { roughness: .45 }), 0, 1.0, 0, batt);
-  add(new THREE.BoxGeometry(.04, 1.6, .52), mat(0xd9dde3), 0, 1.0, 0, batt);
-  add(new THREE.BoxGeometry(.24, 1.6, .02), mat(0x1a2233), 0, 1.0, .26, batt);
+  // ładowarka auta (wallbox) – na froncie garażu, po prawej od bramy, z kablem zwiniętym na uchwycie
+  const wbX = gar.position.x + 1.95, wbZ = gar.position.z + GD / 2 + .02;
+  add(new THREE.BoxGeometry(.5, .66, .2), mat(0x2a2f38, { roughness: .4, metalness: .3 }), wbX, 1.45, wbZ + .1, scene);
+  add(new THREE.BoxGeometry(.44, .6, .02), mat(0xf4f6f9, { roughness: .35 }), wbX, 1.45, wbZ + .21, scene);
+  const wbLedM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7c9bff).multiplyScalar(.35), toneMapped: false });
+  add(new THREE.BoxGeometry(.24, .05, .02), wbLedM, wbX, 1.62, wbZ + .23, scene);
+  add(new THREE.TorusGeometry(.17, .035, 8, 20), mat(0x15181e, { roughness: .7 }), wbX, 1.0, wbZ + .14, scene);
+  add(new THREE.BoxGeometry(.12, .1, .14), mat(0x2a2f38), wbX, 1.17, wbZ + .1, scene);
+  const WALLBOX = P(wbX, 1.45, wbZ + .3);
+
+  // ---- bateria (2 moduły) i falownik: na lewej ścianie szczytowej domu, w połowie jej długości ----
+  const batt = new THREE.Group(); batt.position.set(house.position.x - HW / 2 - .27, 0, house.position.z + .25); batt.rotation.y = -Math.PI / 2; scene.add(batt);
+  add(new THREE.BoxGeometry(1.9, .08, .8), stoneM, -.25, .04, .1, batt);                                  // betonowa podstawa
+  [-.45, .45].forEach((x) => { add(new THREE.BoxGeometry(.8, 1.7, .5), mat(0xf4f6f9, { roughness: .45 }), x - .25, .93, 0, batt);
+    add(new THREE.BoxGeometry(.8, .04, .52), mat(0xd9dde3), x - .25, 1.2, 0, batt); });
+  add(new THREE.BoxGeometry(.24, 1.4, .02), mat(0x1a2233), -.7, .95, .26, batt);
   const lvlM = new THREE.MeshBasicMaterial({ color: new THREE.Color(COL.batt).multiplyScalar(1.3), toneMapped: false });
-  const lvl = new THREE.Mesh(new THREE.BoxGeometry(.18, 1, .02), lvlM); lvl.position.set(0, .2, .28); batt.add(lvl);
-  add(new THREE.BoxGeometry(.75, .7, .2), mat(0xeceff2, { roughness: .4 }), gar.position.x - 2.25, 1.7, gar.position.z + GD / 2 + .11, scene);
-  add(new THREE.BoxGeometry(.05, .1, .02), new THREE.MeshBasicMaterial({ color: 0x3ee6a8, toneMapped: false }), gar.position.x - 2.25, 1.85, gar.position.z + GD / 2 + .22, scene);
+  const lvl = new THREE.Mesh(new THREE.BoxGeometry(.18, 1, .02), lvlM); lvl.position.set(-.7, .2, .28); batt.add(lvl);
+  // falownik na ścianie nad bateriami (z zieloną lampką)
+  add(new THREE.BoxGeometry(1.1, .75, .4), mat(0xeceff2, { roughness: .4 }), -.25, 2.17, -.03, batt);
+  add(new THREE.BoxGeometry(.6, .06, .02), new THREE.MeshBasicMaterial({ color: 0x3ee6a8, toneMapped: false }), -.25, 2.35, .18, batt);
 
   // ---- słup sieci z tyłu działki i przewód do domu ----
   const poleM = mat(0x6b5a48, { roughness: .9 });
@@ -262,19 +274,21 @@ export function mount(host) {
   const houseP = (x, y, z) => P(house.position.x + x, y, house.position.z + z);
   const roofPt = houseP(.4, HH + RISE * .45, half * .55), homePt = houseP(DX, 2.4, half + .3);
   const inWall = houseP(-HW / 2 - .15, 3.6, half - .4), frontL = houseP(-HW / 2 + .4, 3.4, half + .2), frontR = houseP(HW / 2 - .4, 1.2, half + .3);
-  const battTop = P(batt.position.x, 2.25, batt.position.z + .1), battIn = P(batt.position.x - .2, .9, batt.position.z + .35);
+  batt.updateMatrixWorld(true);
+  const invPt = batt.localToWorld(P(-.25, 2.2, .3)), battIn = batt.localToWorld(P(.35, .9, .35));
+  const sideHi = houseP(-HW / 2 - .12, HH - .3, -.6), battFront = houseP(-HW / 2 - .6, .35, half + .9), battFront2 = houseP(-HW / 2 + .6, .35, half + 1.2);
   const gutterL = houseP(-HW / 2 + .1, HH + .02, half + .5), gutterR = houseP(HW / 2 - .1, HH + .02, half + .5);
-  const pipeLow = houseP(HW / 2 - .1, .35, half + .55), yard = P(batt.position.x - 1.6, .35, batt.position.z + .9);
+
   const wireIn = [POLE_TOP, sag, EAVE];
   const C = (...pts) => new THREE.CatmullRomCurve3(pts, false, "catmullrom", .2);
   const PATHS = {
     "grid>home": C(...wireIn, inWall, frontL, homePt),
-    "grid>batt": C(...wireIn, gutterL, gutterR, pipeLow, yard, battIn),
+    "grid>batt": C(...wireIn, sideHi, invPt, battIn),
     "sun>home": C(roofPt, houseP(-.2, HH + .15, half + .6), houseP(-.1, HH - .4, half + .2), homePt),
-    "sun>batt": C(roofPt, houseP(3.2, HH + .6, half + .3), gutterR, pipeLow, yard, battIn),
+    "sun>batt": C(roofPt, houseP(-2.8, HH + .9, 2.6), gutterL, sideHi, invPt, battIn),
     "sun>grid": C(roofPt, houseP(-2.8, HH + .9, 2.6), gutterL, ...[...wireIn].reverse()),
-    "batt>home": C(battIn, yard, houseP(HW / 2 - .6, .35, half + 1.2), houseP(DX + 1.4, .35, half + 1.3), homePt),
-    "batt>grid": C(battIn, yard, pipeLow, gutterR, gutterL, ...[...wireIn].reverse()),
+    "batt>home": C(battIn, houseP(-HW / 2 - .7, .35, .6), battFront, battFront2, houseP(DX - 1.4, .35, half + 1.3), homePt),
+    "batt>grid": C(battIn, invPt, sideHi, ...[...wireIn].reverse()),
   };
   // Czytelność (18 gru): grube, świecące „rury” z ciemnym obrysem (widać je też w dzień na jasnym tle)
   // i wyraźne kreski płynące w kierunku przepływu.
@@ -295,7 +309,8 @@ export function mount(host) {
 
   // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
   const DEV_COL = { ciepla_woda: 0xff8a5c, ev: 0x7c9bff, pompa_ciepla: 0xff6b7a, ogrzewanie: 0xff9f43, gniazdko: 0xb7c2d3 };
-  const SLOTS = [P(-9.8, 0, 4.6), P(7.0, 0, 6.6), P(-9.6, 0, -5.4), P(10.6, 0, -2.6)];
+  // miejsca na urządzenia; samochód zawsze na podjeździe przed garażem, przy wallboxie
+  const SLOTS = [P(-9.8, 0, 4.6), P(7.0, 0, 6.6), P(-9.6, 0, -5.4), P(10.6, 0, -2.6)], EV_SLOT = P(7.4, 0, 3.6);
   const devs = new Map();                                       // id → {group, flow}
   function buildDevice(kat) {
     const g = new THREE.Group();
@@ -318,9 +333,8 @@ export function mount(host) {
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .3, 14), mat(0xc9ced6, { metalness: .9, roughness: .25 })); rim.rotation.x = Math.PI / 2; rim.position.set(x, .38, z); g.add(rim); });
       const hl = new THREE.MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false });
       [.55, -.55].forEach((z) => { const h = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .38), hl); h.position.set(1.93, .72, z); g.add(h); });
-      const post = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.6, .3), mat(0xeef1f5)); post.position.set(2.4, .8, -.6); g.add(post);
-      const led = new THREE.Mesh(new THREE.BoxGeometry(.06, .5, .16), new THREE.MeshBasicMaterial({ color: 0x7c9bff, toneMapped: false })); led.position.set(2.62, 1.1, -.6); g.add(led);
-      g.userData.glow = led.material; g.userData.top = P(2.4, 1.7, -.6);
+      // auto ładuje się z wallboxa na ścianie garażu (stała część makiety) – przewód z domu biegnie do wallboxa
+      g.userData.glow = wbLedM; g.userData.wallbox = true; g.userData.top = P(0, 1.7, 0);
     } else {                                                     // inne urządzenie: mała skrzynka z lampką
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat(0xeef1f5, { roughness: .5 })); box.position.y = .6; g.add(box);
       const led = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .02), new THREE.MeshBasicMaterial({ color: DEV_COL[kat] || 0xb7c2d3, toneMapped: false })); led.position.set(0, .9, .61); g.add(led);
@@ -337,11 +351,11 @@ export function mount(host) {
         [d.group, d.flow.mesh, d.flow.tube, d.flow.back].forEach((o) => o.traverse((x) => { x.geometry?.dispose?.(); x.material?.dispose?.(); })); });
       devs.clear();
       want.forEach((d, i) => {
-        const g = buildDevice(d.kategoria), at = SLOTS[i]; g.position.copy(at);
+        const g = buildDevice(d.kategoria), at = d.kategoria === "ev" ? EV_SLOT : SLOTS[i]; g.position.copy(at);
         if (d.kategoria === "ev") g.rotation.y = -Math.PI / 2;              // auto na podjeździe przodem do ulicy
         else if (at.x > 0) g.rotation.y = -Math.PI / 2;
         scene.add(g); g.updateMatrixWorld(true);
-        const top = g.localToWorld(g.userData.top.clone()), from = houseP(at.x < 0 ? -HW / 2 : HW / 2, 1.2, Math.min(half - .3, at.z - house.position.z));
+        const top = g.userData.wallbox ? WALLBOX.clone() : g.localToWorld(g.userData.top.clone()), from = houseP(at.x < 0 ? -HW / 2 : HW / 2, 1.2, Math.min(half - .3, at.z - house.position.z));
         const mid = P((from.x + top.x) / 2, Math.max(from.y, top.y) + 1.2, (from.z + top.z) / 2);
         const fl = makeFlow(C(homePt, from, mid, top), DEV_COL[d.kategoria] || 0xb7c2d3);
         devs.set(d.id, { group: g, flow: fl });
@@ -449,7 +463,7 @@ export function mount(host) {
   const tagBox = document.createElement("div"); tagBox.className = "h3tags"; host.appendChild(tagBox);
   const tagEls = {};
   const ANCH = { sun: houseP(.4, HH + RISE + 1.6, .2), grid: P(POLE_TOP.x + .4, 5.2, POLE_TOP.z + 1.4),
-    batt: P(batt.position.x + .3, 3.6, batt.position.z), home: houseP(DX, .3, half + 3.4) };
+    batt: invPt.clone().add(P(-.3, 1.4, 0)), home: houseP(DX, .3, half + 3.4) };
   const pv3 = new THREE.Vector3();
   function placeTags() {
     const w = host.clientWidth, h = host.clientHeight, tags = st.tags || {}, boxes = [];
