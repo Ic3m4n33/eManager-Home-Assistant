@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0
+- **New look.** Glass cards over a soft background glow that follows what your home is doing: amber in sun, green on battery, blue while charging cheaply, red when importing. Lighter, calmer headings and numbers. Follows your device's light/dark setting; the glow movement stops when "reduce motion" is on.
+- **Energy now is a live 3D model of your home.** A small house on a tile: solar panels light up as they produce, windows glow with your use, the battery shows its level, and energy flows along the wires in its real direction (faster with more power). The sun and moon move across the sky by the time of day. Drag to turn the house. The numbers sit in a clear strip under the model.
+- **Play the plan.** Under the model, **Play the plan** (or the slider) runs through the next 24 hours of eManager's plan: the sun, battery level and flows change hour by hour, with the plan's running cost.
+- Works offline: the 3D library (three.js, MIT) is bundled with the add-on. Devices without 3D support keep the 2D diagram. Nothing changes in how eManager controls the inverter.
+
 ## 0.33.2
 - **"Also end the window early on sunny days" is now on by default.** eManager still only ends the window early when it works out cheaper, write cost included, at most once a night. Installs updated from 0.33.0–0.33.1 (where it was off by default) get it switched on once; if you switch it off afterwards, it stays off.
 - **The inverter card says when eManager will make a change itself.** In Control, changes it carries out on its own (back to the cheap window, an earlier end, the TOU current) no longer say "press Apply".

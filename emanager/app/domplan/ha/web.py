@@ -20,6 +20,11 @@ from urllib.parse import urlparse
 from . import devices as DV
 
 PAGE = Path(__file__).with_name("web") / "index.html"
+WEB = Path(__file__).with_name("web")
+# Pliki statyczne sceny 3D (0.34.0): tylko te z folderu web, tylko .js/.txt, bez wychodzenia poza folder.
+# Lista ustalana raz przy starcie – adres spoza niej to 404 (żadnego czytania dowolnych ścieżek).
+STATIC = {"/" + f.relative_to(WEB).as_posix(): f for f in WEB.rglob("*")
+          if f.is_file() and f.suffix in (".js", ".txt")}
 INGRESS_PROXY = ("172.30.32.2",)
 
 
@@ -152,13 +157,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 return False
             return True
 
-        def _send(self, code, body: bytes, ctype="application/json; charset=utf-8", filename: str | None = None):
+        def _send(self, code, body: bytes, ctype="application/json; charset=utf-8", filename: str | None = None,
+                  cache: str = "no-store"):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             if filename:                          # plik do pobrania (eksport)
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             self.wfile.write(body)
@@ -172,6 +178,11 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             path = urlparse(self.path).path.rstrip("/") or "/"
             if path in ("/", "/index.html"):
                 return self._send(200, page, "text/html; charset=utf-8")
+            if path in STATIC:                    # scena 3D: biblioteka (vendor/…) i em3d.js
+                f = STATIC[path]
+                ct = "text/javascript; charset=utf-8" if f.suffix == ".js" else "text/plain; charset=utf-8"
+                # biblioteka się nie zmienia – pamięć podręczna na dobę; em3d.js zmienia się z wersją dodatku
+                return self._send(200, f.read_bytes(), ct, cache="max-age=86400" if "/vendor/" in path else "no-cache")
             if path == "/api/stan":
                 return self._json({"status": store.status(), "wynik": store.snapshot()})
             if path == "/api/historia":

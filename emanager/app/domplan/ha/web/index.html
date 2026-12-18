@@ -390,9 +390,115 @@ pre.log .e{color:var(--red)}
 .switch input:checked{background:var(--green)}
 .switch input:checked::after{left:18px}
 :focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:2px}
+
+/* =====================================================================================================
+   WYGLĄD „SZKŁO + ENERGIA” (0.34.0)
+   Jeden zestaw kolorów energii w całej aplikacji: słońce – bursztyn, bateria – mięta, sieć – koral, dom – błękit
+   (ten sam akcent co w dashboardach HA). Karty z matowego szkła na „żywym niebie”: poświata za kartami
+   pokazuje stan domu (słońce / bateria / ładowanie w nocy / sieć) – html[data-sky].
+   ===================================================================================================== */
+:root{
+  --bg:#eef3fb; --card:rgba(255,255,255,.66); --card2:rgba(255,255,255,.52); --text:#14213a; --text2:#56647c; --text3:#7b879b;
+  --sep:rgba(20,40,80,.09); --fill:rgba(20,40,80,.07); --fill2:rgba(20,40,80,.045);
+  --blue:#1f74e0; --green:#0fa97a; --orange:#e7840b; --red:#e3455a; --yellow:#e09a00; --usage:#2f7fe0; --teal:#1597b5; --purple:#8b5cf6;
+  --glass-edge:rgba(255,255,255,.85); --glass-line:rgba(20,40,80,.08);
+  --shadow:0 1px 0 rgba(255,255,255,.9) inset,0 12px 34px -12px rgba(30,55,100,.22);
+  --radius:22px;
+}
+[data-theme=dark]{
+  --bg:#060b16; --card:rgba(18,28,50,.52); --card2:rgba(255,255,255,.06); --text:#eef3fa; --text2:#9fb0c6; --text3:#7889a1;
+  --sep:rgba(255,255,255,.075); --fill:rgba(255,255,255,.08); --fill2:rgba(255,255,255,.05);
+  --blue:#4da8ff; --green:#3ee6a8; --orange:#ffa24a; --red:#ff6b7a; --yellow:#ffb938; --usage:#7cc4ff; --teal:#4fd1e8; --purple:#b49cff;
+  --glass-edge:rgba(255,255,255,.12); --glass-line:rgba(255,255,255,.07);
+  --shadow:0 1px 0 rgba(255,255,255,.07) inset,0 24px 60px -24px rgba(0,0,0,.6);
+}
+html,body{background-color:transparent}
+html{background:var(--bg)}
+
+/* żywe niebo za kartami */
+.sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
+  background:radial-gradient(120vw 80vh at 50% -25%,#ffffff 0%,transparent 60%),linear-gradient(180deg,#eaf1fd 0%,#f4f1ea 100%)}
+[data-theme=dark] .sky{background:radial-gradient(120vw 80vh at 50% -30%,#14284f 0%,transparent 62%),linear-gradient(180deg,#0a1324 0%,#050913 100%)}
+.sky i{position:absolute;border-radius:50%;filter:blur(70px);opacity:0;transition:opacity 3s ease}
+.sky .g-sun{width:62vw;height:56vh;right:-14vw;top:-22vh;background:radial-gradient(closest-side,rgba(255,185,56,.55),transparent)}
+.sky .g-batt{width:58vw;height:52vh;left:-16vw;bottom:-18vh;background:radial-gradient(closest-side,rgba(62,230,168,.38),transparent)}
+.sky .g-charge{width:70vw;height:60vh;left:15vw;top:-26vh;background:radial-gradient(closest-side,rgba(77,168,255,.42),transparent)}
+.sky .g-grid{width:56vw;height:50vh;right:-12vw;bottom:-20vh;background:radial-gradient(closest-side,rgba(255,107,122,.32),transparent)}
+.sky .g-home{width:50vw;height:46vh;left:-12vw;top:-16vh;background:radial-gradient(closest-side,rgba(124,196,255,.30),transparent);opacity:.8}
+[data-sky~=sun] .sky .g-sun,[data-sky~=batt] .sky .g-batt,[data-sky~=charge] .sky .g-charge,[data-sky~=grid] .sky .g-grid{opacity:1}
+[data-theme=light] .sky i{filter:blur(80px)}
+[data-theme=light] .sky .g-sun{background:radial-gradient(closest-side,rgba(255,170,40,.42),transparent)}
+@media (prefers-reduced-motion:no-preference){
+  .sky .g-sun,.sky .g-charge{animation:drift 38s ease-in-out infinite alternate}
+  .sky .g-batt,.sky .g-grid{animation:drift 46s ease-in-out infinite alternate-reverse}
+}
+@keyframes drift{to{transform:translate3d(-4vw,3vh,0) scale(1.08)}}
+
+/* szkło: karty, nawigacja, przełączniki */
+.card{background:var(--card);border:1px solid var(--glass-line);box-shadow:var(--shadow);
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+[data-theme=dark] .card{border:1px solid var(--glass-edge)}
+.seg,.lang,.seg2{background:var(--fill);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--glass-line)}
+.seg button[aria-selected=true],.seg2 button[aria-selected=true],.lang button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 0 var(--glass-edge) inset,0 4px 14px -6px rgba(0,0,0,.25)}
+[data-theme=dark] .seg button[aria-selected=true],[data-theme=dark] .seg2 button[aria-selected=true],[data-theme=dark] .lang button[aria-pressed=true]{background:rgba(255,255,255,.13)}
+.icon-btn{background:var(--fill);border:1px solid var(--glass-line)}
+.pill{background:var(--fill2);border:1px solid var(--glass-line)}
+.btn{box-shadow:0 8px 22px -10px color-mix(in srgb,var(--blue) 80%,transparent)}
+.btn.ghost{box-shadow:none;border:1px solid var(--glass-line)}
+.logo{box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 8px 24px -8px rgba(94,234,212,.45)}
+@media (max-width:720px){.tabbar{background:color-mix(in srgb,var(--card) 70%,transparent);border-top:1px solid var(--glass-edge)}}
+
+/* typografia: duże liczby cienkie i spokojne, nagłówki sekcji zwykłymi literami */
+.big{font-weight:300;letter-spacing:-.025em}
+.card h2{letter-spacing:-.015em}
+.rsec{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--text2);margin:24px 2px 10px}
+.hero h2{font-weight:650;letter-spacing:-.02em}
+.hero .badge{box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 14px 32px -12px rgba(0,0,0,.45)}
+
+/* kafelki wewnątrz kart: lżejsze szkło */
+.htile,.msw,.mopt,.dev .vals>div,.sexp-it{background:var(--fill2);border:1px solid var(--glass-line)}
+.mopt.on{background:color-mix(in srgb,var(--blue) 12%,transparent);border-color:var(--blue)}
+
+/* przepływ energii: świecące linie, szklane węzły */
+#flowBox svg .fglow{filter:url(#fglow)}
+#flowBox .sc-lab{font-size:12.5px;font-weight:600;fill:var(--text2)}
+#flowBox .sc-val{font-size:17px;font-weight:650;letter-spacing:-.01em}
+#flowBox .sc-sub{font-size:11.5px;fill:var(--text3)}
+#flowBox .sc-in{paint-order:stroke;stroke:rgba(5,12,28,.55);stroke-width:3px;stroke-linejoin:round}
+#flowBox .sc-lab.sc-in{fill:#e6edf8}
+@media (prefers-reduced-motion:no-preference){
+  #flowBox .sc-star{animation:twinkle 5s ease-in-out infinite}
+  #flowBox .sc-pulse{animation:pulseb 2.4s ease-in-out infinite}
+  #flowBox .sc-sun{animation:sunb 6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+}
+@keyframes twinkle{50%{opacity:.15}}
+@keyframes pulseb{50%{opacity:.55}}
+@keyframes sunb{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.sky i{animation:none!important;transition:none}}
+
+/* ===== Makieta 3D (0.34.0) ===== */
+.h3d{position:relative;width:100%;height:clamp(250px,42vw,440px);border-radius:16px;overflow:hidden;touch-action:none;
+  background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
+.h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.h3d-canvas:active{cursor:grabbing}
+.h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
+.h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
+.h3l{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--fill2);min-width:0}
+.h3l-l{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.h3l-l i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
+.h3l-v{font-size:21px;font-weight:500;color:var(--text);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.h3l-s{font-size:12px;color:var(--text3)}
+.h3r{width:100%;display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
+.h3r-play{padding:8px 14px}
+.h3r input[type=range]{flex:1 1 200px;min-width:0;accent-color:var(--blue)}
+.h3r-out{display:flex;flex-direction:column;min-width:150px}
+.h3r-out b{font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
+.h3r-out span{font-size:12px;color:var(--text3);font-variant-numeric:tabular-nums}
+@media (max-width:620px){.h3s{grid-template-columns:repeat(2,minmax(0,1fr))}.h3l-v{font-size:18px}.h3r-out{min-width:0;flex-basis:100%}.h3d-hint{display:none}}
 </style>
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i class="g-home"></i><i class="g-sun"></i><i class="g-batt"></i><i class="g-charge"></i><i class="g-grid"></i></div>
 <div class="wrap">
   <header class="top">
     <div class="brand">
@@ -416,6 +522,7 @@ pre.log .e{color:var(--red)}
 <div id="sheet"></div>
 <nav class="tabbar" id="tabbar" role="tablist"></nav>
 
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script>
 "use strict";
 // =====================================================================
@@ -583,6 +690,8 @@ const T = {
   found_add:"Dodaj", found_check:"Sprawdź", found_hide:"Ukryj", found_all:"Dodaj wszystkie ({n})", found_added:"Dodano urządzenie", found_added_n:"Dodano urządzenia: {n}",
   fl_t:"Energia teraz", fl_lead:"Na żywo", fl_live:"Na żywo · {t}", fl_sun:"Słońce", fl_grid:"Sieć", fl_home:"Dom", fl_batt:"Bateria",
   fl_import:"pobór", fl_export:"oddawanie", fl_charge:"ładowanie", fl_discharge:"rozładowanie", fl_idle:"bez ruchu",
+  h3_drag:"Przeciągnij, aby obrócić dom", h3_play:"Odtwórz plan", h3_pause:"Pauza", h3_pos:"Godzina planu", h3_live:"Teraz – na żywo",
+  h3_cheap:"tania taryfa", h3_cost:"koszt planu od teraz: {v}",
   fl_approx:"Przybliżone (≈): kierunek baterii z tego, czy jej % rośnie. Wskaż „Moc baterii” i „Moc sieci” w karcie Falownik i bateria, a schemat pokaże dokładne wartości.",
   fl_bal_ok:"Odczyty się zgadzają: słońce + sieć = dom + bateria (różnica {v} to straty falownika).",
   fl_bal_ok2:"Odczyty się zgadzają w granicach dokładności czujników (różnica {v}).",
@@ -908,6 +1017,8 @@ const T = {
   found_add:"Add", found_check:"Check", found_hide:"Hide", found_all:"Add all ({n})", found_added:"Device added", found_added_n:"Devices added: {n}",
   fl_t:"Energy now", fl_lead:"Live", fl_live:"Live · {t}", fl_sun:"Solar", fl_grid:"Grid", fl_home:"Home", fl_batt:"Battery",
   fl_import:"importing", fl_export:"exporting", fl_charge:"charging", fl_discharge:"discharging", fl_idle:"idle",
+  h3_drag:"Drag to turn the house", h3_play:"Play the plan", h3_pause:"Pause", h3_pos:"Plan time", h3_live:"Now – live",
+  h3_cheap:"cheap rate", h3_cost:"plan cost from now: {v}",
   fl_approx:"Approximate (≈): battery direction from whether its % is rising. Pick “Battery power” and “Grid power” in the Inverter and battery card for exact values.",
   fl_bal_ok:"Readings add up: solar + grid = home + battery (the {v} difference is inverter losses).",
   fl_bal_ok2:"Readings add up within the sensors' accuracy (difference {v}).",
@@ -1119,6 +1230,7 @@ const st = (k) => STATE[k] || STATE.off;
 const ICON = {
   bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" fill="currentColor" stroke="none"/>',
   home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 10v10h12V10"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
   pause: '<rect x="7" y="5" width="3.5" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
   up: '<path d="M12 20V5M5.5 11.5 12 5l6.5 6.5"/>',
   off: '<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5 17.5 6.5"/>',
@@ -1307,8 +1419,20 @@ function render() {
   document.querySelectorAll("#view details").forEach((el) => { el.dataset.k = detKey(el); if (S.openDet.has(el.dataset.k)) el.open = true; });
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);      // przerysowanie nie przewija strony
 }
+// „Żywe niebo”: poświata za kartami pokazuje, co dom robi teraz (słońce / bateria / tania sieć i ładowanie / droga sieć)
+function setSky() {
+  const f = S.flow, d = S.data, k = [], cheap = !!(d && d.plan && d.plan[0] && d.plan[0].tanie);
+  if (f) {
+    const pv = f.pv || 0, b = f.bateria_znana ? f.bateria : null, g = f.siec_znana ? f.siec : null;
+    if (pv > 80) k.push("sun");
+    if (b !== null && b < -80) k.push("batt");
+    if ((b !== null && b > 80 && pv <= 80) || (g !== null && g > 150 && cheap)) k.push("charge");
+    else if (g !== null && g > 150) k.push("grid");
+  } else if (d && d.teraz) k.push(d.teraz.stan === "charge" ? "charge" : d.teraz.stan === "normal" ? "batt" : "");
+  document.documentElement.dataset.sky = k.join(" ").trim();
+}
 function renderInner() {
-  renderHeader(); renderBanner();
+  renderHeader(); renderBanner(); setSky();
   const v = $("#view"), d = S.data, s = S.status || {};
   if (!d && S.tab === "urzadzenia") { v.innerHTML = viewDevices(); bindDevices(); return; }
   if (S.tab === "ustawienia") { v.innerHTML = viewSettings(); bindSettings(); bindClear(); bindBackup();
@@ -1608,7 +1732,7 @@ function flowEdges(f) {
 function flowNodes(f) {
   const devs = f.urzadzenia, W = devs.length ? 760 : 620, C = {x: 300, y: 210}, ap = f.przyblizone ? "≈ " : "";
   const N = {sun: {x: 300, y: 78, top: true, ic: "sun", col: "var(--yellow)", lab: tr("fl_sun"), val: kw(f.pv)},
-    grid: {x: 80, y: 210, ic: "pylon", col: "var(--gray)", lab: tr("fl_grid") + (f.siec_znana && Math.abs(f.siec) > 15 ? " · " + tr(f.siec > 0 ? "fl_import" : "fl_export") : ""),
+    grid: {x: 80, y: 210, ic: "pylon", col: !f.siec_znana || Math.abs(f.siec) <= 15 ? "var(--gray)" : f.siec > 0 ? "var(--red)" : "var(--teal)", lab: tr("fl_grid") + (f.siec_znana && Math.abs(f.siec) > 15 ? " · " + tr(f.siec > 0 ? "fl_import" : "fl_export") : ""),
       val: f.siec_znana ? ap + kw(Math.abs(f.siec)) : "—"},
     home: {x: 520, y: 210, ic: "home", col: "var(--usage)", lab: tr("fl_home"), val: kw(f.dom)},
     batt: {x: 300, y: 350, ic: "batt", col: "var(--green)", lab: tr("fl_batt") + (f.soc !== null ? " " + num(f.soc) + "%" : ""),
@@ -1632,7 +1756,7 @@ function edgePath(N, C, a, b) {
   return `M${ax.toFixed(1)},${ay.toFixed(1)} Q${C.x},${C.y} ${bx.toFixed(1)},${by.toFixed(1)}`;
 }
 const EDGE_COL = {sun: "var(--yellow)", grid: "var(--red)", batt: "var(--green)", home: "var(--usage)"};
-function flowSig(f) { return (f.przyblizone ? "~" : "") + (f.bilans ? (f.bilans.ok ? "b" : "B") : "") + flowEdges(f).map(([a, b, w]) => a + b + Math.round(Math.log2(1 + w / 100))).join("|") + "#" + f.urzadzenia.map((x) => x.id).join(","); }
+function flowSig(f) { return (f.urzadzenia.length ? "" : `s${Math.round((f.soc || 0) / 5)}h${new Date().getHours()}`) + (f.przyblizone ? "~" : "") + (f.bilans ? (f.bilans.ok ? "b" : "B") : "") + flowEdges(f).map(([a, b, w]) => a + b + Math.round(Math.log2(1 + w / 100))).join("|") + "#" + f.urzadzenia.map((x) => x.id).join(","); }
 // prąd baterii na żywo (jeśli przypisany): „52 A · ładuje” – kierunek z rozpoznanego przepływu mocy
 function battAmps(f) {
   if (!f) return "";
@@ -1642,32 +1766,133 @@ function battAmps(f) {
   const t = (f.temp_baterii_c === null || f.temp_baterii_c === undefined) ? "" : ` · ${num(f.temp_baterii_c, 1)} °C`;
   return `${num(Math.abs(f.prad_baterii_a), 1)} A · ${esc(dir)}${t}`;
 }
+
+// =====================================================================================================
+// ŻYWA SCENA DOMU (0.34.0): zamiast kółek – Twój dom na wzgórzu. Niebo i słońce według prawdziwej pory dnia
+// (wschód/zachód z prognozy PV na dziś), w nocy gwiazdy i księżyc; panele żarzą się, gdy produkują; okna
+// świecą mocniej przy większym zużyciu; bateria pokazuje poziom; energia płynie przewodami w prawdziwym kierunku.
+// Te same id co w schemacie (fv_*, fl_*, fs_batt, fe{i}, path.fflow) – odświeżanie na żywo i strzałki działają bez zmian.
+// =====================================================================================================
+function sunTimes() {
+  const d = S.data, today = new Date().toDateString();
+  const pv = ((d && d.plan) || []).filter((p) => p.pv > 0.01 && parseT(p.t).toDateString() === today).map((p) => parseT(p.t));
+  if (pv.length >= 2) return [pv[0], new Date(pv[pv.length - 1].getTime() + 30 * 60000)];
+  const a = new Date(); a.setHours(8, 30, 0, 0); const b = new Date(); b.setHours(16, 0, 0, 0); return [a, b];
+}
+// ścieżki przepływu w scenie: od źródła do odbiorcy (kropki płyną od początku do końca)
+const SC = {G: [96, 150], W: [318, 236], P: [372, 214], H: [392, 300], B: [526, 300]};
+const SCENE_PATH = {
+  "grid>home": "M96,152 Q205,214 316,236 L316,252",                         // przyłącze do ściany
+  "grid>batt": "M96,152 Q205,214 316,236 L476,236 Q500,236 516,262",        // wzdłuż rynny do baterii
+  "sun>home": "M352,214 L352,238",                                          // z paneli w dach
+  "sun>batt": "M372,200 Q470,190 516,262",                                  // z paneli nad kalenicą do baterii
+  "sun>grid": "M340,222 L316,236 Q205,214 96,152",                          // nadwyżka do sieci
+  "batt>home": "M502,300 L478,300",                                         // z baterii przez ścianę
+  "batt>grid": "M516,262 Q500,236 476,236 L316,236 Q205,214 96,152"};
+function sceneSvg(f, edges) {
+  const now = new Date(), [rise, set] = sunTimes(), H = 3600000;
+  const day = now > rise && now < set, p = day ? (now - rise) / (set - rise) : 0;
+  const near = Math.min(Math.abs(now - rise), Math.abs(now - set)) < H;          // świt / zmierzch
+  const sky = day ? (near ? ["#3d5a8f", "#f2a65a"] : ["#3f82cf", "#a8d2f2"]) : near ? ["#1a2650", "#c96f4a"] : ["#070f22", "#16294d"];
+  const pv = f.pv || 0, soc = Math.max(0, Math.min(100, f.soc ?? 0)), b = f.bateria_znana ? f.bateria : null;
+  const load = f.dom || 0, lit = day ? .18 + Math.min(.3, load / 6000) : .35 + Math.min(.65, load / 1500);
+  const sx = 40 + p * 540, sy = 232 - Math.sin(Math.PI * p) * 190;
+  const N = flowNodes(f).N;   // te same teksty (wartości, etykiety) co w schemacie
+  let s = `<svg viewBox="0 0 620 440" width="100%" style="max-width:640px;display:block;margin:auto;overflow:visible" role="img" aria-label="${esc(tr("fl_t"))}">
+  <defs>
+    <linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient>
+    <radialGradient id="scSun"><stop offset="0" stop-color="#fff4c2"/><stop offset=".35" stop-color="#ffc94a"/><stop offset="1" stop-color="#ffb938" stop-opacity="0"/></radialGradient>
+    <linearGradient id="scPanel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${pv > 50 ? "#ffcf5c" : "#24324f"}"/><stop offset="1" stop-color="${pv > 50 ? "#e08a00" : "#121b30"}"/></linearGradient>
+    <linearGradient id="scHill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${day ? "#2f5d4a" : "#13233a"}"/><stop offset="1" stop-color="${day ? "#1d3b30" : "#0a1424"}"/></linearGradient>
+    <clipPath id="scClip"><rect x="0" y="0" width="620" height="378" rx="22"/></clipPath>
+    <filter id="fglow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="700" height="520"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="scSoft" filterUnits="userSpaceOnUse" x="-40" y="-40" width="700" height="520"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <g clip-path="url(#scClip)">
+    <rect width="620" height="378" fill="url(#scSky)"/>`;
+  if (!day) {                                   // gwiazdy (stałe miejsca) i księżyc
+    let r = 7; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+    for (let i = 0; i < 34; i++) { const x = rnd() * 620, y = rnd() * 190, z = .6 + rnd() * 1.1;
+      s += `<circle class="sc-star" style="animation-delay:${(rnd() * 6).toFixed(1)}s" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${z.toFixed(1)}" fill="#fff" opacity="${(.35 + rnd() * .5).toFixed(2)}"/>`; }
+    s += `<circle cx="512" cy="74" r="20" fill="#e9eefb"/><circle cx="521" cy="68" r="18" fill="${sky[0]}"/>`;
+  } else {
+    s += `<circle cx="${sx.toFixed(0)}" cy="${sy.toFixed(0)}" r="58" fill="url(#scSun)" class="sc-sun"/><circle cx="${sx.toFixed(0)}" cy="${sy.toFixed(0)}" r="15" fill="#fff6d6"/>`;
+  }
+  // wzgórze
+  s += `<path d="M0,312 C120,262 250,300 360,298 C470,296 540,262 620,276 L620,378 L0,378 Z" fill="url(#scHill)"/>`;
+  // słup sieci (kratownica) i przewód
+  s += `<g stroke="${day ? "#d9e2ef" : "#7f8fab"}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".9">
+      <path d="M80,300 L96,140 L112,300 M84,262 L108,262 M88,222 L104,222 M91,186 L101,186 M84,262 L104,222 M108,262 L88,222 M88,222 L101,186 M104,222 L91,186"/>
+      <path d="M72,158 L120,158 M76,176 L116,176"/></g>
+    <path d="M96,152 Q205,214 318,236" stroke="${day ? "#2a3a52" : "#3a4a66"}" stroke-width="1.6" fill="none"/>`;
+  // dom: ściana, dach z panelami, okna, drzwi
+  s += `<path d="M300,236 L392,170 L484,236 Z" fill="${day ? "#3b4a63" : "#22304a"}"/>
+    ${(() => { const A = [300, 236], R = [392, 170], L = Math.hypot(R[0] - A[0], R[1] - A[1]), u = [(R[0] - A[0]) / L, (R[1] - A[1]) / L],
+        nv = [-u[1], u[0]], pt = (s, k) => [A[0] + u[0] * s + nv[0] * k, A[1] + u[1] * s + nv[1] * k], out = [];
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {        // 4 moduły wzdłuż spadu, 2 rzędy w głąb dachu
+        const s0 = 26 + i * 18.5, s1 = s0 + 17, k0 = 7 + j * 11, k1 = k0 + 10;
+        const q = [pt(s0, k0), pt(s1, k0), pt(s1, k1), pt(s0, k1)].map((c) => c.map((v) => v.toFixed(1)).join(",")).join(" ");
+        out.push(`<polygon points="${q}" fill="url(#scPanel)" stroke="${pv > 50 ? "#ffe3a0" : "#41557a"}" stroke-width=".7" ${pv > 50 ? 'class="fglow"' : ""} opacity="${pv > 50 ? (.65 + Math.min(.35, pv / 4000)).toFixed(2) : 1}"/>`); }
+      return out.join(""); })()}
+    <rect x="310" y="236" width="164" height="94" fill="${day ? "#e8edf5" : "#2b3a55"}"/>
+    <rect x="310" y="236" width="164" height="94" fill="none" stroke="rgba(0,0,0,.12)"/>
+    ${[[328, 256], [420, 256]].map(([x, y]) => `<rect x="${x}" y="${y}" width="36" height="28" rx="3" fill="#ffd27a" opacity="${lit.toFixed(2)}" ${!day ? 'class="fglow"' : ""}/>
+      <path d="M${x + 18},${y} V${y + 28} M${x},${y + 14} H${x + 36}" stroke="${day ? "#c6d0de" : "#2b3a55"}" stroke-width="2"/>`).join("")}
+    <rect x="378" y="282" width="28" height="48" rx="3" fill="${day ? "#7a8aa3" : "#1a2438"}"/>`;
+  // bateria przy ścianie: poziom naładowania
+  const bh = 64, bf = bh * soc / 100, chg = b !== null && b > 15, dis = b !== null && b < -15;
+  s += `<g><rect x="500" y="264" width="44" height="${bh + 8}" rx="8" fill="${day ? "#dfe6ef" : "#1b2740"}" stroke="${chg || dis ? "var(--green)" : "rgba(255,255,255,.25)"}" stroke-width="2"/>
+    <rect x="504" y="${(268 + bh - bf).toFixed(1)}" width="36" height="${bf.toFixed(1)}" rx="5" fill="var(--green)" opacity=".85" ${chg ? 'class="sc-pulse fglow"' : dis ? 'class="fglow"' : ""}/>
+    <rect x="514" y="258" width="16" height="7" rx="2" fill="${day ? "#c5cfdc" : "#2a3854"}"/></g>`;
+  s += `</g>`;
+  // przepływy energii (szkielet + płynące kropki)
+  edges.forEach(([a, b2, w], i) => {
+    const d = SCENE_PATH[a + ">" + b2]; if (!d) return;
+    const col = a === "sun" && b2 === "grid" ? "var(--teal)" : a === "batt" && b2 === "grid" ? "var(--teal)" : EDGE_COL[a];
+    s += `<path id="fe${i}" class="fglow" d="${d}" fill="none" stroke="${col}" stroke-opacity=".45" stroke-width="${(2.2 + Math.min(3, w / 1500)).toFixed(1)}" stroke-linecap="round"/>`;
+    const v = 18 + 22 * Math.log10(1 + w / 60);
+    s += `<path class="fflow fglow" d="${d}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 11" data-v="${v.toFixed(1)}"/>`;
+  });
+  // podpisy (te same id co w schemacie)
+  const tag = (k, x, y, col, anchor = "middle") => { const n = N[k];
+    return `<text id="fl_${k}" x="${x}" y="${y}" text-anchor="${anchor}" class="sc-lab">${esc(n.lab)}</text>
+      <text id="fv_${k}" x="${x}" y="${y + 20}" text-anchor="${anchor}" class="sc-val" fill="${col}">${esc(n.val)}</text>`; };
+  s += tag("sun", 392, 140, "#ffc94a").replace('class="sc-lab"', 'class="sc-lab sc-in"').replace('class="sc-val"', 'class="sc-val sc-in"')
+    + tag("grid", 96, 400, !f.siec_znana || Math.abs(f.siec) <= 15 ? "var(--text2)" : f.siec > 0 ? "var(--red)" : "var(--teal)") + tag("home", 392, 400, "var(--usage)")
+    + tag("batt", 522, 400, "var(--green)")
+    + (N.batt.sub ? `<text id="fs_batt" x="522" y="436" text-anchor="middle" class="sc-sub">${esc(N.batt.sub)}</text>` : "");
+  return s + "</svg>";
+}
 function drawFlow(f) {
   const ba = $("#battA"); if (ba) ba.innerHTML = battAmps(f);
   const box = $("#flowBox"); if (!box) return;
   const {N, W, C} = flowNodes(f), edges = flowEdges(f), active = new Set(edges.map(([a, b]) => a + ">" + b));
   const base = [["sun", "home"], ["sun", "grid"], ["sun", "batt"], ["grid", "home"], ["grid", "batt"], ["batt", "home"],
     ...f.urzadzenia.map((x) => ["home", "d_" + x.id])];
-  let svg = `<svg viewBox="0 0 ${W} 440" width="100%" style="max-width:${W}px;display:block;margin:auto" role="img" aria-label="${esc(tr("fl_t"))}">`;
+  const scene = !f.urzadzenia.length;
+  let svg = scene ? "" : `<svg viewBox="0 0 ${W} 440" width="100%" style="max-width:${W}px;display:block;margin:auto;overflow:visible" role="img" aria-label="${esc(tr("fl_t"))}">
+    <defs><filter id="fglow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="520"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
   // szkielet połączeń (zawsze), aktywne – kolorem źródła i z płynącymi kropkami (prędkość ~ moc)
-  base.forEach(([a, b]) => { svg += `<path d="${edgePath(N, C, a, b)}" fill="none" stroke="var(--fill)" stroke-width="3" stroke-linecap="round"/>`; });
-  edges.forEach(([a, b, w], i) => {
+  if (scene && use3d()) return draw3d(f, edges);
+  if (scene) svg = sceneSvg(f, edges);
+  else base.forEach(([a, b]) => { svg += `<path d="${edgePath(N, C, a, b)}" fill="none" stroke="var(--fill)" stroke-width="3" stroke-linecap="round"/>`; });
+  if (!scene) edges.forEach(([a, b, w], i) => {
     const d = edgePath(N, C, a, b), col = b.startsWith("d_") ? N[b].col : (a === "sun" && b === "grid" ? "var(--green)" : EDGE_COL[a]);
-    svg += `<path id="fe${i}" d="${d}" fill="none" stroke="${col}" stroke-opacity="${REDUCED ? .45 : .2}" stroke-width="${(2.5 + Math.min(3.5, w / 1500)).toFixed(1)}" stroke-linecap="round"/>`;
+    svg += `<path id="fe${i}" class="fglow" d="${d}" fill="none" stroke="${col}" stroke-opacity="${REDUCED ? .5 : .32}" stroke-width="${(2.5 + Math.min(3.5, w / 1500)).toFixed(1)}" stroke-linecap="round"/>`;
     // ciągły strumień małych kropek od źródła do odbiorcy; szybciej, gdy płynie więcej mocy
     const v = 18 + 22 * Math.log10(1 + w / 60);
-    svg += `<path class="fflow" d="${d}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 10" data-v="${v.toFixed(1)}"/>`;
+    svg += `<path class="fflow fglow" d="${d}" fill="none" stroke="${col}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="0.1 10" data-v="${v.toFixed(1)}"/>`;
   });
   // węzły
-  Object.entries(N).forEach(([k, n]) => {
+  if (!scene) Object.entries(N).forEach(([k, n]) => {
     const r = n.small ? 32 : 40, on = k === "home" || [...active].some((x) => x.startsWith(k + ">") || x.endsWith(">" + k));
-    svg += `<g><circle cx="${n.x}" cy="${n.y}" r="${r}" fill="var(--card2)" stroke="${n.col}" stroke-width="${on ? 3 : 2}" stroke-opacity="${on ? 1 : .45}"/>
+    svg += `<g><circle cx="${n.x}" cy="${n.y}" r="${r}" style="fill:color-mix(in srgb,${n.col} ${on ? 16 : 6}%,var(--card))" ${on ? 'class="fglow"' : ""} stroke="${n.col}" stroke-width="${on ? 2.5 : 1.5}" stroke-opacity="${on ? 1 : .4}"/>
       <svg x="${n.x - 11}" y="${n.y - (n.small ? 17 : 21)}" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${n.col}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[n.ic] || ""}</svg>
       <text id="fv_${k}" x="${n.x}" y="${n.y + (n.small ? 16 : 19)}" text-anchor="middle" font-size="${n.small ? 11.5 : 13}" font-weight="700" fill="var(--text)">${esc(n.val)}</text>
       <text id="fl_${k}" x="${n.x}" y="${n.top ? n.y - r - 10 : n.y + r + 18}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text2)">${esc(n.lab)}</text>
       ${n.sub ? `<text id="fs_${k}" x="${n.x}" y="${n.y + r + 34}" text-anchor="middle" font-size="11.5" fill="var(--text3)">${esc(n.sub)}</text>` : ""}</g>`;
   });
-  svg += "</svg>";
+  if (!scene) svg += "</svg>";
   const autoIds = Object.values(f.auto || {});
   const hint = f.przyblizone ? `<div class="banner" style="margin:10px 0 0;background:var(--fill2)">${icon("info", 18)}<div class="small">${esc(tr("fl_approx"))}
     <button class="link" data-go="urzadzenia" style="margin-left:4px">${esc(tr("tab_urzadzenia"))} →</button></div></div>` : "";
@@ -1718,12 +1943,130 @@ function connBar(f) {
   return `<div class="conn" id="connBox"><div class="conn-t"><span>${esc(tr("conn_l"))}</span><b id="connTxt">${esc(connTxt(c))}</b></div>
     <div class="conn-bar"><i id="connFill" style="width:${Math.min(100, c.proc)}%;background:${connColor(c)}"></i></div></div>`;
 }
+// ===== Scena 3D (0.34.0) =====================================================================
+// Prawdziwe 3D (WebGL, Three.js dołączone do dodatku). Moduł em3d.js ładuje się dopiero przy pierwszym
+// wejściu na „Teraz”; gdy WebGL nie działa lub moduł się nie wczyta – zostaje scena 2D (sceneSvg).
+let H3D = null, H3D_MOD = null, H3D_FAIL = false, H3D_LOADING = null;
+function use3d() { return !H3D_FAIL && !!window.WebGLRenderingContext; }
+function load3d() {
+  if (H3D_MOD || H3D_FAIL) return Promise.resolve(H3D_MOD);
+  return H3D_LOADING || (H3D_LOADING = import("./em3d.js").then((m) => (H3D_MOD = m))
+    .catch((e) => { H3D_FAIL = true; console.warn("eManager 3D:", e); return null; }));
+}
+// stan sceny z odczytu na żywo
+function liveState(f, edges) {
+  const [rise, set] = sunTimes(), d = S.data, wx = d && d.teraz ? d.teraz.pogoda : null;
+  return {pv: f.pv || 0, dom: f.dom || 0, siec: f.siec || 0, bateria: f.bateria || 0, soc: f.soc ?? 50,
+    time: new Date(), rise, set, wx: (S.wx || wx || null), edges: edges || flowEdges(f)};
+}
+function labels3d(N) {
+  // pasek liczb pod makietą: kropka w kolorze energii, nazwa, wartość (+ stan baterii)
+  const one = (k, n) => `<div class="h3l" data-a="${k}" style="--c:${n.col}"><span class="h3l-l"><i></i><span id="fl_${k}">${esc(n.lab)}</span></span>
+    <b class="h3l-v" id="fv_${k}">${esc(n.val)}</b>${k === "batt" ? `<span class="h3l-s" id="fs_${k}">${esc(n.sub || "")}</span>` : ""}</div>`;
+  return ["sun", "home", "batt", "grid"].map((k) => one(k, N[k])).join("");
+}
+function draw3d(f, edges) {
+  const box = $("#flowBox");
+  if (!(H3D && H3D.host.isConnected && box.contains(H3D.host))) {
+    if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }
+    if (!H3D_MOD) {                                 // pierwszy raz: dopóki moduł się wczytuje – scena 2D
+      box.dataset.sig = ""; load3d().then(() => { if (S.flow && S.tab === "teraz") drawFlow(S.flow); });
+      return drawFlow2d(f);
+    }
+    box.style.display = "block";
+    box.innerHTML = `<div class="h3d" id="h3d"><div class="h3d-hint">${esc(tr("h3_drag"))}</div></div>
+      <div class="h3s">${labels3d(flowNodes(f).N)}</div>${replayBar()}<div id="flowExtra"></div>`;
+    const host = $("#h3d");
+    try { H3D = {host, api: H3D_MOD.mount(host)}; }
+    catch (e) { console.warn("eManager 3D:", e); H3D_FAIL = true; H3D = null; return drawFlow(f); }
+    bindReplay();
+  }
+  extra3d(f); if (!S.replay) set3d(f, edges);
+}
+function drawFlow2d(f) { const k = H3D_FAIL; H3D_FAIL = true; try { drawFlow(f); } finally { H3D_FAIL = k; } }
+function set3d(f, edges) {
+  if (!H3D) return;
+  const {N} = flowNodes(f);
+  ["sun", "grid", "home", "batt"].forEach((k) => { const n = N[k], v = $("#fv_" + k), l = $("#fl_" + k), sb = $("#fs_" + k), el = v && v.parentElement;
+    if (v) v.textContent = n.val; if (l) l.textContent = n.lab; if (sb) sb.textContent = n.sub || ""; if (el) el.style.setProperty("--c", n.col); });
+  H3D.api.set(liveState(f, edges)); extra3d(f);
+}
+function extra3d(f) {
+  const x = $("#flowExtra"); if (!x) return;
+  const hint = f.przyblizone ? `<div class="banner" style="margin:10px 0 0;background:var(--fill2)">${icon("info", 18)}<div class="small">${esc(tr("fl_approx"))}</div></div>` : "";
+  const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
+    ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
+  const html = hint + bal + connBar(f);
+  if (x.dataset.h !== html) { x.innerHTML = html; x.dataset.h = html; }
+}
+// --- odtwarzanie planu: najbliższe 24 h planu eManagera w scenie 3D ---
+function planSlots() {
+  const now = Date.now() - 30 * 60000;
+  return ((S.data && S.data.plan) || []).filter((p) => parseT(p.t).getTime() >= now).slice(0, 48);
+}
+function replayBar() {
+  const n = planSlots().length; if (n < 2) return "";
+  return `<div class="h3r"><button class="btn h3r-play" id="h3play" aria-label="${esc(tr("h3_play"))}">${icon("play", 16)}<span>${esc(tr("h3_play"))}</span></button>
+    <input type="range" id="h3pos" min="0" max="${n - 1}" step="1" value="0" aria-label="${esc(tr("h3_pos"))}">
+    <div class="h3r-out" id="h3out"><b id="h3t">${esc(tr("h3_live"))}</b><span id="h3c"></span></div></div>`;
+}
+// Z półgodziny planu: moce (W) i przepływy – kto komu oddaje energię
+function slotFlow(p) {
+  const pv = p.pv * 2000, load = p.zu * 2000, imp = p.import * 2000, exp = p.eksport * 2000;
+  const batt = pv + imp - load - exp;                       // + ładowanie, − rozładowanie
+  const e = [], s2h = Math.min(pv, load); if (s2h > 15) e.push(["sun", "home", s2h]);
+  let pvLeft = pv - s2h, need = load - s2h;
+  const s2b = batt > 0 ? Math.min(pvLeft, batt) : 0; if (s2b > 15) e.push(["sun", "batt", s2b]); pvLeft -= s2b;
+  const s2g = Math.min(pvLeft, exp); if (s2g > 15) e.push(["sun", "grid", s2g]);
+  const b2h = batt < 0 ? Math.min(-batt, need) : 0; if (b2h > 15) e.push(["batt", "home", b2h]); need -= b2h;
+  const g2b = Math.max(0, batt - s2b); if (g2b > 15) e.push(["grid", "batt", g2b]);
+  const g2h = Math.max(0, imp - g2b); if (g2h > 15) e.push(["grid", "home", g2h]);
+  return {pv, dom: load, siec: imp - exp, bateria: batt, edges: e};
+}
+function showSlot(i) {
+  const sl = planSlots(), p = sl[i]; if (!p || !H3D) return;
+  const fl = slotFlow(p), t = parseT(p.t), [rise, set] = sunTimesFor(t);
+  H3D.api.set({...fl, soc: p.bateria, time: t, rise, set});
+  const cost = sl.slice(0, i + 1).reduce((a, q) => a + q.import * q.cena - q.eksport * q.cena_eks, 0);
+  const lab = {sun: [tr("fl_sun"), kw(fl.pv)], grid: [tr("fl_grid"), kw(Math.abs(fl.siec))], home: [tr("fl_home"), kw(fl.dom)],
+    batt: [tr("fl_batt") + " " + num(p.bateria) + "%", kw(Math.abs(fl.bateria))]};
+  Object.entries(lab).forEach(([k, [l, v]]) => { const a = $("#fl_" + k), b = $("#fv_" + k); if (a) a.textContent = l; if (b) b.textContent = v; });
+  const sb = $("#fs_batt"); if (sb) sb.textContent = tr(Math.abs(fl.bateria) <= 15 ? "fl_idle" : fl.bateria > 0 ? "fl_charge" : "fl_discharge");
+  const g = $("[data-a=grid]"); if (g) g.style.setProperty("--c", Math.abs(fl.siec) <= 15 ? "var(--gray)" : fl.siec > 0 ? "var(--red)" : "var(--teal)");
+  $("#h3t").textContent = `${t.toLocaleDateString(LANG === "pl" ? "pl-PL" : "en-GB", {weekday: "short"})} ${hm(t)}${p.tanie ? " · " + tr("h3_cheap") : ""}`;
+  $("#h3c").textContent = tr("h3_cost", {v: majorFmt(cost / 100, 2)});
+}
+function sunTimesFor(t) {
+  const day = t.toDateString(), pv = ((S.data && S.data.plan) || []).filter((p) => p.pv > 0.01 && parseT(p.t).toDateString() === day).map((p) => parseT(p.t));
+  if (pv.length >= 2) return [pv[0], new Date(pv[pv.length - 1].getTime() + 30 * 60000)];
+  const a = new Date(t), b = new Date(t); a.setHours(8, 30, 0, 0); b.setHours(16, 0, 0, 0); return [a, b];
+}
+let REPLAY_T = 0;
+function stopReplay(live) {
+  clearInterval(REPLAY_T); REPLAY_T = 0; const b = $("#h3play"); if (b) b.innerHTML = `${icon("play", 16)}<span>${esc(tr("h3_play"))}</span>`;
+  if (live) { S.replay = false; const pos = $("#h3pos"); if (pos) pos.value = 0; const t = $("#h3t"); if (t) t.textContent = tr("h3_live");
+    const c = $("#h3c"); if (c) c.textContent = ""; if (S.flow) set3d(S.flow); }
+}
+function bindReplay() {
+  const pos = $("#h3pos"), play = $("#h3play"); if (!pos || !play) return;
+  pos.oninput = () => { stopReplay(false); S.replay = true; showSlot(+pos.value); };
+  play.onclick = () => {
+    if (REPLAY_T) return stopReplay(false);
+    S.replay = true; if (+pos.value >= +pos.max) pos.value = 0;
+    play.innerHTML = `${icon("pause", 16)}<span>${esc(tr("h3_pause"))}</span>`; showSlot(+pos.value);
+    REPLAY_T = setInterval(() => { if (!pos.isConnected) return stopReplay(false);
+      if (+pos.value >= +pos.max) return stopReplay(true); pos.value = +pos.value + 1; showSlot(+pos.value); }, REDUCED ? 1400 : 650);
+  };
+  $("#h3t").onclick = () => S.replay && stopReplay(true);
+}
 function updateFlow(f) {
+  setSky();
   const box = $("#flowBox"); if (!box) return;
   const c = f.przylacze, ct = $("#connTxt"), cf = $("#connFill");
   if (c && ct && cf) { ct.textContent = connTxt(c); cf.style.width = Math.min(100, c.proc) + "%"; cf.style.background = connColor(c); }
   else if (!!c !== !!$("#connBox")) return drawFlow(f);
   const t = $("#flowTime"); if (t) t.textContent = tr("fl_live", {t: f.czas.slice(0, 5)});
+  if (H3D && H3D.host.isConnected && box.contains(H3D.host)) { if (!S.replay) set3d(f); return; }
   if (box.dataset.sig !== flowSig(f)) return drawFlow(f);          // zmienił się kierunek / skala / urządzenia → narysuj od nowa
   const {N} = flowNodes(f);                                         // tylko liczby – animacja płynie dalej bez przeskoków
   Object.entries(N).forEach(([k, n]) => { const v = $("#fv_" + k), l = $("#fl_" + k), sb = $("#fs_" + k);

@@ -54,3 +54,6 @@ Source-available – see [`LICENSE`](LICENSE). You may view, install, run and mo
 **personal, non-commercial home use**. Redistribution and commercial use need the author's written
 permission. Contributions back to this repository are welcome. No warranty; eManager offers advice, not
 professional energy, financial or electrical advice.
+
+Third-party: the 3D view bundles [three.js](https://threejs.org) (MIT License, © 2010-2024 three.js authors);
+its licence is in `emanager/app/domplan/ha/web/vendor/LICENSE-three.txt`. The eManager licence does not apply to it.
