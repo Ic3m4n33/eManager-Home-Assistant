@@ -32,6 +32,7 @@
 :root{color-scheme:light}
 [data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
+code,.brk{overflow-wrap:anywhere}   /* tylko długie nazwy encji (sensor.solcast_…) – łamią się zamiast wypychać stronę */
 html,body{margin:0;background:var(--bg);color:var(--text)}
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
@@ -62,6 +63,9 @@ h1{font-size:28px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.02em
 .tabbar{display:none}
 /* przełącznik wewnątrz karty (widoczny także na telefonie) */
 .seg2{display:inline-flex;gap:2px;background:var(--fill);border-radius:11px;padding:3px;max-width:100%;overflow-x:auto}
+a.btn{text-decoration:none}
+.seg2.fit{display:inline-grid;grid-template-columns:repeat(4,auto);overflow:visible}
+@media (max-width:520px){.seg2.fit{display:grid;grid-template-columns:repeat(2,1fr);width:100%}}   /* telefon: 2×2 – „odważne” było poza ekranem */
 .seg2 button{border:0;background:transparent;padding:7px 16px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text);cursor:pointer;white-space:nowrap}
 .seg2 button[aria-selected=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
 [data-theme=dark] .seg2 button[aria-selected=true]{background:#636366}
@@ -181,11 +185,14 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .mopt .mic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--card);color:var(--blue);margin-bottom:4px}
 .mlock{position:absolute;top:12px;right:12px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:8px;background:var(--fill);color:var(--text2)}
 .msws{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-@media (max-width:900px){.msws{grid-template-columns:1fr}}
+@media (max-width:900px){.msws,.msws.two{grid-template-columns:1fr}}
 .msw{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:16px;background:var(--fill2);margin:0}
 .msw > span{display:flex;flex-direction:column;gap:2px}
 .msw.dim{opacity:.6}
 .msw input{flex:none;margin-top:2px}
+.switch.msw{display:flex;align-items:flex-start;width:100%;box-sizing:border-box}   /* .switch (inline-flex, środek) nadpisywało szerokość i wyrównanie */
+.msws.two{grid-template-columns:repeat(2,1fr)}
+@media (max-width:900px){.msws.two{grid-template-columns:1fr}}
 .tls{display:flex;flex-direction:column}
 .ctlask{margin-top:12px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--orange) 10%,var(--fill2))}
 .apbox{margin-top:14px;padding-top:14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
@@ -334,7 +341,8 @@ th{color:var(--text2);font-weight:500;position:sticky;top:0;background:var(--car
 .dev .nm{font-weight:600;font-size:16px;line-height:1.2}
 .dev .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
 .dev .vals>div{background:var(--fill2);border-radius:12px;padding:8px 10px;min-width:0}
-.dev .vals .v{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin-top:2px}
+.dev .vals .v{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:break-word;margin-top:2px}
+@media (max-width:420px){.dev .vals>div{padding:8px}.dev .vals .v{font-size:14px}}   /* „pochmurno” łamało się na „pochmurn/o” */
 .sect{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin:10px 4px -4px}
 .addtile{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--sep);background:transparent;color:var(--blue);font-weight:600;min-height:120px;cursor:pointer;border-radius:var(--radius);font-size:15px}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;animation:fade .18s ease}
@@ -442,16 +450,16 @@ const T = {
   wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_src_przycisk:"Zastosuj", wr_src_zewnetrzna:"poza eManager",
   ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w} i prąd TOU (0 A w słoneczne noce), gdy plan tego potrzebuje. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
   ct_a_l:"Także prąd ładowania TOU", ct_a_d:"0 A w noce, gdy jutrzejsze słońce naładuje baterię; pełny prąd w pozostałe. Najwyżej 1 zapis na noc (wyjątek: jeden powrót z 0 A do pełnego prądu).",
-  ct_w_l:"Także wcześniejszy koniec okna w słoneczne dni", ct_w_d:"Gdy eManager wyliczy, że taniej (z kosztem zapisów), kończy okno ładowania wcześniej – naładowana bateria zasila dom przed końcem taniej taryfy i robi miejsce na słońce. Najwyżej raz na noc; okno wraca do taniego okna po jego końcu.",
+  ct_w_l:"Także wcześniejszy koniec okna w słoneczne dni", ct_w_d:"Gdy eManager wyliczy, że taniej (z kosztem zapisów), kończy okno ładowania wcześniej – naładowana bateria zasila dom przed końcem taniej taryfy i robi miejsce na słońce. Najwyżej raz na noc; pełne tanie okno wraca dopiero po jego końcu, przed następną nocą.",
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
   ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"nadwyżka słońca na wodę – tylko gdy prognoza optymistyczna (bateria prawie pełna)", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
   wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – prognoza słońca za słaba, taniej z nocy lub oleju",
-  ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w} (i wcześniejszy koniec, jeśli włączysz to niżej). Zapisuje tylko wartości, które się różnią.",
+  ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w}, a w słoneczne dni wcześniejszy koniec (niżej). Zapisuje tylko wartości, które się różnią.",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
-  cd_on_ctrl:"okno ładowania – automatycznie", mode_ctrl:"Sterowanie · okno ładowania automatycznie", st_mode_c:"Sterowanie – sam przywraca okno ładowania do taniego okna",
+  cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", st_mode_c:"Sterowanie – sam ustawia okno ładowania i prąd TOU według planu",
   md_saved_sterowanie:"Tryb: Sterowanie – okno ładowania automatycznie.", inv_auto_lead:"Tryb Sterowanie: eManager ustawi to sam (zaraz po przeliczeniu).",
   wr_src_auto:"automatycznie", nt_zmiany:"Zmiany automatyczne w falowniku (i błędy)",
   ap_title:"Przycisk „Zastosuj”", ap_l:"Pozwól zmieniać ustawienia falownika przyciskiem", ap_d:"Tylko po naciśnięciu i potwierdzeniu. Okno TOU, prąd ładowania TOU i maks. prąd rozładowania.",
@@ -630,6 +638,10 @@ const T = {
   t_fuse:"Główny bezpiecznik (A)", t_fuse_h:"Wartość bezpiecznika przy liczniku (zwykle 60, 80 lub 100 A). Na „Teraz” widać, ile z niego używasz – pasek robi się pomarańczowy od 80% i czerwony od 95%.",
   st_title:"Ustawienia", st_ver:"Wersja", st_mode:"Tryb", st_mode_v:"Monitor – tylko odczyt, niczego nie zmienia",
   st_writes:"Zapisy do urządzeń", st_writes_v:"0 – zapis do falownika, Eddi i ładowarki jest zablokowany",
+  st_writes_c:"Sam, według planu (z bezpiecznikami)", st_writes_ap:"Tylko po „Zastosuj” i potwierdzeniu",
+  st_writes_t:"0 – Próba tylko zapisuje w dzienniku, co by zmieniła",
+  st_s5c:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (okno ładowania i prąd TOU), z bezpiecznikami",
+  st_s5a:"Zmieniać ustawienia falownika – tylko po „Zastosuj” i potwierdzeniu",
   st_last:"Ostatnie przeliczenie", st_next:"Następne przeliczenie", st_data:"Zapisane dane", st_data_v:"{n} dni · półgodziny z {h} dni",
   st_exp:"Pobierz dane", st_exp_l:"Twoje dane z eManagera – do kopii zapasowej albo do porównania z innym narzędziem. Token Home Assistant nigdy nie jest dołączany.",
   st_exp_all:"Wszystko (JSON)", st_exp_all_d:"konfiguracja, urządzenia, plan z uzasadnieniem, przeliczenia, dziennik, dni i półgodziny",
@@ -763,16 +775,16 @@ const T = {
   wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_src_przycisk:"Apply", wr_src_zewnetrzna:"outside eManager",
   ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w} and the TOU current (0 A on sunny nights) by itself when the plan needs it. Every change is checked, logged on the Changes tab and sent to your phone.",
   ct_a_l:"Also the TOU charge current", ct_a_d:"0 A on nights when tomorrow's sun will fill the battery; full current otherwise. At most 1 write a night (except one return from 0 A to full current).",
-  ct_w_l:"Also end the window early on sunny days", ct_w_d:"When eManager works out it's cheaper (write cost included), it ends the charge window early – the charged battery powers the house before the cheap rate ends and makes room for the sun. At most once a night; the window goes back to the cheap window after it ends.",
+  ct_w_l:"Also end the window early on sunny days", ct_w_d:"When eManager works out it's cheaper (write cost included), it ends the charge window early – the charged battery powers the house before the cheap rate ends and makes room for the sun. At most once a night; the full cheap window comes back only after it ends, before the next night.",
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
   ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"surplus solar to water – only when the forecast is optimistic (battery nearly full)", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
   wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – solar forecast too weak; night-rate or oil is cheaper",
-  ct_yes:"Switch Control on", ct_title:"Automatic changes", ct_d:"Charge window: back to the cheap window {w} (and an earlier end, if you switch it on below). Writes only the values that differ.",
+  ct_yes:"Switch Control on", ct_title:"Automatic changes", ct_d:"Charge window: back to the cheap window {w}, and an earlier end on sunny days (below). Writes only the values that differ.",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
-  cd_on_ctrl:"charge window – automatic", mode_ctrl:"Control · charge window automatic", st_mode_c:"Control – sets the charge window back to the cheap window itself",
+  cd_on_ctrl:"charge window and TOU current – automatic", mode_ctrl:"Control · window and TOU current automatic", st_mode_c:"Control – sets the charge window and TOU current to follow the plan itself",
   md_saved_sterowanie:"Mode: Control – charge window automatic.", inv_auto_lead:"Control mode: eManager sets this itself (right after the calculation).",
   wr_src_auto:"automatic", nt_zmiany:"Automatic inverter changes (and failures)",
   ap_title:"Apply button", ap_l:"Allow changing the inverter's settings with a button", ap_d:"Only when you press it and confirm. TOU window, TOU charge current and max discharge current.",
@@ -951,6 +963,8 @@ const T = {
   t_fuse:"Main fuse (A)", t_fuse_h:"The rating of the main fuse at your meter (usually 60, 80 or 100 A). The Now tab shows how much of it you are using – the bar turns orange from 80% and red from 95%.",
   st_title:"Settings", st_ver:"Version", st_mode:"Mode", st_mode_v:"Monitor – reads only, changes nothing",
   st_writes:"Writes to devices", st_writes_v:"0 – writing to the inverter, Eddi and charger is blocked",
+  st_writes_c:"By itself, following the plan (with safeguards)", st_writes_ap:"Only when you press Apply and confirm",
+  st_writes_t:"0 – Trial only logs what it would change",
   st_last:"Last calculation", st_next:"Next calculation", st_data:"Stored data", st_data_v:"{n} days · half-hours for {h} days",
   st_exp:"Download your data", st_exp_l:"Your eManager data – as a backup, or to compare with another tool. Your Home Assistant token is never included.",
   st_exp_all:"Everything (JSON)", st_exp_all_d:"settings, devices, the plan and its reasons, calculation runs, log, days and half-hours",
@@ -964,6 +978,8 @@ const T = {
   st_notif:"Notifications", st_kinds:"Kinds", st_safe:"What eManager may do in Home Assistant",
   st_s1:"Read entity states and history", st_s2:"Publish its own sensors (sensor.emanager_…)", st_s3:"Send notifications to the phones you chose",
   st_s4:"Read the weather and solar forecast", st_s5:"Change inverter, Eddi or charger settings – blocked in Monitor and Trial modes",
+  st_s5c:"Change inverter settings – in Control by itself (charge window and TOU current), with safeguards",
+  st_s5a:"Change inverter settings – only when you press Apply and confirm",
   mode_trial:"Trial mode · changes nothing", st_mode_t:"Trial – logs what it would change; changes nothing",
   md_title:"Mode", md_lead:"Choose what eManager may do. The change takes effect immediately.",
   md_doradca:"Monitor", md_doradca_d:"Works out the plan, shows it and gives advice. Changes settings only when you press Apply and confirm.",
@@ -1132,6 +1148,7 @@ const ICON = {
   chevd: '<path d="m6 9 6 6 6-6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   down: '<path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14"/>',
+  save: '<path d="M5 4h11.5L19 6.5V20H5z"/><path d="M8.5 4v4.5h6V4M8 20v-6h8v6"/>',
   edit: '<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/>',
   shield: '<path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6l-7-2.5z"/><path d="m9 12 2 2 4-4"/>',
   bell: '<path d="M18 16V11a6 6 0 1 0-12 0v5l-1.5 2h15L18 16zM10 20.5a2 2 0 0 0 4 0"/>',
@@ -1450,7 +1467,15 @@ function viewNow() {
   const apList = ch.length ? ch : (pz && pz.zmiany) || [];
   // tryb Sterowanie: powrót okna do taniego okna eManager zrobi sam (inne zmiany – nadal rada + „Zastosuj”)
   const cwTxt = ((d.ustawienia || {}).tanie_okno || []).join("–");
-  const autoFix = modeNow() === "sterowanie" && apList.length && apList.every((c) => c.klucz === "chg.window" && c.powinno === cwTxt);
+  // co Sterowanie zrobi samo: powrót do taniego okna; wcześniejszy koniec okna (gdy włączone); prąd TOU (gdy włączone)
+  const sc = (S.status || {}).sterowanie || {};
+  const earlyEnd = (w) => { const m = /^(\d\d:\d\d)–(\d\d:\d\d)$/.exec(w || ""), c = /^(\d\d:\d\d)–(\d\d:\d\d)$/.exec(cwTxt);
+    if (!m || !c || m[1] !== c[1] || m[2] === c[2] || m[2] === c[1]) return false;
+    const mins = (s) => +s.slice(0, 2) * 60 + +s.slice(3), s0 = mins(c[1]), rel = (x) => (mins(x) - s0 + 1440) % 1440;
+    return rel(m[2]) > 0 && rel(m[2]) < rel(c[2]); };
+  const autoDoes = (c) => (c.klucz === "chg.window" && (c.powinno === cwTxt || (sc.auto_okno !== false && earlyEnd(c.powinno))))
+    || (sc.auto_prad !== false && (c.klucz === "chg.tou_zero" || c.klucz === "chg.tou_current"));
+  const autoFix = modeNow() === "sterowanie" && apList.length && apList.every(autoDoes);
   const row = (c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted" style="white-space:nowrap">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`;
   // doradca: teraz nic, ale PRZED nocą trzeba coś ustawić w falowniku (eManager tego nie zrobi sam)
   const before = !ch.length && pz && (pz.zmiany || []).length
@@ -1466,14 +1491,14 @@ function viewNow() {
   const AP_KEYS = ["chg.window", "chg.tou_current", "chg.tou_zero", "chg.hold", "chg.discharge_restore"];
   const apBox = applyBox(d, apOn() && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
   const inv = (before ? before : ch.length
-    ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr("inv_note"))}</p>` + ch.map(row).join("")
+    ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
        <span><b>${esc(tr("inv_ok"))}</b> <span class="muted small">${esc(tr("inv_ok_lead"))}</span></span></div>`
       + lastRow) + apBox;
   // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
   const invFirst = !!(before || ch.length);
   const wl = L(d.ostrzezenia) || [];
-  const warns = wl.length ? `<div class="card s12"><h2>${esc(tr("warnings"))}</h2>${wl.map((w) => `<div class="row" style="justify-content:flex-start;gap:10px"><span style="color:var(--orange);flex:none">${icon("warn", 18)}</span><span>${esc(w)}</span></div>`).join("")}</div>` : "";
+  const warns = wl.length ? `<div class="card s12"><h2>${esc(tr("warnings"))}</h2>${wl.map((w) => `<div class="row" style="justify-content:flex-start;gap:10px"><span style="color:var(--orange);flex:none">${icon("warn", 18)}</span><span class="brk" style="min-width:0">${esc(w)}</span></div>`).join("")}</div>` : "";
   return `<div class="grid">
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
@@ -1488,7 +1513,7 @@ function viewNow() {
     ${costCard(d)}
     ${daysCard(d)}
     <section class="card s3 tile"><div class="label">${icon("batt", 16)}${esc(tr("battery"))}</div>
-      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">${ring(n.bateria, st(k).c)}<div><div class="big">${num(n.bateria)}%</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px">${ring(n.bateria, st(k).c)}<div><div class="big" style="white-space:nowrap">${num(n.bateria)}%</div>
       <div class="small muted" id="battA">${battAmps(S.flow)}</div></div></div></section>
     <section class="card s3 tile"><div class="label">${icon("pound", 16)}${esc(tr("saving"))}</div><div class="big">${save && save > 0.5 ? money(save) : "0 " + cur().minor}</div>
       <div class="foot">${esc(save && save > 0.5 ? tr("saving_foot") : tr("saving_none"))}</div></section>
@@ -1815,10 +1840,10 @@ function cwTxtCtl() { return (((S.data || {}).ustawienia || {}).tanie_okno || ["
 function ctlBox(C) {
   const u = C.ustawienia;
   return `<h3 class="rsec">${esc(tr("ct_title"))}</h3><p class="muted small" style="margin:-4px 0 8px">${esc(tr("ct_d", {w: cwTxtCtl()}))}</p>
-    <label class="switch msw" style="margin-top:4px"><input type="checkbox" id="cauto_a" ${u.auto_prad !== false ? "checked" : ""}><span><b>${esc(tr("ct_a_l"))}</b>
+    <div class="msws two"><label class="switch msw"><input type="checkbox" id="cauto_a" ${u.auto_prad !== false ? "checked" : ""}><span><b>${esc(tr("ct_a_l"))}</b>
       <span class="small muted">${esc(tr("ct_a_d"))}</span></span></label>
-    <label class="switch msw" style="margin-top:4px"><input type="checkbox" id="cauto_w" ${u.auto_okno === true ? "checked" : ""}><span><b>${esc(tr("ct_w_l"))}</b>
-      <span class="small muted">${esc(tr("ct_w_d"))}</span></span></label>`;
+    <label class="switch msw"><input type="checkbox" id="cauto_w" ${u.auto_okno !== false ? "checked" : ""}><span><b>${esc(tr("ct_w_l"))}</b>
+      <span class="small muted">${esc(tr("ct_w_d"))}</span></span></label></div>`;
 }
 function controlCard() {
   const C = S.ctrl; if (!C) return "";
@@ -1938,7 +1963,7 @@ async function loadSettings() {
 function invNowCard(d) {
   const F = d.falownik_teraz;
   if (!F) return "";
-  const row = (l, v, sub) => `<div class="srow"><span>${esc(l)}${sub ? `<span class="small muted" style="display:block">${esc(sub)}</span>` : ""}</span><b>${v}</b></div>`;
+  const row = (l, v, sub) => `<div class="srow"><span style="min-width:0">${esc(l)}${sub ? `<span class="small muted brk" style="display:block">${esc(sub)}</span>` : ""}</span><b>${v}</b></div>`;
   const shown = (o) => {
     if (o.stan === null || o.stan === undefined || o.stan === "unavailable" || o.stan === "unknown") return `<span class="muted">${esc(tr(o.encja || o.rola === "okno_ladowania" ? "fn_unavail" : "fn_none"))}</span>`;
     const n = Number(o.stan);
@@ -2004,7 +2029,7 @@ function viewSettings() {
   const app = `<section class="card s6"><h2 class="sh">${icon("info", 18)}eManager</h2>
     ${row(tr("st_ver"), esc(d.wersja || "—"))}
     ${row(tr("st_mode"), `<span class="ok-dot" style="background:${modeNow() === "sterowanie" ? "var(--orange)" : modeNow() === "proba" ? "var(--blue)" : "var(--green)"}"></span>${esc(tr(modeNow() === "sterowanie" ? "st_mode_c" : (modeNow() === "proba" ? "st_mode_t" : "st_mode_v") + (apOn() ? "_ap" : "")))}`)}
-    ${row(tr("st_writes"), esc(tr("st_writes_v")))}
+    ${row(tr("st_writes"), esc(tr(modeNow() === "sterowanie" ? "st_writes_c" : modeNow() === "proba" ? "st_writes_t" : apOn() ? "st_writes_ap" : "st_writes_v")))}
     ${row(tr("st_last"), d.czas ? esc(`${hm(parseT(d.czas))} · ${ago(parseT(d.czas))}`) : "—")}
     ${row(tr("st_next"), s.nastepny ? esc(hm(new Date(s.nastepny))) : "—")}
     ${row(tr("st_data"), days === null ? "…" : esc(tr("st_data_v", {n: days, h: Object.keys(S.HR.polgodziny || {}).length})))}
@@ -2018,7 +2043,7 @@ function viewSettings() {
   const backup = `<section class="card s12"><h2 class="sh">${icon("save", 18)}${esc(tr("st_bkp"))}</h2><p class="lead" style="margin-top:0">${esc(tr("st_bkp_l"))}</p>
     <div class="srow-btns"><a class="btn ghost" href="api/kopia" download>${icon("down", 15)}${esc(tr("st_bkp_dl"))}</a>
       <button class="btn ghost" data-bkp-restore>${icon("up", 15)}${esc(tr("st_bkp_rs"))}</button>
-      <a class="btn ghost" href="api/debug" download>${icon("save", 15)}${esc(tr("st_dbg"))}</a>
+      <a class="btn ghost" href="api/debug" download>${icon("down", 15)}${esc(tr("st_dbg"))}</a>
       <input type="file" id="bkpfile" accept="application/json,.json" style="display:none"></div></section>`;
   // 2) Dom i taryfa
   const rates = (tar.taryfa || []).map((r) => `${r.od}–${r.do} · ${num(r.pensy, 2)} ${cur().minor}`).join("<br>");
@@ -2063,7 +2088,9 @@ function viewSettings() {
   // 5) Bezpieczeństwo: co eManager może zrobić w Home Assistant
   const safe = `<section class="card s6"><h2 class="sh">${icon("shield", 18)}${esc(tr("st_safe"))}</h2>
     <ul class="slist">${["st_s1", "st_s2", "st_s3", "st_s4"].map((k) => `<li>${icon("check", 15)}<span>${esc(tr(k))}</span></li>`).join("")}
-      <li class="no">${icon("x", 15)}<span>${esc(tr("st_s5"))}</span></li></ul></section>`;
+      ${modeNow() === "sterowanie" ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5c"))}</span></li>`
+        : modeNow() !== "proba" && apOn() ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5a"))}</span></li>`
+        : `<li class="no">${icon("x", 15)}<span>${esc(tr("st_s5"))}</span></li>`}</ul></section>`;
   // Układ: najpierw spokój („wszystko działa”), potem co eManager może robić, potem dom, na końcu aplikacja i dane.
   // Szczegóły techniczne (falownik z nazwami encji, lista encji) – zwinięte na samym dole.
   const grp = (k) => `<div class="s12 sgrp">${esc(tr(k))}</div>`;
@@ -2079,7 +2106,7 @@ function riskCard(d) {
   const now = (cur === "auto" && d.ryzyko && d.ryzyko.uzyte) ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("risk_auto_now", {v: tr("risk_" + d.ryzyko.uzyte)}))}</p>` : "";
   return `<section class="card s12"><h2 class="sh">${icon("shield", 18)}${esc(tr("risk"))}</h2>
     <p class="lead" style="margin-top:0">${esc(tr("st_risk_l"))}</p>
-    <div class="seg2" role="tablist">${opts.map((r) => `<button role="tab" aria-selected="${cur === r}" data-risk="${r}">${esc(tr("risk_" + r))}</button>`).join("")}</div>${now}</section>`;
+    <div class="seg2 fit" role="tablist">${opts.map((r) => `<button role="tab" aria-selected="${cur === r}" data-risk="${r}">${esc(tr("risk_" + r))}</button>`).join("")}</div>${now}</section>`;
 }
 function setRisk(v) {
   // od razu zaznacz wybór (bez czekania na przeliczenie) – zapis i replan lecą w tle
@@ -2395,7 +2422,9 @@ function drawPlan() {
   plan.forEach((p, k) => { const t = parseT(p.t); if (k > 0 && t.getHours() === 0 && t.getMinutes() === 0) {
     s += `<line x1="${X(k)}" x2="${X(k)}" y1="${top - 4}" y2="${H - bottom}" stroke="var(--sep)" stroke-width="1.5"/>`
       + `<text x="${X(k) + 5}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(dayWord(t, ref))}</text>`; } });
-  s += `<text x="${L}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(tr("today"))}</text>`;
+  // „dziś” tylko, gdy jest na nie miejsce przed pierwszą północą (o 23:00 nachodziło na „jutro”)
+  const mid = plan.findIndex((p, k) => { const t = parseT(p.t); return k > 0 && t.getHours() === 0 && t.getMinutes() === 0; });
+  if (mid < 0 || X(mid) - L >= 46) s += `<text x="${L}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(tr("today"))}</text>`;
   // pasek stanów
   plan.forEach((p, k) => { s += `<rect x="${X(k) + .5}" y="${top}" width="${Math.max(1, sx - 1)}" height="${rib}" fill="${st(p.stan).c}" rx="2"/>`; });
   // --- Bateria %

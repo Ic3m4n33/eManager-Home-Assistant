@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.2
+- **"Also end the window early on sunny days" is now on by default.** eManager still only ends the window early when it works out cheaper, write cost included, at most once a night. Installs updated from 0.33.0–0.33.1 (where it was off by default) get it switched on once; if you switch it off afterwards, it stays off.
+- **The inverter card says when eManager will make a change itself.** In Control, changes it carries out on its own (back to the cheap window, an earlier end, the TOU current) no longer say "press Apply".
+- **Layout fixes:** the risk attitude choice no longer hides "bold" off-screen on phones (2 × 2 on narrow screens); automatic-change and device switches have equal widths and even 12 px spacing; long entity names wrap instead of pushing the page wider than the phone; "today" and "tomorrow" no longer overlap on the plan chart; weather and battery values no longer break mid-word; the backup card has its icons and its buttons aren't underlined.
+- **Texts brought up to date:** the mode, "Writes to devices" and "What eManager may do" now match Control (window and TOU current, with safeguards) instead of the old "only puts the window back / at most 4 writes a day / blocked".
+
 ## 0.33.1
 - **A charge window you shorten yourself is no longer put back during the same night.** Control used to restore 01:00–08:00 as soon as the plan briefly preferred a top-up, undoing a manual early end within a minute. Now any early end tonight (yours or eManager's) blocks the return to the cheap window until the cheap window is over; the window is restored before the next night if the plan needs it. Manual early ends don't use up eManager's own "once a night" early end.
 - **New sensor `sensor.emanager_historia`**: every run from the last 2 hours (newest first) – battery %, inverter window and TOU current, the chosen plan, the cost of each option, planned changes and what was actually written. The other sensors only show the latest run, so a past decision couldn't be checked afterwards. Kept small enough for the Home Assistant database.

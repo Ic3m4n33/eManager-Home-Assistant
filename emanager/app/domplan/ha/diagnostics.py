@@ -44,11 +44,13 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     mode = c.get("tryb")
     ap = c.get("przycisk", True)
     add("info", _b("Tryb pracy", "Mode"),
-        _b(f"Sterowanie – eManager sam przywraca okno ładowania do taniego okna (najwyżej {c.get('limit_dzienny') or 4} zapisów dziennie)."
+        _b("Sterowanie – eManager sam ustawia okno ładowania i prąd TOU według planu (powrót do taniego okna, w słoneczne "
+           "dni wcześniejszy koniec okna), z bezpiecznikami – każdy zapis w Dzienniku zmian."
            if mode == "sterowanie" else
            ("Monitor" if mode == "doradca" else "Próba – eManager zapisuje w dzienniku, co by zmienił")
            + (". Ustawienia falownika zmienia tylko po „Zastosuj” i potwierdzeniu." if ap else ". Żadnych zapisów do urządzeń."),
-           f"Control – eManager sets the charge window back to the cheap window itself (at most {c.get('limit_dzienny') or 4} writes a day)."
+           "Control – eManager sets the charge window and TOU current to follow the plan itself (back to the cheap window, "
+           "an earlier end on sunny days), with safeguards – every write in the Change log."
            if mode == "sterowanie" else
            ("Monitor" if mode == "doradca" else "Trial – eManager logs what it would change")
            + (". Changes inverter settings only when you press Apply and confirm." if ap else ". No writes to devices.")))
