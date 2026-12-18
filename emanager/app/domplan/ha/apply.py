@@ -15,7 +15,7 @@ from __future__ import annotations
 import threading
 import time as _time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # rola → (min, max, etykieta PL, etykieta EN)
 LIMITS = {
@@ -280,6 +280,107 @@ def writes_today(store, day: str) -> int:
                for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
 
 
+TOU_ROLE = "prad_ladowania_tou"
+
+
+def is_early_end(x: dict, cheap: str) -> bool:
+    """Zmiana „Wcześniej z baterii”: okno z tym samym początkiem co tanie okno, ale z WCZEŚNIEJSZYM końcem
+    (w środku taniego okna). Tylko taką zmianę okna – poza powrotem do taniego okna – Sterowanie robi samo."""
+    if x.get("klucz") != "chg.window":
+        return False
+    try:
+        a1, b1, a2, b2 = _window(cheap)
+        c1, d1, c2, d2 = _window(x.get("powinno"))
+    except (ValueError, TypeError):
+        return False
+    s, e = a1 * 60 + b1, a2 * 60 + b2
+    ne = c2 * 60 + d2
+    if (c1, d1) != (a1, b1) or ne == e or ne == s:
+        return False
+    rel = lambda m: (m - s) % 1440                    # noqa: E731 – minuty od początku taniego okna (przez północ)
+    return 0 < rel(ne) < rel(e)
+
+
+def _in_cheap(now: datetime, cheap: str) -> bool:
+    try:
+        h1, m1, h2, m2 = _window(cheap)
+    except (ValueError, TypeError):
+        return False
+    a, b, t = h1 * 60 + m1, h2 * 60 + m2, now.hour * 60 + now.minute
+    return (a <= t < b) if a < b else (t >= a or t < b) if a != b else False
+
+
+def _night(t: datetime) -> str:
+    """Noc ładowania liczona od 12:00 do 12:00 – jeden klucz na jedną noc."""
+    return (t - timedelta(hours=12)).strftime("%Y-%m-%d")
+
+
+def tou_writes_tonight(store, inv: dict, now: datetime, dry: bool = False) -> list[float]:
+    """Wartości prądu TOU zapisane tej nocy przez Sterowanie (dry=True: te, które zapisałaby Próba)."""
+    night, enc, out = _night(now), inv.get(TOU_ROLE), []
+    if dry:
+        recs = [(x.get("czas"), r.get("powinno")) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
+                for r in x.get("zmiany") or [] if enc and r.get("encja") == enc]
+    else:
+        recs = [(w.get("czas"), r.get("ustaw")) for w in store.writes_copy() if w.get("zrodlo") == "auto"
+                for r in w.get("zmiany") or []
+                if r.get("rola") == TOU_ROLE and r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone")]
+    for czas, val in recs:
+        s = str(czas or "")
+        try:
+            when = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S") if len(s) >= 19 else datetime.strptime(s[:16], "%Y-%m-%dT%H:%M")
+        except ValueError:
+            continue
+        if _night(when) == night:
+            out.append(_num(val) or 0.0)
+    return out
+
+
+def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = False) -> int:
+    """Ile razy tej nocy Sterowanie (dry=True: Próba) SKRÓCIŁO okno ładowania – zapis końca okna innego niż koniec
+    taniego okna. Powrót do taniego okna się nie liczy."""
+    try:
+        _, _, eh, em = _window(cheap)
+    except (ValueError, TypeError):
+        return 0
+    cheap_val = {"ladowanie_stop_godzina": eh, "ladowanie_stop_minuta": em}
+    role_of = {inv.get(r): r for r in cheap_val if inv.get(r)}
+    night, n = _night(now), 0
+    if dry:
+        src = [(x.get("czas"), [(role_of.get(r.get("encja")), r.get("powinno")) for r in x.get("zmiany") or []])
+               for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"]
+    else:
+        src = [(w.get("czas"), [(r.get("rola"), r.get("ustaw")) for r in w.get("zmiany") or []
+                                if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone")])
+               for w in store.writes_copy() if w.get("zrodlo") == "auto"]
+    for czas, recs in src:
+        s = str(czas or "")
+        try:
+            when = datetime.strptime(s[:16], "%Y-%m-%dT%H:%M")
+        except ValueError:
+            continue
+        if _night(when) == night and any(r in cheap_val and _num(v) != cheap_val[r] for r, v in recs):
+            n += 1
+    return n
+
+
+def night_guard(store, inv: dict, out: list[dict], now: datetime, dry: bool = False) -> list[dict]:
+    """Najwyżej 1 zapis prądu TOU na noc (obietnica z ustawień). Jedyny wyjątek: jeden powrót z 0 A do ładowania –
+    bateria zawsze musi móc się naładować. Bez tego plan „przerwij / dokończ później” przełączał 0 ↔ pełny prąd
+    co przebieg (16 gru: kilkanaście zapisów EEPROM w godzinę)."""
+    prior = tou_writes_tonight(store, inv, now, dry)
+    if not prior:
+        return out
+    keep = []
+    for w in out:
+        if w["rola"] == TOU_ROLE:
+            restore = len(prior) == 1 and prior[0] <= 0 and (_num(w["ustaw"]) or 0) > 0
+            if not restore:
+                continue
+        keep.append(w)
+    return keep
+
+
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:
     """WSPÓLNA decyzja Sterowania i Próby (Próba = dokładnie to samo, tylko bez zapisu): czy teraz zapisać
     powrót okna TOU do taniego okna. Świeży odczyt każdej wartości – liczą się tylko te, które się różnią.
@@ -288,10 +389,19 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
     c = store.control_copy()
     if not (c.get("urzadzenia") or {}).get("falownik") or not snap:
         return None
-    # okno – tylko powrót do taniego okna; prąd TOU (gdy włączone) – tylko 0 A albo pełny prąd z planu
-    auto_a = c.get("auto_prad", True)
+    # okno – powrót do taniego okna; prąd TOU (gdy włączone) – tylko 0 A albo pełny prąd z planu;
+    # wcześniejszy koniec okna zamiast 0 A (gdy włączone) – najwyżej raz na noc
+    auto_a, auto_w = c.get("auto_prad", True), c.get("auto_okno") is True
     ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
-          or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))]
+          or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))
+          or (auto_w and is_early_end(x, cheap))]
+    if any(is_early_end(x, cheap) for x in ch) and early_ends_tonight(store, inv, now, cheap, dry):
+        ch = [x for x in ch if not is_early_end(x, cheap)]                    # skrócenie – tylko raz na noc
+    if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and _in_cheap(now, cheap) \
+            and early_ends_tonight(store, inv, now, cheap, dry):
+        # powrót do taniego okna NIE w trakcie tej samej nocy, w której okno skrócono (bateria zostaje odblokowana
+        # do 08:00) – dopiero po końcu taniego okna, przed następną nocą
+        ch = [x for x in ch if not (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)]
     if not ch:
         return None
     day = now.strftime("%Y-%m-%d")
@@ -312,6 +422,7 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if not _same(cur, w["ustaw"]):
             out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
+    out = night_guard(store, inv, out, now, dry)
     if not out:
         return None
     limit = cap or c.get("limit_dzienny") or AUTO_LIMIT_DEFAULT   # bezpiecznik zależny od falownika (niewidoczny w UI)

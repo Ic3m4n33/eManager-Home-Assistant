@@ -46,7 +46,8 @@ class Store:
         self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                               "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
                               "limit_dzienny": 4,    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
-                              "auto_prad": True}     # Sterowanie: także prąd TOU (0 A w słoneczne noce / pełny)
+                              "auto_prad": True,     # Sterowanie: także prąd TOU (0 A w słoneczne noce / pełny)
+                              "auto_okno": False}    # Sterowanie: zamiast 0 A – wcześniejszy koniec okna TOU (bateria zasila dom)
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
@@ -99,7 +100,8 @@ class Store:
                                     "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
                                     "przycisk": c.get("przycisk", True) is not False,
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4,
-                                    "auto_prad": c.get("auto_prad", True) is not False}
+                                    "auto_prad": c.get("auto_prad", True) is not False,
+                                    "auto_okno": c.get("auto_okno") is True}
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
             except (ValueError, OSError):
                 pass
@@ -177,7 +179,7 @@ class Store:
             self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
-                            "przycisk": True, "limit_dzienny": 4, "auto_prad": True}
+                            "przycisk": True, "limit_dzienny": 4, "auto_prad": True, "auto_okno": False}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self._load()
             self.cfg_dirty = True

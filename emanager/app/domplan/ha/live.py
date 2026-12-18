@@ -375,6 +375,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # Gdy najlepsze są obecne ustawienia, z definicji nic nie trzeba zmieniać.
     changes = adapter.describe(now, intent, soc_pct)        # tylko zapisy, które coś zmieniają
     avoided = list(adapter.avoided)
+    # Przerwa w środku okna TOU („teraz nie ładuj, dokończ później w tym samym oknie”) przy stałej cenie w oknie
+    # nic nie daje, a kosztuje 2 zapisy (0 A teraz, pełny prąd później) – i powodowała przełączanie 0 ↔ pełny prąd
+    # co przebieg (16 gru: kilkanaście zapisów). Wtedy NIE przerywamy: kolejność ładowania w oknie nie zmienia kosztu.
+    if any(c.what == "chg.tou_zero" for c in changes) and _resumes_in_window(plans, now, inv_win):
+        changes = [c for c in changes if c.what != "chg.tou_zero"]
+        avoided.append("skip.pause_in_window")
     # Zmiana warta mniej niż MIN_WORTH_P (48 h) to tylko zużycie pamięci falownika i uwagi użytkownika –
     # traktujemy wtedy obecne ustawienia jak dobre (np. dobicie baterii z 98% do 100% za 3 p).
     by_key = {e.key: e for e in d.evaluations}
@@ -415,7 +421,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         ech = early_change(d.chosen)
         if ech.needed:
             if in_window(now.time(), *inv_win):
-                changes = [c for c in changes if c.what != "chg.window"] + [ech]
+                # wcześniejszy koniec okna sam kończy ładowanie z sieci – 0 A byłoby drugim, zbędnym zapisem
+                changes = [c for c in changes if c.what not in ("chg.window", "chg.tou_zero")] + [ech]
             else:
                 st = datetime.combine(now.date(), inv_win[0])
                 st = st if st > now else st + timedelta(days=1)
@@ -559,6 +566,16 @@ def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, 
         return more, (nxt if more else None)
     finally:
         adapter.view, brain.last_key = v0, key0
+
+
+def _resumes_in_window(plans, now: datetime, win) -> bool:
+    """Czy plan jeszcze ŁADUJE w tym samym, trwającym teraz oknie TOU (po bieżącej półgodzinie)."""
+    if not in_window(now.time(), *win):
+        return False
+    end = datetime.combine(now.date(), win[1], tzinfo=now.tzinfo)
+    if end <= now:
+        end += timedelta(days=1)
+    return any(p.state is BatteryState.CHARGE and now < p.slot.start < end for p in plans)
 
 
 def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -> dict:

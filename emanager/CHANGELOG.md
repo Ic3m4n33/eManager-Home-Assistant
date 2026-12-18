@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.0
+- **New (Control, off by default): "Also end the window early on sunny days".** eManager compares, every run, stopping grid charging (0 A) with ending the TOU charge window early, write cost included, and picks the cheaper one. Ending the window early lets the charged battery power the house before the cheap rate ends and makes room for the sun - typically a summer morning with a full battery before a sunny day. In winter it usually keeps 0 A, because battery energy used early would have to be bought back the next night. At most one early end a night; the window goes back to the cheap window only after the cheap window is over, never during the same night.
+- **Fix: TOU charge current no longer flips between 0 A and full current.** When the plan paused charging and finished it later in the same cheap window, Control wrote 0 A and full current alternately on every run (many EEPROM writes in an hour). Now a pause inside the cheap window is skipped (the price is the same, so it gains nothing), and a real safeguard enforces what the settings promise: at most one TOU-current write a night, plus one return from 0 A to full current so the battery can always charge.
+
 ## 0.32.3
 - **A brief Home Assistant outage is no longer reported as an error.** When Home Assistant or its Supervisor restarts for a moment (for example the automatic Supervisor update, ~20 s), eManager now retries the request after 5, 10 and 20 s instead of failing straight away. Writes to the inverter are retried only when the connection never opened, so nothing can be applied twice.
 - If a whole run still can't reach Home Assistant, the first time it only logs a calm note, keeps the last plan and tries again in 2 minutes. The red error and the error notification appear only if it fails a second time in a row.

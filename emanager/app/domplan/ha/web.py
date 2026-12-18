@@ -381,7 +381,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                                    "interwal_min": iv if iv in INTERVALS else None,
                                    "przycisk": body.get("przycisk", True) is not False,
                                    "limit_dzienny": lim if lim in (2, 4, 6) else 4,
-                                   "auto_prad": body.get("auto_prad", True) is not False})
+                                   "auto_prad": body.get("auto_prad", True) is not False,
+                                   "auto_okno": body.get("auto_okno") is True})
                 store.wake.set()                      # nowy odstęp / tryb – przelicz od razu
                 return self._json({"ok": True})
             if path == "/api/wyczysc":            # wyczyść błędy i sprawdź wszystko od nowa

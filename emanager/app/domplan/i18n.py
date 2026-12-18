@@ -54,6 +54,8 @@ TEXT: dict[str, dict[str, str]] = {
     # ---- zapisy pominięte, bo nic by nie zmieniły ----
     "skip.full": {"pl": "Bateria pełna – falownik sam przestaje ładować, zmiana prądu ładowania byłaby zbędnym zapisem",
                   "en": "Battery full – the inverter stops charging by itself, changing the charge current would be a pointless write"},
+    "skip.pause_in_window": {"pl": "Plan i tak dokończy ładowanie w tym samym tanim oknie – przerwa (0 A teraz, pełny prąd później) nic by nie dała, a kosztowałaby 2 zapisy",
+                             "en": "The plan finishes charging in the same cheap window anyway – pausing (0 A now, full current later) would gain nothing and cost 2 writes"},
     "skip.hold_in_window": {"pl": "W oknie ładowania TOU falownik i tak nie rozładowuje baterii – zmiana prądu rozładowania byłaby zbędnym zapisem",
                             "en": "In the TOU charge window the inverter doesn't discharge anyway – changing the discharge current would be a pointless write"},
     "skip.same": {"pl": "Ustawienie już ma właściwą wartość – bez zapisu", "en": "The setting already has the right value – no write"},
