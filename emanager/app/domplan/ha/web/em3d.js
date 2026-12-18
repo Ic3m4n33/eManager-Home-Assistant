@@ -220,15 +220,18 @@ export function mount(host) {
   const slats = canvasTex(64, 256, (g, w, h) => { g.fillStyle = "#f4f5f6"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.09)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); });
   add(new THREE.BoxGeometry(3.6, 2.1, .06), mat(0xffffff, { map: slats, roughness: .4 }), -.3, 1.05, GD / 2 + .03, gar);
   [[-1, 1], [1, 1]].forEach(([sx]) => { for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(.42, .3, .14), stoneM, sx * (GW / 2 - .19), .3 + i * .42, GD / 2 + .02, gar); });
-  // ładowarka auta (wallbox) – na froncie garażu, po prawej od bramy, z kablem zwiniętym na uchwycie
+  // ładowarka auta (mały wallbox) – na froncie garażu, po prawej od bramy: biały zaokrąglony front, gniazdo,
+  //   świecący pierścień (jasny przy ładowaniu); od dołu szara rurka z zasilaniem schodzi do ziemi
   const wbX = gar.position.x + 1.95, wbZ = gar.position.z + GD / 2 + .02;
-  add(new THREE.BoxGeometry(.5, .66, .2), mat(0x2a2f38, { roughness: .4, metalness: .3 }), wbX, 1.45, wbZ + .1, scene);
-  add(new THREE.BoxGeometry(.44, .6, .02), mat(0xf4f6f9, { roughness: .35 }), wbX, 1.45, wbZ + .21, scene);
+  const wbBody = add(new THREE.ExtrudeGeometry(rounded(.36, .5, .08), { depth: .1, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }),
+    mat(0xf4f6f9, { roughness: .3 }), wbX, 1.27, wbZ + .02, scene);
+  add(new THREE.CylinderGeometry(.075, .075, .04, 20), mat(0x1a1d24, { roughness: .5 }), wbX, 1.24, wbZ + .16, scene, [Math.PI / 2, 0, 0]);
   const wbLedM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7c9bff).multiplyScalar(.35), toneMapped: false });
-  add(new THREE.BoxGeometry(.24, .05, .02), wbLedM, wbX, 1.62, wbZ + .23, scene);
-  add(new THREE.TorusGeometry(.17, .035, 8, 20), mat(0x15181e, { roughness: .7 }), wbX, 1.0, wbZ + .14, scene);
-  add(new THREE.BoxGeometry(.12, .1, .14), mat(0x2a2f38), wbX, 1.17, wbZ + .1, scene);
-  const WALLBOX = P(wbX, 1.45, wbZ + .3);
+  add(new THREE.TorusGeometry(.1, .014, 8, 28), wbLedM, wbX, 1.24, wbZ + .17, scene);
+  add(new THREE.BoxGeometry(.12, .02, .01), mat(0x9aa3b0), wbX, 1.47, wbZ + .16, scene);
+  const condM = mat(0xb9bec6, { roughness: .5 });
+  add(new THREE.CylinderGeometry(.03, .03, 1.0, 8), condM, wbX + .12, .55, wbZ + .06, scene);
+  const WALLBOX = P(wbX, 1.32, wbZ + .2), WB_LOW = P(wbX - .08, 1.05, wbZ + .1), WB_IN = P(wbX + .12, .08, wbZ + .1);
 
   // ---- bateria (2 moduły) i falownik: na lewej ścianie szczytowej domu, w połowie jej długości ----
   const batt = new THREE.Group(); batt.position.set(house.position.x - HW / 2 - .27, 0, house.position.z + .25); batt.rotation.y = -Math.PI / 2; scene.add(batt);
@@ -310,7 +313,7 @@ export function mount(host) {
   // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
   const DEV_COL = { ciepla_woda: 0xff8a5c, ev: 0x7c9bff, pompa_ciepla: 0xff6b7a, ogrzewanie: 0xff9f43, gniazdko: 0xb7c2d3 };
   // miejsca na urządzenia; samochód zawsze na podjeździe przed garażem, przy wallboxie
-  const SLOTS = [P(-9.8, 0, 4.6), P(7.0, 0, 6.6), P(-9.6, 0, -5.4), P(10.6, 0, -2.6)], EV_SLOT = P(7.4, 0, 3.6);
+  const SLOTS = [P(-9.8, 0, 4.6), P(7.0, 0, 6.6), P(-9.6, 0, -5.4), P(10.6, 0, -2.6)], EV_SLOT = P(6.6, 0, 3.7);
   const devs = new Map();                                       // id → {group, flow}
   function buildDevice(kat) {
     const g = new THREE.Group();
@@ -319,22 +322,34 @@ export function mount(host) {
       const cap = new THREE.Mesh(new THREE.SphereGeometry(.9, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf2f5f8, { roughness: .45 })); cap.position.y = 2.6; g.add(cap);
       const band = new THREE.Mesh(new THREE.CylinderGeometry(.93, .93, .5, 28), new THREE.MeshBasicMaterial({ color: 0xff8a5c, toneMapped: false })); band.position.y = .8; g.add(band);
       g.userData.glow = band.material; g.userData.top = P(0, 3.4, 0);
-    } else if (kat === "ev") {                                  // samochód i ładowarka
-      const pr = new THREE.Shape();                                // profil auta z boku (zaokrąglony)
-      pr.moveTo(-1.8, .3); pr.lineTo(1.75, .3); pr.quadraticCurveTo(1.9, .32, 1.88, .7); pr.lineTo(1.6, .95); pr.lineTo(.75, 1.05);
-      pr.quadraticCurveTo(.35, 1.62, -.3, 1.62); pr.lineTo(-1.15, 1.6); pr.quadraticCurveTo(-1.6, 1.55, -1.82, 1.0); pr.lineTo(-1.85, .55); pr.quadraticCurveTo(-1.86, .3, -1.8, .3);
-      const bg = new THREE.ExtrudeGeometry(pr, { depth: 1.7, bevelEnabled: true, bevelSize: .08, bevelThickness: .08, bevelSegments: 3 }); bg.translate(0, 0, -.85);
-      g.add(new THREE.Mesh(bg, new THREE.MeshStandardMaterial({ color: 0x3d5a9e, roughness: .42, metalness: .35, envMapIntensity: .4 })));
-      const glass = new THREE.MeshStandardMaterial({ color: 0x0d1424, roughness: .15, metalness: .6, envMapIntensity: .5 });
-      const gw = new THREE.Shape(); gw.moveTo(.62, 1.08); gw.quadraticCurveTo(.3, 1.52, -.28, 1.53); gw.lineTo(-1.1, 1.52); gw.quadraticCurveTo(-1.45, 1.48, -1.62, 1.1); gw.lineTo(.62, 1.08);
-      [[.93], [-.93]].forEach(([z]) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(gw), glass); m.position.z = z; if (z < 0) m.rotation.y = Math.PI, m.position.x = 0, m.scale.x = -1; g.add(m); });
-      [[-1.15, .9], [1.15, .9], [-1.15, -.9], [1.15, -.9]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.38, .38, .28, 20), mat(0x15181e, { roughness: .8 }));
-        w.rotation.x = Math.PI / 2; w.position.set(x, .38, z); g.add(w);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(.22, .22, .3, 14), mat(0xc9ced6, { metalness: .9, roughness: .25 })); rim.rotation.x = Math.PI / 2; rim.position.set(x, .38, z); g.add(rim); });
-      const hl = new THREE.MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false });
-      [.55, -.55].forEach((z) => { const h = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .38), hl); h.position.set(1.93, .72, z); g.add(h); });
-      // auto ładuje się z wallboxa na ścianie garażu (stała część makiety) – przewód z domu biegnie do wallboxa
-      g.userData.glow = wbLedM; g.userData.wallbox = true; g.userData.top = P(0, 1.7, 0);
+    } else if (kat === "ev") {                                  // samochód elektryczny (hatchback): lakier z połyskiem, przeszklona kabina, światła, gniazdo ładowania
+      const paint = new THREE.MeshPhysicalMaterial({ color: 0x2f4f96, roughness: .32, metalness: .45, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .6 });
+      const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b111d, roughness: .08, metalness: .3, clearcoat: 1, envMapIntensity: .8 });
+      const dark = mat(0x121419, { roughness: .7 });
+      const side = (pts) => { const sh = new THREE.Shape(); sh.moveTo(...pts[0]); pts.slice(1).forEach((q) => q.length === 4 ? sh.quadraticCurveTo(...q) : sh.lineTo(...q)); return sh; };
+      const ext = (sh, d, bev) => { const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 4, curveSegments: 10 }); geo.translate(0, 0, -d / 2); return geo; };
+      // dolna bryła: niska maska, krótki tył, nadkola
+      const body = side([[-1.95, .32], [1.9, .32], [2.06, .36, 2.04, .6], [2.0, .82], [1.85, .92, 1.5, .95], [-1.7, .98], [-1.98, .96, -2.0, .72], [-2.02, .4], [-2.0, .32, -1.95, .32]]);
+      [[1.3], [-1.3]].forEach(([x]) => { const h = new THREE.Path(); h.absarc(x, .3, .46, 0, Math.PI, false); body.holes.push(h); });
+      g.add(new THREE.Mesh(ext(body, 1.62, .1), paint));
+      // kabina ze szkła (węższa od nadwozia) przykryta dachem w kolorze lakieru
+      const cab = side([[1.08, .9], [.2, 1.46], [-1.25, 1.48], [-1.62, 1.3, -1.78, .92]]);
+      g.add(new THREE.Mesh(ext(cab, 1.36, .07), glass));
+      const roof = side([[.24, 1.44], [.05, 1.56], [-1.2, 1.57], [-1.36, 1.56, -1.42, 1.44]]);
+      g.add(new THREE.Mesh(ext(roof, 1.38, .06), paint));
+      // koła: opona, felga, ciemne wnętrze nadkola
+      [[-1.3, .8], [1.3, .8], [-1.3, -.8], [1.3, -.8]].forEach(([x, z]) => {
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(.37, .37, .26, 24), mat(0x15171c, { roughness: .85 })); t.rotation.x = Math.PI / 2; t.position.set(x, .37, z); g.add(t);
+        const r = new THREE.Mesh(new THREE.CylinderGeometry(.24, .24, .27, 20), mat(0xb8bec8, { metalness: .9, roughness: .3 })); r.rotation.x = Math.PI / 2; r.position.set(x, .37, z); g.add(r);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .28, 10), dark); hub.rotation.x = Math.PI / 2; hub.position.set(x, .37, z); g.add(hub); });
+      // światła: biały pas z przodu, czerwony z tyłu; czarny pas progowy
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, 1.5), new THREE.MeshBasicMaterial({ color: 0xfff3d6, toneMapped: false })); hl.position.set(2.15, .74, 0); g.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(.06, .08, 1.6), new THREE.MeshBasicMaterial({ color: 0xff3b4a, toneMapped: false })); tl.position.set(-2.11, .8, 0); g.add(tl);
+      [.83, -.83].forEach((z) => { const sill = new THREE.Mesh(new THREE.BoxGeometry(1.7, .1, .04), dark); sill.position.set(0, .36, z); g.add(sill); });
+      // gniazdo ładowania na prawym tylnym błotniku – świeci razem z wallboxem
+      const port = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .04, 20), dark); port.rotation.x = Math.PI / 2; port.position.set(-1.55, .8, -.93); g.add(port);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .016, 8, 24), wbLedM); ring.position.set(-1.55, .8, -.95); g.add(ring);
+      g.userData.glow = wbLedM; g.userData.wallbox = true; g.userData.top = P(0, 1.7, 0); g.userData.port = P(-1.55, .8, -.97);
     } else {                                                     // inne urządzenie: mała skrzynka z lampką
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat(0xeef1f5, { roughness: .5 })); box.position.y = .6; g.add(box);
       const led = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .02), new THREE.MeshBasicMaterial({ color: DEV_COL[kat] || 0xb7c2d3, toneMapped: false })); led.position.set(0, .9, .61); g.add(led);
@@ -357,7 +372,21 @@ export function mount(host) {
         scene.add(g); g.updateMatrixWorld(true);
         const top = g.userData.wallbox ? WALLBOX.clone() : g.localToWorld(g.userData.top.clone()), from = houseP(at.x < 0 ? -HW / 2 : HW / 2, 1.2, Math.min(half - .3, at.z - house.position.z));
         const mid = P((from.x + top.x) / 2, Math.max(from.y, top.y) + 1.2, (from.z + top.z) / 2);
-        const fl = makeFlow(C(homePt, from, mid, top), DEV_COL[d.kategoria] || 0xb7c2d3);
+        let pts = [homePt, from, mid, top];
+        if (g.userData.wallbox) {
+          // zasilanie z domu: przy ziemi wzdłuż frontu do garażu, rurką w górę do wallboxa, dalej kablem leżącym na podjeździe do gniazda auta
+          const port = g.localToWorld(g.userData.port.clone()), out = port.clone().add(P(.22, 0, 0));
+          // kabel: z dołu wallboxa łagodnie na ziemię, po podjeździe i lekkim łukiem do wtyczki w gnieździe auta
+          const cable = new THREE.CatmullRomCurve3([WB_LOW, P(WB_LOW.x - .02, .5, WB_LOW.z + .12), P(WB_LOW.x - .2, .04, WB_LOW.z + .65),
+            P((WB_LOW.x + out.x) / 2 + .1, .04, (WB_LOW.z + out.z) / 2 + .2), P(out.x + .35, .05, out.z), P(out.x + .1, .45, out.z), out], false, "centripetal");
+          const cm = new THREE.Mesh(new THREE.TubeGeometry(cable, 80, .03, 8), mat(0x1a1d24, { roughness: .55 }));
+          cm.castShadow = true; g.attach(cm);
+          const plug = new THREE.Mesh(new THREE.CylinderGeometry(.06, .075, .24, 12), mat(0x1a1d24, { roughness: .4 }));
+          plug.rotation.z = Math.PI / 2; plug.position.copy(port).add(P(.12, 0, 0)); g.attach(plug);
+          pts = [homePt, homePt.clone().setY(.4).add(P(.6, 0, .6)), houseP(HW / 2 - .4, .3, half + 1.0), P(gar.position.x - GW / 2 - .1, .25, WB_IN.z + .5),
+            P(WB_IN.x - .6, .1, WB_IN.z + .3), WB_IN, P(WB_IN.x, .9, WB_IN.z), WALLBOX, ...cable.points.slice(1)];
+        }
+        const fl = makeFlow(C(...pts), DEV_COL[d.kategoria] || 0xb7c2d3);
         devs.set(d.id, { group: g, flow: fl });
       });
     }

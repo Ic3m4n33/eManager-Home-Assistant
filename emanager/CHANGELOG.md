@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.3
+- **Nicer car charging in the 3D model.** The wallbox on the garage is smaller, with a white rounded front, a socket and a ring that glows while the car charges; a conduit runs from it down to the ground.
+- **New car model:** a low hatchback with glossy paint, a tinted glass cabin, a front light bar and red tail lights, and a charging port on the rear wing that glows with the wallbox.
+- **Charging cable with a plug** runs from the wallbox across the drive into the car. Power now goes from the house along the ground to the garage, up to the wallbox and along the cable into the car, instead of arcing through the air.
+
 ## 0.35.2
 - **3D model matches the real layout.** The battery (two modules) and the inverter now sit on the left wall of the house, halfway along it. The box on the front of the garage, next to the door, is now the **car charger (wallbox)**.
 - **View turned slightly to the left**, so the left wall with the battery and inverter is visible. Power to and from the battery now runs down the left wall.
