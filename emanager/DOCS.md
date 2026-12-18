@@ -354,7 +354,7 @@ of every page.
 |---|---|
 | **Monitor** | Works out the plan, shows it and gives advice. Changes inverter settings only when you press **Apply** and confirm. |
 | **Trial** | A **dry run of Control**: exactly the same decisions (same timing, window only, only the values that differ, same daily limit), but instead of writing it logs *Control would now write: Charge start – hour 9 → 1 … (2 of 4 today)*. One entry per situation, not per calculation. Changes nothing by itself. Run it for a few nights before switching Control on. |
-| **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and – with "Also the TOU charge current" on – the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise). With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). Switching Control on needs a confirmation. |
+| **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and – with "Also the TOU charge current" on – the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise; at most one change a night plus one return from 0 A). With "Also end the window early on sunny days" on (off by default), it can also end the charge window early when that works out cheaper, write cost included, so the charged battery powers the house before the cheap rate ends – at most once a night. A window you shorten yourself during the night is never put back before the cheap window is over. With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). Switching Control on needs a confirmation. |
 
 Below the modes: a switch per device (inverter, EV charger over OCPP, and hot water / Eddi) and **Detailed log**, which adds
 what eManager saw, what it would change and why it skipped writes to the log after every calculation.
@@ -672,6 +672,7 @@ minutes, the diagram every 5 seconds) and from different usage forecasts.
 | `sensor.emanager_noc` | **tonight's charge target %** | type (full / partial / none), window, kWh from the grid, tomorrow's sun, sun % |
 | `sensor.emanager_oszczednosc` | saving in pence (48 h) | – |
 | `sensor.emanager_alarm` | `ok` or `problem` (battery watchdog) | description, since when, battery power, the planned state |
+| `sensor.emanager_historia` | number of runs kept | `przebiegi`: every run from the last 2 h (newest first) – battery %, inverter window and TOU current, chosen plan, cost of each option, planned changes and what was actually written. Use it to see afterwards why eManager did something. |
 
 eManager does not switch anything itself. If you want to act on its advice, for example by limiting the night
 charge, build an automation on `sensor.emanager_noc` yourself, so the final decision stays with you.

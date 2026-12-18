@@ -336,7 +336,7 @@ def tou_writes_tonight(store, inv: dict, now: datetime, dry: bool = False) -> li
     return out
 
 
-def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = False) -> int:
+def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = False, manual: bool = True) -> int:
     """Ile razy tej nocy Sterowanie (dry=True: Próba) SKRÓCIŁO okno ładowania – zapis końca okna innego niż koniec
     taniego okna. Powrót do taniego okna się nie liczy."""
     try:
@@ -350,16 +350,22 @@ def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = 
         src = [(x.get("czas"), [(role_of.get(r.get("encja")), r.get("powinno")) for r in x.get("zmiany") or []])
                for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"]
     else:
+        # zapisy eManager (automat, przycisk) ORAZ ręczne zmiany zauważone jako „zmienione poza eManager”
+        # (rola „okno”, wartość „01:00–04:00”) – ręcznego skrócenia też nie cofamy w trakcie tej samej nocy
         src = [(w.get("czas"), [(r.get("rola"), r.get("ustaw")) for r in w.get("zmiany") or []
-                                if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone")])
-               for w in store.writes_copy() if w.get("zrodlo") == "auto"]
+                                if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone", "zewnetrzna")])
+               for w in store.writes_copy()
+               if w.get("zrodlo") in (("auto", "przycisk", "zewnetrzna") if manual else ("auto",))]
     for czas, recs in src:
         s = str(czas or "")
         try:
             when = datetime.strptime(s[:16], "%Y-%m-%dT%H:%M")
         except ValueError:
             continue
-        if _night(when) == night and any(r in cheap_val and _num(v) != cheap_val[r] for r, v in recs):
+        if _night(when) != night:
+            continue
+        if any((r in cheap_val and _num(v) != cheap_val[r])
+               or (r == "okno" and is_early_end({"klucz": "chg.window", "powinno": v}, cheap)) for r, v in recs):
             n += 1
     return n
 
@@ -395,7 +401,8 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
     ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
           or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))
           or (auto_w and is_early_end(x, cheap))]
-    if any(is_early_end(x, cheap) for x in ch) and early_ends_tonight(store, inv, now, cheap, dry):
+    # skraca sam najwyżej raz na noc (liczą się tylko jego skrócenia; ręczne blokują tylko cofanie niżej)
+    if any(is_early_end(x, cheap) for x in ch) and early_ends_tonight(store, inv, now, cheap, dry, manual=False):
         ch = [x for x in ch if not is_early_end(x, cheap)]                    # skrócenie – tylko raz na noc
     if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and _in_cheap(now, cheap) \
             and early_ends_tonight(store, inv, now, cheap, dry):

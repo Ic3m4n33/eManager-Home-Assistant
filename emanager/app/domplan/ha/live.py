@@ -568,6 +568,27 @@ def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, 
         adapter.view, brain.last_key = v0, key0
 
 
+HISTORY_SENSOR = "sensor.emanager_historia"
+HISTORY_H = 2            # ile godzin wstecz
+HISTORY_MAX = 30         # i najwyżej tyle przebiegów
+HISTORY_BYTES = 12000    # HA nie zapisuje w bazie atrybutów > 16 KB – zostawiamy zapas
+
+
+def _history_row(r, snap: dict, wrote, cfg) -> dict:
+    """Jeden przebieg w skrócie: stan baterii i falownika, wybrany plan, koszty opcji, zmiany i zapis."""
+    L, d = cfg.lang, r.decision
+    inv = snap.get("ustawienia_falownika") or {}
+    chg = lambda xs: [f"{tx(c.get('klucz'), L)}: {c.get('teraz')} → {c.get('powinno')}" for c in xs or []]   # noqa: E731
+    przed = snap.get("zmiany_przed") or {}
+    row = {"czas": r.now.strftime("%H:%M"), "bateria_proc": (snap.get("teraz") or {}).get("bateria"),
+           "okno": inv.get("okno"), "prad_tou": inv.get("prad_tou"),
+           "wybrano": name(d.chosen.key, L), "koszty_p": {name(e.key, L): round(e.expected) for e in d.evaluations},
+           "slonce_24h_kwh": round(sum(p.slot.pv_kwh for p in d.chosen.plan[:48]), 1),
+           "zmiany_teraz": chg(snap.get("zmiany")), "zmiany_przed": chg(przed.get("zmiany")),
+           "zapis": ((wrote or {}).get("opis") or {}).get(L) if isinstance(wrote, dict) else None}
+    return {k: v for k, v in row.items() if v not in (None, [], {})}
+
+
 def _resumes_in_window(plans, now: datetime, win) -> bool:
     """Czy plan jeszcze ŁADUJE w tym samym, trwającym teraz oknie TOU (po bieżącej półgodzinie)."""
     if not in_window(now.time(), *win):
@@ -1112,6 +1133,7 @@ class Runner:
         # ponowienie za 2 min); czerwony błąd i powiadomienie dopiero, gdy nie uda się drugi raz z rzędu.
         self._transient_fails = 0
         self._retry_soon = False
+        self._hist: list[dict] = []             # przebiegi z ostatnich HISTORY_H godzin → sensor.emanager_historia
         if hasattr(client, "on_retry"):
             client.on_retry = self.log
 
@@ -1132,6 +1154,25 @@ class Runner:
                     self.log({"pl": f"[eManager] czekam na Home Assistant… ({e})",
                               "en": f"[eManager] waiting for Home Assistant… ({e})"})
                 _time.sleep(10)
+
+    def _remember(self, r, snap: dict, wrote) -> None:
+        """Historia decyzji z ostatnich HISTORY_H godzin w sensor.emanager_historia – żeby po fakcie było widać,
+        co eManager policzył w każdym przebiegu i co zapisał (sensory pokazują tylko ostatni przebieg).
+        Błąd tutaj nigdy nie psuje przebiegu."""
+        try:
+            row = _history_row(r, snap, wrote, self.cfg)
+            cut = r.now - timedelta(hours=HISTORY_H)
+            self._hist = [h for h in self._hist if h["_t"] > cut][-(HISTORY_MAX - 1):] + [{**row, "_t": r.now}]
+            if self.publish:
+                rows = [{k: v for k, v in h.items() if k != "_t"} for h in reversed(self._hist)]   # najnowszy pierwszy
+                import json as _json
+                while len(rows) > 1 and len(_json.dumps(rows, ensure_ascii=False).encode()) > HISTORY_BYTES:
+                    rows.pop()                                   # za duże – wypadają najstarsze
+                self.client.publish(HISTORY_SENSOR, len(rows), {
+                    "friendly_name": "eManager – historia decyzji", "icon": "mdi:history",
+                    "godzin": HISTORY_H, "przebiegi": rows, "zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M")})
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] historia decyzji: {e}", "en": f"[eManager] decision history: {e}"})
 
     def run_now(self) -> bool:
         """Jeden przebieg. Zwraca False, gdy inny przebieg właśnie trwa."""
@@ -1159,8 +1200,9 @@ class Runner:
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))
             _print(r, self.cfg, self.log, both=True)
-            self.auto_control(snap)
+            wrote = self.auto_control(snap)
             self._transient_fails = 0
+            self._remember(r, snap, wrote)
             self.log({"pl": f"[eManager] przebieg trwał {dt:.0f} s", "en": f"[eManager] run took {dt:.0f} s"})
             if self.store.control.get("debug"):
                 self.log(_debug_lines(snap))
