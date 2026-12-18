@@ -482,7 +482,7 @@ html{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){.sky i{animation:none!important;transition:none}}
 
 /* ===== Makieta 3D (0.34.0) ===== */
-.h3d{position:relative;width:100%;height:clamp(260px,42vw,440px);border-radius:16px;overflow:hidden;touch-action:none;
+.h3d{position:relative;width:100%;height:clamp(280px,46vw,540px);border-radius:16px;overflow:hidden;touch-action:none;
   background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
 .h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .h3d-canvas:active{cursor:grabbing}
@@ -490,11 +490,30 @@ html{background:var(--bg)}
 .h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
 .h3tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .h3tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;
-  background:rgba(8,13,26,.82);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);color:#fff;font-size:12.5px;font-weight:600;
-  font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35);will-change:transform}
-.h3tag i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+  background:rgba(8,13,26,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);color:#fff;font-size:14px;font-weight:600;padding:6px 14px 6px 10px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4);will-change:transform}
+.h3tag i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
 @media (max-width:520px){.h3tag{font-size:11px;padding:2px 8px 2px 6px}}
-.h3dev{margin-top:8px}.h3dev[hidden]{display:none}
+.h3dev{margin-top:8px}
+.h3side{display:none}
+.h3g{display:flex;gap:16px;align-items:stretch;padding:14px 16px;border-radius:14px;background:var(--fill2)}
+.h3g-bar{width:34px;height:120px;border-radius:12px;background:rgba(255,255,255,.06);position:relative;overflow:hidden;flex:none}
+.h3g-bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--green),color-mix(in srgb,var(--green) 40%,transparent));box-shadow:0 0 18px var(--green);transition:height .6s ease}
+.h3g span,.h3n span{display:block;font-size:12.5px;color:var(--text3)} .h3g b{display:block;font-size:44px;font-weight:250;line-height:1.05;font-variant-numeric:tabular-nums}
+.h3g small,.h3n small{display:block;font-size:12.5px;color:var(--text2);margin-top:4px}
+.h3n{padding:14px 16px;border-radius:14px;background:var(--fill2)} .h3n b{display:block;font-size:18px;font-weight:500;margin-top:2px}
+.h3say{margin:2px 0 12px;font-size:clamp(17px,2.1vw,24px);font-weight:300;line-height:1.3;color:var(--text);text-wrap:balance}
+.h3say b{font-weight:600}
+/* szeroko (tablet poziomo, komputer): makieta + kolumna z liczbami obok (panel ścienny) */
+#flowCard{container-type:inline-size}
+@container (min-width: 960px) {
+  #flowBox:has(.h3d){display:grid !important;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"y y" "m s" "m d" "m e" "r r" "x x";
+    grid-template-rows:auto auto auto minmax(0,1fr) auto auto;column-gap:16px;align-content:start;align-items:start}
+  #flowBox .h3dev{margin-top:10px}
+  #flowBox .h3side{display:flex;grid-area:e;flex-direction:column;gap:10px;margin-top:10px;justify-self:stretch;width:100%}
+  #flowBox .h3say{grid-area:y} #flowBox .h3d{grid-area:m;height:540px} #flowBox .h3s:not(.h3dev){grid-area:s;margin-top:0;grid-template-columns:1fr 1fr}
+  #flowBox .h3dev{grid-area:d;grid-template-columns:1fr 1fr} #flowBox .h3r{grid-area:r} #flowBox #flowExtra{grid-area:x}
+}.h3dev[hidden]{display:none}
 .h3l{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--fill2);min-width:0}
 .h3l-l{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h3l-l i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
@@ -705,7 +724,11 @@ const T = {
   fl_t:"Energia teraz", fl_lead:"Na żywo", fl_live:"Na żywo · {t}", fl_sun:"Słońce", fl_grid:"Sieć", fl_home:"Dom", fl_batt:"Bateria",
   fl_import:"pobór", fl_export:"oddawanie", fl_charge:"ładowanie", fl_discharge:"rozładowanie", fl_idle:"bez ruchu",
   h3_drag:"Przeciągnij, aby obrócić dom", h3_play:"Odtwórz plan", h3_pause:"Pauza", h3_pos:"Godzina planu", h3_live:"Teraz – na żywo",
-  h3_cheap:"tania taryfa", h3_cost:"koszt planu od teraz: {v}",
+  h3_cheap:"tania taryfa",
+  h3s_sun_batt:"Słońce daje {v} – wystarcza na dom i ładuje baterię.", h3s_sun_all:"Słońce daje {v} – cały dom jedzie na słońcu.",
+  h3s_sun_part:"Słońce daje {v}, resztę ({r}) {s}.", h3s_from_batt:"dokłada bateria", h3s_from_grid:"bierze z sieci",
+  h3s_grid_charge:"Sieć ładuje baterię {v} i zasila dom {h}.", h3s_batt:"Dom jedzie na baterii – {v}, z sieci nic.",
+  h3s_grid:"Dom bierze z sieci {v}.", h3s_quiet:"Cisza – prawie nic nie płynie.", h3_from_grid:"Z sieci", h3_to_grid:"Do sieci", h3_charges:"ładuje", h3_gives:"oddaje", h3_cost:"koszt planu od teraz: {v}",
   fl_approx:"Przybliżone (≈): kierunek baterii z tego, czy jej % rośnie. Wskaż „Moc baterii” i „Moc sieci” w karcie Falownik i bateria, a schemat pokaże dokładne wartości.",
   fl_bal_ok:"Odczyty się zgadzają: słońce + sieć = dom + bateria (różnica {v} to straty falownika).",
   fl_bal_ok2:"Odczyty się zgadzają w granicach dokładności czujników (różnica {v}).",
@@ -1034,7 +1057,11 @@ const T = {
   fl_t:"Energy now", fl_lead:"Live", fl_live:"Live · {t}", fl_sun:"Solar", fl_grid:"Grid", fl_home:"Home", fl_batt:"Battery",
   fl_import:"importing", fl_export:"exporting", fl_charge:"charging", fl_discharge:"discharging", fl_idle:"idle",
   h3_drag:"Drag to turn the house", h3_play:"Play the plan", h3_pause:"Pause", h3_pos:"Plan time", h3_live:"Now – live",
-  h3_cheap:"cheap rate", h3_cost:"plan cost from now: {v}",
+  h3_cheap:"cheap rate",
+  h3s_sun_batt:"The sun gives {v} – enough for the house and charging the battery.", h3s_sun_all:"The sun gives {v} – the whole house runs on sunshine.",
+  h3s_sun_part:"The sun gives {v}; the rest ({r}) {s}.", h3s_from_batt:"comes from the battery", h3s_from_grid:"comes from the grid",
+  h3s_grid_charge:"The grid charges the battery at {v} and runs the house at {h}.", h3s_batt:"The house runs on the battery – {v}, nothing from the grid.",
+  h3s_grid:"The house takes {v} from the grid.", h3s_quiet:"Quiet – almost nothing is flowing.", h3_from_grid:"From grid", h3_to_grid:"To grid", h3_charges:"charging", h3_gives:"giving", h3_cost:"plan cost from now: {v}",
   fl_approx:"Approximate (≈): battery direction from whether its % is rising. Pick “Battery power” and “Grid power” in the Inverter and battery card for exact values.",
   fl_bal_ok:"Readings add up: solar + grid = home + battery (the {v} difference is inverter losses).",
   fl_bal_ok2:"Readings add up within the sensors' accuracy (difference {v}).",
@@ -1647,7 +1674,7 @@ function viewNow() {
       ${invFirst ? `<div class="bsub">${inv}</div>` : ""}${nightBody(d)}${invFirst ? "" : `<div class="bsub">${inv}</div>`}</section>
     ${evCard()}
     ${eddiCard()}
-    <section class="card s8" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
+    <section class="card s12" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
     ${costCard(d)}
@@ -1682,7 +1709,7 @@ function daysCard(d) {
   const rows = days.slice().reverse().map((x) => { const t = parseT(x.data + "T00:00");
     return `<tr><td>${esc(x.dzis ? tr("d_today") : t.toLocaleDateString(loc(), {weekday: "short", day: "numeric", month: "short"}))}</td><td>${num(x.pv_kwh, 1)}</td><td>${num(x.zu_kwh, 1)}</td>
       <td>${num(x.import_kwh, 1)}</td><td>${num(x.eksport_kwh, 1)}</td><td>${x.srednia_cena_p === null ? "—" : num(x.srednia_cena_p, 1)}</td><td><b>${money(x.koszt_p)}</b></td></tr>`; }).join("");
-  return `<section class="card s12"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+  return `<section class="card s8"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
       <div><h2>${esc(tr("d_t"))}</h2><p class="lead" style="margin:0">${esc(tr("d_lead"))}</p></div>
       <div style="display:flex;gap:22px;flex-wrap:wrap">
         ${avgCost !== null ? `<div><div class="label">${esc(tr("d_avg"))}</div><div class="big" style="font-size:24px">${money(avgCost)}</div></div>` : ""}
@@ -1990,8 +2017,8 @@ function draw3d(f, edges) {
       return drawFlow2d(f);
     }
     box.style.display = "block";
-    box.innerHTML = `<div class="h3d" id="h3d"><div class="h3d-hint">${esc(tr("h3_drag"))}</div></div>
-      <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div>${replayBar()}<div id="flowExtra"></div>`;
+    box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"><div class="h3d-hint">${esc(tr("h3_drag"))}</div></div>
+      <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div>${replayBar()}<div id="flowExtra"></div>`;
     const host = $("#h3d");
     try { H3D = {host, api: H3D_MOD.mount(host)}; }
     catch (e) { console.warn("eManager 3D:", e); H3D_FAIL = true; H3D = null; return drawFlow(f); }
@@ -2015,15 +2042,41 @@ function set3d(f, edges) {
   if (dv && dv.dataset.sig !== sig) { dv.dataset.sig = sig; dv.innerHTML = devCells(f, N); dv.hidden = !f.urzadzenia.length; }
   f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val; });
   H3D.api.set({...liveState(f, edges), devices: f.urzadzenia, tags: tags3d(N, f, edges || flowEdges(f))}); extra3d(f);
+  const sd = $("#h3side"); if (sd) { const h = side3d(f); if (sd.dataset.h !== h) { sd.innerHTML = h; sd.dataset.h = h; } }
+  const say = $("#h3say"); if (say) { const h = say3d(f); if (say.dataset.h !== h) { say.innerHTML = h; say.dataset.h = h; } }
 }
 // etykiety z mocą w makiecie – tylko przy elementach, przez które coś płynie (reszta w pasku pod makietą)
 function tags3d(N, f, edges) {
   const on = new Set(); (edges || []).forEach(([a, b, w]) => { if (w > 15) { on.add(a); on.add(b); } });
   const out = {};
-  ["sun", "grid", "batt", "home"].forEach((k) => { if (on.has(k) && N[k]) out[k] = {t: N[k].val, c: N[k].col}; });
+  // nazwa + moc (szkic 3): „Słońce 3,1 kW”, „Bateria 72% · ładuje 1,9 kW”, „Z sieci 3,3 kW”
+  const nm = {sun: tr("fl_sun"), home: tr("fl_home"),
+    grid: (f.siec || 0) > 0 ? tr("h3_from_grid") : tr("h3_to_grid"),
+    batt: `${tr("fl_batt")} ${num(f.soc ?? 0)}% · ${tr((f.bateria || 0) > 0 ? "h3_charges" : "h3_gives")}`};
+  ["sun", "grid", "batt", "home"].forEach((k) => { if (on.has(k) && N[k]) out[k] = {t: `${nm[k]} ${N[k].val}`, c: N[k].col}; });
   (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id))
-    out["d_" + x.id] = {t: n.val, c: {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col}; });
+    out["d_" + x.id] = {t: `${n.lab} ${n.val}`, c: {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col}; });
   return out;
+}
+// kolumna obok makiety (szeroki ekran): duży wskaźnik baterii i „dziś w nocy”
+function side3d(f) {
+  const soc = Math.max(0, Math.min(100, f.soc ?? 0)), b = f.bateria || 0, n = S.data && S.data.noc;
+  const st = b > 50 ? tr("h3_charges") + " " + kw(b) : b < -50 ? tr("h3_gives") + " " + kw(-b) : tr("fl_idle");
+  const night = n ? `<div class="h3n"><span>${esc(tr("n_tonight"))}</span><b>${esc(n.rodzaj === "none" ? tr("n_none") : n.rodzaj === "full" ? tr("n_full") : tr("n_partial", {v: num(n.cel_proc)}))}</b>
+    <small>${esc(hm(parseT(n.od)))}–${esc(hm(parseT(n.do)))}${n.z_sieci_kwh > .05 ? " · " + esc(tr("n_c_grid")) + " " + num(n.z_sieci_kwh, 1) + " kWh" : ""}</small></div>` : "";
+  return `<div class="h3g"><div class="h3g-bar"><i style="height:${soc}%"></i></div><div><span>${esc(tr("fl_batt"))}</span><b>${num(soc)}%</b><small>${esc(st)}</small></div></div>${night}`;
+}
+// jedno zdanie nad makietą: co się teraz dzieje (szkic 7)
+function say3d(f) {
+  const pv = Math.max(0, f.pv || 0), dom = Math.max(0, f.dom || 0), b = f.bateria || 0, g = f.siec || 0;
+  const k = (v, c) => `<b style="color:${c}">${esc(kw(v))}</b>`;
+  if (pv > 50 && pv >= dom && b > 50) return tr("h3s_sun_batt", {v: k(pv, "var(--yellow)")});
+  if (pv > 50 && pv >= dom) return tr("h3s_sun_all", {v: k(pv, "var(--yellow)")});
+  if (pv > 50) return tr("h3s_sun_part", {v: k(pv, "var(--yellow)"), r: k(dom - pv, b < -50 ? "var(--green)" : "var(--red)"), s: tr(b < -50 ? "h3s_from_batt" : "h3s_from_grid")});
+  if (g > 50 && b > 50) return tr("h3s_grid_charge", {v: k(b, "var(--red)"), h: esc(kw(Math.max(0, g - b)))});
+  if (b < -50 && g <= 50) return tr("h3s_batt", {v: k(-b, "var(--green)")});
+  if (g > 50) return tr("h3s_grid", {v: k(g, "var(--red)")});
+  return tr("h3s_quiet");
 }
 function extra3d(f) {
   const x = $("#flowExtra"); if (!x) return;
