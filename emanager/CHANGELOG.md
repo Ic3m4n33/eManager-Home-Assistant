@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.34.4
+- **No false alarms in Diagnostics.**
+  - *Battery power sensor*: voltage × current is compared with the power sensor only when the readings come from the same moment (within 30 s), and a warning appears only if they disagree on 3 checks in a row. The sensors refresh at different times, so under a changing load a single check could look 70% off while everything was fine.
+  - *Last night's charging*: a battery that isn't full at the end of the cheap window is no longer a warning. The plan often charges only part-way or ends the window early on purpose. The check now shows the night's highest level and warns only when charging was slower than usual. The morning notification uses the same neutral wording.
+- **Tonight (Now tab):** the facts – charge window, from the grid, sun tomorrow, full by – are now four equal fields (a 2 × 2 grid on phones) instead of pills of different lengths. The saving amount no longer wraps on phones.
+
+## 0.34.4
+- **No more false "battery power sensor" warning.** Voltage × current was compared with the power sensor at one instant, but the sensors refresh at different moments (current every few seconds, power about once a minute), so a changing load could look like a 70% mismatch. Now only readings taken within 30 s of each other are compared, and the warning appears only if the mismatch repeats in 3 checks in a row.
+- **A partly charged night is no longer flagged as a problem.** The plan often charges only part way or ends the window early before a sunny day, so "Only 92% at the end of the cheap window" was misleading. Diagnostics and the morning notification now show the night's highest level and when it was reached; a warning appears only when charging was slower than usual.
+
 ## 0.34.3
 - **No write limits on any inverter.** The hidden daily cap for GivEnergy (60 a day) is gone too, the same as for Solis / SolaX in 0.34.2.
 - **Choose how often you hear about automatic changes** (Devices → Phone notifications): every change straight away, grouped at most hourly, a daily summary at the evening time, or problems only. Problems (a loop, an unconfirmed write, Control paused) always come straight away.

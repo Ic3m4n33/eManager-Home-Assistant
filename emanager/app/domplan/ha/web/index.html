@@ -98,6 +98,11 @@ a.btn{text-decoration:none}
 .small{font-size:13px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
 .row:first-of-type{border-top:0}
+.nfacts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-top:10px}
+.nfacts>div{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--fill2);min-width:0}
+.nfacts span{font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nfacts b{font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (max-width:620px){.nfacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .link{color:var(--blue);background:none;border:0;padding:0;cursor:pointer;font-weight:500}
 .chip.link{padding:4px 12px 4px 10px;font-weight:600}   /* przycisk-etykieta (np. „Dlaczego?”) – pełne marginesy */
@@ -807,7 +812,7 @@ const T = {
   n_full_d:"Jutro mało słońca: ok. {pv} kWh przy zużyciu ok. {use} kWh – bateria naładuje się tanim prądem.",
   n_partial_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – resztę baterii naładuje słońce za darmo.",
   n_none_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – słońce naładuje baterię, prąd z sieci niepotrzebny.",
-  n_range:"zakres prognozy: {lo}–{hi} kWh", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
+  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Okno ładowania", n_c_grid:"Z sieci", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
   n_risk:"W pochmurny dzień wyszłoby ok. {v} drożej niż ładowanie do pełna – świadome, małe ryzyko.",
   writes_t:"Zapisy do falownika", writes_lead:"Każda zmiana ustawień to zapis w pamięci falownika, a pamięć ma ograniczoną liczbę zapisów. eManager zapisuje tylko to, co naprawdę zmienia działanie falownika.",
   writes_need:"Potrzebne teraz", writes_skip:"Pominięte, bo nic by nie zmieniły", writes_none:"Brak – nic nie trzeba zapisywać.",
@@ -1136,7 +1141,7 @@ const T = {
   n_full_d:"Little sun tomorrow: about {pv} kWh against about {use} kWh of use – the battery fills on the cheap rate.",
   n_partial_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the rest of the battery for free.",
   n_none_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the battery, no grid power needed.",
-  n_range:"forecast range: {lo}–{hi} kWh", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
+  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Charge window", n_c_grid:"From the grid", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
   n_risk:"On a dull day it would cost about {v} more than charging to full – a deliberate, small risk.",
   writes_t:"Inverter writes", writes_lead:"Every settings change is a write to inverter memory, which has a limited number of writes. eManager only writes what actually changes how the inverter behaves.",
   writes_need:"Needed now", writes_skip:"Skipped because they would change nothing", writes_none:"None – nothing needs writing.",
@@ -2105,10 +2110,11 @@ function nightBody(d) {
   const k = n.rodzaj, col = k === "full" ? "var(--blue)" : k === "none" ? "var(--yellow)" : "var(--teal)";
   const title = k === "full" ? tr("n_full") : k === "none" ? tr("n_none") : tr("n_partial", {v: num(n.cel_proc)});
   const desc = tr("n_" + k + "_d", {pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
-  const chips = [`${esc(dayWord(a, ref))} ${hm(a)}–${hm(b)}`];
-  if (n.z_sieci_kwh > 0.05) chips.push(tr("n_grid", {v: num(n.z_sieci_kwh, 1)}));
-  if (n.pv_zakres) chips.push(tr("n_range", {lo: num(n.pv_zakres[0], 1), hi: num(n.pv_zakres[1], 1)}));
-  if (n.zdazy && n.pelna_o) chips.push(tr("n_full_at", {t: n.pelna_o}));          // kiedy bateria będzie pełna
+  // fakty o nocy jako równe pola (etykieta + wartość) – ta sama szerokość i wysokość, symetrycznie
+  const chips = [[tr("n_c_win"), `${hm(a)}–${hm(b)}`]];
+  if (n.z_sieci_kwh > 0.05) chips.push([tr("n_c_grid"), `${num(n.z_sieci_kwh, 1)} kWh`]);
+  if (n.pv_zakres) chips.push([tr("n_c_range"), `${num(n.pv_zakres[0], 1)}–${num(n.pv_zakres[1], 1)} kWh`]);
+  if (n.zdazy && n.pelna_o) chips.push([tr("n_c_full"), n.pelna_o]);               // kiedy bateria będzie pełna
   // ile % baterii jutro naładuje samo słońce (nadwyżka ponad zużycie domu)
   const sun = n.slonce_proc !== undefined && n.slonce_proc !== null
     // jedno zdanie z liczbą w środku (wartość nie „ucieka” na drugi koniec karty); 0% → wprost: dom zużyje całe słońce
@@ -2119,12 +2125,12 @@ function nightBody(d) {
   // nie zdąży w tanim oknie przy rzeczywistej mocy ładowania – powiedz wprost
   const fill = n.zdazy === false ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("n_nofill", {p: num(n.koniec_proc), kw: num(n.moc_kw, 1), t: hm(b)}))}
     ${esc(tr(n.moc_zmierzona ? "n_kw_meas" : "n_kw_set"))}</span></p>` : "";
-  const facts = fill + sun + (k !== "full" && save !== null && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("saving"))} <span class="small">(${esc(tr("n_vs_full"))})</span></span><b>${money(save)}</b></div>` : "")
+  const facts = fill + sun + (k !== "full" && save !== null && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("saving"))} <span class="small">(${esc(tr("n_vs_full"))})</span></span><b style="white-space:nowrap">${money(save)}</b></div>` : "")
     + (k !== "full" && dull !== null ? `<div class="row"><span class="muted small" style="flex:1">${esc(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}))}</span></div>` : "");
   return `<div class="bsub"><div class="label" style="color:${col}">${icon(k === "none" ? "sun" : "moon", 15)} ${esc(tr("n_tonight"))}</div>
     <div class="bsub-t">${esc(title)} <span class="muted" style="font-weight:500">· ${num(n.start_proc)}% → ${num(n.cel_proc)}%</span></div>
     <p class="muted small" style="margin:2px 0 0">${esc(desc)}</p>
-    <div class="meta">${chips.map((c) => `<span class="chip" style="background:var(--fill2);color:var(--text2)">${esc(c)}</span>`).join("")}</div>
+    <div class="nfacts" style="--n:${chips.length}">${chips.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${facts ? `<div style="margin-top:8px">${facts}</div>` : ""}</div>`;
 }
 

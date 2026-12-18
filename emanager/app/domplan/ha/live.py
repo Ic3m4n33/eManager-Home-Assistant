@@ -634,9 +634,11 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -
     if start >= end:
         start -= timedelta(days=1)
     if slot_now >= end and win[0] != win[1]:
-        t, full_at, top = start, None, 0.0
+        t, full_at, top, peak = start, None, 0.0, None
         while t < end:
             t1 = t + D.SLOT
+            if t1 in soc and (peak is None or soc[t1] > peak[0]):
+                peak = (soc[t1], t1)                    # najwyższy poziom tej nocy (okno mogło skończyć się wcześniej)
             if t1 in soc and t in soc:
                 top = max(top, (soc[t1] - soc[t]) / 100 * cap * 2)
                 if soc[t1] >= 98 and full_at is None:
@@ -644,7 +646,8 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -
             t += D.SLOT
         if end in soc:
             out["noc"] = {"data": end.strftime("%Y-%m-%d"), "start_proc": soc.get(start), "koniec_proc": soc[end],
-                          "pelna_o": full_at.strftime("%H:%M") if full_at else None, "moc_kw": round(top, 2) if top else None}
+                          "pelna_o": full_at.strftime("%H:%M") if full_at else None, "moc_kw": round(top, 2) if top else None,
+                          "szczyt_proc": peak[0] if peak else None, "szczyt_o": peak[1].strftime("%H:%M") if peak else None}
     return out
 
 

@@ -10,6 +10,20 @@ from datetime import datetime, timedelta
 # ESPHome i wiele integracji wysyłają wartość tylko, gdy się ZMIENI – brak zgłoszeń przy stałej wartości
 # (0 W słońca w nocy, % baterii w pełnych procentach przy małej mocy) jest normalny. Ostrzegamy tylko, gdy wartość powinna się zmieniać.
 POWER_ROLES = {"moc_pv", "zuzycie_domu", "moc_baterii", "moc_sieci_falownik", "moc"}
+_VI_SEEN: list[bool] = []    # ostatnie porównania napięcie × prąd z czujnikiem mocy baterii (True = rozjazd)
+
+
+def _spread(eids, states) -> float | None:
+    """Ile sekund dzieli najstarszy i najnowszy odczyt tych czujników (None = nie wiadomo)."""
+    from datetime import datetime as _dt
+    ts = []
+    for e in eids:
+        s = (states or {}).get(e or "") or {}
+        try:
+            ts.append(_dt.fromisoformat(str(s.get("last_updated") or s.get("last_changed")).replace("Z", "+00:00")))
+        except (TypeError, ValueError):
+            return None
+    return (max(ts) - min(ts)).total_seconds() if ts else None
 STALE_MIN = 30             # wyraźna moc (≥ MOVING_W) bez zmian tak długo – podejrzane (duża moc zawsze „pływa”)
 STALE_SOC_MIN = 60         # % baterii bez zmian, choć bateria wyraźnie ładuje / oddaje
 MOVING_W = 300
@@ -103,14 +117,22 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     pb = (flow or {}).get("bateria") if flow else None
     if vb and ib is not None and pb is not None and 30 <= vb <= 1000:
         va = abs(vb * ib)
-        if va >= 300:
+        # czujniki odświeżają się w różnych chwilach (prąd co kilka s, moc co ~minutę) – przy zmiennym obciążeniu
+        # jeden odczyt potrafi „rozjechać się” o 70% (18 gru: 582 W vs 149 W, chwilę później 751 = 751 W).
+        # Porównujemy tylko odczyty z tej samej chwili (≤ 30 s) i ostrzegamy, gdy różnica powtórzy się 3 razy z rzędu.
+        spread = _spread([inv_e.get("napiecie_baterii"), inv_e.get("prad_baterii"), inv_e.get("moc_baterii")], states)
+        if va >= 300 and (spread is None or spread <= 30):
             dev = abs(abs(pb) - va) / va
-            ok = dev <= 0.25
+            _VI_SEEN.append(dev > 0.25)
+            del _VI_SEEN[:-3]
+            ok = not (len(_VI_SEEN) == 3 and all(_VI_SEEN))
             add("ok" if ok else "warn", _b("Czujnik mocy baterii", "Battery power sensor"),
                 _b(f"Napięcie × prąd = {va:.0f} W, czujnik mocy pokazuje {abs(pb):.0f} W"
-                   + (" – zgadza się." if ok else f" – różnica {dev * 100:.0f}%. Sprawdź, czy wybrany jest właściwy czujnik mocy baterii."),
+                   + ((" – zgadza się." if dev <= 0.25 else f" – chwilowa różnica {dev * 100:.0f}% (zmienne obciążenie), sprawdzam dalej.")
+                      if ok else f" – różnica {dev * 100:.0f}% w 3 kolejnych sprawdzeniach. Sprawdź, czy wybrany jest właściwy czujnik mocy baterii."),
                    f"Voltage × current = {va:.0f} W, the power sensor shows {abs(pb):.0f} W"
-                   + (" – matches." if ok else f" – {dev * 100:.0f}% apart. Check the right battery power sensor is selected.")),
+                   + ((" – matches." if dev <= 0.25 else f" – a momentary {dev * 100:.0f}% gap (changing load), still checking.")
+                      if ok else f" – {dev * 100:.0f}% apart in 3 checks in a row. Check the right battery power sensor is selected.")),
                 None if ok else ({"urzadzenie": inv_dev.get("id"), "pole": "moc_baterii"} if inv_dev else None))
     # limit BMS kontra limit falownika – kto naprawdę ogranicza ładowanie
     lc = _val("bms_limit_ladowania")
@@ -248,10 +270,15 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     if noc:
         full, kw, typ = noc.get("pelna_o"), noc.get("moc_kw"), lad.get("typowa_moc_kw")
         slow = kw is not None and typ is not None and kw < 0.8 * typ
-        add("ok" if full and not slow else "warn", _b("Ostatnie nocne ładowanie", "Last night's charging"),
-            _b((f"Pełna o {full}" if full else f"Tylko {noc.get('koniec_proc', 0):.0f}% na koniec taniego okna")
+        # niepełna bateria to NIE błąd: plan często ładuje częściowo albo kończy okno wcześniej (słońce jutro);
+        # ostrzegamy tylko, gdy ładowanie szło wolniej niż zwykle (18 gru: „Tylko 92%” po celowym końcu o 05:30)
+        pk, pko = noc.get("szczyt_proc"), noc.get("szczyt_o")
+        top_pl = f"najwyżej {pk:.0f}% o {pko}, " if pk is not None and not full and pk > noc.get("koniec_proc", 0) + 1 else ""
+        top_en = f"at most {pk:.0f}% at {pko}, " if top_pl else ""
+        add("warn" if slow else "ok", _b("Ostatnie nocne ładowanie", "Last night's charging"),
+            _b((f"Pełna o {full}" if full else f"{top_pl}{noc.get('koniec_proc', 0):.0f}% na koniec taniego okna")
                + (f", {kw:.1f} kW" if kw else "") + (f" – wolniej niż zwykle ({typ:.1f} kW)" if slow else "") + ".",
-               (f"Full at {full}" if full else f"Only {noc.get('koniec_proc', 0):.0f}% at the end of the cheap window")
+               (f"Full at {full}" if full else f"{top_en}{noc.get('koniec_proc', 0):.0f}% at the end of the cheap window")
                + (f", {kw:.1f} kW" if kw else "") + (f" – slower than usual ({typ:.1f} kW)" if slow else "") + "."))
     forced = lad.get("wymuszone") or []
     if forced:

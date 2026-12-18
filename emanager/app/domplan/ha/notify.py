@@ -123,8 +123,12 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
         if full:
             msg = (f"Bateria pełna o {full}" if pl else f"Battery full at {full}")
         else:
-            msg = (f"Bateria naładowana tylko do {end:.0f}% do końca taniego okna" if pl else
-                   f"Battery reached only {end:.0f}% by the end of the cheap window")
+            pk, pko = noc.get("szczyt_proc"), noc.get("szczyt_o")
+            if pk is not None and pk > (end or 0) + 1:          # okno skończone wcześniej – najpierw szczyt nocy
+                msg = (f"Bateria najwyżej {pk:.0f}% o {pko}, {end:.0f}% na koniec taniego okna" if pl else
+                       f"Battery at most {pk:.0f}% at {pko}, {end:.0f}% at the end of the cheap window")
+            else:
+                msg = (f"Bateria {end:.0f}% na koniec taniego okna" if pl else f"Battery {end:.0f}% at the end of the cheap window")
         if kw:
             msg += (f", ładowanie {kw:.1f} kW" if pl else f", charging at {kw:.1f} kW")
             if slow:
