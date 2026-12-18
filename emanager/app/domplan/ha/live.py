@@ -1091,6 +1091,12 @@ class Runner:
         self.store = store or Store()
         self._log = log
         self._busy = threading.Lock()
+        # Chwilowy brak połączenia z HA: pierwszy nieudany przebieg to jeszcze nie błąd (spokojny wpis +
+        # ponowienie za 2 min); czerwony błąd i powiadomienie dopiero, gdy nie uda się drugi raz z rzędu.
+        self._transient_fails = 0
+        self._retry_soon = False
+        if hasattr(client, "on_retry"):
+            client.on_retry = self.log
 
     def log(self, msg) -> None:
         """msg: tekst albo {"pl", "en"} – w dzienniku dodatku po polsku/angielsku wg konfiguracji,
@@ -1137,12 +1143,24 @@ class Runner:
             self.store.set_result(snap, history_entry(r, snap, dt))
             _print(r, self.cfg, self.log, both=True)
             self.auto_control(snap)
+            self._transient_fails = 0
             self.log({"pl": f"[eManager] przebieg trwał {dt:.0f} s", "en": f"[eManager] run took {dt:.0f} s"})
             if self.store.control.get("debug"):
                 self.log(_debug_lines(snap))
             self.maybe_replay(r)
         except Exception as e:  # noqa: BLE001 – pętla ma działać dalej
             dt = _time.monotonic() - t0
+            transient = getattr(e, "transient", False)
+            self._transient_fails = self._transient_fails + 1 if transient else 0
+            if transient and self._transient_fails == 1:
+                # pierwszy raz z rzędu: HA chwilowo niedostępny (np. aktualizacja Supervisora) – bez błędu
+                # i powiadomienia, zostaje ostatni dobry plan; ponowienie za 2 min. Drugi raz z rzędu → błąd.
+                self._retry_soon = True
+                self.log({"pl": f"[eManager] Home Assistant chwilowo niedostępny ({e}) – ponowię za 2 min; "
+                                f"to jeszcze nie błąd, zostaje ostatni plan",
+                          "en": f"[eManager] Home Assistant is briefly unavailable ({e}) – retrying in 2 min; "
+                                f"not an error yet, the last plan stays"})
+                return True
             text = {"pl": e.text("pl"), "en": e.text("en")} if isinstance(e, LiveError) else str(e)
             self.log({"pl": f"[eManager] BŁĄD: {text['pl'] if isinstance(text, dict) else text}",
                       "en": f"[eManager] ERROR: {text['en'] if isinstance(text, dict) else text}"})
@@ -1397,6 +1415,9 @@ class Runner:
                 return
             every = self.store.control.get("interwal_min") or self.every     # odstęp wybrany w aplikacji
             wait = seconds_to_next_run(datetime.now(), every)
+            if self._retry_soon:                      # chwilowy brak HA → szybsze ponowienie
+                self._retry_soon = False
+                wait = min(wait, 120)
             self.store.next_run = datetime.now() + timedelta(seconds=wait)
             if self.store.wake.wait(wait):            # obudzony przyciskiem „Przelicz teraz”
                 self.store.wake.clear()

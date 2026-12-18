@@ -9,7 +9,10 @@ Jedyny zapis, jaki doradca wykonuje, to publikacja własnych czujników sensor.e
 """
 from __future__ import annotations
 
+import http.client
 import json
+import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,17 +20,58 @@ from datetime import datetime, timezone
 
 
 class HAError(RuntimeError):
-    pass
+    """transient: chwilowy brak połączenia (restart/aktualizacja HA lub Supervisora) – warto ponowić.
+    safe_retry: zapytanie na pewno nie dotarło do HA (połączenie nie powstało) – wolno ponowić nawet zapis."""
+
+    def __init__(self, msg: str, transient: bool = False, safe_retry: bool = False):
+        super().__init__(msg)
+        self.transient = transient
+        self.safe_retry = safe_retry
+
+
+def _is_refused(reason) -> bool:
+    return isinstance(reason, ConnectionRefusedError) or getattr(reason, "errno", None) == 111
 
 
 class HAClient:
+    # Chwilowy brak połączenia (np. automatyczna aktualizacja Supervisora trwa ~20 s): ponów po 5, 10 i 20 s.
+    RETRY_DELAYS = (5.0, 10.0, 20.0)
+    # Gdy ponawianie już raz nie pomogło, przez tyle sekund kolejne zapytania nie czekają (HA na pewno leży).
+    DOWN_HOLD_S = 60.0
+
     def __init__(self, url: str, token: str, timeout: float = 20.0):
         self.url = url.rstrip("/")
         self.token = token
         self.timeout = timeout
+        self.retry_delays = self.RETRY_DELAYS
+        self.on_retry = None                 # on_retry({"pl", "en"}) – spokojny wpis w dzienniku (to nie błąd)
+        self._sleep = time.sleep
+        self._down_until = 0.0
 
     # ---- niskopoziomowe ----------------------------------------------------
     def _req(self, method: str, path: str, body: dict | None = None, query: dict | None = None):
+        """Zapytanie z ponawianiem przy CHWILOWYM braku połączenia. GET ponawiamy zawsze; zapis (POST) tylko,
+        gdy połączenie w ogóle nie powstało (safe_retry) – wtedy na pewno nic się nie wykonało."""
+        delays = () if time.monotonic() < self._down_until else self.retry_delays
+        for attempt in range(len(delays) + 1):
+            try:
+                return self._req_once(method, path, body, query)
+            except HAError as e:
+                if not e.transient or (method != "GET" and not e.safe_retry):
+                    raise
+                if attempt >= len(delays):
+                    self._down_until = time.monotonic() + self.DOWN_HOLD_S
+                    raise
+                wait = delays[attempt]
+                if self.on_retry:
+                    n = len(delays) + 1
+                    self.on_retry({"pl": f"[eManager] Home Assistant chwilowo nie odpowiada – ponawiam za {wait:.0f} s "
+                                         f"(próba {attempt + 2} z {n})",
+                                   "en": f"[eManager] Home Assistant isn't answering for a moment – retrying in {wait:.0f} s "
+                                         f"(attempt {attempt + 2} of {n})"})
+                self._sleep(wait)
+
+    def _req_once(self, method: str, path: str, body: dict | None = None, query: dict | None = None):
         q = ("?" + urllib.parse.urlencode(query, safe=",:")) if query else ""
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path + q, data=data, method=method, headers={
@@ -38,9 +82,19 @@ class HAClient:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:
-            raise HAError(f"HA {method} {path}: HTTP {e.code} {e.read()[:200]!r}") from e
+            # 502/503: Supervisor nie dosięgnął HA Core (restart) – zapytanie nie zostało wykonane;
+            # 504: przekroczony czas – HA mógł je jednak wykonać, więc zapisu wtedy nie ponawiamy
+            raise HAError(f"HA {method} {path}: HTTP {e.code} {e.read()[:200]!r}",
+                          transient=e.code in (502, 503, 504), safe_retry=e.code in (502, 503)) from e
         except urllib.error.URLError as e:
-            raise HAError(f"HA {method} {path}: brak połączenia ({e.reason})") from e
+            refused = _is_refused(e.reason)
+            dns = isinstance(e.reason, socket.gaierror)          # nazwa „supervisor” chwilowo nieznana (restart)
+            reset = isinstance(e.reason, (ConnectionResetError, ConnectionAbortedError))
+            raise HAError(f"HA {method} {path}: brak połączenia ({e.reason})",
+                          transient=refused or dns or reset, safe_retry=refused or dns) from e
+        except (ConnectionResetError, ConnectionAbortedError, http.client.RemoteDisconnected) as e:
+            # połączenie zerwane w trakcie – odczyt można ponowić, zapis nie (mógł się wykonać)
+            raise HAError(f"HA {method} {path}: połączenie przerwane ({e})", transient=True) from e
         return json.loads(raw) if raw else None
 
     # ---- odczyt --------------------------------------------------------------

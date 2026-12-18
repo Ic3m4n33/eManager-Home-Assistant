@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.32.3
+- **A brief Home Assistant outage is no longer reported as an error.** When Home Assistant or its Supervisor restarts for a moment (for example the automatic Supervisor update, ~20 s), eManager now retries the request after 5, 10 and 20 s instead of failing straight away. Writes to the inverter are retried only when the connection never opened, so nothing can be applied twice.
+- If a whole run still can't reach Home Assistant, the first time it only logs a calm note, keeps the last plan and tries again in 2 minutes. The red error and the error notification appear only if it fails a second time in a row.
+
 ## 0.32.2
 - **Fix: the `tryb` (mode) attribute on the `sensor.emanager_*` sensors now shows your real mode** (Monitor / Trial / Control). It was hard-coded to "advisor (no writes)", so in Control mode the sensors wrongly said eManager wasn't changing anything. Display only - control itself was unaffected.
 
