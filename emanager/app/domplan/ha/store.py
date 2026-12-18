@@ -317,6 +317,18 @@ class Store:
             self.notify = settings
             self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
 
+    def push_change(self, item: dict) -> None:
+        """Zmiana automatyczna do późniejszego podsumowania (powiadomienia „co godzinę” / „raz dziennie”)."""
+        with self.lock:
+            self.notify_sent["zmiany_kolejka"] = (list(self.notify_sent.get("zmiany_kolejka") or []) + [item])[-200:]
+            self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
+
+    def drop_changes(self, n: int) -> None:
+        """Usuń n najstarszych (już wysłanych w podsumowaniu) – nowe, dopisane w międzyczasie, zostają."""
+        with self.lock:
+            self.notify_sent["zmiany_kolejka"] = list(self.notify_sent.get("zmiany_kolejka") or [])[int(n):]
+            self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
+
     def mark_sent(self, key: str, value: str) -> None:
         with self.lock:
             self.notify_sent[key] = value

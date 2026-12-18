@@ -1373,13 +1373,13 @@ class Runner:
         from . import apply as AP
         from .adapter import _w as win_txt
         try:
-            from .drivers import can_write, controller, write_cap
+            from .drivers import can_write, controller
             brand = getattr(self.cfg, "inverter_brand", None)
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
                 return None
             if controller(brand) == "givtcp":                              # GivEnergy ma własny sterownik (givtcp.step w pętli)
                 return None
-            cap = write_cap(brand)                                   # cichy bezpiecznik zapisów (zależny od falownika)
+            cap = None                                               # bez limitu zapisów (18 gru) – chroni wykrywanie pętli
             if self.store.control_copy().get("tryb") == "proba":     # Próba: ta sama decyzja, tylko wpis do dziennika
                 d = AP.dry_run(self.client, self.store, dict(self.cfg.entities.inverter or {}), snap,
                                win_txt(*self.cfg.cheap_window), self.local_now(), cap=cap)
@@ -1389,6 +1389,13 @@ class Runner:
                 return None
             e = AP.auto(self.client, self.store, dict(self.cfg.entities.inverter or {}), snap,
                         win_txt(*self.cfg.cheap_window), self.local_now(), self.notice, cap=cap)
+            lp = self.store.control_copy().get("petla")
+            if lp and self.store.control_copy().get("tryb") != "sterowanie" and lp.get("zalogowano") is not True:
+                self.store.control["petla"] = {**lp, "zalogowano": True}
+                self.log({"pl": f"[eManager] PĘTLA: {lp.get('rola')} przestawiane tam i z powrotem ({lp.get('zapisy')} zapisów w "
+                                f"{AP.LOOP_H} h) – Sterowanie wyłączone, tryb Doradca. Włącz je ponownie w Ustawieniach.",
+                          "en": f"[eManager] LOOP: {lp.get('rola')} flipped back and forth ({lp.get('zapisy')} writes in "
+                                f"{AP.LOOP_H} h) – Control switched off, Advisor mode. Switch it back on in Settings."})
         except AP.ApplyError as ex:
             self.log({"pl": f"[eManager] sterowanie: {ex.msg['pl']}", "en": f"[eManager] control: {ex.msg['en']}"})
             return None
@@ -1406,10 +1413,18 @@ class Runner:
         from . import notify as NT
         s = {**NT.DEFAULTS, **(self.store.notify or {})}
         name, _, val = key.partition(":")
-        once = name in ("auto_limit", "auto_pauza")
+        once = name in ("auto_limit", "auto_pauza", "auto_petla")
         if not s.get("zmiany", True) or (once and self.store.notify_sent.get(name) == val):
             return 0
         msg = pl_txt if (s.get("jezyk") or self.cfg.lang) == "pl" else en_txt
+        f = NT.freq(s)
+        if name not in NT.PROBLEM_KEYS and f != "kazda":
+            # częstotliwość wybrana w Powiadomieniach: zbiorczo (co godzinę / raz dziennie) albo tylko problemy
+            if f in ("godzina", "dzien"):
+                self.store.push_change({"czas": self.local_now().strftime("%Y-%m-%dT%H:%M"), "pl": pl_txt, "en": en_txt})
+            self.log({"pl": f"[eManager] zmiana ({'do podsumowania' if f != 'problemy' else 'bez powiadomienia'}): {msg}",
+                      "en": f"[eManager] change ({'for the summary' if f != 'problemy' else 'no notification'}): {msg}"})
+            return 0
         sent = 0
         for svc in NT.targets(self.store.notify):
             try:
@@ -1431,7 +1446,10 @@ class Runner:
                       st.get("blad"), self.cfg.lang)
         for key, title, msg, mark in todo:
             if not msg:                                   # sam znacznik (treść poszła w innym powiadomieniu)
-                self.store.mark_sent(key, mark)
+                if key == "zmiany_kolejka":
+                    self.store.drop_changes(mark)         # wysłane w podsumowaniu – usuń z kolejki
+                else:
+                    self.store.mark_sent(key, mark)
                 continue
             sent = 0
             for svc in NT.targets(self.store.notify):     # każdy wybrany telefon; błąd jednego nie blokuje reszty

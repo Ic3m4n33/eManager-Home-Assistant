@@ -151,27 +151,23 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "laduj" if want else "autokonsumpcja", "zmiany": 0}
 
     from . import apply as AP
-    from .drivers import write_cap
     day = now.strftime("%Y-%m-%d")
-    limit = write_cap(getattr(cfg, "inverter_brand", None))   # cichy bezpiecznik (GivEnergy nie zużywa EEPROM → luźny)
     used = AP.writes_today(store, day)
     dry = mode == "proba"
 
     if dry:                                                   # Próba: wpis do dziennika, bez zapisu
         sig = "givtcp|" + ";".join(f"{w['encja']}={w['ustaw']}" for w in writes)
         if not any(x.get("sig") == sig and str(x.get("czas", ""))[:10] == day for x in store.trial_copy()):
-            store.add_trial({"czas": now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig,
-                             "stan": "limit" if used + len(writes) > limit else "zapis",
+            store.add_trial({"czas": now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig, "stan": "zapis",
                              "zmiany": [{"co": w["co"], "encja": w["encja"], "teraz": w["bylo"], "powinno": w["ustaw"]} for w in writes],
-                             "ile": len(writes), "uzyte": used, "limit": limit})
+                             "ile": len(writes), "uzyte": used, "limit": None})
         return {"stan": "proba", "zmiany": len(writes)}
 
-    if used + len(writes) > limit:                            # limit dzienny – nie zapisujemy, powiadom
-        if notice:
-            notice("auto_limit:" + day,
-                   f"Limit zapisów na dziś ({limit}) – eManager NIE zmienił ustawień GivEnergy. Ustaw je sam albo naciśnij „Zastosuj”.",
-                   f"Daily write limit ({limit}) reached – eManager did NOT change the GivEnergy settings. Set them yourself or press Apply.")
-        return {"stan": "limit", "zmiany": len(writes)}
+    # bez limitu liczby zapisów (18 gru) – zamiast niego wykrywanie pętli (ta sama nastawa tam i z powrotem)
+    loop = AP.loop_detected(store, now)
+    if loop:
+        AP.trip(store, now, loop, notice)
+        return {"stan": "petla", "zmiany": 0}
 
     recs = []
     for w in writes:

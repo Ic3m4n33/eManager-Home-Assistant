@@ -427,6 +427,53 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
     return keep
 
 
+LOOP_H = 6               # okno obserwacji pętli (godziny)
+LOOP_REVERSALS = 3       # tyle cofnięć tej samej nastawy (A→B→A→B→A) w LOOP_H = pętla
+
+
+def loop_detected(store, now: datetime) -> dict | None:
+    """Wykrywanie pętli (zamiast limitów liczby zapisów, 18 gru). Pętla to nie „dużo zmian”, tylko ta sama
+    nastawa przestawiana TAM I Z POWROTEM: zapis, który przywraca wartość sprzed poprzedniego zapisu (A→B→A).
+    ≥ LOOP_REVERSALS takich cofnięć jednej nastawy w ostatnich LOOP_H godzinach → {rola, zapisy}, inaczej None.
+    Zmiany w jedną stronę (np. kolejne skrócenia okna, ładowanie → przerwa) pętlą nie są. Dotyczy falownika
+    (każdego: model Solis i GivEnergy); ładowarka samochodu ma własne zasady."""
+    since, seq = now - timedelta(hours=LOOP_H), {}
+    for w in store.writes_copy():
+        if w.get("zrodlo") != "auto" or w.get("urzadzenie") == "ev":
+            continue
+        t = _when(w.get("czas"))
+        if not t or not since <= t <= now + timedelta(minutes=1):
+            continue
+        for r in w.get("zmiany") or []:
+            if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"):
+                v = r.get("ustaw")
+                v = f"{_num(v):g}" if _num(v) is not None else str(v).lower()
+                seq.setdefault(r.get("rola") or r.get("encja"), []).append((t, v))
+    for role, vals in seq.items():
+        v = [x for _, x in sorted(vals, key=lambda p: p[0])]
+        back = sum(1 for i in range(2, len(v)) if v[i] == v[i - 2] and v[i] != v[i - 1])
+        if back >= LOOP_REVERSALS:
+            return {"rola": role, "zapisy": len(v)}
+    return None
+
+
+def trip(store, now: datetime, info: dict, notice=None) -> None:
+    """Pętla wykryta → Sterowanie wyłącza się (tryb Doradca), falownik zostaje z ostatnimi ustawieniami,
+    powiadomienie na telefon. Włączenie z powrotem – jednym przełącznikiem w Ustawieniach."""
+    c = store.control_copy()
+    if c.get("tryb") != "sterowanie":
+        return
+    store.set_control({**c, "tryb": "doradca", "petla": {"czas": now.strftime("%Y-%m-%dT%H:%M"), **info}})
+    if notice:
+        notice("auto_petla:" + now.strftime("%Y-%m-%d"),
+               f"eManager WYŁĄCZYŁ Sterowanie: ta sama nastawa ({info.get('rola')}) była przestawiana tam i z powrotem "
+               f"({info.get('zapisy')} zapisów w {LOOP_H} h) – to wygląda na pętlę. Falownik zostaje z ostatnimi ustawieniami. "
+               "Sprawdź zakładkę Zmiany i włącz Sterowanie ponownie w Ustawieniach.",
+               f"eManager SWITCHED Control OFF: the same setting ({info.get('rola')}) was flipped back and forth "
+               f"({info.get('zapisy')} writes in {LOOP_H} h) – that looks like a loop. The inverter keeps its last settings. "
+               "Check the Changes tab and switch Control back on in Settings.")
+
+
 def night_guard(store, inv: dict, out: list[dict], now: datetime, dry: bool = False) -> list[dict]:
     """Najwyżej 1 zapis prądu TOU na noc (obietnica z ustawień). Jedyny wyjątek: jeden powrót z 0 A do ładowania –
     bateria zawsze musi móc się naładować. Bez tego plan „przerwij / dokończ później” przełączał 0 ↔ pełny prąd
@@ -517,6 +564,10 @@ def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime,
     notice(klucz, pl, en) – powiadomienie na telefony. Zwraca wpis zapisu albo None (nic do zrobienia / nie wolno)."""
     if store.control_copy().get("tryb") != "sterowanie":
         return None
+    loop = loop_detected(store, now)
+    if loop:                                              # pętla → Sterowanie wyłączone, nic nie zapisujemy
+        trip(store, now, loop, notice)
+        return None
     d = decide(client, store, inv, snap, cheap, now, cap=cap)
     if not d:
         return None
@@ -540,7 +591,7 @@ def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime,
         if not notice:
             return
         ok = e.get("wynik") in ("ok", "juz")
-        notice("auto:" + e["id"],
+        notice(("auto:" if ok else "auto_blad:") + e["id"],                 # niepotwierdzone = problem → zawsze od razu
                f"eManager zmienił: {e['opis']['pl']}" + (" – potwierdzone." if ok else " – falownik NIE potwierdził, sprawdź ustawienia."),
                f"eManager changed: {e['opis']['en']}" + (" – confirmed." if ok else " – the inverter did NOT confirm it; check the settings."))
     return apply(client, store, inv, snap, snap.get("czas"), now=now, source="auto", changes=ch, on_done=done)

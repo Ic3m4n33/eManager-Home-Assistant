@@ -398,6 +398,10 @@ recalculates and sends your phones *eManager changed: Charge window 09:00–10:0
 - no limit on the number of writes; protection against flip-flopping instead: at least 10 p saving, the same change
   wanted on two runs in a row, and at least an hour between changes of the same setting (back from 0 A to charging:
   straight away);
+- **loop protection** (every inverter, GivEnergy included): if eManager flips the same setting back and forth
+  (A → B → A → B → A, three reversals within 6 hours), it switches Control off (Advisor mode), leaves the inverter on
+  its last settings and tells your phones. Many changes in one direction are not a loop and are never stopped.
+  Switch Control back on in Settings once you've checked the Changes tab;
 - if the inverter twice doesn't confirm a change, Control pauses until the next day and tells you;
 - it never writes while a previous write is still being checked, and never writes a value that's already set.
 On a normal night with the window already right, Control writes **nothing**.
@@ -693,6 +697,7 @@ app), tick what you want, and press **Send test**.
 | Oil below threshold | once a day (after 9:00) while the tank is below your threshold |
 | Weekly summary | Mondays at 8:00: cost and self-sufficiency of the last 7 days |
 | Calculation error | at most once a day |
+| Automatic inverter changes | depends on **How often about automatic changes**: *every change straight away* (default), *grouped, at most hourly* (one message listing the last hour's changes), *daily summary* (at the evening time) or *problems only*. Problems – a loop, an unconfirmed write, Control paused – always come straight away |
 
 Notifications are the only thing eManager sends to Home Assistant apart from its own sensors. It can only call
 `notify.*` services, never anything that controls a device.

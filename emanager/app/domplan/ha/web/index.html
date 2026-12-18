@@ -570,6 +570,8 @@ const T = {
   cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", st_mode_c:"Sterowanie – sam ustawia okno ładowania i prąd TOU według planu",
   md_saved_sterowanie:"Tryb: Sterowanie – okno ładowania automatycznie.", inv_auto_lead:"Tryb Sterowanie: eManager ustawi to sam (zaraz po przeliczeniu).",
   wr_src_auto:"automatycznie", nt_zmiany:"Zmiany automatyczne w falowniku (i błędy)",
+  nt_freq:"Jak często o zmianach automatycznych", nt_freq_h:"Problemy (pętla, niepotwierdzony zapis, wstrzymanie Sterowania) zawsze od razu.",
+  nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
   ap_title:"Przycisk „Zastosuj”", ap_l:"Pozwól zmieniać ustawienia falownika przyciskiem", ap_d:"Tylko po naciśnięciu i potwierdzeniu. Okno TOU, prąd ładowania TOU i maks. prąd rozładowania.",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
   st_mode_v_ap:"Monitor – zmienia ustawienia tylko po naciśnięciu „Zastosuj”", st_mode_t_ap:"Próba – zapisuje, co by zmienił; zmienia tylko po „Zastosuj”", inv_before_worth:"Oszczędzi (najbliższe 48 h)",
@@ -897,6 +899,8 @@ const T = {
   cd_on_ctrl:"charge window and TOU current – automatic", mode_ctrl:"Control · window and TOU current automatic", st_mode_c:"Control – sets the charge window and TOU current to follow the plan itself",
   md_saved_sterowanie:"Mode: Control – charge window automatic.", inv_auto_lead:"Control mode: eManager sets this itself (right after the calculation).",
   wr_src_auto:"automatic", nt_zmiany:"Automatic inverter changes (and failures)",
+  nt_freq:"How often about automatic changes", nt_freq_h:"Problems (a loop, an unconfirmed write, Control paused) always straight away.",
+  nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
   ap_title:"Apply button", ap_l:"Allow changing the inverter's settings with a button", ap_d:"Only when you press it and confirm. TOU window, TOU charge current and max discharge current.",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
   st_mode_v_ap:"Monitor – changes settings only when you press Apply", st_mode_t_ap:"Trial – logs what it would change; changes only on Apply", inv_before_worth:"Saves (next 48 h)",
@@ -2435,6 +2439,7 @@ function viewSettings() {
   const notif = `<section class="card s6"><h2 class="sh">${icon("bell", 18)}${esc(tr("st_notif"))}</h2>
     ${row(tr("nt_svc"), ph.length ? ph.map((x) => `<span title="${esc(x)}">${esc(phoneName(x))}</span>`).join("<br>") : esc(tr("nt_off")), ph.length ? "" : "warnv")}
     <div class="srow" style="display:block"><span>${esc(tr("st_kinds"))}</span><div style="margin-top:8px;display:flex;flex-wrap:wrap">${kinds || "—"}</div></div>
+    ${u.zmiany ? row(tr("nt_freq"), esc(tr("nt_f_" + (u.zmiany_czest || "kazda")))) : ""}
     ${row(tr("nt_time"), esc(u.noc_godz || "21:00"))}
     ${row(tr("nt_oil"), esc(String(u.olej_prog ?? 600) + " L"))}
     <div class="srow-btns"><button class="btn ghost" data-go="urzadzenia">${icon("edit", 15)}${esc(tr("st_edit"))}</button></div></section>`;
@@ -2925,12 +2930,15 @@ async function loadNotify() {
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span></span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${tg("olej")}${tg("tydzien")}${tg("bledy")}</div>
+    <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
+      <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
       <div class="field" style="border-top:0"><label for="ntime">${esc(tr("nt_time"))}</label><input id="ntime" type="time" value="${esc(u.noc_godz || "21:00")}"></div>
       <div class="field" style="border-top:0"><label for="noil">${esc(tr("nt_oil"))}</label><input id="noil" type="number" min="50" max="3000" step="10" value="${u.olej_prog ?? 600}"></div></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="nsave">${esc(tr("save"))}</button><button class="btn ghost" id="ntest">${esc(tr("nt_test"))}</button><span id="nmsg" class="small muted" style="align-self:center"></span></div>`;
   const phones = () => [...box.querySelectorAll("[data-nsvc]")].filter((el) => el.checked).map((el) => el.dataset.nsvc);
   const collect = () => ({uslugi: phones(), noc_godz: $("#ntime").value || "21:00", olej_prog: Number($("#noil").value || 600),
+    zmiany_czest: $("#nfreq").value || "kazda",
     ...Object.fromEntries([...box.querySelectorAll("[data-nk]")].map((el) => [el.dataset.nk, el.checked]))});
   const post = async (url, body) => { const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); return r.json(); };
   $("#nsave").onclick = async () => { const b = collect(); const r = await post("api/powiadomienia", b);

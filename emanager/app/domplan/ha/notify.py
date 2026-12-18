@@ -14,7 +14,27 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
-            "tydzien": True, "bledy": True, "jezyk": ""}
+            "tydzien": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
+
+# Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
+# wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
+CZEST = ("kazda", "godzina", "dzien", "problemy")
+PROBLEM_KEYS = ("auto_limit", "auto_pauza", "auto_petla", "auto_blad")
+SUM_MAX = 8              # tyle zmian wypisujemy w podsumowaniu, reszta jako „+N”
+
+
+def freq(settings: dict | None) -> str:
+    f = ({**DEFAULTS, **(settings or {})}).get("zmiany_czest")
+    return f if f in CZEST else "kazda"
+
+
+def _summary(queue: list, pl: bool, daily: bool) -> str:
+    lg = "pl" if pl else "en"
+    items = [f"{str(x.get('czas', ''))[11:16]} {x.get(lg) or x.get('pl') or ''}".strip() for x in queue[:SUM_MAX]]
+    more = len(queue) - len(items)
+    head = (f"Zmiany eManager {'dziś' if daily else 'w ostatniej godzinie'} ({len(queue)}):" if pl
+            else f"eManager changes {'today' if daily else 'in the last hour'} ({len(queue)}):")
+    return head + "\n• " + "\n• ".join(items) + (f"\n… i {more} więcej" if pl and more > 0 else f"\n… and {more} more" if more > 0 else "")
 
 
 def targets(settings: dict | None) -> list[str]:
@@ -48,6 +68,18 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
                     + (f" ({abs(w) / 1000:.1f} kW)" if w is not None else ""), today + alarm["od"]))
 
     hh, mm = (int(x) for x in str(s["noc_godz"]).split(":"))
+    # zebrane zmiany automatyczne – podsumowanie co godzinę albo raz dziennie (o godzinie wieczornej)
+    queue, f = list(sent.get("zmiany_kolejka") or []), freq(s)
+    if s["zmiany"] and queue and f in ("godzina", "dzien"):
+        try:
+            oldest = datetime.strptime(str(queue[0].get("czas"))[:16], "%Y-%m-%dT%H:%M")
+        except ValueError:
+            oldest = now - timedelta(hours=2)
+        go = (now - oldest >= timedelta(hours=1)) if f == "godzina" else \
+            ((now.hour, now.minute) >= (hh, mm) and sent.get("zmiany_sum") != today)
+        if go:
+            out.append(("zmiany_sum", "⚙ eManager", _summary(queue, pl, f == "dzien"), today if f == "dzien" else now.isoformat()))
+            out.append(("zmiany_kolejka", "", "", len(queue)))   # znacznik: usuń wysłane z kolejki
     # zmiany w falowniku potrzebne ZAWCZASU (np. okno TOU przestawione na 09:00–10:00, a plan ładuje o 01:00)
     przed = (snap or {}).get("zmiany_przed") if s["noc"] else None
     przed_txt, przed_sig, przed_at = "", "", None

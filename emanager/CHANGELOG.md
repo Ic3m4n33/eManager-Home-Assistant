@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.3
+- **No write limits on any inverter.** The hidden daily cap for GivEnergy (60 a day) is gone too, the same as for Solis / SolaX in 0.34.2.
+- **Choose how often you hear about automatic changes** (Devices → Phone notifications): every change straight away, grouped at most hourly, a daily summary at the evening time, or problems only. Problems (a loop, an unconfirmed write, Control paused) always come straight away.
+- **Loop protection instead.** If eManager flips the same setting back and forth (A → B → A → B → A within 6 hours), it switches Control off (Advisor mode), leaves the inverter on its last settings and sends a notification. Many changes in one direction are not a loop and are never stopped. Switch Control back on in Settings.
+
 ## 0.34.2
 - **No more write limits in Control.** The "one TOU current change a night", "end the window early at most once a night" and the hidden daily write cap are gone. eManager can now change the inverter as often as the plan really needs, for example shorten the window and lengthen it again if the forecast changes.
 - **Protection against flip-flopping instead.** A change is written only when the plan saves at least 10 p, the same change is wanted on two runs in a row, and eManager hasn't changed that setting in the last hour. Going back from 0 A to charging always happens straight away, so the battery can always charge.

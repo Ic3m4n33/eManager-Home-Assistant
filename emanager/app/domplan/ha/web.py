@@ -341,6 +341,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if raw is not None and (not isinstance(raw, list) or any(not str(x).startswith("notify.") for x in raw)):
                     return self._json({"ok": False, "blad": "notify.*"}, 400)
                 clean["uslugi"] = NT.targets(body)
+                if clean.get("zmiany_czest") not in NT.CZEST:
+                    clean["zmiany_czest"] = "kazda"
                 store.set_notify(clean)
                 return self._json({"ok": True})
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”
