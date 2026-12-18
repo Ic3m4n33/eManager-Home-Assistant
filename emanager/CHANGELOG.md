@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.2
+- **No more write limits in Control.** The "one TOU current change a night", "end the window early at most once a night" and the hidden daily write cap are gone. eManager can now change the inverter as often as the plan really needs, for example shorten the window and lengthen it again if the forecast changes.
+- **Protection against flip-flopping instead.** A change is written only when the plan saves at least 10 p, the same change is wanted on two runs in a row, and eManager hasn't changed that setting in the last hour. Going back from 0 A to charging always happens straight away, so the battery can always charge.
+- A window you shorten yourself is still not undone until the cheap window is over; eManager's own early end can be undone when the plan changes.
+- If the inverter twice doesn't confirm a change, Control still pauses until the next day (that's a fault, not a limit).
+
 ## 0.34.1
 - **The 3D model now shows for everyone.** In 0.34.0 it only appeared when no extra devices were set up; with an Eddi, car charger or smart plug you still saw the 2D diagram. Now your devices stand next to the house: a hot-water cylinder (Eddi), a car at its charger, or a small box for anything else, each with its own wire and live power in the strip under the model.
 - **Easier to see where power comes from.** Power into the house now runs visibly down the front wall to the door instead of disappearing inside. Each flow keeps the colour of its source (sun, grid, battery; export in teal), and hot water uses a warm colour so it isn't confused with export.

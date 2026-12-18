@@ -370,6 +370,63 @@ def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = 
     return n
 
 
+FLAP_GAP_MIN = 60        # ta sama nastawa najwcześniej godzinę po poprzedniej zmianie eManagera (bez przełączania w kółko)
+FLAP_MIN_P = 10.0        # zmiana tylko, gdy plan oszczędza co najmniej tyle pensów (nie przy drobnych różnicach)
+STABLE_MAX_MIN = 70      # „dwa przebiegi z rzędu”: poprzedni przebieg z tą samą zmianą najdawniej tyle minut temu
+WINDOW_ROLES = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
+
+
+def _when(s) -> datetime | None:
+    s = str(s or "")
+    for fmt, n in (("%Y-%m-%dT%H:%M:%S", 19), ("%Y-%m-%dT%H:%M", 16)):
+        try:
+            return datetime.strptime(s[:n], fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def last_auto_write(store, inv: dict, roles, dry: bool = False) -> datetime | None:
+    """Kiedy eManager (Sterowanie; dry=True: Próba) ostatnio zmienił którąś z tych nastaw."""
+    encs = {inv.get(r) for r in roles if inv.get(r)}
+    if dry:
+        times = [_when(x.get("czas")) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
+                 and any(r.get("encja") in encs for r in x.get("zmiany") or [])]
+    else:
+        times = [_when(w.get("czas")) for w in store.writes_copy() if w.get("zrodlo") == "auto"
+                 and any(r.get("rola") in roles and r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone")
+                         for r in w.get("zmiany") or [])]
+    times = [x for x in times if x]
+    return max(times) if times else None
+
+
+def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetime, dry: bool = False) -> list[dict]:
+    """Ochrona przed przełączaniem w kółko (zamiast sztywnych limitów zapisów, 18 gru):
+    • powrót z 0 A do ładowania – zawsze od razu (bateria musi móc się naładować),
+    • pozostałe zmiany tylko, gdy: plan oszczędza ≥ FLAP_MIN_P, poprzedni przebieg chciał tego samego,
+      a tej samej nastawy eManager nie zmieniał w ostatniej godzinie."""
+    sig = ";".join(sorted(f"{w['rola']}={w['ustaw']}" for w in out))
+    key = "_chce_dry" if dry else "_chce"
+    prev = getattr(store, key, None)
+    setattr(store, key, (sig, now) if out else None)
+    if not out:
+        return out
+    if any(w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0 for w in out):
+        return out                                              # powrót do ładowania – bez czekania
+    gain = (snap or {}).get("oszczednosc_p")
+    if gain is not None and gain < FLAP_MIN_P:
+        return []
+    if prev is not None and (prev[0] != sig or not timedelta(0) <= now - prev[1] <= timedelta(minutes=STABLE_MAX_MIN)):
+        return []                                               # jeszcze raz w następnym przebiegu – czy plan dalej tego chce
+    keep = []
+    for group in ((TOU_ROLE,), WINDOW_ROLES, ("max_prad_rozladowania",)):
+        ws = [w for w in out if w["rola"] in group]
+        last = last_auto_write(store, inv, group, dry) if ws else None
+        if ws and not (last and timedelta(0) <= now - last < timedelta(minutes=FLAP_GAP_MIN)):
+            keep += ws
+    return keep
+
+
 def night_guard(store, inv: dict, out: list[dict], now: datetime, dry: bool = False) -> list[dict]:
     """Najwyżej 1 zapis prądu TOU na noc (obietnica z ustawień). Jedyny wyjątek: jeden powrót z 0 A do ładowania –
     bateria zawsze musi móc się naładować. Bez tego plan „przerwij / dokończ później” przełączał 0 ↔ pełny prąd
@@ -401,13 +458,11 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
     ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
           or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))
           or (auto_w and is_early_end(x, cheap))]
-    # skraca sam najwyżej raz na noc (liczą się tylko jego skrócenia; ręczne blokują tylko cofanie niżej)
-    if any(is_early_end(x, cheap) for x in ch) and early_ends_tonight(store, inv, now, cheap, dry, manual=False):
-        ch = [x for x in ch if not is_early_end(x, cheap)]                    # skrócenie – tylko raz na noc
+    # bez limitu „raz na noc” (18 gru); przed przełączaniem w kółko chroni anti_flap()
     if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and _in_cheap(now, cheap) \
-            and early_ends_tonight(store, inv, now, cheap, dry):
-        # powrót do taniego okna NIE w trakcie tej samej nocy, w której okno skrócono (bateria zostaje odblokowana
-        # do 08:00) – dopiero po końcu taniego okna, przed następną nocą
+            and early_ends_tonight(store, inv, now, cheap, dry) > early_ends_tonight(store, inv, now, cheap, dry, manual=False):
+        # okna skróconego RĘCZNIE nie cofamy w trakcie tej samej nocy – dopiero po końcu taniego okna;
+        # własne skrócenie eManager może cofnąć, gdy plan się zmieni
         ch = [x for x in ch if not (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)]
     if not ch:
         return None
@@ -429,14 +484,12 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if not _same(cur, w["ustaw"]):
             out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
-    out = night_guard(store, inv, out, now, dry)
+    out = anti_flap(store, inv, out, snap, now, dry)          # bez limitów liczby zapisów (18 gru)
     if not out:
         return None
-    limit = cap or c.get("limit_dzienny") or AUTO_LIMIT_DEFAULT   # bezpiecznik zależny od falownika (niewidoczny w UI)
     used = (sum(x.get("ile", 0) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
                 and str(x.get("czas", ""))[:10] == day) if dry else writes_today(store, day))
-    return {"stan": "limit" if used + len(out) > limit else "zapis", "zmiany": ch, "zapisy": out,
-            "ile": len(out), "uzyte": used, "limit": limit}
+    return {"stan": "zapis", "zmiany": ch, "zapisy": out, "ile": len(out), "uzyte": used, "limit": None}
 
 
 def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, cap: int | None = None) -> dict | None:
