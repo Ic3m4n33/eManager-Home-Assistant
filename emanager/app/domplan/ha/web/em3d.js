@@ -164,14 +164,20 @@ export function mount(host) {
     "batt>home": C(battIn, houseP(HW / 2 + .3, 2.2, half + .1), frontR, homePt),
     "batt>grid": C(battTop, gutterR, gutterL, ...[...wireIn].reverse()),
   };
-  const MAXP = 40, flows = {}, dashG = new THREE.CapsuleGeometry(.07, .32, 3, 8);
+  // Czytelność (18 gru): grube, świecące „rury” z ciemnym obrysem (widać je też w dzień na jasnym tle)
+  // i wyraźne kreski płynące w kierunku przepływu.
+  const MAXP = 40, flows = {}, dashG = new THREE.CapsuleGeometry(.13, .5, 3, 8);
   function makeFlow(c, color) {
-    const m = new THREE.InstancedMesh(dashG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.25), toneMapped: false }), MAXP);
-    m.frustumCulled = false; m.count = 0; scene.add(m);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .035, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false }));
-    scene.add(tube);
-    return { curve: c, mesh: m, tube, w: 0, phase: Math.random(), len: c.getLength() };
+    const m = new THREE.InstancedMesh(dashG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.35), toneMapped: false }), MAXP);
+    m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m);
+    const back = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .15, 8), new THREE.MeshBasicMaterial({ color: 0x0a1020, transparent: true, opacity: 0, depthWrite: false }));
+    back.renderOrder = 1; scene.add(back);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .075, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    tube.renderOrder = 2; scene.add(tube);
+    tube.userData.back = back;
+    return { curve: c, mesh: m, tube, back, w: 0, phase: Math.random(), len: c.getLength() };
   }
+  const flowOn = (f) => { f.tube.material.opacity = f.w ? .7 : 0; f.back.material.opacity = f.w ? .45 : 0; };
   Object.entries(PATHS).forEach(([k, c]) => { flows[k] = makeFlow(c, /grid$/.test(k) ? COL.export : COL[k.split(">")[0]]); });
 
   // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
@@ -205,8 +211,8 @@ export function mount(host) {
     const want = (list || []).slice(0, SLOTS.length), key = want.map((d) => d.id + ":" + d.kategoria).join(",");
     if (key !== setDevices.key) {
       setDevices.key = key;
-      devs.forEach((d) => { scene.remove(d.group, d.flow.mesh, d.flow.tube);
-        [d.group, d.flow.mesh, d.flow.tube].forEach((o) => o.traverse((x) => { x.geometry?.dispose?.(); x.material?.dispose?.(); })); });
+      devs.forEach((d) => { scene.remove(d.group, d.flow.mesh, d.flow.tube, d.flow.back);
+        [d.group, d.flow.mesh, d.flow.tube, d.flow.back].forEach((o) => o.traverse((x) => { x.geometry?.dispose?.(); x.material?.dispose?.(); })); });
       devs.clear();
       want.forEach((d, i) => {
         const g = buildDevice(d.kategoria), at = SLOTS[i]; g.position.copy(at);
@@ -219,7 +225,7 @@ export function mount(host) {
       });
     }
     want.forEach((d) => { const x = devs.get(d.id); if (!x) return; x.flow.w = (d.w || 0) > 15 ? d.w : 0;
-      x.flow.tube.material.opacity = x.flow.w ? .25 : 0; x.group.userData.glow.opacity = 1;
+      flowOn(x.flow); x.group.userData.glow.opacity = 1;
       x.group.userData.glow.color.set(DEV_COL[d.kategoria] || 0xb7c2d3).multiplyScalar(x.flow.w ? 1.4 : .35); });
   }
 
@@ -253,7 +259,7 @@ export function mount(host) {
     lvl.scale.y = h; lvl.position.y = .3 + h / 2;
     Object.values(flows).forEach((f) => { f.w = 0; });
     (st.edges || []).forEach(([a, b, w]) => { const f = flows[a + ">" + b]; if (f && w > 15) f.w = w; });
-    Object.values(flows).forEach((f) => { f.tube.material.opacity = f.w ? .22 + Math.min(.3, f.w / 8000) : 0; });
+    Object.values(flows).forEach(flowOn);
     setDevices(st.devices);
   }
 
@@ -270,17 +276,50 @@ export function mount(host) {
       for (let i = 0; i < n; i++) { const u = (f.phase + i / n) % 1;
         tmp.position.copy(f.curve.getPointAt(u)); f.curve.getTangentAt(u, tng);
         tmp.quaternion.setFromUnitVectors(up, tng);
-        tmp.scale.setScalar(Math.min(1, Math.sin(Math.PI * u) * 3) * (.85 + Math.min(.5, f.w / 5000)));
+        tmp.scale.setScalar(Math.min(1, Math.sin(Math.PI * u) * 4));
         tmp.updateMatrix(); f.mesh.setMatrixAt(i, tmp.matrix); }
       f.mesh.instanceMatrix.needsUpdate = true;
     });
     renderer.render(scene, camera);
+    placeTags();
     if (visible) raf = requestAnimationFrame(frame);
+  }
+  // ---- małe etykiety z mocą przy aktywnych elementach (słońce, sieć, bateria, dom, urządzenia) ----
+  const tagBox = document.createElement("div"); tagBox.className = "h3tags"; host.appendChild(tagBox);
+  const tagEls = {};
+  const ANCH = { sun: houseP(-.2, HH + RISE + 1.7, .6), grid: P(POLE_TOP.x - 1.6, 4.6, POLE_TOP.z + 1.2),
+    batt: houseP(HW / 2 + .75, 4.0, .9), home: houseP(0, .2, half + 2.2) };
+  const pv3 = new THREE.Vector3();
+  function placeTags() {
+    const w = host.clientWidth, h = host.clientHeight, tags = st.tags || {}, boxes = [];
+    Object.keys(tagEls).forEach((k) => { if (!tags[k]) { tagEls[k].remove(); delete tagEls[k]; } });
+    Object.entries(tags).forEach(([k, v]) => {
+      let a = ANCH[k];
+      if (!a && k.startsWith("d_")) { const d = devs.get(k.slice(2)); if (d) a = d.group.localToWorld(d.group.userData.top.clone()).add(P(0, 1.1, 0)); }
+      if (!a) return;
+      let el = tagEls[k];
+      if (!el) { el = tagEls[k] = document.createElement("div"); el.className = "h3tag"; tagBox.appendChild(el); }
+      if (el.dataset.t !== v.t || el.dataset.c !== v.c) { el.dataset.t = v.t; el.dataset.c = v.c; el.style.setProperty("--c", v.c);
+        el.innerHTML = "<i></i>"; el.appendChild(document.createTextNode(v.t)); }
+      pv3.copy(a).project(camera);
+      boxes.push({ el, x: (pv3.x * .5 + .5) * w, y: (-pv3.y * .5 + .5) * h, bw: el.offsetWidth || 70, bh: el.offsetHeight || 22 });
+    });
+    // etykiety nie nachodzą na siebie: kolejną zsuwamy w dół (albo w górę przy dolnej krawędzi), i trzymamy w kadrze
+    boxes.sort((p, q) => p.y - q.y);
+    boxes.forEach((b, i) => {
+      for (let tries = 0; tries < 6; tries++) {
+        const hit = boxes.slice(0, i).find((o) => Math.abs(o.x - b.x) < (o.bw + b.bw) / 2 + 4 && Math.abs(o.y - b.y) < (o.bh + b.bh) / 2 + 3);
+        if (!hit) break;
+        b.y = hit.y + (hit.bh + b.bh) / 2 + 4;
+      }
+      b.x = clamp(b.x, b.bw / 2 + 4, w - b.bw / 2 - 4); b.y = clamp(b.y, b.bh / 2 + 4, h - b.bh / 2 - 4);
+      b.el.style.transform = `translate(${b.x.toFixed(0)}px,${b.y.toFixed(0)}px) translate(-50%,-50%)`;
+    });
   }
   const kick = () => { if (!raf && visible && alive) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   function resize() {
     const w = host.clientWidth || 600, h = host.clientHeight || 360, a = w / h;
-    const H = Math.max(10.2, 16.2 / a);  // pół wysokości kadru – makieta zawsze cała (także wąski ekran)
+    const H = Math.max(9.2, 14.9 / a);   // pół wysokości kadru – makieta zawsze cała (szerokość ~ ±14), na telefonie większa
     Object.assign(camera, { left: -H * a, right: H * a, top: H, bottom: -H }); camera.updateProjectionMatrix();
     renderer.setSize(w, h, false); kick();
   }
@@ -297,7 +336,7 @@ export function mount(host) {
       scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : [m]).forEach((x) => { x?.map?.dispose?.(); x?.dispose?.(); }); });
       canvas.remove();
     },
-    placeLabels() {},
+    placeLabels() { placeTags(); },
   };
 }
 

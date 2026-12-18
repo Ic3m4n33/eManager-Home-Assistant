@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.34.5
+- **Easier to read 3D model.** Power flows are thick, glowing lines with a dark outline and moving dashes, so they stay visible in daylight on a light background too.
+- **Power next to each part.** A small tag shows the power at the sun, grid, battery, house and your devices (Eddi, car…) – only where something is flowing – in the same colour as its flow and its dot in the strip below. Tags never overlap and always stay inside the view.
+- Bigger model on phones, with less empty space.
+
 ## 0.34.4
 - **No false alarms in Diagnostics.**
   - *Battery power sensor*: voltage × current is compared with the power sensor only when the readings come from the same moment (within 30 s), and a warning appears only if they disagree on 3 checks in a row. The sensors refresh at different times, so under a changing load a single check could look 70% off while everything was fine.

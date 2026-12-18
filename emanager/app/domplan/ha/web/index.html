@@ -482,12 +482,18 @@ html{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){.sky i{animation:none!important;transition:none}}
 
 /* ===== Makieta 3D (0.34.0) ===== */
-.h3d{position:relative;width:100%;height:clamp(250px,42vw,440px);border-radius:16px;overflow:hidden;touch-action:none;
+.h3d{position:relative;width:100%;height:clamp(260px,42vw,440px);border-radius:16px;overflow:hidden;touch-action:none;
   background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
 .h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .h3d-canvas:active{cursor:grabbing}
 .h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
 .h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
+.h3tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.h3tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;
+  background:rgba(8,13,26,.82);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);color:#fff;font-size:12.5px;font-weight:600;
+  font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35);will-change:transform}
+.h3tag i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+@media (max-width:520px){.h3tag{font-size:11px;padding:2px 8px 2px 6px}}
 .h3dev{margin-top:8px}.h3dev[hidden]{display:none}
 .h3l{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--fill2);min-width:0}
 .h3l-l{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2008,7 +2014,16 @@ function set3d(f, edges) {
   const dv = $("#h3dev"), sig = f.urzadzenia.map((x) => x.id).join(",");
   if (dv && dv.dataset.sig !== sig) { dv.dataset.sig = sig; dv.innerHTML = devCells(f, N); dv.hidden = !f.urzadzenia.length; }
   f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val; });
-  H3D.api.set({...liveState(f, edges), devices: f.urzadzenia}); extra3d(f);
+  H3D.api.set({...liveState(f, edges), devices: f.urzadzenia, tags: tags3d(N, f, edges || flowEdges(f))}); extra3d(f);
+}
+// etykiety z mocą w makiecie – tylko przy elementach, przez które coś płynie (reszta w pasku pod makietą)
+function tags3d(N, f, edges) {
+  const on = new Set(); (edges || []).forEach(([a, b, w]) => { if (w > 15) { on.add(a); on.add(b); } });
+  const out = {};
+  ["sun", "grid", "batt", "home"].forEach((k) => { if (on.has(k) && N[k]) out[k] = {t: N[k].val, c: N[k].col}; });
+  (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id))
+    out["d_" + x.id] = {t: n.val, c: {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col}; });
+  return out;
 }
 function extra3d(f) {
   const x = $("#flowExtra"); if (!x) return;
@@ -2045,7 +2060,11 @@ function slotFlow(p) {
 function showSlot(i) {
   const sl = planSlots(), p = sl[i]; if (!p || !H3D) return;
   const fl = slotFlow(p), t = parseT(p.t), [rise, set] = sunTimesFor(t);
-  H3D.api.set({...fl, soc: p.bateria, time: t, rise, set});
+  const tg = {}, on = new Set(); fl.edges.forEach(([a, b]) => { on.add(a); on.add(b); });
+  const pc = {sun: ["var(--yellow)", fl.pv], home: ["var(--blue)", fl.dom], batt: ["var(--green)", Math.abs(fl.bateria)],
+    grid: [fl.siec > 0 ? "var(--red)" : "var(--teal)", Math.abs(fl.siec)]};
+  Object.entries(pc).forEach(([k, [c, w]]) => { if (on.has(k)) tg[k] = {t: kw(w), c}; });
+  H3D.api.set({...fl, soc: p.bateria, time: t, rise, set, tags: tg});
   const cost = sl.slice(0, i + 1).reduce((a, q) => a + q.import * q.cena - q.eksport * q.cena_eks, 0);
   const lab = {sun: [tr("fl_sun"), kw(fl.pv)], grid: [tr("fl_grid"), kw(Math.abs(fl.siec))], home: [tr("fl_home"), kw(fl.dom)],
     batt: [tr("fl_batt") + " " + num(p.bateria) + "%", kw(Math.abs(fl.bateria))]};
