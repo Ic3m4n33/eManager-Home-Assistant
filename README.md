@@ -8,6 +8,14 @@ saves. It runs locally as a Home Assistant add-on – nothing leaves your home.
 zrobi to słońce. Każdą decyzję tłumaczy prostymi słowami i pokazuje, ile oszczędza. Działa lokalnie jako dodatek
 Home Assistant – żadne dane nie opuszczają domu.
 
+[![Add this repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FIc3m4n33%2Femanager-home-assistant)
+
+![eManager – Energy now: a 3D model of the house with live power flows](docs/energy-now.png)
+
+<p align="center"><img src="docs/energy-flows.gif" width="720" alt="Animated power flows at night: the grid charges the battery on the cheap rate"></p>
+
+<sub>Screenshots use example data.</sub>
+
 ## Features
 - 48-hour battery plan with an exact optimiser (30-minute slots, inverter limits, clipping, efficiency)
 - Tested against many realistic futures (solar forecast range, usage range) – safe on a "bad day"
@@ -35,7 +43,7 @@ day, not waste. eManager is a planner and advisor; it cannot beat the limits of 
 inverter. See **What to expect** in the [documentation](emanager/DOCS.md).
 
 ## Install
-1. In Home Assistant: **Settings → Add-ons → Add-on Store → ⋮ → Repositories**, paste this repository's URL.
+1. Click the **Add repository** button above – or in Home Assistant go to **Settings → Add-ons → Add-on Store → ⋮ → Repositories** and paste this repository's URL.
 2. Install **eManager** and start it; open it from the sidebar.
 3. On the **Devices** tab connect your inverter and battery, weather and solar forecast, and set your tariff.
    eManager detects most entities by itself.

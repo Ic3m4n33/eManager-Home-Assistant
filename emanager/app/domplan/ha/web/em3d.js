@@ -102,13 +102,11 @@ export function mount(host) {
   // rzut izometryczny (kamera ortograficzna) – makieta zawsze w całości, bez zniekształceń perspektywy
   const camera = new THREE.OrthographicCamera(-10, 10, 10, -10, .1, 300);
   const TARGET = P(.6, 3.0, .4);
-  camera.position.copy(TARGET).add(P(26, 22, 34));
+  // widok stały, od frontu (lekko z prawej i z góry): cały dom, garaż, bateria, słup i urządzenia w kadrze; makieta się nie obraca
+  camera.position.copy(TARGET).add(P(14, 21, 40));
   const controls = new OrbitControls(camera, canvas);
-  controls.target.copy(TARGET);
-  controls.enableDamping = true; controls.dampingFactor = .08;
-  controls.enablePan = false; controls.enableZoom = false; controls.rotateSpeed = .5;
-  controls.minPolarAngle = .75; controls.maxPolarAngle = 1.2;
-  const az0 = Math.atan2(26, 34); controls.minAzimuthAngle = az0 - .95; controls.maxAzimuthAngle = az0 + .75;
+  controls.target.copy(TARGET); controls.enabled = false; controls.enableDamping = false; controls.update();
+  canvas.style.touchAction = "auto";                               // przewijanie strony palcem po makiecie działa normalnie
 
   // światło: miękkie otoczenie + jedno kierunkowe (słońce / księżyc) z miękkim cieniem
   const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x3a4250, 1.1); scene.add(hemi);
@@ -122,7 +120,7 @@ export function mount(host) {
   const TW = 24, TD = 17, TH = 1.4;
   const tileG = new THREE.ExtrudeGeometry(rounded(TW, TD, 1.6), { depth: TH, bevelEnabled: true, bevelSize: .25, bevelThickness: .25, bevelSegments: 3, curveSegments: 16 });
   tileG.rotateX(-Math.PI / 2); tileG.translate(0, -TH - .25, 0);
-  const tileTopM = mat(0xffffff, { map: TEX.grass(5, 3.5) }), tileSideM = mat(0x2a3344, { roughness: .8 });
+  const tileTopM = mat(0xffffff, { map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#9a9ea4"; g.fillRect(0, 0, w, h); noise(g, w, h, 30000, .06, 41); }, 3, 2), roughness: .9 }), tileSideM = mat(0x1d1f23, { roughness: .8 });
   const tile = new THREE.Mesh(tileG, [tileTopM, tileSideM]); tile.receiveShadow = true; scene.add(tile);
 
   // ---- DOM w stylu „georgiańskim”: czerwona cegła, kamienne narożniki, białe okna, łukowe okna na parterze, ganek z balkonem,
@@ -200,11 +198,14 @@ export function mount(host) {
   const cellTex = TEX.cells();
   const panelM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: cellTex, roughness: .16, metalness: .55, emissive: new THREE.Color(COL.sun), emissiveMap: cellTex, emissiveIntensity: 0 });
   const pFrame = mat(0x22262e, { roughness: .4, metalness: .5 });
-  const nrm = P(0, Math.cos(slope), Math.sin(slope));
+  // panele leżą dokładnie na płaszczyźnie przedniego spadu (ten sam środek i nachylenie co połać), wyśrodkowane na dachu
+  const nrm = P(0, Math.cos(slope), Math.sin(slope)), down = P(0, -Math.sin(slope), Math.cos(slope));
+  const rMid = RL / 2 - .3, roofC = P(0, HH + RISE - Math.sin(slope) * rMid + RT * .55, Math.cos(slope) * rMid);
   for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
-    const d = .9 + r * 1.32, base = P(-3.6 + c * 1.44 + 1.1, HH + Math.sin(slope) * d - .05, half + .3 - Math.cos(slope) * d);
     const pnl = new THREE.Mesh(new THREE.BoxGeometry(1.38, .05, 1.26), [pFrame, pFrame, panelM, pFrame, pFrame, pFrame]);
-    pnl.position.copy(base).addScaledVector(nrm, RT / 2 + .08); pnl.rotation.x = slope; pnl.castShadow = true; house.add(pnl);
+    pnl.position.copy(roofC).addScaledVector(nrm, RT / 2 + .05).addScaledVector(down, (r - .5) * 1.34 + .1);
+    pnl.position.x = (c - 2.5) * 1.44;
+    pnl.rotation.x = slope; pnl.castShadow = true; house.add(pnl);
   }
 
   // ---- GARAŻ: osobny, szczyt od frontu, biała brama roletowa; bateria i falownik na ścianie obok bramy ----
@@ -239,27 +240,17 @@ export function mount(host) {
   const sag = P(lerp(POLE_TOP.x, EAVE.x, .5), lerp(POLE_TOP.y, EAVE.y, .5) - .8, lerp(POLE_TOP.z, EAVE.z, .5));
   scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(POLE_TOP, sag, EAVE), 40, .035, 6), mat(0x22262e)));
 
-  // ---- ogród: żwirowy podjazd, ścieżka, krzewy pstrolistne, iglaki przy drzwiach, żywopłot, drzewo ----
-  const gravel = canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#c9b48a"; g.fillRect(0, 0, w, h);
-    noise(g, w, h, 26000, .35, 31, "120,95,60"); noise(g, w, h, 14000, .4, 32, "245,232,205"); }, 2, 2);
-  const drive = add(new THREE.BoxGeometry(6.4, .06, 6.0), mat(0xffffff, { map: gravel, roughness: 1 }), gar.position.x, .03, gar.position.z + GD / 2 + 4.2, scene); drive.scale.z = 1.4;
-  const pave = TEX.paving(1, 3);
-  add(new THREE.BoxGeometry(1.5, .06, 3.6), mat(0xffffff, { map: pave, roughness: .9 }), house.position.x + DX, .03, house.position.z + half + 2.6, scene);
-  add(new THREE.BoxGeometry(HW + .4, .05, 2.4), mat(0x3b2f27, { roughness: 1 }), house.position.x + .3, .03, house.position.z + half + 2.0, scene);  // rabata (kora)
-  const leaf = [0x4f7b45, 0x6e9248, 0x9cab52, 0x3d6a3e].map((c) => mat(c, { roughness: .85 }));
-  const bush = (x, z, s, k) => add(new THREE.IcosahedronGeometry(s, 2), leaf[k % 4], x, s * .85, z, scene).scale.set(1, .9, 1);
-  bush(-6.3, 3.9, .9, 1); bush(-4.9, 3.7, .7, 2); bush(.1, 3.7, .7, 2); bush(1.5, 3.9, .9, 0); bush(-7.6, 4.4, .55, 2);
-  [[house.position.x + DX - 1.0, house.position.z + half + 1.3], [house.position.x + DX + 1.0, house.position.z + half + 1.3]].forEach(([x, z]) => {  // iglaki
-    add(new THREE.CylinderGeometry(.42, .55, 3.0, 12), leaf[3], x, 1.5, z, scene); add(new THREE.SphereGeometry(.42, 12, 8), leaf[3], x, 3.0, z, scene); });
-  for (let i = 0; i < 7; i++) add(new THREE.SphereGeometry(.55, 10, 8), leaf[i % 2 ? 0 : 3], 10.9, .5, -5.4 + i * 1.0, scene).scale.set(.9, .85, 1);
-  const leafMs = [0x3f7a4c, 0x4f8a55, 0x356b43].map((c) => mat(c, { roughness: .85, flatShading: true }));
-  const tree = (x, z, s, seed) => { const r = rng(seed), g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(s); scene.add(g);
-    add(new THREE.CylinderGeometry(.14, .22, 1.6, 8), mat(0x6b4a34), 0, .8, 0, g);
-    for (let i = 0; i < 6; i++) add(new THREE.IcosahedronGeometry(.55 + r() * .45, 0), leafMs[i % 3], (r() - .5) * 1.2, 1.8 + r() * 1.1, (r() - .5) * 1.2, g); };
-  tree(-10.6, -4.2, 1.0, 11); tree(10.6, -7.0, .9, 12);
+  // ---- otoczenie minimalistyczne (jak makieta architektoniczna): betonowa płyta, jaśniejszy podjazd i ścieżka – bez roślin
+  const slabTex = (base, seed) => canvasTex(512, 512, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
+    noise(g, w, h, 18000, .05, seed); g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2;
+    for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); } }, 1, 1);
+  const drive = add(new THREE.BoxGeometry(6.4, .05, 6.0), mat(0xffffff, { map: slabTex("#b9bcc1", 31), roughness: .85 }), gar.position.x, .03, gar.position.z + GD / 2 + 4.2, scene); drive.scale.z = 1.4;
+  add(new THREE.BoxGeometry(1.6, .05, 3.6), mat(0xffffff, { map: slabTex("#b9bcc1", 32), roughness: .85 }), house.position.x + DX, .03, house.position.z + half + 2.6, scene);
   const lampM = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false });
-  add(new THREE.CylinderGeometry(.05, .07, 2.0, 8), ironM, house.position.x + DX + 1.2, 1.0, house.position.z + half + 3.9, scene);
-  add(new THREE.SphereGeometry(.16, 14, 10), lampM, house.position.x + DX + 1.2, 2.1, house.position.z + half + 3.9, scene);
+  // kinkiety przy drzwiach – nocą rzucają ciepłe światło na fasadę
+  [-1, 1].forEach((s) => add(new THREE.BoxGeometry(.18, .3, .14), lampM, house.position.x + DX + s * 1.55, 2.35, house.position.z + half + .12, scene));
+  // nocą ciepłe światło z okien i ganku pada na płytę przed domem
+  const spill = [-3, 0, 3].map((x) => { const l = new THREE.PointLight(0xffb866, 0, 9, 1.6); l.position.set(house.position.x + x, 1.6, house.position.z + half + 1.2); scene.add(l); return l; });
 
   // ---- słońce / księżyc nad makietą ----
   const orbM = new THREE.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false });
@@ -287,18 +278,19 @@ export function mount(host) {
   };
   // Czytelność (18 gru): grube, świecące „rury” z ciemnym obrysem (widać je też w dzień na jasnym tle)
   // i wyraźne kreski płynące w kierunku przepływu.
-  const MAXP = 40, flows = {}, dashG = new THREE.CapsuleGeometry(.13, .5, 3, 8);
+  // przepływ = cienki przewód + świecące „komety” sunące w kierunku prądu (jasna głowa, gasnący ogon)
+  const SEG = 30, MAXP = SEG * 3, flows = {}, dashG = new THREE.SphereGeometry(.13, 12, 8);
   function makeFlow(c, color) {
-    const m = new THREE.InstancedMesh(dashG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.35), toneMapped: false }), MAXP);
+    const m = new THREE.InstancedMesh(dashG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color(0xffffff), .3).multiplyScalar(1.6), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), MAXP);
     m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m);
-    const back = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .15, 8), new THREE.MeshBasicMaterial({ color: 0x0a1020, transparent: true, opacity: 0, depthWrite: false }));
+    const back = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .07, 8), new THREE.MeshBasicMaterial({ color: 0x0a1020, transparent: true, opacity: 0, depthWrite: false }));
     back.renderOrder = 1; scene.add(back);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .075, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .032, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
     tube.renderOrder = 2; scene.add(tube);
     tube.userData.back = back;
     return { curve: c, mesh: m, tube, back, w: 0, phase: Math.random(), len: c.getLength() };
   }
-  const flowOn = (f) => { f.tube.material.opacity = f.w ? .7 : 0; f.back.material.opacity = f.w ? .45 : 0; };
+  const flowOn = (f) => { f.tube.material.opacity = f.w ? .75 : 0; f.back.material.opacity = f.w ? .25 : 0; };
   Object.entries(PATHS).forEach(([k, c]) => { flows[k] = makeFlow(c, /grid$/.test(k) ? COL.export : COL[k.split(">")[0]]); });
 
   // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
@@ -361,7 +353,7 @@ export function mount(host) {
   }
 
   let st = { pv: 0, dom: 0, bateria: 0, soc: 50, time: new Date(), rise: null, set: null, edges: [], devices: [] };
-  const tmp = new THREE.Object3D(), up = P(0, 1, 0), tng = new THREE.Vector3();
+  const tmp = new THREE.Object3D(), up = P(0, 1, 0), tng = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), spin = new THREE.Quaternion();
 
   function apply() {
     const rise = st.rise || new Date(new Date(st.time).setHours(8, 30, 0, 0)), set = st.set || new Date(new Date(st.time).setHours(16, 0, 0, 0));
@@ -376,13 +368,14 @@ export function mount(host) {
     key.color.set(d.up ? (d.dusk > .4 ? 0xffc08a : 0xfff4e2) : 0xaabdff);
     key.intensity = d.up ? lerp(1.2, 1.9, d.high) : .45;
     hemi.intensity = d.up ? .8 : .35; scene.environmentIntensity = d.up ? .3 : .07; hemi.color.set(d.up ? 0xe4ecff : 0x8ea2d6); hemi.groundColor.set(d.up ? 0x404858 : 0x1c2234);
-    tileTopM.color.set(d.up ? 0xffffff : 0x5a6f78);
+    tileTopM.color.set(d.up ? 0xffffff : 0x6c7077);
     lampM.color.set(d.up ? 0x6d6656 : 0xffd9a0).multiplyScalar(d.up ? 1 : 2.2);
+    spill.forEach((l) => { l.intensity = d.up ? 0 : 9; });
     // tło okna sceny: dzień / zmierzch / noc (spokojny gradient za makietą)
-    paintBg(d.up ? (d.dusk > .35 ? ["#f4b48a", "#7d7fae", "#2c3a62"] : ["#bcd9ff", "#6f9fdc", "#3a63a3"]) : ["#2a3a66", "#131c37", "#090e20"]);
+    paintBg(d.up ? (d.dusk > .35 ? ["#e9c7ad", "#8d8a96", "#3b3c44"] : ["#e9edf2", "#c3c9d1", "#8e959f"]) : ["#2b2d31", "#1c1d20", "#131416"]);
     host.style.setProperty("--h3-bg", d.up
-      ? (d.dusk > .35 ? "radial-gradient(120% 90% at 50% 0%,#f4b48a 0%,#8a8fb8 45%,#3a4a72 100%)" : "radial-gradient(120% 90% at 50% 0%,#cfe4ff 0%,#9fc1e8 45%,#6f93c4 100%)")
-      : "radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%)");
+      ? (d.dusk > .35 ? "radial-gradient(120% 90% at 50% 0%,#e9c7ad 0%,#8d8a96 45%,#3b3c44 100%)" : "radial-gradient(120% 90% at 50% 0%,#e9edf2 0%,#c3c9d1 45%,#8e959f 100%)")
+      : "radial-gradient(120% 90% at 50% 0%,#2b2d31 0%,#1c1d20 55%,#131416 100%)");
     host.dataset.day = d.up ? "1" : "0";
     // dom: panele, okna, bateria
     const pv = Math.max(0, st.pv || 0), dom = Math.max(0, st.dom || 0);
@@ -398,7 +391,7 @@ export function mount(host) {
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .7, .5, .96);   // świecą tylko jasne rzeczy: przepływy, okna, panele, słońce
+  const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), .38, .4, .98);   // świecą tylko jasne rzeczy: przepływy, okna, panele, słońce
   composer.addPass(bloom);
   // tilt-shift: ostry pas na wysokości domu, góra i dół kadru lekko rozmyte – scena wygląda jak sfotografowana miniatura
   const tiltShader = (dir) => ({ uniforms: { tDiffuse: { value: null }, res: { value: new THREE.Vector2(1, 1) }, focus: { value: .5 }, band: { value: .27 }, amt: { value: 2.4 }, dir: { value: dir } },
@@ -409,36 +402,48 @@ export function mount(host) {
         for (int i = -4; i <= 4; i++) { float k = float(i); float wt = exp(-k*k/8.); c += texture2D(tDiffuse, vUv + dir * k * r / res) * wt; w += wt; }
         gl_FragColor = c / w; }` });
   const tiltH = new ShaderPass(tiltShader(new THREE.Vector2(1, 0))), tiltV = new ShaderPass(tiltShader(new THREE.Vector2(0, 1)));
-  composer.addPass(tiltH); composer.addPass(tiltV);
+  // tilt-shift wyłączony – rozmywał krawędzie kadru i zmniejszał czytelność
   composer.addPass(new OutputPass());
-  // „oddychanie” kamery: gdy nikt nie dotyka, makieta powoli kołysze się na boki
-  let idle = 0; controls.addEventListener("start", () => { idle = -1e9; }); controls.addEventListener("end", () => { idle = 0; });
-  const AZ0 = controls.getAzimuthalAngle();
-  let raf = 0, last = performance.now(), visible = true, alive = true;
+  // makieta stoi w miejscu – obraca się tylko, gdy użytkownik ją przeciągnie (bez samoczynnego ruchu)
+  controls.autoRotate = false;
+  let raf = 0, last = performance.now(), visible = true, alive = true, frames = 0;
   function frame(t) {
-    raf = 0; if (!alive) return;
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
-    idle += dt;
-    if (!REDUCED && idle > 4) {                                  // po 4 s bez dotyku – delikatny ruch kamery
-      const az = controls.getAzimuthalAngle(), want = AZ0 + Math.sin(performance.now() / 9000) * .16;
-      controls.autoRotate = true; controls.autoRotateSpeed = (want - az) * 40;
-    } else controls.autoRotate = false;
-    controls.update();
-    [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].forEach((f) => {
-      if (!f.w) { f.mesh.count = 0; return; }
-      const n = Math.round(clamp(f.len * 1.1, 8, MAXP)), speed = (1.2 + 2.2 * Math.log10(1 + f.w / 80)) / f.len;
-      if (!REDUCED) f.phase = (f.phase + dt * speed) % 1;
-      f.mesh.count = n;
-      for (let i = 0; i < n; i++) { const u = (f.phase + i / n) % 1;
-        tmp.position.copy(f.curve.getPointAt(u)); f.curve.getTangentAt(u, tng);
-        tmp.quaternion.setFromUnitVectors(up, tng);
-        tmp.scale.setScalar(Math.min(1, Math.sin(Math.PI * u) * 4));
-        tmp.updateMatrix(); f.mesh.setMatrixAt(i, tmp.matrix); }
-      f.mesh.instanceMatrix.needsUpdate = true;
-    });
-    composer.render(dt);
-    placeTags();
-    if (visible) raf = requestAnimationFrame(frame);
+    raf = -2; if (!alive) { raf = 0; return; }       // -2: klatka w toku (kick() w tym czasie nic nie dubluje)
+    try {
+      const dt = Math.min(.05, (t - last) / 1000); last = t;
+      controls.update();
+      [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].forEach((f) => {
+        if (!f.w) { f.mesh.count = 0; return; }
+        // 1–3 komety zależnie od mocy; ogon ~2 j. długości, zanika ku tyłowi; na końcach przewodu komety wygasają
+        const K = f.w > 1500 ? 3 : f.w > 400 ? 2 : 1, speed = (1.6 + 2.4 * Math.log10(1 + f.w / 80)) / f.len, du = 3.2 / f.len / SEG;
+        if (!REDUCED) f.phase = (f.phase + dt * speed) % 1;
+        let n = 0;
+        for (let k = 0; k < K; k++) { const head = (f.phase + k / K) % 1;
+          for (let j = 0; j < SEG; j++) { const u = head - j * du; if (u < 0) break;
+            const fade = Math.pow(1 - j / SEG, 1.6) * Math.min(1, Math.sin(Math.PI * head) * 5);
+            tmp.position.copy(f.curve.getPointAt(u)); tmp.quaternion.identity(); tmp.scale.setScalar((j ? 1 : 1.35) * fade);
+            tmp.updateMatrix(); f.mesh.setMatrixAt(n++, tmp.matrix); } }
+        f.mesh.count = n;
+        f.mesh.instanceMatrix.needsUpdate = true;
+      });
+      composer.render(dt); frames++;
+      placeTags();
+    } finally { raf = 0; }                            // błąd w jednej klatce nie może zatrzymać makiety na zawsze
+    next();
+  }
+  // oszczędzanie (tablet na ścianie): pełna płynność tylko przy dotyku; gdy płynie prąd – 30 kl./s;
+  // gdy nic nie płynie i nikt nie dotyka – obraz stoi i odświeża się dopiero po zmianie danych / rozmiaru / dotyku.
+  let touchAt = 0, idleT = 0;
+  controls.addEventListener("start", () => { touchAt = Infinity; kick(); });
+  controls.addEventListener("end", () => { touchAt = performance.now(); kick(); });
+  controls.addEventListener("change", () => kick());
+  function next() {
+    if (!visible || !alive) return;
+    const busy = touchAt === Infinity || performance.now() - touchAt < 1500;
+    const moving = !REDUCED && [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].some((f) => f.w);
+    if (busy) raf = requestAnimationFrame(frame);
+    else if (moving) raf = requestAnimationFrame(function wait(t) {         // ~30 kl./s: co druga klatka ekranu bez rysowania
+      if (t - last < 30) { raf = requestAnimationFrame(wait); return; } frame(t); });
   }
   // ---- małe etykiety z mocą przy aktywnych elementach (słońce, sieć, bateria, dom, urządzenia) ----
   const tagBox = document.createElement("div"); tagBox.className = "h3tags"; host.appendChild(tagBox);
@@ -456,7 +461,8 @@ export function mount(host) {
       let el = tagEls[k];
       if (!el) { el = tagEls[k] = document.createElement("div"); el.className = "h3tag"; tagBox.appendChild(el); }
       if (el.dataset.t !== v.t || el.dataset.c !== v.c) { el.dataset.t = v.t; el.dataset.c = v.c; el.style.setProperty("--c", v.c);
-        el.innerHTML = "<i></i>"; el.appendChild(document.createTextNode(v.t)); }
+        if (v.h) el.innerHTML = v.h;                                // gotowy HTML (ikona + wartość + opis) – teksty już escapowane w index.html
+        else { el.innerHTML = "<i></i>"; el.appendChild(document.createTextNode(v.t)); } el.title = v.t; }
       pv3.copy(a).project(camera);
       boxes.push({ el, x: (pv3.x * .5 + .5) * w, y: (-pv3.y * .5 + .5) * h, bw: el.offsetWidth || 70, bh: el.offsetHeight || 22 });
     });
@@ -473,22 +479,24 @@ export function mount(host) {
     });
   }
   const kick = () => { if (!raf && visible && alive) { last = performance.now(); raf = requestAnimationFrame(frame); } };
+  kick.stop = () => { clearTimeout(idleT); if (raf > 0) cancelAnimationFrame(raf); raf = 0; };
   function resize() {
     const w = host.clientWidth || 600, h = host.clientHeight || 360, a = w / h;
-    const H = Math.max(6.9, 12.6 / a);   // pół wysokości kadru – bliżej, dom wypełnia okno (brzegi kafelka mogą wyjść poza kadr)
+    const H = Math.max(7.2, 12.6 / a);   // pół wysokości kadru: cała działka mieści się w szerokości (telefon i tablet)
     Object.assign(camera, { left: -H * a, right: H * a, top: H, bottom: -H }); camera.updateProjectionMatrix();
     renderer.setSize(w, h, false); composer.setSize(w, h); bloom.resolution.set(w / 2, h / 2);
     [tiltH, tiltV].forEach((p) => p.uniforms.res.value.set(w, h)); kick();
   }
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting && !document.hidden; kick(); }); io.observe(host);
-  const onVis = () => { visible = !document.hidden; kick(); };
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting && !document.hidden; visible ? kick() : kick.stop(); }); io.observe(host);
+  const onVis = () => { visible = !document.hidden; visible ? kick() : kick.stop(); };
   document.addEventListener("visibilitychange", onVis);
 
   return {
     set(next) { st = { ...st, ...next }; apply(); kick(); },
+    get frames() { return frames; },                              // licznik klatek (testy oszczędzania)
     destroy() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis);
+      alive = false; kick.stop(); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis);
       controls.dispose(); composer.dispose?.(); pmrem.dispose(); renderer.dispose();
       scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : [m]).forEach((x) => { x?.map?.dispose?.(); x?.dispose?.(); }); });
       canvas.remove();

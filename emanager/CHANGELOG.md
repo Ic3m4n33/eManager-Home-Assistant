@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.35.1
+- **New, cleaner look for the 3D model.** Power now runs along thin glowing wires with "comets" (bright head, fading tail) moving in the direction of the flow – more of them when more power flows. Calm, minimal surroundings (concrete plot, no plants), a neutral background, and warm light from the windows and porch at night.
+- **New labels on the model:** an icon, the value and a short note – e.g. "3.30 kW importing", "35% +2.90 kW". On phones the note is hidden so the house stays visible.
+- **Sharper image:** the soft blur at the top and bottom is gone and the glow is gentler.
+- **Solar panels sit flat on the roof**, centred, and no longer overhang the edge.
+- **Fixed front view.** The model no longer moves or turns – it stays in place, seen from the front, with the whole plot in view. Swiping over it scrolls the page as normal.
+- **Smooth animation.** The model is no longer rebuilt every time the page refreshes its data (every 20 s), so the animation no longer disappears or restarts.
+- **Phones:** the labels on the model are hidden (the same values are in the tiles right below it), so nothing overlaps; the model is a little lower so there is no empty space.
+- **Easier on wall tablets.** While nothing flows the model stops redrawing; while power flows it runs at about 30 frames a second. A glitch in one frame can no longer freeze the model.
+- README: screenshot, animation and an "Add repository to my Home Assistant" button.
+
 ## 0.35.0
 - **New look for the 3D model.** A detailed example house: brick walls with stone corners, white sash windows, arched ground-floor windows, a central door with a porch and balcony, two chimneys, a two-row solar array, and a detached garage with a white roller door and a gravel drive. The battery and inverter sit by the garage and the car parks on the drive.
 - Richer lighting: soft glow on the flows, sky reflections, gentle depth-of-field and a slow idle sway. Windows and the garden lamp light up at night.

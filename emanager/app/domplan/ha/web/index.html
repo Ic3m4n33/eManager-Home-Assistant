@@ -482,18 +482,20 @@ html{background:var(--bg)}
 @media (prefers-reduced-motion:reduce){.sky i{animation:none!important;transition:none}}
 
 /* ===== Makieta 3D (0.34.0) ===== */
-.h3d{position:relative;width:100%;height:clamp(280px,46vw,540px);border-radius:16px;overflow:hidden;touch-action:none;
+.h3d{position:relative;width:100%;height:clamp(280px,46vw,540px);border-radius:16px;overflow:hidden;touch-action:auto;
   background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
 .h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 .h3d-canvas:active{cursor:grabbing}
 .h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
 .h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
 .h3tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.h3tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;
-  background:rgba(8,13,26,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);color:#fff;font-size:14px;font-weight:600;padding:6px 14px 6px 10px;
-  font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4);will-change:transform}
-.h3tag i{width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
-@media (max-width:520px){.h3tag{font-size:11px;padding:2px 8px 2px 6px}}
+.h3tag{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;padding:4px 11px 4px 4px;border-radius:999px;
+  background:rgba(22,24,28,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.09);color:#fff;
+  font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35);will-change:transform}
+.h3tag i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent);flex:none}
+.h3tag i:empty{width:9px;height:9px;margin-left:6px;background:var(--c)}
+.h3tag small{font-size:11.5px;font-weight:500;color:color-mix(in srgb,var(--c) 75%,#fff)}
+@media (max-width:520px){.h3d{height:min(72vw,360px)}.h3tags{display:none}.h3tag{font-size:12.5px;padding:3px 9px 3px 3px;gap:5px}.h3tag i{width:20px;height:20px}.h3tag small{display:none}}
 .h3dev{margin-top:8px}
 .h3side{display:none}
 .h3g{display:flex;gap:16px;align-items:stretch;padding:14px 16px;border-radius:14px;background:var(--fill2)}
@@ -2009,7 +2011,10 @@ function labels3d(N) {
   return ["sun", "home", "batt", "grid"].map((k) => one(k, N[k])).join("");
 }
 function draw3d(f, edges) {
-  const box = $("#flowBox");
+  let box = $("#flowBox");
+  // odświeżenie strony (co 20 s) buduje kartę od nowa – przenosimy istniejącą makietę zamiast ją niszczyć,
+  // inaczej animacja znikała i startowała od początku przy każdym odświeżeniu
+  if (H3D && H3D.box && !H3D.host.isConnected && box && box !== H3D.box) { box.replaceWith(H3D.box); box = H3D.box; box.style.display = "block"; }
   if (!(H3D && H3D.host.isConnected && box.contains(H3D.host))) {
     if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }
     if (!H3D_MOD) {                                 // pierwszy raz: dopóki moduł się wczytuje – scena 2D
@@ -2017,10 +2022,10 @@ function draw3d(f, edges) {
       return drawFlow2d(f);
     }
     box.style.display = "block";
-    box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"><div class="h3d-hint">${esc(tr("h3_drag"))}</div></div>
+    box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"></div>
       <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div>${replayBar()}<div id="flowExtra"></div>`;
     const host = $("#h3d");
-    try { H3D = {host, api: H3D_MOD.mount(host)}; }
+    try { H3D = {host, box, api: H3D_MOD.mount(host)}; }
     catch (e) { console.warn("eManager 3D:", e); H3D_FAIL = true; H3D = null; return drawFlow(f); }
     bindReplay();
   }
@@ -2049,13 +2054,16 @@ function set3d(f, edges) {
 function tags3d(N, f, edges) {
   const on = new Set(); (edges || []).forEach(([a, b, w]) => { if (w > 15) { on.add(a); on.add(b); } });
   const out = {};
-  // nazwa + moc (szkic 3): „Słońce 3,1 kW”, „Bateria 72% · ładuje 1,9 kW”, „Z sieci 3,3 kW”
-  const nm = {sun: tr("fl_sun"), home: tr("fl_home"),
-    grid: (f.siec || 0) > 0 ? tr("h3_from_grid") : tr("h3_to_grid"),
-    batt: `${tr("fl_batt")} ${num(f.soc ?? 0)}% · ${tr((f.bateria || 0) > 0 ? "h3_charges" : "h3_gives")}`};
-  ["sun", "grid", "batt", "home"].forEach((k) => { if (on.has(k) && N[k]) out[k] = {t: `${nm[k]} ${N[k].val}`, c: N[k].col}; });
+  // etykieta jak w „Home energy”: ikona w kółku + wartość + drobny opis (np. „pobór”, „ładuje”)
+  const tag = (ic, c, v, s, name) => ({t: [name, v, s].filter(Boolean).join(" "), c,
+    h: `<i>${icon(ic, 14)}</i><b>${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ""}`});
+  const g = f.siec || 0, b = f.bateria || 0;
+  if (on.has("sun") && N.sun) out.sun = tag("sun", N.sun.col, N.sun.val, "", tr("fl_sun"));
+  if (on.has("grid") && N.grid) out.grid = tag("pylon", N.grid.col, kw(Math.abs(g)), tr(g > 0 ? "fl_import" : "fl_export"), tr("fl_grid"));
+  if (on.has("batt") && N.batt) out.batt = tag("batt", N.batt.col, `${num(f.soc ?? 0)}%`, (b > 0 ? "+" : "−") + kw(Math.abs(b)), tr("fl_batt"));
+  if (on.has("home") && N.home) out.home = tag("home", N.home.col, N.home.val, "", tr("fl_home"));
   (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id))
-    out["d_" + x.id] = {t: `${n.lab} ${n.val}`, c: {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col}; });
+    out["d_" + x.id] = tag(n.ic, {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col, n.val, n.lab, n.lab); });
   return out;
 }
 // kolumna obok makiety (szeroki ekran): duży wskaźnik baterii i „dziś w nocy”
@@ -3660,7 +3668,9 @@ function bindHistory() {
 // =====================================================================
 LANG = store.get("emanager-jezyk") || LANG;
 document.querySelectorAll("#lang button").forEach((b) => b.onclick = () => {
-  LANG = b.dataset.lang; store.set("emanager-jezyk", LANG); applyTheme(); render(); if (S.sheet) renderSheet(); });
+  LANG = b.dataset.lang; store.set("emanager-jezyk", LANG);
+  if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }   // makieta z napisami w nowym języku
+  applyTheme(); render(); if (S.sheet) renderSheet(); });
 applyTheme();
 route().then(loadState);
 setInterval(() => { if (!S.sheet) loadState(); }, 20000);        // odświeżanie co 20 s (nie przy otwartym arkuszu)
