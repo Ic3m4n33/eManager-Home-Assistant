@@ -483,6 +483,7 @@ html{background:var(--bg)}
 .h3d-canvas:active{cursor:grabbing}
 .h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
 .h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
+.h3dev{margin-top:8px}.h3dev[hidden]{display:none}
 .h3l{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--fill2);min-width:0}
 .h3l-l{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .h3l-l i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 8px var(--c)}
@@ -1873,7 +1874,7 @@ function drawFlow(f) {
   let svg = scene ? "" : `<svg viewBox="0 0 ${W} 440" width="100%" style="max-width:${W}px;display:block;margin:auto;overflow:visible" role="img" aria-label="${esc(tr("fl_t"))}">
     <defs><filter id="fglow" filterUnits="userSpaceOnUse" x="-40" y="-40" width="${W + 80}" height="520"><feGaussianBlur stdDeviation="3.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
   // szkielet połączeń (zawsze), aktywne – kolorem źródła i z płynącymi kropkami (prędkość ~ moc)
-  if (scene && use3d()) return draw3d(f, edges);
+  if (use3d()) return draw3d(f, edges);
   if (scene) svg = sceneSvg(f, edges);
   else base.forEach(([a, b]) => { svg += `<path d="${edgePath(N, C, a, b)}" fill="none" stroke="var(--fill)" stroke-width="3" stroke-linecap="round"/>`; });
   if (!scene) edges.forEach(([a, b, w], i) => {
@@ -1975,7 +1976,7 @@ function draw3d(f, edges) {
     }
     box.style.display = "block";
     box.innerHTML = `<div class="h3d" id="h3d"><div class="h3d-hint">${esc(tr("h3_drag"))}</div></div>
-      <div class="h3s">${labels3d(flowNodes(f).N)}</div>${replayBar()}<div id="flowExtra"></div>`;
+      <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div>${replayBar()}<div id="flowExtra"></div>`;
     const host = $("#h3d");
     try { H3D = {host, api: H3D_MOD.mount(host)}; }
     catch (e) { console.warn("eManager 3D:", e); H3D_FAIL = true; H3D = null; return drawFlow(f); }
@@ -1984,12 +1985,21 @@ function draw3d(f, edges) {
   extra3d(f); if (!S.replay) set3d(f, edges);
 }
 function drawFlow2d(f) { const k = H3D_FAIL; H3D_FAIL = true; try { drawFlow(f); } finally { H3D_FAIL = k; } }
+// urządzenia (Eddi, samochód…) w pasku pod makietą – te same id co w schemacie (fv_d_…)
+function devCells(f, N) {
+  return f.urzadzenia.map((x) => { const n = N["d_" + x.id];
+    const col = {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col;   // jak w makiecie
+    return `<div class="h3l" data-a="d_${x.id}" style="--c:${col}"><span class="h3l-l"><i></i><span>${esc(n.lab)}</span></span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b></div>`; }).join("");
+}
 function set3d(f, edges) {
   if (!H3D) return;
   const {N} = flowNodes(f);
   ["sun", "grid", "home", "batt"].forEach((k) => { const n = N[k], v = $("#fv_" + k), l = $("#fl_" + k), sb = $("#fs_" + k), el = v && v.parentElement;
     if (v) v.textContent = n.val; if (l) l.textContent = n.lab; if (sb) sb.textContent = n.sub || ""; if (el) el.style.setProperty("--c", n.col); });
-  H3D.api.set(liveState(f, edges)); extra3d(f);
+  const dv = $("#h3dev"), sig = f.urzadzenia.map((x) => x.id).join(",");
+  if (dv && dv.dataset.sig !== sig) { dv.dataset.sig = sig; dv.innerHTML = devCells(f, N); dv.hidden = !f.urzadzenia.length; }
+  f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val; });
+  H3D.api.set({...liveState(f, edges), devices: f.urzadzenia}); extra3d(f);
 }
 function extra3d(f) {
   const x = $("#flowExtra"); if (!x) return;

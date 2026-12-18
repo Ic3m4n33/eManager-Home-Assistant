@@ -138,7 +138,7 @@ export function mount(host) {
   // ---- ogród: dróżka i krzewy (oszczędnie) ----
   const path = new THREE.Mesh(new THREE.BoxGeometry(1.4, .04, 4.6), mat(0xd9d4c9)); path.position.set(house.position.x, .02, house.position.z + HD / 2 + 2.3); path.receiveShadow = true; scene.add(path);
   const bushM = mat(0x4f7d5f);
-  [[-6.8, 5.2, 1], [8.6, 5.6, .8], [-7.6, 3.6, .7]].forEach(([x, z, s]) => {
+  [[-10.2, 6.6, .9], [-4.4, 6.9, .6], [10.4, -6.2, .8]].forEach(([x, z, s]) => {
     const b = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), bushM); b.position.set(x, s * .8, z); b.castShadow = true; scene.add(b); });
 
   // ---- słońce / księżyc nad makietą ----
@@ -149,31 +149,81 @@ export function mount(host) {
 
   // ---- przepływy energii: krótkie, świecące kreski płynące po krzywej ----
   const houseP = (x, y, z) => P(house.position.x + x, y, house.position.z + z);
-  const roofPt = houseP(-.2, HH + 1.3, 1.9), inWall = houseP(-HW / 2 + .3, 2.6, -.4), homePt = houseP(0, 1.6, 1.2);
+  const roofPt = houseP(-.2, HH + 1.3, 1.9), homePt = houseP(0, 2.75, half + .18);
+  const inWall = houseP(-HW / 2 - .15, 3.2, half - .4), frontL = houseP(-HW / 2 + .3, 3.4, half + .18), frontR = houseP(HW / 2 - .3, 2.4, half + .18);
   const battTop = houseP(HW / 2 + .75, 2.55, .9), battIn = houseP(HW / 2 + .2, 1.5, .9);
   const gutterL = houseP(-HW / 2 - .1, HH + .05, half + .5), gutterR = houseP(HW / 2 + .4, HH + .05, half + .5);
   const wireIn = [POLE_TOP, sag, EAVE];
   const C = (...pts) => new THREE.CatmullRomCurve3(pts, false, "catmullrom", .2);
   const PATHS = {
-    "grid>home": C(...wireIn, inWall, homePt),
+    "grid>home": C(...wireIn, inWall, frontL, homePt),
     "grid>batt": C(...wireIn, gutterL, gutterR, battTop),
-    "sun>home": C(roofPt, houseP(-.2, HH - .2, 1.6), homePt),
+    "sun>home": C(roofPt, houseP(-.2, HH + .15, half + .6), houseP(-.1, HH - .4, half + .2), homePt),
     "sun>batt": C(roofPt, houseP(2.8, HH + .9, 2.6), gutterR, battTop),
     "sun>grid": C(roofPt, houseP(-2.8, HH + .9, 2.6), gutterL, ...[...wireIn].reverse()),
-    "batt>home": C(battIn, houseP(HW / 2 - .6, 1.5, .9), homePt),
+    "batt>home": C(battIn, houseP(HW / 2 + .3, 2.2, half + .1), frontR, homePt),
     "batt>grid": C(battTop, gutterR, gutterL, ...[...wireIn].reverse()),
   };
   const MAXP = 40, flows = {}, dashG = new THREE.CapsuleGeometry(.07, .32, 3, 8);
-  Object.entries(PATHS).forEach(([k, c]) => {
-    const color = /grid$/.test(k) ? COL.export : COL[k.split(">")[0]];
+  function makeFlow(c, color) {
     const m = new THREE.InstancedMesh(dashG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.25), toneMapped: false }), MAXP);
     m.frustumCulled = false; m.count = 0; scene.add(m);
     const tube = new THREE.Mesh(new THREE.TubeGeometry(c, 140, .035, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, toneMapped: false }));
     scene.add(tube);
-    flows[k] = { curve: c, mesh: m, tube, w: 0, phase: Math.random(), len: c.getLength() };
-  });
+    return { curve: c, mesh: m, tube, w: 0, phase: Math.random(), len: c.getLength() };
+  }
+  Object.entries(PATHS).forEach(([k, c]) => { flows[k] = makeFlow(c, /grid$/.test(k) ? COL.export : COL[k.split(">")[0]]); });
 
-  let st = { pv: 0, dom: 0, bateria: 0, soc: 50, time: new Date(), rise: null, set: null, edges: [] };
+  // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
+  const DEV_COL = { ciepla_woda: 0xff8a5c, ev: 0x7c9bff, pompa_ciepla: 0xff6b7a, ogrzewanie: 0xff9f43, gniazdko: 0xb7c2d3 };
+  const SLOTS = [P(-7.6, 0, 2.2), P(7.6, 0, 6.2), P(-7.6, 0, 6.2), P(10.2, 0, 1.2)];
+  const devs = new Map();                                       // id → {group, flow}
+  function buildDevice(kat) {
+    const g = new THREE.Group();
+    if (kat === "ciepla_woda") {                                // zbiornik ciepłej wody z grzałką
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.6, 28), mat(0xf2f5f8, { roughness: .45 })); tank.position.y = 1.3; g.add(tank);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(.9, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf2f5f8, { roughness: .45 })); cap.position.y = 2.6; g.add(cap);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(.93, .93, .5, 28), new THREE.MeshBasicMaterial({ color: 0xff8a5c, toneMapped: false })); band.position.y = .8; g.add(band);
+      g.userData.glow = band.material; g.userData.top = P(0, 3.4, 0);
+    } else if (kat === "ev") {                                  // samochód i ładowarka
+      const body = new THREE.Mesh(new THREE.BoxGeometry(3.6, .8, 1.8), mat(0x5b6f9a, { roughness: .45, metalness: .2 })); body.position.y = .75; g.add(body);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2, .7, 1.6), mat(0x2b3550, { roughness: .2 })); cab.position.set(-.2, 1.45, 0); g.add(cab);
+      [[-1.1, .9], [1.1, .9], [-1.1, -.9], [1.1, -.9]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.36, .36, .26, 16), mat(0x1c2230));
+        w.rotation.x = Math.PI / 2; w.position.set(x, .36, z); g.add(w); });
+      const post = new THREE.Mesh(new THREE.BoxGeometry(.4, 1.6, .3), mat(0xeef1f5)); post.position.set(2.4, .8, -.6); g.add(post);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(.06, .5, .16), new THREE.MeshBasicMaterial({ color: 0x7c9bff, toneMapped: false })); led.position.set(2.62, 1.1, -.6); g.add(led);
+      g.userData.glow = led.material; g.userData.top = P(2.4, 1.7, -.6);
+    } else {                                                     // inne urządzenie: mała skrzynka z lampką
+      const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat(0xeef1f5, { roughness: .5 })); box.position.y = .6; g.add(box);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .02), new THREE.MeshBasicMaterial({ color: DEV_COL[kat] || 0xb7c2d3, toneMapped: false })); led.position.set(0, .9, .61); g.add(led);
+      g.userData.glow = led.material; g.userData.top = P(0, 1.3, 0);
+    }
+    g.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+    return g;
+  }
+  function setDevices(list) {
+    const want = (list || []).slice(0, SLOTS.length), key = want.map((d) => d.id + ":" + d.kategoria).join(",");
+    if (key !== setDevices.key) {
+      setDevices.key = key;
+      devs.forEach((d) => { scene.remove(d.group, d.flow.mesh, d.flow.tube);
+        [d.group, d.flow.mesh, d.flow.tube].forEach((o) => o.traverse((x) => { x.geometry?.dispose?.(); x.material?.dispose?.(); })); });
+      devs.clear();
+      want.forEach((d, i) => {
+        const g = buildDevice(d.kategoria), at = SLOTS[i]; g.position.copy(at);
+        if (at.x > 0 && d.kategoria !== "ev") g.rotation.y = -Math.PI / 2;   // skrzynka bokiem do domu
+        scene.add(g); g.updateMatrixWorld(true);
+        const top = g.localToWorld(g.userData.top.clone()), from = houseP(at.x < 0 ? -HW / 2 : HW / 2, 1.2, Math.min(half - .3, at.z - house.position.z));
+        const mid = P((from.x + top.x) / 2, Math.max(from.y, top.y) + 1.2, (from.z + top.z) / 2);
+        const fl = makeFlow(C(homePt, from, mid, top), DEV_COL[d.kategoria] || 0xb7c2d3);
+        devs.set(d.id, { group: g, flow: fl });
+      });
+    }
+    want.forEach((d) => { const x = devs.get(d.id); if (!x) return; x.flow.w = (d.w || 0) > 15 ? d.w : 0;
+      x.flow.tube.material.opacity = x.flow.w ? .25 : 0; x.group.userData.glow.opacity = 1;
+      x.group.userData.glow.color.set(DEV_COL[d.kategoria] || 0xb7c2d3).multiplyScalar(x.flow.w ? 1.4 : .35); });
+  }
+
+  let st = { pv: 0, dom: 0, bateria: 0, soc: 50, time: new Date(), rise: null, set: null, edges: [], devices: [] };
   const tmp = new THREE.Object3D(), up = P(0, 1, 0), tng = new THREE.Vector3();
 
   function apply() {
@@ -204,6 +254,7 @@ export function mount(host) {
     Object.values(flows).forEach((f) => { f.w = 0; });
     (st.edges || []).forEach(([a, b, w]) => { const f = flows[a + ">" + b]; if (f && w > 15) f.w = w; });
     Object.values(flows).forEach((f) => { f.tube.material.opacity = f.w ? .22 + Math.min(.3, f.w / 8000) : 0; });
+    setDevices(st.devices);
   }
 
   let raf = 0, last = performance.now(), visible = true, alive = true;
@@ -211,7 +262,7 @@ export function mount(host) {
     raf = 0; if (!alive) return;
     const dt = Math.min(.05, (t - last) / 1000); last = t;
     controls.update();
-    Object.values(flows).forEach((f) => {
+    [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].forEach((f) => {
       if (!f.w) { f.mesh.count = 0; return; }
       const n = Math.round(clamp(f.len * 1.1, 8, MAXP)), speed = (1.2 + 2.2 * Math.log10(1 + f.w / 80)) / f.len;
       if (!REDUCED) f.phase = (f.phase + dt * speed) % 1;

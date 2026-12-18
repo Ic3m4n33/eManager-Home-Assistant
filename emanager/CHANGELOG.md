@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.34.1
+- **The 3D model now shows for everyone.** In 0.34.0 it only appeared when no extra devices were set up; with an Eddi, car charger or smart plug you still saw the 2D diagram. Now your devices stand next to the house: a hot-water cylinder (Eddi), a car at its charger, or a small box for anything else, each with its own wire and live power in the strip under the model.
+- **Easier to see where power comes from.** Power into the house now runs visibly down the front wall to the door instead of disappearing inside. Each flow keeps the colour of its source (sun, grid, battery; export in teal), and hot water uses a warm colour so it isn't confused with export.
+
 ## 0.34.0
 - **New look.** Glass cards over a soft background glow that follows what your home is doing: amber in sun, green on battery, blue while charging cheaply, red when importing. Lighter, calmer headings and numbers. Follows your device's light/dark setting; the glow movement stops when "reduce motion" is on.
 - **Energy now is a live 3D model of your home.** A small house on a tile: solar panels light up as they produce, windows glow with your use, the battery shows its level, and energy flows along the wires in its real direction (faster with more power). The sun and moon move across the sky by the time of day. Drag to turn the house. The numbers sit in a clear strip under the model.
