@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.4
+- **Dialogs are no longer see-through.** Windows such as "What would you like to add?", brand choice and device settings now have a solid background, and the page behind them is dimmed and blurred – the cards underneath no longer show through.
+- The sticky table header and the bottom tab bar on phones are no longer see-through either, so content scrolling under them stays out of the way.
+- The 3D model no longer shows a "grab" cursor (it does not turn any more).
+- The version number is now the same everywhere (add-on, app and settings page).
+
 ## 0.35.3
 - **Nicer car charging in the 3D model.** The wallbox on the garage is smaller, with a white rounded front, a socket and a ring that glows while the car charges; a conduit runs from it down to the ground.
 - **New car model:** a low hatchback with glossy paint, a tinted glass cabin, a front light bar and red tail lights, and a charging port on the rear wing that glows with the wallbox.

@@ -410,6 +410,15 @@ pre.log .e{color:var(--red)}
   --shadow:0 1px 0 rgba(255,255,255,.9) inset,0 12px 34px -12px rgba(30,55,100,.22);
   --radius:22px;
 }
+/* okna dialogowe (np. „Co chcesz dodać?”): pełne, nieprzezroczyste tło – karty strony nie prześwitują przez okno */
+.sheet-bg{background:rgba(4,8,18,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.sheet{background:#f7f9fd;border:1px solid var(--glass-line)}
+.sheet .pick button{background:#ffffff}
+[data-theme=dark] .sheet{background:#101a2e}
+[data-theme=dark] .sheet .pick button{background:#18243c}
+/* elementy, pod którymi przewija się treść, też mają pełne tło (inaczej treść prześwituje): nagłówek tabeli i dolny pasek na telefonie */
+th{background:#f7f9fd}
+[data-theme=dark] th{background:#101a2e}
 [data-theme=dark]{
   --bg:#060b16; --card:rgba(18,28,50,.52); --card2:rgba(255,255,255,.06); --text:#eef3fa; --text2:#9fb0c6; --text3:#7889a1;
   --sep:rgba(255,255,255,.075); --fill:rgba(255,255,255,.08); --fill2:rgba(255,255,255,.05);
@@ -451,7 +460,7 @@ html{background:var(--bg)}
 .btn{box-shadow:0 8px 22px -10px color-mix(in srgb,var(--blue) 80%,transparent)}
 .btn.ghost{box-shadow:none;border:1px solid var(--glass-line)}
 .logo{box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 8px 24px -8px rgba(94,234,212,.45)}
-@media (max-width:720px){.tabbar{background:color-mix(in srgb,var(--card) 70%,transparent);border-top:1px solid var(--glass-edge)}}
+@media (max-width:720px){.tabbar{background:rgba(247,249,253,.94);border-top:1px solid var(--glass-edge)}[data-theme=dark] .tabbar{background:rgba(12,19,34,.94)}}
 
 /* typografia: duże liczby cienkie i spokojne, nagłówki sekcji zwykłymi literami */
 .big{font-weight:300;letter-spacing:-.025em}
@@ -484,7 +493,7 @@ html{background:var(--bg)}
 /* ===== Makieta 3D (0.34.0) ===== */
 .h3d{position:relative;width:100%;height:clamp(280px,46vw,540px);border-radius:16px;overflow:hidden;touch-action:auto;
   background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
-.h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .h3d-canvas:active{cursor:grabbing}
 .h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
 .h3s{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:12px;border-radius:14px;overflow:hidden;background:var(--sep)}
