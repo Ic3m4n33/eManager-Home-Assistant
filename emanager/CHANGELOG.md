@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.5
+- **Devices are recognised the same way in every language.** eManager now reads Home Assistant's entity and device registry (read only) and matches devices by their integration, stable entity keys, device, manufacturer and model – not by entity names. It works in any Home Assistant language and after you rename entities. This applies to everything eManager can add: inverters, EV chargers, hot water, heat pumps and meters. Readings from one device stay together (for example Eddi and Harvi from the same myenergi integration don't get mixed up). If the registry is not available, eManager falls back to the integration and then to names.
+- **Zaptec Go / Go 2 (cloud integration)** is now found automatically and offered under "Found in your home", with power, status, session energy, current limit and start/pause – also when Home Assistant is set to Polish or another language.
+- **New inverter: Sigenergy** (SigenStor, Sigen Hybrid) via the Sigenergy ESS integration (local Modbus) or the Sigenergy cloud – read and advise.
+
 ## 0.35.4
 - **Dialogs are no longer see-through.** Windows such as "What would you like to add?", brand choice and device settings now have a solid background, and the page behind them is dimmed and blurred – the cards underneath no longer show through.
 - The sticky table header and the bottom tab bar on phones are no longer see-through either, so content scrolling under them stays out of the way.

@@ -163,6 +163,38 @@ class HAClient:
         res = self._req("POST", f"/api/services/{domain}/{service}", body=data, query={"return_response": ""}) or {}
         return res.get("service_response", res) if isinstance(res, dict) else {}
 
+    def ws_url(self) -> str:
+        """Adres WebSocket HA: przez Supervisora …/core/websocket, bezpośrednio …/api/websocket."""
+        base = ("wss://" + self.url[8:]) if self.url.startswith("https://") else ("ws://" + self.url.split("://", 1)[-1])
+        return base + ("/websocket" if base.endswith("/core") else "/api/websocket")
+
+    def registry(self) -> dict[str, dict]:
+        """Rejestr encji i urządzeń z HA (WebSocket, tylko odczyt): encja → {platforma, klucz, uid, urzadzenie,
+        producent, model, klasa}. „klucz” (translation_key) i „uid” (unique_id) są stałe – nie zależą od języka HA
+        ani od nazwy nadanej przez użytkownika, więc po nich rozpoznajemy, czym encja jest."""
+        from .ws import ws_calls
+        ents, devs = ws_calls(self.ws_url(), self.token, ["config/entity_registry/list", "config/device_registry/list"],
+                              timeout=self.timeout)
+        dmap = {d.get("id"): d for d in devs or [] if isinstance(d, dict)}
+        out = {}
+        for e in ents or []:
+            if not isinstance(e, dict) or not e.get("entity_id"):
+                continue
+            d = dmap.get(e.get("device_id")) or {}
+            uid = str(e.get("unique_id") or "")
+            out[e["entity_id"]] = {"platforma": e.get("platform") or "", "klucz": e.get("translation_key") or "",
+                                   "uid": uid, "urzadzenie": e.get("device_id") or "",
+                                   "producent": d.get("manufacturer") or "", "model": d.get("model") or "",
+                                   "klasa": e.get("original_device_class") or e.get("device_class") or ""}
+        return out
+
+    def platforms(self, domains: list[str]) -> dict[str, str]:
+        """encja → integracja, dla wskazanych integracji (np. Zaptec z HACS). Nazwy encji bywają po polsku
+        i bez nazwy marki („sensor.garaz_ladowarka_moc_ladowania”), a integracja zawsze jest ta sama. Tylko odczyt."""
+        tpl = "{{ {" + ", ".join(f"'{d}': integration_entities('{d}')" for d in domains) + "} | tojson }}"
+        res = self._req("POST", "/api/template", body={"template": tpl}) or {}
+        return {e: d for d, ids in (res.items() if isinstance(res, dict) else []) for e in ids or []}
+
     def notify_services(self) -> list[str]:
         """Usługi powiadomień w HA (np. notify.mobile_app_telefon) – do wyboru w interfejsie."""
         res = self._req("GET", "/api/services") or []

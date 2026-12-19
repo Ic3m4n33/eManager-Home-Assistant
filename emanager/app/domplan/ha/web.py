@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from . import devices as DV
+from . import drivers as DRV
 
 PAGE = Path(__file__).with_name("web") / "index.html"
 WEB = Path(__file__).with_name("web")
@@ -46,6 +47,26 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             except Exception:  # noqa: BLE001
                 return cache["states"]
             return cache["states"]
+
+    plat = {"t": -1e9, "v": {}}
+
+    def ha_platforms() -> dict:
+        """Rejestr encji z HA (integracja, stały klucz, urządzenie), pamiętany 5 min – wykrywanie urządzeń
+        niezależne od języka i nazw. Gdy WebSocket niedostępny: sama integracja (szablon), a przy błędzie –
+        ostatni znany rejestr."""
+        if runner is None:
+            return {}
+        if time.monotonic() - plat["t"] > 300:
+            try:
+                plat["v"] = runner.client.registry()
+            except Exception:  # noqa: BLE001
+                try:
+                    plat["v"] = plat["v"] or runner.client.platforms(DV.PLATFORMS)
+                except Exception:  # noqa: BLE001
+                    pass
+            plat["t"] = time.monotonic()
+            DRV.set_registry(plat["v"] if plat["v"] and isinstance(next(iter(plat["v"].values())), dict) else {})
+        return plat["v"]
 
     trend = {"t": 0.0, "v": 0}
 
@@ -92,7 +113,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         if not (inv.get("moc_baterii") and inv.get("moc_sieci_falownik")):
             # czujniki mocy baterii i sieci nie wskazane → poszukaj ich sam (sprawdzane bilansem energii)
             taken = {e for d in DV.all_devices(cfg, store.devices_copy()) for e in d["encje"].values() if e}
-            ents = DV.entity_list(st)
+            ents = DV.entity_list(st, ha_platforms())
             found = DV.detect("falownik", DV.driver_for(ents), ents, taken)["encje"]
             names = {e["id"]: (e["id"] + " " + str(e["nazwa"])).lower() for e in ents}
             # tylko jednoznaczne nazwy (nie „power” z gniazdka pralki) – i tylko w parze, bo parę da się sprawdzić bilansem
@@ -126,7 +147,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     a = st.get("attributes") or {}
                     live[eid] = {"stan": st.get("state"), "jednostka": a.get("unit_of_measurement"),
                                  "nazwa": a.get("friendly_name") or eid, "zmiana": st.get("last_changed")}
-        props = DV.suggest(DV.entity_list(states), devs) if states else []
+        props = DV.suggest(DV.entity_list(states, ha_platforms()), devs) if states else []
         for pr in props:
             for eid in pr["encje"].values():
                 if eid in states:
@@ -248,7 +269,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 return self._json({"uslugi": uslugi, "ustawienia": {**NT.DEFAULTS, **store.notify, "uslugi": NT.targets(store.notify)}})
             if path == "/api/encje":
                 st = ha_states()
-                return self._json(DV.entity_list(st) if st else [])
+                return self._json(DV.entity_list(st, ha_platforms()) if st else [])
             if path == "/api/kopia":                  # Kopia zapasowa: pobierz cały stan jako plik (przenosiny bez terminala)
                 body = json.dumps(store.export_bundle(), ensure_ascii=False).encode()
                 fname = "emanager-backup-" + datetime.now().strftime("%Y-%m-%d") + ".json"
@@ -284,7 +305,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         kat = body.get("kategoria")
                         if kat not in DV.CATALOG:
                             return self._json({"encje": {}, "kandydaci": {}})
-                        res = DV.detect(kat, body.get("marka"), DV.entity_list(st or {}), taken)
+                        res = DV.detect(kat, body.get("marka"), DV.entity_list(st or {}, ha_platforms()), taken)
                         # prognozy słońca rozpoznajemy po ZAWARTOŚCI (nazwy encji zależą od języka HA)
                         roles = {"pogoda": ("solcast_dzis", "solcast_jutro", "solcast_dzien_3"),
                                  "prognoza_pv": ("pv_dzis", "pv_jutro", "pv_dzien_3")}.get(kat)

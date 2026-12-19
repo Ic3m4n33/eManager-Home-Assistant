@@ -212,9 +212,10 @@ TOU settings. It picks the matching driver by itself when it recognises the enti
 | **Fox ESS – foxess_modbus** | foxess_modbus integration (HACS: nathanmarlor) | `battery_soc`, `pv_power_now`, `load_power`, `invbatpower`, `grid_ct`, `min_soc_on_grid` |
 | **Sunsynk / Deye – Sunsynk add-on** | Sunsynk add-on (kellerza, MQTT), usually with the `ss_` prefix | `ss_battery_soc`, `ss_pv_power`, `ss_load_power`, `ss_battery_power`, `ss_grid_power`, `ss_day_grid_import/export` |
 | **SolarEdge – SolarEdge Modbus Multi** | SolarEdge Modbus Multi (HACS: WillCodeForCats) | `solaredge_b1_state_of_energy`, `…_b1_dc_power`, `…_m1_ac_power`, plus two Template helpers (below) |
+| **Sigenergy (SigenStor, Hybrid)** | Sigenergy ESS (HACS: TypQxQ/Sigenergy-Local-Modbus, local) or the Sigenergy cloud | `sigen_plant_battery_state_of_charge`, `…_plant_pv_power`, `…_plant_consumed_power`, `…_plant_battery_power`, `…_plant_grid_active_power` |
 | **Tesla Powerwall** | built-in Powerwall integration | `powerwall_charge`, `powerwall_solar_power`, `powerwall_load_power`, `powerwall_battery_power`, `powerwall_site_power`, `powerwall_backup_reserve` |
 
-**Deye, Huawei, GivEnergy, Fox ESS, Sunsynk, SolarEdge and Powerwall: read and advise only.** eManager reads everything it needs from these inverters, plans and tells
+**Deye, Huawei, GivEnergy, Fox ESS, Sunsynk, SolarEdge, Sigenergy and Powerwall: read and advise only.** eManager reads everything it needs from these inverters, plans and tells
 you what to set (charge window, charge current, holding the battery). The **Apply** button and **Control** mode don't
 write to them yet: each brand schedules charging its own way (Deye: six *Time of Use* programs; Huawei: TOU periods and
 forced charging; GivEnergy: charge slots and rates…). You set the advice in the inverter's app or on its screen.

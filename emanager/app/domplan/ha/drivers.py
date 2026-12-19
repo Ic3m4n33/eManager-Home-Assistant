@@ -249,6 +249,23 @@ _POWERWALL = {
 }
 _NO_CONTROL = _TOU_ROLES + ["prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania", "wymuszenie_soc_falownika"]
 
+# Sigenergy (SigenStor, Sigen Hybrid, Sigen PV): integracja „Sigenergy ESS” (HACS: TypQxQ/Sigenergy-Local-Modbus,
+# domena „sigen”, lokalnie po Modbus TCP) albo chmura (domena „sigenergy”). Odczyty całej instalacji („plant”):
+# sensor.sigen_plant_battery_state_of_charge, …_plant_pv_power, …_plant_consumed_power, …_plant_battery_power,
+# …_plant_grid_active_power. Wzorce sprawdzane też na stałych kluczach z rejestru – działa w każdym języku HA.
+_SIGEN = {
+    "bateria_procent": ["plant_battery_state_of_charge", "plant_battery_soc", "plant_ess_soc", "battery_state_of_charge",
+                        "system_soc", "battery_soc"],
+    "moc_pv": ["plant_pv_power", "plant_photovoltaic_power", "plant_total_pv_power", "pv_power"],
+    "zuzycie_domu": ["plant_consumed_power", "consumed_power", "load_power"],
+    "moc_baterii": ["plant_battery_power", "plant_ess_power", "ess_power", "battery_power"],
+    "moc_sieci_falownik": ["plant_grid_active_power", "grid_sensor_active_power", "grid_active_power", "grid_power"],
+    "energia_import_dzis": ["daily_grid_import_energy", "daily_imported_energy"],
+    "energia_eksport_dzis": ["daily_grid_export_energy", "daily_exported_energy"],
+    "zdrowie_baterii": ["battery_state_of_health", "battery_soh"],
+    "status_falownika": ["plant_running_state", "running_state"],
+}
+
 # Ładowarka przez OCPP (integracja „OCPP” z HACS – serwer OCPP w Home Assistant, wszystko lokalnie).
 # Nazwy encji = identyfikator ładowarki (domyślnie „charger”) + nazwa pomiaru, np. sensor.charger_power_active_import.
 _OCPP = {
@@ -322,12 +339,14 @@ _EV_TESLA = {
     "energia_sesji": ["session_energy"],
 }
 # Zaptec przez chmurę (HACS: custom-components/zaptec): sensor.<nazwa>_charge_power, …_charger_mode, …_session_energy
+# Nazwy encji zależą od języka HA: po polsku np. sensor.<nazwa>_moc_ladowania, …_tryb_ladowarki,
+# …_laczna_moc_ladowania_sesji, number.<nazwa>_maksymalny_prad_ladowarki, switch.<nazwa>_ladowanie
 _EV_ZAPTEC = {
-    "moc": ["charge_power"],
-    "stan": ["charger_mode"],
-    "energia_sesji": ["session_energy"],
-    "limit_pradu": ["charger_max_current", "available_current"],
-    "sterowanie": ["_charging$"],
+    "moc": ["charge_power$", "moc_ladowania$"],
+    "stan": ["charger_mode", "tryb_ladowarki"],
+    "energia_sesji": ["session_total_charge", "laczna_moc_ladowania_sesji", "session_energy"],   # bieżąca sesja przed „zakończoną”
+    "limit_pradu": ["charger_max_current", "available_current", "maksymalny_prad_ladowarki"],
+    "sterowanie": ["_charging$", "_ladowanie$"],
 }
 
 DRIVERS = {
@@ -412,6 +431,16 @@ DRIVERS = {
     "solaredge_modbus": {"label": {"pl": "SolarEdge – SolarEdge Modbus Multi", "en": "SolarEdge – SolarEdge Modbus Multi"},
               "words": ["solaredge"], "patterns": _SOLAREDGE, "zapis": False, "brak": _NO_CONTROL + ["tryby", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "napiecie_baterii", "min_soc_falownika", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
               "znaki": {"pl": "SolarEdge Modbus Multi (HACS). Licznik plus = oddawanie. Słońce i zużycie domu – pomocniki „Szablon” z Dokumentacji. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "SolarEdge Modbus Multi (HACS). Meter plus = export. Solar and house load – “Template” helpers from the Documentation. eManager reads and advises – you change the settings in the inverter's app."}},
+    "sigenergy": {"label": {"pl": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)", "en": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)"},
+              "words": ["sigen"], "patterns": _SIGEN, "zapis": False,
+              "brak": _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "napiecie_baterii",
+                                     "temperatura_baterii", "min_soc_falownika", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
+              "znaki": {"pl": "Integracja Sigenergy ESS (HACS, lokalnie po Modbus) albo chmura Sigenergy. Odczyty całej instalacji "
+                              "(„plant”). Znak mocy baterii i sieci eManager rozpozna sam. eManager czyta i doradza – ustawienia "
+                              "zmieniasz w aplikacji mySigen.",
+                        "en": "Sigenergy ESS integration (HACS, local Modbus) or the Sigenergy cloud. Whole-system (“plant”) readings. "
+                              "eManager works out the sign of battery and grid power itself. eManager reads and advises – you change "
+                              "the settings in the mySigen app."}},
     "tesla_powerwall": {"label": {"pl": "Tesla Powerwall", "en": "Tesla Powerwall"},
               "words": ["powerwall"], "patterns": _POWERWALL, "zapis": False, "brak": _NO_CONTROL + ["tryby", "status_falownika", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii", "temperatura_baterii", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
               "znaki": {"pl": "Wbudowana integracja Powerwall. Bateria plus = rozładowanie, „site” plus = pobór z sieci. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "Built-in Powerwall integration. Battery plus = discharging, “site” plus = grid import. eManager reads and advises – you change the settings in the inverter's app."}},
@@ -421,6 +450,34 @@ DRIVERS = {
 def _hit(p: str, obj: str) -> bool:
     """Wzorzec pasuje do nazwy encji: „…$” = nazwa się nim kończy, inaczej = zawiera."""
     return obj.endswith(p[:-1]) if p.endswith("$") else p in obj
+
+
+# Rejestr encji z Home Assistant (encja → integracja, stały klucz, urządzenie). Stały klucz (translation_key
+# albo unique_id) NIE zależy od języka HA ani od nazwy nadanej przez użytkownika – np. „charge_power” zamiast
+# „sensor.garaz_ladowarka_moc_ladowania”. Wzorce sterowników sprawdzamy na obu: nazwie encji i stałym kluczu.
+REG: dict[str, dict] = {}
+
+
+def set_registry(reg: dict[str, dict]) -> None:
+    global REG
+    REG = dict(reg or {})
+
+
+def _names(entity_id: str) -> list[str]:
+    """Nazwy, po których rozpoznajemy encję: obiekt z entity_id + stały klucz z rejestru (jeśli jest)."""
+    eid = entity_id.lower()
+    out = [eid.split(".", 1)[-1]]
+    r = REG.get(eid) or REG.get(entity_id) or {}
+    for k in ("klucz", "uid"):
+        if r.get(k):
+            out.append(str(r[k]).lower())
+    return out
+
+
+def _origin(entity_id: str) -> str:
+    """Integracja i urządzenie (producent, model) encji – do rozpoznania marki niezależnie od nazwy."""
+    r = REG.get(entity_id.lower()) or REG.get(entity_id) or {}
+    return " ".join(str(r.get(k) or "") for k in ("platforma", "producent", "model")).lower()
 
 
 def can_write(brand: str | None) -> bool:
@@ -452,17 +509,21 @@ def missing(brand: str, role: str) -> bool:
     return role in ((DRIVERS.get(brand) or {}).get("brak") or [])
 
 
-def pattern_bonus(brand: str, role: str, entity_id: str) -> float:
-    """Dodatkowe punkty w wykrywaniu: nazwa pasuje do wzorca sterownika (pierwszy wzorzec = najwięcej)."""
+def pattern_bonus(brand: str, role: str, entity_id: str, platform: str = "") -> float:
+    """Dodatkowe punkty w wykrywaniu: nazwa LUB stały klucz encji pasuje do wzorca sterownika
+    (pierwszy wzorzec = najwięcej)."""
     drv = DRIVERS.get(brand) or {}
     pats = drv.get("patterns", {}).get(role) or []
-    obj = entity_id.split(".", 1)[-1].lower()
+    names = _names(entity_id)
     # ładowarka z charakterystycznym słowem marki (np. „zappi”): wzorzec liczy się tylko dla jej encji –
-    # inaczej „…_status” Eddi z tej samej integracji myenergi wyglądałby jak stan Zappi
-    if drv.get("kat") == "ev" and drv.get("words") and not any(w in obj for w in drv["words"]):
-        return 0.0
+    # inaczej „…_status” Eddi z tej samej integracji myenergi wyglądałby jak stan Zappi.
+    # Encja z integracji / urządzenia tej marki (np. „zaptec”) liczy się zawsze, w każdym języku.
+    if drv.get("kat") == "ev" and drv.get("words"):
+        where = " ".join(names) + " " + platform + " " + _origin(entity_id)
+        if not any(w in where for w in drv["words"]):
+            return 0.0
     for i, p in enumerate(pats):
-        if _hit(p, obj):
+        if any(_hit(p, n) for n in names):
             return 30.0 - 5 * i                # wyraźnie ponad zwykłe dopasowanie słów; kolejność wzorców decyduje
     return 0.0
 
@@ -470,10 +531,10 @@ def pattern_bonus(brand: str, role: str, entity_id: str) -> float:
 def owned_by_other(brand: str, role: str, entity_id: str) -> bool:
     """Encja pasuje do wzorca INNEJ roli (a nie tej) – np. „run_mode” to status, nie „tryby”."""
     pats = (DRIVERS.get(brand) or {}).get("patterns", {})
-    obj = entity_id.split(".", 1)[-1].lower()
-    if any(_hit(p, obj) for p in pats.get(role, [])):
+    names = _names(entity_id)
+    if any(_hit(p, n) for p in pats.get(role, []) for n in names):
         return False
-    return any(_hit(p, obj) for r, ps in pats.items() if r != role for p in ps)
+    return any(_hit(p, n) for r, ps in pats.items() if r != role for p in ps for n in names)
 
 
 def guess(entity_ids: list[str]) -> str | None:
@@ -481,8 +542,8 @@ def guess(entity_ids: list[str]) -> str | None:
     a przy remisie – najwięcej rozpoznanych ról w ogóle (np. Deye i ESPHome mają podobne nazwy mocy,
     ale tylko Deye zna „battery_shutdown_soc”, „today_energy_import”…)."""
     best, score = None, (0, 0, 0)
-    sens = [e.split(".", 1)[-1].lower() for e in entity_ids if e.startswith("sensor.")]
-    alls = [e.split(".", 1)[-1].lower() for e in entity_ids]
+    sens = [n for e in entity_ids if e.startswith("sensor.") for n in _names(e)]
+    alls = [n for e in entity_ids for n in _names(e)]
     for key, drv in DRIVERS.items():
         if drv.get("kat", "falownik") != "falownik":
             continue
@@ -490,7 +551,7 @@ def guess(entity_ids: list[str]) -> str | None:
         core = sum(1 for role in ("bateria_procent", "moc_pv", "zuzycie_domu", "moc_baterii", "moc_sieci_falownik")
                    if any(_hit(p, o) for p in pats.get(role, []) for o in sens))
         extra = sum(1 for ps in pats.values() if any(_hit(p, o) for p in ps for o in alls))
-        if drv["words"] and not any(w in e for w in drv["words"] for e in entity_ids):
+        if drv["words"] and not any(w in e.lower() + " " + _origin(e) for w in drv["words"] for e in entity_ids):
             core = extra = 0
         safe = 0 if drv.get("zapis", True) else 1        # remis → bezpieczniej sterownik, który nic nie zapisuje
         if (core, extra, safe) > score:
@@ -502,14 +563,14 @@ def guess_ev(entity_ids: list[str]) -> str | None:
     """Ładowarka: OCPP (moc „power_active_import” i stan „status_connector”), a jeśli nie – szablon ładowarki
     z najwięcej trafieniami wzorców (min. 2 role i słowo marki w nazwach, gdy marka je ma)."""
     ids = [e.lower() for e in entity_ids]
-    if any("power_active_import" in e for e in ids) and any("status_connector" in e for e in ids):
+    if any("power_active_import" in " ".join(_names(e)) for e in ids) and any("status_connector" in " ".join(_names(e)) for e in ids):
         return "ocpp"
-    objs = [e.split(".", 1)[-1] for e in ids]
+    objs = [n for e in ids for n in _names(e)]
     best, score = None, 0
     for key, drv in DRIVERS.items():
         if drv.get("kat") != "ev" or key == "ocpp":
             continue
-        if drv["words"] and not any(w in e for w in drv["words"] for e in ids):
+        if drv["words"] and not any(w in e + " " + _origin(e) for w in drv["words"] for e in ids):
             continue
         hits = sum(1 for ps in drv["patterns"].values() if any(_hit(p, o) for p in ps for o in objs))
         if hits > score:

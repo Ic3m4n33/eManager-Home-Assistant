@@ -296,19 +296,38 @@ CORE_PARAMS = {"falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp":
 # ----------------------------------------------------------------------------------------------
 # Wykrywanie encji
 # ----------------------------------------------------------------------------------------------
-def entity_list(states: dict[str, dict]) -> list[dict]:
-    out = []
+# integracje, których encje rozpoznajemy po pochodzeniu (nazwa encji może nie zawierać marki – np. po polsku)
+PLATFORMS = ["zaptec", "ohme", "easee", "wallbox", "myenergi", "hypervolt", "tesla_custom", "tessie", "ocpp", "sigen", "sigenergy"]   # zapas, gdy rejestr niedostępny
+
+
+def entity_list(states: dict[str, dict], registry: dict | None = None) -> list[dict]:
+    """Encje do wykrywania. „registry” = rejestr encji z HA: encja → {platforma, klucz, uid, urzadzenie,
+    producent, model} (albo starsza postać: encja → nazwa integracji). Stały klucz i integracja nie zależą
+    od języka HA ani od nazw nadanych przez użytkownika, więc wykrywanie działa tak samo wszędzie."""
+    out, reg = [], registry or {}
     for eid, st in states.items():
         a = st.get("attributes") or {}
+        r = reg.get(eid) or {}
+        if isinstance(r, str):
+            r = {"platforma": r}
         out.append({"id": eid, "nazwa": a.get("friendly_name") or eid, "stan": st.get("state"),
-                    "jednostka": a.get("unit_of_measurement"), "domena": eid.split(".")[0], "klasa": a.get("device_class")})
+                    "jednostka": a.get("unit_of_measurement"), "domena": eid.split(".")[0],
+                    "klasa": a.get("device_class") or r.get("klasa"),
+                    "platforma": r.get("platforma") or "", "klucz": r.get("klucz") or r.get("uid") or "",
+                    "urzadzenie": r.get("urzadzenie") or "",
+                    "pochodzenie": " ".join(str(r.get(k) or "") for k in ("platforma", "producent", "model"))})
     return sorted(out, key=lambda e: e["id"])
+
+
+def _text(e: dict) -> str:
+    """Wszystko, po czym rozpoznajemy encję: nazwa, stały klucz z rejestru, integracja, producent i model."""
+    return " ".join(str(e.get(k) or "") for k in ("id", "nazwa", "klucz", "pochodzenie")).lower()
 
 
 def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_key: str = "") -> float:
     if e["domena"] not in role["domains"]:
         return -1
-    text = (e["id"] + " " + str(e["nazwa"])).lower()
+    text = _text(e)
     sc = 0.0
     if brand_words and any(w in text for w in brand_words):
         sc += 5
@@ -325,7 +344,7 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
             return -1                                       # tej roli integracja nie ma / encja należy do innej roli
         u = e["jednostka"] or ""
         if not (role["units"] and u and u not in role["units"]):   # np. energia dzienna (kWh) to nie moc (W)
-            sc += pattern_bonus(brand, role_key, e["id"])
+            sc += pattern_bonus(brand, role_key, e["id"], e.get("platforma", ""))
     return sc
 
 
@@ -334,17 +353,20 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
     cat = CATALOG[category]
     words = cat["brands"].get(brand, ("", []))[1]
     # Nazwy encji często nie zawierają marki (np. własne polskie nazwy) – wtedy szukamy jak dla „Inny”
-    if words and not any(w in (e["id"] + " " + str(e["nazwa"])).lower() for e in entities for w in words):
+    if words and not any(w in _text(e) for e in entities for w in words):
         words = []
-    best, cands = {}, {}
+    best, cands, dev = {}, {}, ""
+    devof = {e["id"]: e.get("urzadzenie") or "" for e in entities}
     for role in cat["roles"]:
         r = ROLES[role]
-        scored = sorted(((s, e["id"]) for e in entities if (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
+        scored = sorted(((s + (4 if dev and devof.get(e["id"]) == dev else 0), e["id"]) for e in entities
+                         if (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
         cands[role] = [i for _, i in scored[:40]]
         pick = next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
         best[role] = pick
         if pick:
             taken = set(taken) | {pick}
+            dev = dev or devof.get(pick, "")
     return {"encje": best, "kandydaci": cands}
 
 
@@ -352,7 +374,7 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
 # (tylko charakterystyczne nazwy integracji – ogólne słowa typu „plug” dawałyby fałszywe trafienia).
 DISCOVERABLE = {
     "ciepla_woda": ["eddi", "iboost"],
-    "ev": ["ocpp", "zappi", "zaptec_go", "ohme", "wallbox", "easee", "hypervolt", "podpoint", "tesla"],
+    "ev": ["ocpp", "zappi", "zaptec_go", "zaptec_go2", "ohme", "wallbox", "easee", "hypervolt", "podpoint", "tesla"],
     "pompa_ciepla": ["ecodan", "vaillant", "daikin"],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
@@ -364,7 +386,11 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
     used = {e for d in devices for e in d["encje"].values() if e}
     have = {(d["kategoria"], d.get("marka")) for d in devices}
     out, seen = [], set()
+    models = " ".join(e.get("pochodzenie", "") for e in entities).lower().replace(" ", "")
     for cat, brands in DISCOVERABLE.items():
+        # marka, której nazwa jest w modelu urządzenia z rejestru (np. „Zaptec Go2”), idzie pierwsza
+        lab = lambda b: str(CATALOG[cat]["brands"][b][0]).lower().replace(" ", "")   # noqa: E731
+        brands = sorted(brands, key=lambda b: (lab(b) not in models, -len(lab(b))))   # najdłuższa pasująca: „Go 2” przed „Go”
         for b in brands:
             if (cat, b) in have:
                 continue
@@ -373,7 +399,7 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
                 pre = {e["id"].split(".", 1)[-1].split("power_active_import")[0] for e in entities if "power_active_import" in e["id"]}
                 mine = [e for e in entities if any(p and e["id"].split(".", 1)[-1].startswith(p) for p in pre)]
             else:
-                mine = [e for e in entities if any(w in (e["id"] + " " + str(e["nazwa"])).lower() for w in words)]
+                mine = [e for e in entities if any(w in _text(e) for w in words)]
             if not mine:
                 continue
             res = detect(cat, b, mine, used)

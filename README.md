@@ -21,10 +21,11 @@ Home Assistant – żadne dane nie opuszczają domu.
 - Tested against many realistic futures (solar forecast range, usage range) – safe on a "bad day"
 - Learns your home: usage by time of day, weekends and bank holidays, battery capacity and efficiency
 - Monitor / Trial / Control modes – it never touches the inverter unless you allow it
+- Devices are recognised by their Home Assistant integration and stable entity keys – it works in any Home Assistant language and with renamed entities
 - Fewest possible inverter writes (protects the inverter's EEPROM); every change is logged
 - Inverters: Solis and SolaX (ESPHome, Solax Modbus, Solis Modbus – read, advise and control);
-  Deye / Sunsynk (Solarman or the Sunsynk add-on), GivEnergy (GivTCP – read, advise and control), Huawei SUN2000, Fox ESS, SolarEdge and
-  Tesla Powerwall (read and advise); any other inverter by picking its entities
+  Deye / Sunsynk (Solarman or the Sunsynk add-on), GivEnergy (GivTCP – read, advise and control), Huawei SUN2000, Fox ESS, SolarEdge,
+  Sigenergy and Tesla Powerwall (read and advise); any other inverter by picking its entities
 - EV chargers: any OCPP charger (read and control); myenergi Zappi, Ohme, Wallbox, Easee, Hypervolt, Pod Point,
   Tesla Wall Connector and Zaptec cloud (read and advise)
 - Tariffs: fixed-period or **Octopus Energy including Agile** (real half-hourly prices from the Octopus integration)
