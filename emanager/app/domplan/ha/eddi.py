@@ -1,6 +1,11 @@
 """Sterowanie grzałką ciepłej wody (myenergi Eddi) w trybie Sterowanie – krok strażnika co minutę.
 
-Pomysł (inteligentne, bezpieczne): nadwyżkę słońca chcą i bateria, i grzałka. Bateria jest cenniejsza
+Pomysł (inteligentne, bezpieczne): nadwyżkę słońca chcą i bateria, i grzałka. Na żywo, na średnich z ostatnich
+minut (zużycie domu, pobór/oddawanie do sieci, bateria, słońce): „Normal”, gdy bateria ≥95% i przez 5 min oddajesz
+średnio ≥400 W (nigdy <150 W); „Stopped”, gdy przez 3 min średnio idzie >300 W z sieci albo grzałka grzeje z baterii
+(potem 15 min przerwy), bateria spadnie <90% albo słońce przez 10 min jest poniżej zużycia domu. Filtry przeciw
+włączaniu/wyłączaniu co chwilę: min. 20 min grzania, min. 10 min przerwy, najwyżej 4 przełączenia na godzinę.
+Dalej: Bateria jest cenniejsza
 (wodę da się zagrzać tanim prądem w nocy albo olejem), więc domyślnie najpierw ma się naładować bateria.
 Dopiero gdy prognoza jest OPTYMISTYCZNA – plan przewiduje, że bateria dojdzie prawie do pełna i i tak
 zostanie nadwyżka słońca – pozwalamy grzałce brać słońce na wodę (inaczej ta nadwyżka poszłaby w eksport
@@ -23,6 +28,79 @@ ON_OPTIONS = ("Normal", "On", "Boost", "Auto")
 OFF_OPTIONS = ("Stopped", "Stop", "Off")
 NEAR_FULL_LIVE = 95        # grzałkę włączamy dopiero, gdy bateria naprawdę jest już blisko pełna (%)
 
+# Na żywo (co minutę), na MEDIANACH z ostatnich minut – nie na pojedynczym odczycie (czajnik czy chmura na chwilę
+# nic nie przełączają). eManager sam patrzy na zużycie domu, pobór i oddawanie do sieci, słońce i baterię:
+EXPORT_ON_W = 400          # włącz „Normal”: zwykle (mediana) oddajesz do sieci co najmniej tyle (to dostanie grzałka)…
+EXPORT_MIN_W = 150         # …i przez cały ten czas oddawanie nie spadło poniżej tego (stała nadwyżka, nie skok)
+ON_WIN = 5                 # …w oknie tylu minut
+IMPORT_OFF_W = 300         # zatrzymaj: zwykle (mediana) z sieci idzie więcej niż tyle…
+OFF_WIN = 3                # …w oknie tylu minut
+BATT_OFF_W = 300           # zatrzymaj: bateria średnio się rozładowuje o tyle, a grzałka grzeje – czyli woda z baterii
+SUN_OFF_W = 250            # zatrzymaj: słońce ponad zużycie domu (bez grzałki) średnio poniżej tego…
+SUN_WIN = 10               # …w oknie tylu minut (po minimalnym czasie grzania)
+SOC_OFF = 90               # zatrzymaj, gdy bateria spadnie poniżej tego % (histereza względem 95%)
+COOLDOWN_MIN = 15          # po zatrzymaniu przez pobór z sieci / z baterii – tyle minut przerwy
+MIN_ON_MIN = 20            # raz włączona grzeje co najmniej tyle (chyba że pobór z sieci, z baterii albo bateria <90%)
+MIN_OFF_MIN = 10           # raz zatrzymana stoi co najmniej tyle, zanim znów się włączy
+MAX_SWITCH_H = 4           # najwyżej tyle przełączeń na godzinę – potem trzymamy stan (zabezpieczenie przed „pętlą”)
+KEEP_MIN = 30              # ile minut próbek trzymamy w pamięci
+
+
+def _mem(store) -> dict:
+    """Liczniki czasu warunków i przełączeń – w pamięci dodatku (po restarcie liczymy od nowa, bezpiecznie)."""
+    m = getattr(store, "_eddi_live", None)
+    if m is None:
+        m = {}
+        try:
+            setattr(store, "_eddi_live", m)
+        except AttributeError:
+            pass
+    return m
+
+
+def _num(v) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def live_view(flow: dict | None, devices: list[dict], d: dict) -> dict:
+    """Jedna próbka: słońce, dom BEZ grzałki, sieć (+ pobór / − oddawanie), bateria (+ ładowanie), grzałka – W."""
+    f = flow or {}
+    pv, home, grid, batt = _num(f.get("pv")), _num(f.get("dom")), _num(f.get("siec")), _num(f.get("bateria"))
+    heater = 0.0
+    for x in f.get("urzadzenia") or []:                   # moc samej grzałki (zużycie domu ją zawiera)
+        if x.get("id") == d.get("id") or x.get("kategoria") == "ciepla_woda":
+            heater = max(heater, _num(x.get("w")) or 0.0)
+    house = None if home is None else max(0.0, home - heater)
+    return {"pv": pv, "dom": house, "siec": grid if f.get("siec_znana", True) else None,
+            "bateria": batt if f.get("bateria_znana", True) else None, "grzalka": heater,
+            "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid}
+
+
+def _push(T: dict, s: dict, now: datetime) -> None:
+    rows = [r for r in T.get("probki", []) if (now - r["t"]).total_seconds() < KEEP_MIN * 60]
+    rows.append({**s, "t": now})
+    T["probki"] = rows
+
+
+def _win(T: dict, key: str, now: datetime, minutes: int, how: str = "med") -> float | None:
+    """Mediana (albo średnia / min / max) z ostatnich minut. Mediana – jeden skok (czajnik, chmura) jej nie rusza.
+    None, gdy odczyty nie obejmują całego okna (za krótko po starcie albo przerwa) – wtedy nie decydujemy."""
+    rows = [r for r in T.get("probki", []) if r.get(key) is not None and (now - r["t"]).total_seconds() <= minutes * 60]
+    if len(rows) < max(2, round(0.6 * minutes)) or (now - rows[0]["t"]).total_seconds() < (minutes - 1) * 60:
+        return None
+    vals = sorted(r[key] for r in rows)
+    if how == "min":
+        return vals[0]
+    if how == "max":
+        return vals[-1]
+    if how == "avg":
+        return sum(vals) / len(vals)
+    n = len(vals)
+    return vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+
 
 def eddi_device(devices: list[dict]) -> dict | None:
     """Grzałka ciepłej wody z zapisywalnym trybem pracy (select) – tylko taką możemy sterować."""
@@ -41,7 +119,8 @@ def _pick(options: list[str], wanted: tuple[str, ...]) -> str | None:
     return None
 
 
-def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None) -> dict | None:
+def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None,
+         flow: dict | None = None) -> dict | None:
     """Jeden krok (co minutę). Zwraca {"stan", ...} albo None (grzałka nie jest sterowana)."""
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ciepla_woda")
@@ -66,13 +145,69 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         soc = float((states.get(cfg.entities.soc) or {}).get("state"))
     except (TypeError, ValueError):
         pass
+    T = _mem(store)
     optimistic = bool(wc.get("gate"))
-    battery_ready = soc is None or soc >= NEAR_FULL_LIVE
-    divert = optimistic and battery_ready
-    why = "slonce" if divert else ("bateria" if optimistic else "czeka")
+    is_on = cur is not None and str(cur).lower() == str(on_opt).lower()
+    lv = live_view(flow, devices, d)
+    _push(T, lv, now)
+    for r in T["probki"]:                                     # nadwyżka słońca ponad dom (bez grzałki)
+        r["nadw"] = None if r.get("pv") is None or r.get("dom") is None else r["pv"] - r["dom"]
+        r["eksport"] = None if r.get("siec") is None else -r["siec"]
+    exp_avg, exp_min = _win(T, "eksport", now, ON_WIN), _win(T, "eksport", now, ON_WIN, "min")
+    imp_avg = _win(T, "siec", now, OFF_WIN)
+    bat_avg, heat_avg = _win(T, "bateria", now, OFF_WIN), _win(T, "grzalka", now, OFF_WIN)
+    sun_avg = _win(T, "nadw", now, SUN_WIN)
+    sun_ok = exp_avg is not None and exp_min is not None and exp_avg >= EXPORT_ON_W and exp_min >= EXPORT_MIN_W
+    from_grid = imp_avg is not None and imp_avg > IMPORT_OFF_W
+    from_batt = bat_avg is not None and heat_avg is not None and bat_avg < -BATT_OFF_W and heat_avg >= 200
+    if is_on and (from_grid or from_batt):
+        T["stop_pobor"] = now
+    cool = "stop_pobor" in T and (now - T["stop_pobor"]).total_seconds() / 60 < COOLDOWN_MIN
+    last = T.get("zmiana")                                   # ostatnie przełączenie przez eManagera
+    held = (now - last).total_seconds() / 60 if last else 1e9
+    sw = [x for x in T.get("przelaczenia", []) if (now - x).total_seconds() < 3600]
+    T["przelaczenia"] = sw
+    if is_on:
+        # włączona: trzymamy, dopóki nie ma powodu do zatrzymania (histereza – bez przełączania co chwilę)
+        if from_grid:
+            divert, why = False, "pobor"
+        elif from_batt:
+            divert, why = False, "z_baterii"
+        elif soc is not None and soc < SOC_OFF:
+            divert, why = False, "bateria"
+        elif not optimistic and held >= MIN_ON_MIN and sun_avg is not None and sun_avg < SUN_OFF_W:
+            divert, why = False, "czeka"                      # słońce zeszło poniżej zużycia domu – na 10 min
+        elif not optimistic and held >= MIN_ON_MIN and lv["nadwyzka_w"] is None:
+            divert, why = False, "czeka"                      # brak odczytów na żywo i słaba prognoza
+        else:
+            divert, why = True, "slonce"
+    else:
+        battery_ready = soc is None or soc >= NEAR_FULL_LIVE
+        if not battery_ready:
+            divert, why = False, ("bateria" if optimistic or sun_ok else "czeka")
+        elif cool:
+            divert, why = False, T.get("powod", "pobor")
+        elif held < MIN_OFF_MIN:                               # dopiero co zatrzymana – chwila przerwy
+            divert, why = False, T.get("powod", "czeka")
+        elif optimistic or sun_ok:
+            divert, why = True, "slonce"
+        else:
+            divert, why = False, "czeka"
     want = on_opt if divert else off_opt
+    changing = cur is not None and str(cur).lower() != str(want).lower()
+    if changing and len(sw) >= MAX_SWITCH_H and why not in ("pobor", "z_baterii"):   # za dużo przełączeń – trzymamy obecny stan
+        divert, want, why = is_on, cur, "slonce" if is_on else "czeka"
+        changing = False
+    if changing:
+        T["zmiana"] = now
+        T["przelaczenia"] = sw + [now]
+        T["powod"] = why
 
-    store.eddi_update(stan=why, tryb=want, nadwyzka=wc.get("solar_kwh"))
+    r1 = lambda v: None if v is None else round(v)   # noqa: E731
+    store.eddi_update(stan=why, tryb=want, nadwyzka=wc.get("solar_kwh"),
+                      teraz_w=r1(_win(T, "nadw", now, ON_WIN) if lv["nadwyzka_w"] is not None else None),
+                      siec_w=r1(_win(T, "siec", now, OFF_WIN) if lv["siec"] is not None else None),
+                      dom_w=r1(lv["dom"]), grzalka_w=r1(lv["grzalka"]))
     if cur is not None and str(cur).lower() == str(want).lower():
         return {"stan": why, "tryb": cur}
 
@@ -96,9 +231,13 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if notice:                                            # powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
         notice("auto:" + entry["id"],
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
-               "Grzałka wstrzymana – najpierw niech naładuje się bateria." if optimistic else
+               "Grzałka wstrzymana – szedł prąd z sieci (nadwyżki słońca było za mało)." if why == "pobor" else
+               "Grzałka wstrzymana – grzała z baterii, nie ze słońca." if why == "z_baterii" else
+               "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
-               "Immersion paused – let the battery charge first." if optimistic else
+               "Immersion paused – it was drawing from the grid (not enough surplus solar)." if why == "pobor" else
+               "Immersion paused – it was heating from the battery, not from the sun." if why == "z_baterii" else
+               "Immersion paused – let the battery charge first." if why == "bateria" else
                "Immersion paused – the solar forecast is too weak; night-rate or oil will be cheaper for water.")
     return {"stan": why, "tryb": want}

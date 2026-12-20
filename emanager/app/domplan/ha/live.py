@@ -1317,7 +1317,7 @@ class Runner:
         try:                                                  # grzałka ciepłej wody / Eddi (tryb Sterowanie / Próba)
             from . import eddi as ED
             ED.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
-                    self.store.snapshot(), now, self.notice)
+                    self.store.snapshot(), now, self.notice, flow=f)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
         try:                                                  # falownik GivEnergy / GivTCP (sloty + docelowy SOC)

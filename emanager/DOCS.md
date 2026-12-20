@@ -336,10 +336,25 @@ ensemble as the rest of eManager) expects the battery to reach almost full **and
 otherwise be exported at the export price (~10 p). Then free hot water from the sun beats exporting it. When the
 forecast is poor it keeps the Eddi stopped so the battery fills first.
 
+**Live, every minute.** On top of the forecast, eManager watches the house load (without the heater itself), grid import
+and export, the battery and the solar power – using the **median of the last few minutes**, so a kettle or a passing
+cloud changes nothing:
+
+- **Normal** (the Eddi takes only surplus) when the battery is at **95 %** or more and, for **5 minutes**, you've been
+  exporting typically **400 W** or more (never less than 150 W).
+- **Stopped** when, for **3 minutes**, typically more than **300 W** comes from the grid, or the heater is running off the
+  battery (battery discharging over 300 W while the heater runs) – then a 15-minute pause; also when the battery drops
+  below **90 %**, or the sun stays below the house load for **10 minutes**.
+- No flapping: once on it heats for at least **20 minutes** (unless it draws from the grid or the battery), once stopped it
+  waits at least **10 minutes**, and it switches at most **4 times an hour**.
+
+Turn off any Home Assistant automation that also switches the Eddi, otherwise the two will fight.
+
 To control it, add the Eddi under **Hot water** with its **operating mode** entity (`select.<eddi>_operating_mode`,
 options such as *Normal* / *Stopped*). The **Hot water (Eddi)** switch in *How eManager works* then unlocks. eManager
-switches the mode between *Normal* (takes surplus solar) and *Stopped*, at most once or twice a day. These are not
-inverter writes, so they don't use the inverter's EEPROM. The **Now** tab shows what the Eddi is doing and why.
+switches the mode between *Normal* (takes surplus solar) and *Stopped*. These are not inverter writes, so they don't use
+the inverter's EEPROM. The **Now** tab shows the Eddi's power, the water temperature and its state next to the 3D model,
+plus what eManager decided and why (house, solar above the house, grid and heater power).
 
 
 **Household and workdays / *Domownicy i dni pracy*** – people (from the Home Assistant phone app) and the

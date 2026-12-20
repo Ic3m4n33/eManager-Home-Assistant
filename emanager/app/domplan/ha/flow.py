@@ -168,8 +168,19 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
             if grid_raw is None:
                 grid_raw = w                                  # licznik sieci zastępuje brakujący odczyt z falownika
             continue
-        extra.append({"id": d["id"], "kategoria": d["kategoria"], "marka": d.get("marka"),
-                      "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w))})
+        item = {"id": d["id"], "kategoria": d["kategoria"], "marka": d.get("marka"),
+                "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w))}
+        te = d["encje"].get("temperatura")
+        if d["kategoria"] == "ciepla_woda" and te:              # temperatura wody w zbiorniku (do makiety 3D)
+            tv = _f((states.get(te) or {}).get("state"))
+            if tv is not None and -20 < tv < 120:                 # 127 °C = brak sondy
+                item["temp"] = round(tv, 1)
+        se = d["encje"].get("stan") if d["kategoria"] == "ciepla_woda" else None
+        if se:                                                     # stan grzałki z integracji (np. Paused, Diverting…)
+            sv = (states.get(se) or {}).get("state")
+            if sv not in (None, "unknown", "unavailable"):
+                item["stan"] = str(sv)
+        extra.append(item)
     batt, grid, bk, gk = resolve(pv, load, batt_raw, grid_raw, soc_trend, key=(b_id, g_id))
     # encje znalezione automatycznie muszą „zamknąć bilans” – inaczej to nie te czujniki
     if auto and batt_raw is not None and grid_raw is not None:

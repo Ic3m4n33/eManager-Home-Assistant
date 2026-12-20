@@ -317,12 +317,7 @@ export function mount(host) {
   const devs = new Map();                                       // id → {group, flow}
   function buildDevice(kat) {
     const g = new THREE.Group();
-    if (kat === "ciepla_woda") {                                // zbiornik ciepłej wody z grzałką
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.6, 28), mat(0xf2f5f8, { roughness: .45 })); tank.position.y = 1.3; g.add(tank);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(.9, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xf2f5f8, { roughness: .45 })); cap.position.y = 2.6; g.add(cap);
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(.93, .93, .5, 28), new THREE.MeshBasicMaterial({ color: 0xff8a5c, toneMapped: false })); band.position.y = .8; g.add(band);
-      g.userData.glow = band.material; g.userData.top = P(0, 3.4, 0);
-    } else if (kat === "ev") {                                  // samochód elektryczny (hatchback): lakier z połyskiem, przeszklona kabina, światła, gniazdo ładowania
+    if (kat === "ev") {                                  // samochód elektryczny (hatchback): lakier z połyskiem, przeszklona kabina, światła, gniazdo ładowania
       const paint = new THREE.MeshPhysicalMaterial({ color: 0x2f4f96, roughness: .32, metalness: .45, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .6 });
       const glass = new THREE.MeshPhysicalMaterial({ color: 0x0b111d, roughness: .08, metalness: .3, clearcoat: 1, envMapIntensity: .8 });
       const dark = mat(0x121419, { roughness: .7 });
@@ -359,7 +354,8 @@ export function mount(host) {
     return g;
   }
   function setDevices(list) {
-    const want = (list || []).slice(0, SLOTS.length), key = want.map((d) => d.id + ":" + d.kategoria).join(",");
+    // grzanie wody (Eddi) nie jest rysowane – jego stan, moc i temperatura wody są na karcie obok makiety
+    const want = (list || []).filter((d) => d.kategoria !== "ciepla_woda").slice(0, SLOTS.length), key = want.map((d) => d.id + ":" + d.kategoria).join(",");
     if (key !== setDevices.key) {
       setDevices.key = key;
       devs.forEach((d) => { scene.remove(d.group, d.flow.mesh, d.flow.tube, d.flow.back);
@@ -367,7 +363,7 @@ export function mount(host) {
       devs.clear();
       want.forEach((d, i) => {
         const g = buildDevice(d.kategoria), at = d.kategoria === "ev" ? EV_SLOT : SLOTS[i]; g.position.copy(at);
-        if (d.kategoria === "ev") g.rotation.y = -Math.PI / 2;              // auto na podjeździe przodem do ulicy
+        if (d.kategoria === "ev") g.rotation.y = -Math.PI / 2;              // auto przodem do ulicy
         else if (at.x > 0) g.rotation.y = -Math.PI / 2;
         scene.add(g); g.updateMatrixWorld(true);
         const top = g.userData.wallbox ? WALLBOX.clone() : g.localToWorld(g.userData.top.clone()), from = houseP(at.x < 0 ? -HW / 2 : HW / 2, 1.2, Math.min(half - .3, at.z - house.position.z));

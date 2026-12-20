@@ -266,6 +266,15 @@ _SIGEN = {
     "status_falownika": ["plant_running_state", "running_state"],
 }
 
+# myenergi Eddi (HACS: CJNE/ha-myenergi): sensor.myenergi_eddi_<numer>_temp_tank_1, …_power_ct_internal_load,
+# …_status, select.…_operating_mode. Zbiornik 1 to główny czujnik; zbiornik 2 bez sondy podaje 127 °C.
+_EDDI = {
+    "moc": ["power_ct_internal_load", "internal_load_ct1", "_power$"],
+    "temperatura": ["temp_tank_1", "temp_tank_2"],
+    "stan": ["_status$"],
+    "tryb_pracy": ["operating_mode"],
+}
+
 # Ładowarka przez OCPP (integracja „OCPP” z HACS – serwer OCPP w Home Assistant, wszystko lokalnie).
 # Nazwy encji = identyfikator ładowarki (domyślnie „charger”) + nazwa pomiaru, np. sensor.charger_power_active_import.
 _OCPP = {
@@ -382,6 +391,7 @@ DRIVERS = {
               "brak": _EV_READONLY + ["tryb", "bateria_auta"],
               "znaki": {"pl": "Wbudowana integracja Tesla Wall Connector. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
                         "en": "Built-in Tesla Wall Connector integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "eddi": {"kat": "ciepla_woda", "label": {"pl": "myenergi Eddi", "en": "myenergi Eddi"}, "words": ["eddi"], "patterns": _EDDI, "zapis": True},
     "zaptec_go": {"kat": "ev", "label": {"pl": "Zaptec Go", "en": "Zaptec Go"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
               "brak": ["podlaczony", "tryb", "bateria_auta"],
               "znaki": {"pl": "Integracja Zaptec (HACS, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",

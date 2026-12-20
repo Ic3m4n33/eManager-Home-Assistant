@@ -324,8 +324,21 @@ def _text(e: dict) -> str:
     return " ".join(str(e.get(k) or "") for k in ("id", "nazwa", "klucz", "pochodzenie")).lower()
 
 
+def implausible(e: dict, role_key: str) -> bool:
+    """Wartość, której czujnik nie może naprawdę mieć: brak sondy (Eddi podaje 127 °C), brak odczytu.
+    Takiej encji nie wybieramy automatycznie – niezależnie od nazwy (użytkownik może ją wskazać sam)."""
+    s = str(e.get("stan") if e.get("stan") is not None else "").lower()
+    if role_key == "temperatura":
+        try:
+            v = float(s)
+        except ValueError:
+            return s in ("unavailable", "unknown", "")
+        return v >= 120 or v <= -40
+    return False
+
+
 def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_key: str = "") -> float:
-    if e["domena"] not in role["domains"]:
+    if e["domena"] not in role["domains"] or implausible(e, role_key):
         return -1
     text = _text(e)
     sc = 0.0
@@ -783,6 +796,8 @@ def catalog_for_ui() -> dict:
                           for k, c in CATALOG.items()},
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
             "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")},
+            # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
+            "brak": {k: list(v.get("brak") or []) for k, v in DRIVERS.items() if v.get("brak")},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}
                         for k, r in ROLES.items()},
             "parametry": {k: {p: list(rng) for p, rng in v.items()} for k, v in CORE_PARAMS.items()}}

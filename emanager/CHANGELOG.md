@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.6
+- **Eddi (hot water) control watches your home live.** Every minute eManager looks at the house load (without the heater), grid import and export, the battery and the solar power, using the median of the last few minutes – a kettle or a passing cloud changes nothing. It switches the Eddi to *Normal* (takes only surplus) when the battery is 95 %+ and you've been exporting 400 W+ for 5 minutes, and to *Stopped* when it draws more than 300 W from the grid for 3 minutes, heats from the battery, the battery drops below 90 % or the sun stays below the house load for 10 minutes. No flapping: at least 20 minutes on, 10 minutes off, at most 4 switches an hour. Works in Control and Trial mode only.
+- **Eddi on the Now tab:** its power, the water temperature and its state (heating / paused / water hot / boost) sit in the tile next to the 3D model, instead of a tank in the picture. The hot-water card also shows the house load, solar above the house, grid and heater power.
+- **Water temperature: the right sensor.** eManager never picks a sensor with no probe (Eddi reports 127 °C) or with no reading, and prefers tank 1. If you already picked tank 2, choose tank 1 or tap *Detect again*.
+- **Device forms show only what the integration has.** For example Zaptec no longer asks for "Car connected" or "Mode"; the car's battery (which comes from the car's own integration) is added with *Add the car's battery*, and "Charge car to %" appears with it.
+
 ## 0.35.5
 - **Devices are recognised the same way in every language.** eManager now reads Home Assistant's entity and device registry (read only) and matches devices by their integration, stable entity keys, device, manufacturer and model – not by entity names. It works in any Home Assistant language and after you rename entities. This applies to everything eManager can add: inverters, EV chargers, hot water, heat pumps and meters. Readings from one device stay together (for example Eddi and Harvi from the same myenergi integration don't get mixed up). If the registry is not available, eManager falls back to the integration and then to names.
 - **Zaptec Go / Go 2 (cloud integration)** is now found automatically and offered under "Found in your home", with power, status, session energy, current limit and start/pause – also when Home Assistant is set to Polish or another language.

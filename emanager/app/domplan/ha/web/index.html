@@ -605,7 +605,8 @@ const T = {
   ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"nadwyżka słońca na wodę – tylko gdy prognoza optymistyczna (bateria prawie pełna)", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
-  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – prognoza słońca za słaba, taniej z nocy lub oleju",
+  ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C",
+  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
   ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w}, a w słoneczne dni wcześniejszy koniec (niżej). Zapisuje tylko wartości, które się różnią.",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
   cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", st_mode_c:"Sterowanie – sam ustawia okno ładowania i prąd TOU według planu",
@@ -890,6 +891,7 @@ const T = {
   del:"Usuń urządzenie", del_sure:"Na pewno usunąć?", saved:"Zapisano.", saved_recalc:"Zapisano. Przeliczam plan z nowymi ustawieniami…",
   removed:"Urządzenie usunięte.", ha_off:"Brak połączenia z Home Assistant – nie widać odczytów.",
   p_pojemnosc_baterii_kwh:"Pojemność baterii (kWh)", p_moc_paneli_kwp:"Moc paneli (kWp)", p_cena_oleju_za_litr:"Cena oleju (£ za litr)",
+  add_car_batt:"Dodaj baterię samochodu", add_car_batt_h:"Opcjonalnie – z integracji samochodu (ładowarka jej nie podaje). Wtedy eManager może ładować auto do wybranego %.",
   p_cel_proc:"Ładuj auto do (%)", ph_cel_proc:"0 lub puste = ładuj zawsze w tanim oknie. Inaczej eManager ładuje, aż bateria auta osiągnie ten %.",
   ev_solar_l:"Dobierz nadwyżkę słońca", ev_solar_d:"W dzień, gdy jest eksport, ładuj auto z darmowego słońca (bateria domu ma pierwszeństwo).",
   ev_dep_l:"Gotowe na (wyjazd)", ev_dep_d:"Po tej godzinie eManager nie zaczyna ładowania. Puste = bez ograniczenia.",
@@ -938,7 +940,8 @@ const T = {
   ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"surplus solar to water – only when the forecast is optimistic (battery nearly full)", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
-  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – solar forecast too weak; night-rate or oil is cheaper",
+  ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C",
+  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
   ct_yes:"Switch Control on", ct_title:"Automatic changes", ct_d:"Charge window: back to the cheap window {w}, and an earlier end on sunny days (below). Writes only the values that differ.",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
   cd_on_ctrl:"charge window and TOU current – automatic", mode_ctrl:"Control · window and TOU current automatic", st_mode_c:"Control – sets the charge window and TOU current to follow the plan itself",
@@ -1223,6 +1226,7 @@ const T = {
   del:"Remove device", del_sure:"Really remove?", saved:"Saved.", saved_recalc:"Saved. Recalculating the plan with the new settings…",
   removed:"Device removed.", ha_off:"No connection to Home Assistant – readings not visible.",
   p_pojemnosc_baterii_kwh:"Battery capacity (kWh)", p_moc_paneli_kwp:"Solar size (kWp)", p_cena_oleju_za_litr:"Oil price (£ per litre)",
+  add_car_batt:"Add the car's battery", add_car_batt_h:"Optional – from the car's own integration (the charger doesn't report it). Then eManager can charge the car to a chosen %.",
   p_cel_proc:"Charge car to (%)", ph_cel_proc:"0 or empty = always charge in the cheap window. Otherwise eManager charges until the car reaches this %.",
   ev_solar_l:"Use surplus solar", ev_solar_d:"During the day, when exporting, charge the car from free solar (the house battery comes first).",
   ev_dep_l:"Ready by (departure)", ev_dep_d:"After this time eManager won't start charging. Empty = no limit.",
@@ -2042,10 +2046,22 @@ function draw3d(f, edges) {
 }
 function drawFlow2d(f) { const k = H3D_FAIL; H3D_FAIL = true; try { drawFlow(f); } finally { H3D_FAIL = k; } }
 // urządzenia (Eddi, samochód…) w pasku pod makietą – te same id co w schemacie (fv_d_…)
+// grzanie wody (Eddi): zamiast w makiecie – na karcie obok: moc, stan i temperatura wody w zbiorniku
+function waterSub(x) {
+  if (x.kategoria !== "ciepla_woda") return "";
+  const raw = String(x.stan || "").toLowerCase();
+  const st = (x.w || 0) > 15 ? tr("ew_grzeje")
+    : /max|reached|hot|osiągn/.test(raw) ? tr("ew_nagrzana")
+    : /pause|stop|wstrzym|off|standby/.test(raw) ? tr("ew_stop")
+    : /boost/.test(raw) ? tr("ew_boost")
+    : raw ? x.stan : tr("ew_stop");
+  return [x.temp != null ? tr("ew_temp", {t: num(x.temp, 0)}) : null, st].filter(Boolean).join(" · ");
+}
 function devCells(f, N) {
   return f.urzadzenia.map((x) => { const n = N["d_" + x.id];
     const col = {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col;   // jak w makiecie
-    return `<div class="h3l" data-a="d_${x.id}" style="--c:${col}"><span class="h3l-l"><i></i><span>${esc(n.lab)}</span></span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b></div>`; }).join("");
+    return `<div class="h3l" data-a="d_${x.id}" style="--c:${col}"><span class="h3l-l"><i></i><span>${esc(n.lab)}</span></span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b>
+      ${x.kategoria === "ciepla_woda" ? `<span class="h3l-s" id="fs_d_${x.id}">${esc(waterSub(x))}</span>` : ""}</div>`; }).join("");
 }
 function set3d(f, edges) {
   if (!H3D) return;
@@ -2054,7 +2070,8 @@ function set3d(f, edges) {
     if (v) v.textContent = n.val; if (l) l.textContent = n.lab; if (sb) sb.textContent = n.sub || ""; if (el) el.style.setProperty("--c", n.col); });
   const dv = $("#h3dev"), sig = f.urzadzenia.map((x) => x.id).join(",");
   if (dv && dv.dataset.sig !== sig) { dv.dataset.sig = sig; dv.innerHTML = devCells(f, N); dv.hidden = !f.urzadzenia.length; }
-  f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val; });
+  f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val;
+    const s = $("#fs_d_" + x.id); if (s) s.textContent = waterSub(x); });
   H3D.api.set({...liveState(f, edges), devices: f.urzadzenia, tags: tags3d(N, f, edges || flowEdges(f))}); extra3d(f);
   const sd = $("#h3side"); if (sd) { const h = side3d(f); if (sd.dataset.h !== h) { sd.innerHTML = h; sd.dataset.h = h; } }
   const say = $("#h3say"); if (say) { const h = say3d(f); if (say.dataset.h !== h) { say.innerHTML = h; say.dataset.h = h; } }
@@ -2071,8 +2088,9 @@ function tags3d(N, f, edges) {
   if (on.has("grid") && N.grid) out.grid = tag("pylon", N.grid.col, kw(Math.abs(g)), tr(g > 0 ? "fl_import" : "fl_export"), tr("fl_grid"));
   if (on.has("batt") && N.batt) out.batt = tag("batt", N.batt.col, `${num(f.soc ?? 0)}%`, (b > 0 ? "+" : "−") + kw(Math.abs(b)), tr("fl_batt"));
   if (on.has("home") && N.home) out.home = tag("home", N.home.col, N.home.val, "", tr("fl_home"));
-  (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id))
-    out["d_" + x.id] = tag(n.ic, {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col, n.val, n.lab, n.lab); });
+  (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id) && x.kategoria !== "ciepla_woda")
+    out["d_" + x.id] = tag(n.ic, {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col, n.val,
+      x.temp != null ? `${n.lab} · ${num(x.temp, 0)}°C` : n.lab, n.lab); });   // przy wodzie: temperatura w zbiorniku
   return out;
 }
 // kolumna obok makiety (szeroki ekran): duży wskaźnik baterii i „dziś w nocy”
@@ -2243,7 +2261,10 @@ function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kateg
 function eddiCard() {
   const e = (S.status || {}).eddi || {}, md = modeNow();
   if (!e.stan || e.stan === "nieznany_tryb" || md === "doradca") return "";
-  const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)});
+  const w = (v) => v == null ? "—" : (Math.abs(v) >= 1000 ? num(v / 1000, 2) + " kW" : Math.round(v) + " W");
+  const g = e.siec_w == null ? "—" : tr(e.siec_w > 0 ? "wd_imp" : "wd_exp", {v: w(Math.abs(e.siec_w))});
+  const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)}) +
+    (e.teraz_w != null || e.siec_w != null ? " · " + tr("wd_live", {d: w(e.dom_w), s: w(e.teraz_w), g, h: w(e.grzalka_w)}) : "");
   return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
 }
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
@@ -3262,8 +3283,14 @@ function renderSheet() {
     } else {
       f += `<div class="field" style="border-top:0"><h2 style="font-size:16px;margin:4px 0 2px">${esc(tr("connect"))}</h2><div class="h" style="margin:0">${esc(tr("connect_lead"))}</div>
         <button class="link" data-act="redetect" style="margin-top:6px">${icon("refresh", 14)} ${esc(tr("redetect"))}</button></div>`;
-      f += roleSections(d.kategoria, c.roles);
-      const P = K.parametry[d.kategoria] || {};
+      // odczyty, których integracja tej marki nie ma (np. Zaptec: „samochód podłączony”, „tryb”), nie są pokazywane –
+      // chyba że już coś w nich wybrano. Bateria auta pochodzi z integracji samochodu: pole pojawia się na życzenie.
+      const hid = ((K.brak || {})[d.marka] || []).filter((r) => !d.encje[r] && !(sh.show || []).includes(r));
+      f += roleSections(d.kategoria, c.roles.filter((r) => !hid.includes(r)));
+      if (hid.includes("bateria_auta")) f += `<div class="field" style="border-top:0"><button class="link" data-act="showrole" data-show="bateria_auta">${icon("plus", 14)} ${esc(tr("add_car_batt"))}</button>
+        <div class="h">${esc(tr("add_car_batt_h"))}</div></div>`;
+      const P = Object.fromEntries(Object.entries(K.parametry[d.kategoria] || {})
+        .filter(([k]) => !(k === "cel_proc" && hid.includes("bateria_auta"))));   // „ładuj do %” ma sens tylko z baterią auta
       const cap = S.dev.pojemnosc;
       f += Object.entries(P).map(([k, [lo, hi]]) => `<div class="field"><label for="p_${k}">${esc(tr("p_" + k))}</label>
         ${k === "pojemnosc_baterii_kwh" && cap ? `<div class="h">${esc(tr(cap.zrodlo === "encja" ? "cap_entity" : "cap_measured", {v: num(cap.kwh, 1), n: cap.zdarzenia || 0}))}
@@ -3366,6 +3393,7 @@ function bindSheet() {
     if (a === "back") { sh.step = sh.step === "encje" ? "marka" : "kat"; sh.err = null; return renderSheet(); }
     if (a === "addrate") { readForm(); d.parametry.taryfa.push({od: "00:00", do: "00:00", pensy: 0}); return renderSheet(); }
     if (a === "redetect") { readForm(); await detect(true); return renderSheet(); }
+    if (a === "showrole") { readForm(); S.sheet.show = (S.sheet.show || []).concat(b.dataset.show); return renderSheet(); }
     if (a === "bcnow") { readForm(); d.parametry.bateria_od = ymd(new Date()); return renderSheet(); }
     if (a === "bcundo") { readForm(); d.parametry.bateria_od = ""; return renderSheet(); }
     if (a === "del") { if (!sh.sure) { sh.sure = true; return renderSheet(); }
