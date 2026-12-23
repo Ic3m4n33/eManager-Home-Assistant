@@ -68,6 +68,14 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
            if mode == "sterowanie" else
            ("Monitor" if mode == "doradca" else "Trial – eManager logs what it would change")
            + (". Changes inverter settings only when you press Apply and confirm." if ap else ". No writes to devices.")))
+    # zegar falownika – według niego rusza tanie ładowanie
+    ck = store.clock_copy().get("stan") if hasattr(store, "clock_copy") else None
+    if ck:
+        from .clock import message
+        if ck.get("zle"):
+            add("warn", _b("Zegar falownika", "Inverter clock"), message(ck, states or {}))
+        elif ck.get("zrodlo") == "zegar":
+            add("ok", _b("Zegar falownika", "Inverter clock"), _b("Chodzi równo.", "Keeps the right time."))
     # zdrowie baterii podawane przez falownik / BMS (SoH)
     inv_e = getattr(cfg.entities, "inverter", None) or {}
     if inv_e.get("zdrowie_baterii") and states is not None:

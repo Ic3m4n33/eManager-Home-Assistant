@@ -114,6 +114,14 @@ ROLES = {
                       help_pl="Opcjonalnie – napięcie drugiego wejścia paneli.", help_en="Optional – voltage of the second solar input."),
     "pv2_prad": R("PV2 – prąd", "PV2 – current", ["sensor"], ["pv2", "prad", "current"], ["A"],
                   help_pl="Opcjonalnie – prąd drugiego wejścia paneli.", help_en="Optional – current of the second solar input."),
+    "zegar_godzina": R("Zegar falownika – godzina", "Inverter clock – hour", ["sensor", "number"], ["zegar_godzina", "clock_hour", "rtc_hour"],
+                       help_pl="Opcjonalnie – eManager sprawdzi, czy zegar falownika chodzi równo.",
+                       help_en="Optional – eManager checks that the inverter's clock is right."),
+    "zegar_minuta": R("Zegar falownika – minuta", "Inverter clock – minute", ["sensor", "number"], ["zegar_minuta", "clock_minute", "rtc_minute"],
+                      help_pl="Opcjonalnie – razem z godziną.", help_en="Optional – goes with the hour."),
+    "zegar": R("Zegar falownika – data i godzina", "Inverter clock – date and time", ["sensor", "datetime"], ["inverter_clock", "inverter_time"],
+               help_pl="Opcjonalnie – gdy integracja podaje cały czas w jednym czujniku.",
+               help_en="Optional – when the integration gives the whole time in one sensor."),
     "bms_limit_ladowania": R("BMS – limit prądu ładowania", "BMS – charge current limit", ["sensor"],
                              ["bms", "limit", "charge", "ladowan"], ["A"],
                              help_pl="Opcjonalnie – ile amperów bateria pozwala teraz przyjąć (spada przy zimnie i pod koniec ładowania). "
@@ -209,6 +217,7 @@ INV_ROLES = ["bateria_procent", "moc_pv", "zuzycie_domu", "prad_ladowania_tou", 
              "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii",
              "temperatura_baterii", "napiecie_baterii", "min_soc_falownika", "wymuszenie_soc_falownika",
              "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
+             "zegar_godzina", "zegar_minuta", "zegar",                     # 0.36: kontrola zegara falownika
              "gt_ladowanie_start", "gt_ladowanie_koniec", "gt_docelowy_soc", "gt_wlacz_ladowanie"]
 CATALOG = {
     "falownik": C("Falownik i bateria", "Inverter and battery", "batt",
@@ -341,6 +350,9 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
     if e["domena"] not in role["domains"] or implausible(e, role_key):
         return -1
     text = _text(e)
+    # „temperatura” jest w domu wiele – baterii tylko wtedy, gdy nazwa albo klucz naprawdę mówi o baterii
+    if role_key == "temperatura_baterii" and not any(w in text for w in ("bat", "bms", "akku", "accu", "pylon", "dyness")):
+        return -1
     sc = 0.0
     if brand_words and any(w in text for w in brand_words):
         sc += 5
@@ -734,7 +746,8 @@ def save_device(overrides: dict, dev: dict, known_entities: set[str] | None) -> 
 NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika", "wymuszenie_soc_falownika",
                  # 0.12.1 – nowe rejestry w ESPHome: wejścia PV, zdrowie baterii i limity BMS
                  "zdrowie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
-                 "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad")
+                 "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
+                 "zegar_godzina", "zegar_minuta", "zegar")            # 0.36: kontrola zegara
 
 
 def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | None, list[tuple[str, str]]]:

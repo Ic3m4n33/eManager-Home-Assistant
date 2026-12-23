@@ -49,6 +49,8 @@ class Store:
                               "auto_prad": True,     # Sterowanie: także prąd TOU (0 A w słoneczne noce / pełny)
                               "auto_okno": True}     # Sterowanie: wcześniejszy koniec okna TOU, gdy wyliczy, że taniej
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
+        self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
+        self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
         self.trial: list = []                     # dziennik próby: kiedy i co eManager zmieniłby w urządzeniach
@@ -120,6 +122,13 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock")):
+                try:
+                    vp = self._p(name)
+                    if vp.exists():
+                        setattr(self, attr, dict(json.loads(vp.read_text()) or {}))
+                except (ValueError, OSError):
+                    pass
             try:
                 zp = self._p("zapisy.json")
                 if zp.exists():
@@ -146,7 +155,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "powiadomienia.json")
+                    "zapisy.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -183,6 +192,7 @@ class Store:
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "limit_dzienny": 4, "auto_prad": True, "auto_okno": True}
+            self.verify, self.clock = {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self._load()
             self.cfg_dirty = True
@@ -386,6 +396,36 @@ class Store:
         with self.lock:
             self.eddi.update(kw)
             self._save("eddi.json", self.eddi)
+
+    def verify_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.verify))
+
+    def verify_add(self, proofs: dict, now) -> list[str]:
+        """Nowe dowody („rola|encja” → rodzaj). Zapis na dysk tylko, gdy coś doszło. → lista nowych."""
+        with self.lock:
+            new = [k for k in proofs if k not in self.verify]
+            for k in new:
+                self.verify[k] = {"dowod": proofs[k], "od": now.strftime("%Y-%m-%d")}
+            if new:
+                self._save("sprawdzenie.json", self.verify)
+            return new
+
+    def verify_drop(self, keys) -> None:
+        """Cofnij potwierdzenie (użytkownik mówi „nie zgadza się” albo bilans przestał się zamykać)."""
+        with self.lock:
+            hit = [k for k in keys if self.verify.pop(k, None) is not None]
+            if hit:
+                self._save("sprawdzenie.json", self.verify)
+
+    def clock_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.clock))
+
+    def clock_update(self, **kw) -> None:
+        with self.lock:
+            self.clock.update(kw)
+            self._save("zegar.json", self.clock)
 
     def _last_write(self) -> dict | None:
         """Ostatnia zmiana w falowniku (dla karty na „Teraz”) – bez szczegółów."""

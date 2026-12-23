@@ -14,7 +14,7 @@ written as *English / Polish*.
 Start here: **What to expect — will it save you money?** (just below)
 
 1. Install and update
-2. First run: three steps
+2. First run: the setup guide
 3. The tabs
 4. Devices: what to connect, and where
 5. Power signs: charging, discharging, import, export
@@ -88,19 +88,27 @@ the change log, reports, devices and tariff — as one file. *Restore from file*
 Use it to move to the GitHub-installed version without losing your history: download a backup on the old install,
 restore it on the new one. The file never contains your Home Assistant token or address.
 
-## 2. First run: three steps
+## 2. First run: the setup guide
 
-A new eManager opens with **Welcome to eManager / Witaj w eManager** and three steps. Each **Connect / Połącz**
-button opens the right card, with entities already suggested.
+A new eManager opens with **Welcome to eManager / Witaj w eManager**. Press **Get started / Zaczynamy**. You don't
+need to know what an entity is, and nothing changes in your inverter.
 
-| Step | What to connect |
+| Step | What happens |
 |---|---|
-| 1. Inverter and battery / *Falownik i bateria* | battery %, solar power, house use, battery capacity (kWh), solar size (kWp) |
-| 2. Weather and solar forecast / *Pogoda i prognoza słońca* | a weather entity with an hourly forecast, plus Solcast or another solar forecast if you have one |
-| 3. Electricity tariff / *Taryfa prądu* | prices through the day, export price, standing charge |
+| 1. What was found | eManager lists the battery, solar, home, grid and weather readings it found, with live values |
+| 2. The check | it compares solar and grid with home and battery. If they don't add up, it looks for the right sensor, tells you what it changed and offers **Undo**. One question (does the inverter's app show the same?), an optional kettle test, and two numbers it can't read: battery capacity (kWh) and panel size (kWp) |
+| 3. Tariff | cheaper at night, one price, half-hourly (Octopus) or something else, with the prices from your bill |
+| 4. Weather and other equipment | the weather source, the solar forecast if you have one, and other devices it recognised |
+| 5. First plan | the result of the checks and your first plan |
+
+It needs a home with a battery. To run it again, use **Devices → Run the setup guide / Uruchom kreator**; your
+existing settings stay.
+
+**What the labels mean.** *Checked / Sprawdzone*: there is evidence the sensor is right. *Reading works / Odczyt
+działa*: the value looks fine, and proof will come once power flows through it (panels can't be proven at night).
+*Needs attention / Wymaga uwagi*: something is missing or doesn't match. Checking continues in the background.
 
 You never need to edit `configuration.yaml`, and nothing has to be typed into the add-on's Configuration tab.
-Everything is set in the app.
 
 ---
 

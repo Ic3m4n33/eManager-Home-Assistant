@@ -537,6 +537,24 @@ html{background:var(--bg)}
 .h3r-out b{font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
 .h3r-out span{font-size:12px;color:var(--text3);font-variant-numeric:tabular-nums}
 @media (max-width:620px){.h3s{grid-template-columns:repeat(2,minmax(0,1fr))}.h3l-v{font-size:18px}.h3r-out{min-width:0;flex-basis:100%}.h3d-hint{display:none}}
+/* Kreator i sprawdzanie urządzeń */
+.sheet-bg.still,.sheet-bg.still .sheet{animation:none}
+.sheet.wz.wide{max-width:680px}
+.wz-bar{display:flex;gap:6px;margin:2px 0 16px}.wz-bar i{flex:1;height:5px;border-radius:3px;background:var(--fill)}.wz-bar i.on{background:var(--green)}
+.wz-head h3{font-size:22px;line-height:1.25;margin:0 0 4px}.wz-head .lead{margin:0 0 12px}.wz-head.good h3{color:var(--green)}.wz-head.bad h3{color:var(--orange)}
+.wz-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}.wz-rows .wz-row:first-child{border-top:0}
+.wz-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.wz-v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wz-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)}.wz-ic.off{background:var(--fill);color:var(--text2)}
+.wz-box{display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:var(--fill2);margin:12px 0}.wz-box.good{background:color-mix(in srgb,var(--green) 13%,transparent);flex-direction:row;align-items:center}
+.wz-box p{margin:4px 0}.wz-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.wz-f{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0}.wz-f>span{flex:1;min-width:0;display:flex;flex-direction:column}.wz-f i{font-style:normal}
+.wz-f input,.wz-f select{width:min(46%,280px);min-height:42px;font-size:16px;padding:8px 12px;border-radius:12px;border:1px solid var(--sep);background:var(--card);color:var(--text)}
+.wz-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wz-pick button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:14px;border-radius:16px;border:2px solid transparent;background:var(--fill2);color:var(--text);font:inherit;cursor:pointer}
+.wz-pick button[aria-pressed=true]{border-color:var(--blue)}.wz-pick button:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 50%,transparent)}
+.wz .sheet footer,.sheet.wz footer{align-items:center}#wzWhy{flex:1;min-width:120px;text-align:right}
+.wz-spin{display:grid;place-items:center;padding:36px;color:var(--blue)}.wz-spin .spin{width:30px;height:30px}
+.wz-hi{padding:34px 28px}.wz-hi h2{font-size:28px;margin:0 0 6px}.wz-hi .btn{margin-top:10px;font-size:16px;padding:12px 22px}
+@media (max-width:720px){.wz-row .chip.vf{padding:4px 8px;font-size:11.5px}.wz-row{gap:9px;flex-wrap:nowrap}.wz-f:has(select){flex-direction:column;align-items:stretch}.wz-f select{width:100%}}
 </style>
 </head>
 <body>
@@ -726,11 +744,6 @@ const T = {
   offline:"Brak połączenia z eManager. Sprawdź, czy dodatek działa.",
   busy:"Obliczenie już trwa.", kwh:"kWh", pkwh:"p/kWh",
   tab_nauka:"Nauka", tab_ogrzewanie:"Ogrzewanie",
-  su_kicker:"Pierwsze uruchomienie · {n} z {m} gotowe", su_title:"Witaj w eManager", su_lead:"Połącz trzy rzeczy, a eManager policzy pierwszy plan. Wszystko ustawisz tutaj – bez edytowania plików. eManager sam podpowie właściwe encje.",
-  su_falownik:"Falownik i bateria", su_falownik_d:"% naładowania baterii, moc z paneli, zużycie domu oraz pojemność baterii i moc paneli.",
-  su_pogoda:"Pogoda i prognoza słońca", su_pogoda_d:"Encja pogody z prognozą godzinową. Solcast lub inna prognoza słońca – jeśli masz.",
-  su_taryfa:"Taryfa prądu", su_taryfa_d:"Ceny prądu w ciągu doby i cena eksportu – z rachunku lub aplikacji dostawcy.",
-  su_connect:"Połącz", su_done:"Gotowe", su_later:"Olej, ciepłą wodę, ładowarkę samochodu i inne urządzenia dodasz później w zakładce Urządzenia.",
   found_t:"Znalezione w Twoim domu", found_lead:"eManager znalazł te urządzenia w Home Assistant i sam dobrał ich encje. Dodaj jednym dotknięciem albo najpierw sprawdź.",
   found_add:"Dodaj", found_check:"Sprawdź", found_hide:"Ukryj", found_all:"Dodaj wszystkie ({n})", found_added:"Dodano urządzenie", found_added_n:"Dodano urządzenia: {n}",
   fl_t:"Energia teraz", fl_lead:"Na żywo", fl_live:"Na żywo · {t}", fl_sun:"Słońce", fl_grid:"Sieć", fl_home:"Dom", fl_batt:"Bateria",
@@ -1061,11 +1074,6 @@ const T = {
   offline:"Can't reach eManager. Check the add-on is running.",
   busy:"A calculation is already running.", kwh:"kWh", pkwh:"p/kWh",
   tab_nauka:"Learning", tab_ogrzewanie:"Heating",
-  su_kicker:"First run · {n} of {m} done", su_title:"Welcome to eManager", su_lead:"Connect three things and eManager will work out its first plan. Everything is set here – no file editing. eManager suggests the right entities itself.",
-  su_falownik:"Inverter and battery", su_falownik_d:"Battery %, solar power, house use, plus battery capacity and solar size.",
-  su_pogoda:"Weather and solar forecast", su_pogoda_d:"A weather entity with an hourly forecast. Solcast or another solar forecast – if you have one.",
-  su_taryfa:"Electricity tariff", su_taryfa_d:"Your prices through the day and the export rate – from your bill or supplier app.",
-  su_connect:"Connect", su_done:"Done", su_later:"Oil, hot water, an EV charger and other devices can be added later on the Devices tab.",
   found_t:"Found in your home", found_lead:"eManager found these devices in Home Assistant and matched their entities itself. Add with one tap, or check first.",
   found_add:"Add", found_check:"Check", found_hide:"Hide", found_all:"Add all ({n})", found_added:"Device added", found_added_n:"Devices added: {n}",
   fl_t:"Energy now", fl_lead:"Live", fl_live:"Live · {t}", fl_sun:"Solar", fl_grid:"Grid", fl_home:"Home", fl_batt:"Battery",
@@ -1246,6 +1254,7 @@ let LANG = "pl";
 // Teksty z serwera przychodzą w obu językach: {"pl": ..., "en": ...}. L() wybiera bieżący.
 const L = (x) => (x && typeof x === "object" && !Array.isArray(x) && ("pl" in x || "en" in x)) ? (x[LANG] ?? x.pl ?? x.en) : x;
 const tr = (k, vars) => { let s = (T[LANG] && T[LANG][k]) ?? T.pl[k] ?? k;
+  if (typeof s !== "string") return s;                                                   // słowniki (np. wx – nazwy pogody)
   if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
   const c = cur();
   if (c.minor !== "p") s = s.replace(/\bp\/(kWh|L|day|dzień|litr)/g, c.minor + "/$1");   // jednostka drobna w opisach stawek
@@ -1420,7 +1429,7 @@ async function route() {
   if (S.tab === "ustawienia") { S.dev = null; S.notif = null; render(); await loadSettings(); }
   if (S.tab === "historia" && !S.hist) await loadHistory();
   if (S.tab === "zmiany") await loadCtrl();
-  if (S.tab === "urzadzenia") await loadDevices();
+  if (S.tab === "urzadzenia") await Promise.all([loadDevices(), loadVerify()]);
   render(); window.scrollTo({top: 0});
   if (S.tab === "urzadzenia" && S.openAfter && S.dev) {
     const d = S.dev.urzadzenia.find((x) => x.id === S.openAfter); S.openAfter = null;
@@ -1536,28 +1545,6 @@ function bindBackup() {
     } catch (e) { toastOk(tr("st_bkp_err")); }
     bkpFile.value = "";
   };
-}
-
-// =====================================================================
-//  PRZEWODNIK: świeża instalacja – trzy kroki do pierwszego planu (wszystko w aplikacji)
-// =====================================================================
-const SETUP_STEPS = [["falownik", "batt"], ["pogoda", "sun"], ["taryfa", "pound"]];
-function viewSetup(missing) {
-  const done = (k) => !missing.includes(k);
-  const n = SETUP_STEPS.filter(([k]) => done(k)).length;
-  const steps = SETUP_STEPS.map(([k, ic], i) => { const ok = done(k), [bg, fg] = CAT_COLOR[k];
-    return `<div class="row" style="gap:14px;align-items:center;padding:14px 0">
-      <div class="ic" style="width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none;background:${ok ? "var(--green)" : bg};color:${ok ? "#fff" : fg}">${icon(ok ? "check" : ic, 22)}</div>
-      <div style="flex:1;min-width:0"><b>${i + 1}. ${esc(tr("su_" + k))}</b><div class="muted small">${esc(tr("su_" + k + "_d"))}</div></div>
-      ${ok ? `<span class="chip" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${esc(tr("su_done"))}</span>`
-        : `<button class="btn" data-setup="${k}">${esc(tr("su_connect"))}</button>`}</div>`; }).join("");
-  return `<div class="grid"><section class="card s12"><div class="label">${esc(tr("su_kicker", {n, m: SETUP_STEPS.length}))}</div>
-    <h2 style="font-size:26px;margin:4px 0 6px">${esc(tr("su_title"))}</h2><p class="lead">${esc(tr("su_lead"))}</p>
-    <div style="height:8px;border-radius:4px;background:var(--fill);overflow:hidden;margin:6px 0 4px"><div style="height:100%;width:${(100 * n / SETUP_STEPS.length).toFixed(0)}%;background:var(--green);border-radius:4px"></div></div>
-    ${steps}<p class="muted small" style="margin:12px 0 0">${esc(tr("su_later"))}</p></section></div>`;
-}
-function bindSetup() {
-  document.querySelectorAll("[data-setup]").forEach((b) => b.onclick = () => { S.openAfter = b.dataset.setup; go("urzadzenia"); });
 }
 
 // =====================================================================
@@ -3001,7 +2988,7 @@ function viewDevices() {
       : `<span class="chip" style="background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)">${esc(tr("live_only"))}</span>`;
     return `<button class="card dev s4" data-dev="${esc(d.id)}"><div class="top"><div class="ic" style="background:${bg};color:${fg}">${icon(c.icon, 24)}</div>
       <div style="min-width:0;flex:1"><div class="nm">${esc(devLabel(d))}</div><div class="muted small">${esc(L(K.kategorie[d.kategoria].marki[d.marka]) || "")}</div></div>
-      <span class="muted">${icon("chev", 18)}</span></div><div class="vals">${vals}</div><div>${chip}</div></button>`; };
+      <span class="muted">${icon("chev", 18)}</span></div><div class="vals">${vals}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chip}${vfBadge(d.id)}</div></button>`; };
   const core = S.dev.urzadzenia.filter((d) => d.rdzen), extra = S.dev.urzadzenia.filter((d) => !d.rdzen);
   // Znalezione w HA: urządzenia znanych marek, gotowe do dodania jednym dotknięciem
   const props = propsVisible();
@@ -3017,7 +3004,7 @@ function viewDevices() {
     <p class="muted s12" style="margin:-6px 0 0">${esc(tr("found_lead"))}</p>${props.map(propCard).join("")}` : "";
   return `<div class="grid"><section class="card s12" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
       <div><h2>${esc(tr("dev_title"))}</h2><p class="lead" style="margin:0">${esc(tr("dev_lead"))}</p></div>
-      <button class="btn" id="devAdd">${icon("plus", 16)}${esc(tr("dev_add"))}</button></section>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="wzOpen">${icon("check", 16)}${esc(tr("wz_run"))}</button><button class="btn" id="devAdd">${icon("plus", 16)}${esc(tr("dev_add"))}</button></div></section>
     ${S.dev.ha ? "" : `<div class="banner warn s12" style="margin:0">${icon("warn", 20)}<div>${esc(tr("ha_off"))}</div></div>`}
     ${found}<div class="sect s12">${esc(tr("dev_core"))}</div>${core.map(card).join("")}
     <div class="sect s12">${esc(tr("dev_extra"))}</div>${extra.map(card).join("")}
@@ -3034,8 +3021,8 @@ async function addProp(p) {
 }
 // Powiadomienia na telefon – karta na końcu zakładki Urządzenia
 async function loadNotify() {
-  const box = $("#notifyBox"); if (!box) return;
   if (!S.notif) { try { S.notif = await getJSON("api/powiadomienia"); } catch (e) { S.notif = {uslugi: [], ustawienia: {}}; } }
+  const box = $("#notifyBox"); if (!box) return;              // dopiero PO pobraniu: w międzyczasie zakładka mogła się zmienić
   const n = S.notif, u = n.ustawienia || {};
   const tg = (k) => `<label class="switch" style="margin:6px 0"><input type="checkbox" data-nk="${k}" ${u[k] ? "checked" : ""}>${esc(tr("nt_" + k))}</label>`;
   // kilka telefonów naraz: każda usługa notify.* jako przełącznik (np. Twój telefon i telefon domownika)
@@ -3074,6 +3061,7 @@ function bindDevices() {
   const all = $("#propAll"); if (all) all.onclick = async () => { all.disabled = true; let n = 0;
     for (const p of props) if (await addProp(p)) n++; await loadDevices(); render(); toastOk(tr("found_added_n", {n})); };
   document.querySelectorAll("[data-dev]").forEach((b) => b.onclick = () => { const d = S.dev.urzadzenia.find((x) => x.id === b.dataset.dev); openSheet(JSON.parse(JSON.stringify(d))); });
+  const wo = $("#wzOpen"); if (wo) wo.onclick = openWizard;                       // kreator także dla już skonfigurowanych
   ["devAdd", "devAdd2"].forEach((id) => { const b = $("#" + id); if (b) b.onclick = () => openSheet(null); });
 }
 
@@ -3236,6 +3224,8 @@ const PRESETS = {
 };
 function renderSheet() {
   const sh = S.sheet; if (!sh || !S.dev) return;
+  if (sh.step === "wiz") return renderWizard();
+  if (sh.step === "spr") return renderCheck();
   const K = S.dev.katalog, d = sh.dev, c = d.kategoria ? K.kategorie[d.kategoria] : null;
   let title = tr("dev_add"), body = "", foot = "";
   if (sh.step === "kat") {
@@ -3406,13 +3396,15 @@ function bindSheet() {
       if (!r.ok) { sh.err = r.blad; return renderSheet(); }
       closeSheet(); await loadDevices(); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
       render(); toastOk(r.przelicz ? tr("saved_recalc") : tr("saved"));
+      if (r.id && S.tab === "urzadzenia" && d.kategoria !== "taryfa") openCheck(r.id);      // od razu: czy odczyty działają?
       if (r.przelicz) { S.status = Object.assign({}, S.status, {trwa: true}); renderHeader(); setTimeout(loadState, 4000); } }
   });
 }
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && S.sheet) softClose(); });   // Esc zamyka arkusz (bez zmian)
 // Czy w arkuszu są niezapisane zmiany (porównanie z tym, co było przy otwarciu)
 function sheetDirty() {
-  const sh = S.sheet; if (!sh || sh.step === "kat") return false;
+  const sh = S.sheet; if (!sh || ["kat", "spr"].includes(sh.step)) return false;
+  if (sh.step === "wiz") return true;                           // Esc nie zamyka kreatora w połowie (jest przycisk ×)
   if (!sh.dev.id) return true;                                  // nowe urządzenie w trakcie dodawania – nie gubimy pracy
   if (sh.step !== "encje" || !sh.orig) return false;
   try { readForm(); } catch (e) { return false; }
@@ -3708,11 +3700,11 @@ document.querySelectorAll("#lang button").forEach((b) => b.onclick = () => {
   LANG = b.dataset.lang; store.set("emanager-jezyk", LANG);
   if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }   // makieta z napisami w nowym języku
   applyTheme(); render(); if (S.sheet) renderSheet(); });
-applyTheme();
-route().then(loadState);
+document.addEventListener("DOMContentLoaded", () => { applyTheme(); route().then(loadState); });   // po wczytaniu kreator.js
 setInterval(() => { if (!S.sheet) loadState(); }, 20000);        // odświeżanie co 20 s (nie przy otwartym arkuszu)
 setInterval(() => { if (S.data) renderHeader(); }, 30000);        // „zaktualizowano X min temu”
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadState(); });
 </script>
+<script src="./kreator.js"></script>
 </body>
 </html>

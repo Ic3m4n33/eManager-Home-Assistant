@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.0
+**Setup without technical knowledge**
+- New setup guide: eManager finds your inverter, battery, solar, weather and other devices in Home Assistant and asks only what it can't read (battery size, panel size, prices). It opens on a new install; on an existing one, use *Devices → Run the setup guide*. It never changes the inverter.
+- **It checks its own choices.** Solar and grid are compared with home and battery over several readings. If they don't add up, eManager looks for the sensor that does fit and tells you what it changed (with Undo). A sensor showing 0 W is never counted as proven.
+- Kettle test: switch on a kettle and eManager confirms it shows up in the home reading.
+- After you add or change any device, eManager checks it straight away. Device cards now show *Checked*, *Reading works* or *Needs attention*, and checking continues in the background.
+
+**Inverter clock**
+- If the inverter gives its time, eManager checks it. A fast clock used to cause a "charging outside the plan" alarm every night; now you get one clear message with what to do. Without a clock sensor, eManager works it out after three nights of early charging. Real unplanned charging is still reported. eManager never sets the clock itself.
+
+**Fixes**
+- **Hot water (Eddi) control never switched on.** The *Hot water (Eddi)* switch was turned off again every time settings were saved, so the control added in 0.35.6 did nothing. After updating, tick the switch once more in *How eManager works*.
+- The Devices tab didn't open with a currency other than pounds.
+- Any temperature sensor could be suggested as the battery temperature. Now the name has to mention the battery.
+
 ## 0.35.6
 - **Eddi (hot water) control watches your home live.** Every minute eManager looks at the house load (without the heater), grid import and export, the battery and the solar power, using the median of the last few minutes – a kettle or a passing cloud changes nothing. It switches the Eddi to *Normal* (takes only surplus) when the battery is 95 %+ and you've been exporting 400 W+ for 5 minutes, and to *Stopped* when it draws more than 300 W from the grid for 3 minutes, heats from the battery, the battery drops below 90 % or the sun stays below the house load for 10 minutes. No flapping: at least 20 minutes on, 10 minutes off, at most 4 switches an hour. Works in Control and Trial mode only.
 - **Eddi on the Now tab:** its power, the water temperature and its state (heating / paused / water hot / boost) sit in the tile next to the 3D model, instead of a tank in the picture. The hot-water card also shows the house load, solar above the house, grid and heater power.

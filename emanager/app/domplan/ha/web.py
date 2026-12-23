@@ -85,6 +85,111 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             pass
         return trend["v"]
 
+    wiz = {"col": None, "ids": None}
+
+    def wizard_view():
+        """Kreator, krok 1: co znaleziono w tym domu (nic nie zapisuje)."""
+        from . import verify as VF
+        plat["t"] = -1e9                                     # „Szukaj ponownie” ma widzieć świeżo dodaną integrację
+        st = ha_states(max_age=0) or {}
+        ents = DV.entity_list(st, ha_platforms())
+        cfg = runner.cfg_factory()
+        devs = {d["id"]: d for d in DV.all_devices(cfg, store.devices_copy()) if d.get("rdzen")}
+        from .live import setup_missing
+        miss = setup_missing(cfg)
+        out = {"ha": bool(st), "brakuje": miss}
+        inv = devs["falownik"]
+        ready = "falownik" not in miss
+        brand = inv.get("marka") if ready else DV.driver_for(ents)
+        res = DV.detect("falownik", brand, ents, set())
+        # poza głównymi odczytami bierzemy tylko PEWNE trafienia (wzorzec integracji) – użytkownik ich tu nie widzi
+        sure = {k: v for k, v in res["encje"].items()
+                if v and (k in ("bateria_procent", "moc_pv", "zuzycie_domu") or DRV.pattern_bonus(brand, k, v) > 0)}
+        # moc baterii i sieci u nieznanego falownika: tylko, gdy nazwa naprawdę o nich mówi (nie „power” z lodówki);
+        # inaczej szuka ich bilans energii w następnym kroku
+        names = {x["id"]: DV._text(x) for x in ents}
+        for k, ws in (("moc_baterii", ("bat", "akku", "accu", "speicher")), ("moc_sieci_falownik", ("grid", "siec", "sieci", "netz", "meter", "licznik"))):
+            v = res["encje"].get(k)
+            if v and k not in sure and any(w in names.get(v, "") for w in ws):
+                sure[k] = v
+        e = {**sure, **{k: v for k, v in (inv["encje"] or {}).items() if v}}
+        out["falownik"] = {"marka": brand, "encje": e, "kandydaci": {r: res["kandydaci"].get(r, [])[:12] for r in DV.INV_ROLES},
+                           "parametry": inv["parametry"], "nazwa": inv.get("nazwa"), "jest": ready,
+                           "komplet": all(e.get(r) for r in ("bateria_procent", "moc_pv", "zuzycie_domu"))}
+        wx = devs["pogoda"]
+        good = [x["id"] for x in ents if x["domena"] == "weather"]
+        hourly = [x for x in good if int((st[x].get("attributes") or {}).get("supported_features") or 0) & 2]
+        w = wx["encje"].get("pogoda") or (hourly or good or [None])[0]
+        from datetime import date as _date
+        from . import pvsources as PV
+        pr = {}
+        for kind in ("solcast", "openmeteo"):
+            found = PV.by_offset(PV.discover(st, kind), _date.fromisoformat(runner.local_now().date().isoformat())) if st else {}
+            if found.get(0) or found.get(1):
+                pr = {"zrodlo": kind, "encje": {r: found.get(i) for i, r in enumerate(("solcast_dzis", "solcast_jutro", "solcast_dzien_3"))}}
+                break
+        temp = DV.detect("pogoda", "inny", ents, set())["encje"].get("temperatura_zewnetrzna")
+        out["pogoda"] = {"encje": {"temperatura_zewnetrzna": temp, **(pr.get("encje") or {}), **{k: v for k, v in wx["encje"].items() if v}, "pogoda": w},
+                         "marka": wx.get("marka") if "pogoda" not in miss else (pr.get("zrodlo") or "met"), "do_wyboru": hourly or good,
+                         "slonce": pr.get("zrodlo"), "jest": "pogoda" not in miss, "parametry": wx["parametry"], "nazwa": wx.get("nazwa")}
+        try:
+            hc = runner.client._req("GET", "/api/config") or {}
+        except Exception:  # noqa: BLE001
+            hc = {}
+        out["waluta"], out["kraj"] = hc.get("currency"), hc.get("country")
+        return out
+
+    def wizard_check(body: dict):
+        """Kreator, krok 2: jeden odczyt + wszystkie dowody zebrane do tej pory. Wołane co kilka sekund."""
+        from . import verify as VF
+        st = ha_states(max_age=2) or {}
+        encje = {str(k): str(v) for k, v in (body.get("encje") or {}).items() if v and k in DV.ROLES}
+        cands = {r: [str(x) for x in (body.get("kandydaci") or {}).get(r, [])][:12] for r in VF.CORE}
+        ids = tuple(encje.get(r) for r in VF.CORE)
+        if wiz["col"] is None or body.get("nowy"):
+            wiz["col"], wiz["ids"] = VF.Collector(), ids
+        c, now = wiz["col"], datetime.now()
+        # nowy odczyt liczy się, gdy zmienił się któryś z czujników ALBO kandydatów (przy szukaniu lepszego zestawu)
+        c.add(st, ids)
+        if body.get("czajnik"):
+            c.kettle_start(st, now)
+        k = c.kettle_check(st, encje, now)
+        bal = VF.balance(list(c.samples), encje)
+        proofs = {VF.key(r, encje[r]): "bilans" for r in bal["potwierdza"]}
+        if k and k.get("stan") == "ok":
+            proofs.update({VF.key(r, encje[r]): "czajnik" for r in k["potwierdza"] if encje.get(r)})
+        store.verify_add(proofs, now)
+        fix = VF.better_set(list(c.samples), encje, cands) if bal["stan"] in ("zle", "brak") else None
+        dev = {"id": "falownik", "kategoria": "falownik", "rdzen": True, "encje": encje}
+        q = VF._four(VF.powers(st), encje)
+        batt = None
+        if q:                                               # kierunek baterii z bilansu – do pytania „czy tak jest?”
+            batt = round(q[2] * VF._fits(*q)[2][0])
+        show = set(encje.values()) | set((fix or {}).values()) | set((k or {}).get("czujniki") or [])
+        return {"wynik": VF.verdict(dev, st, store.verify_copy(), bal), "bilans": bal, "zamiana": fix, "czajnik": k,
+                "bateria_w": batt, "stany": {i: _live(st, i) for i in show if i in st}}
+
+    def _live(st: dict, eid: str) -> dict:
+        a = st[eid].get("attributes") or {}
+        return {"stan": st[eid].get("state"), "jednostka": a.get("unit_of_measurement"), "nazwa": a.get("friendly_name") or eid}
+
+    def verify_view():
+        """Wynik sprawdzenia wszystkich podłączonych urządzeń (po dodaniu i na kartach)."""
+        from . import verify as VF
+        st = ha_states(max_age=4) or {}
+        if not st:
+            return {"ha": False, "urzadzenia": []}
+        devs = DV.all_devices(runner.cfg_factory(), store.devices_copy())
+        pr, out = store.verify_copy(), []
+        for d in devs:
+            if d["kategoria"] == "taryfa":
+                continue
+            bal = VF.balance(list(runner.collector.samples), d["encje"]) if d["kategoria"] == "falownik" else None
+            out.append(VF.verdict(d, st, pr, bal))
+        ck = store.clock_copy().get("stan")
+        from .clock import message
+        return {"ha": True, "urzadzenia": out, "zegar": message(ck, st) if ck and ck.get("zle") else None}
+
     def standing() -> float:
         try:
             return float(runner.cfg_factory().standing_pence or 0) if runner is not None else 0.0
@@ -255,6 +360,10 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
                 return self._json(devices_view())
+            if path in ("/api/kreator", "/api/weryfikacja"):
+                if runner is None:
+                    return self._json({"blad": "brak"}, 503)
+                return self._json(wizard_view() if path.endswith("kreator") else verify_view())
             if path == "/api/przeplyw":
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
@@ -293,6 +402,22 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if not self._ok_client():
                 return
             path = urlparse(self.path).path.rstrip("/")
+            if path in ("/api/kreator/sprawdz", "/api/weryfikacja/potwierdz"):
+                if runner is None:
+                    return self._json({"blad": "brak"}, 503)
+                try:
+                    body = self._body()
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                if path.endswith("sprawdz"):
+                    return self._json(wizard_check(body))
+                from .verify import key as _key                    # odpowiedź na pytanie „czy tak pokazuje aplikacja falownika?”
+                ks = [_key(str(r), str(i)) for r, i in (body.get("encje") or {}).items() if i and r in DV.ROLES]
+                if body.get("tak"):
+                    store.verify_add({k: "uzytkownik" for k in ks}, datetime.now())
+                else:
+                    store.verify_drop(ks)
+                return self._json({"ok": True})
             if path.startswith("/api/urzadzenia") or path == "/api/wykryj":
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
@@ -331,11 +456,16 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                             store.wake.set()              # usunięto źródło prognozy → przelicz plan
                         return self._json({"ok": True, "przelicz": planned})
                     if path == "/api/urzadzenia":
+                        old = {d["id"] for d in store.devices_copy().get("dodatkowe", [])}
                         ov, core = DV.save_device(store.devices_copy(), body, set(st) if st else None)
                         store.set_devices(ov, core)
                         if core:
                             store.wake.set()              # rdzeń zmieniony → przelicz plan od razu
-                        return self._json({"ok": True, "przelicz": core})
+                        # id zapisanego urządzenia – interfejs od razu sprawdza, czy działa
+                        nid = body.get("id") or next((d["id"] for d in ov["dodatkowe"] if d["id"] not in old), None)
+                        if body.get("kategoria") == "falownik":
+                            nid = "falownik"
+                        return self._json({"ok": True, "przelicz": core, "id": nid})
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
             if path in ("/api/powiadomienia", "/api/powiadomienia/test"):
@@ -408,7 +538,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     return self._json({"ok": False, "blad": {"pl": "Sterowanie trzeba potwierdzić.",
                                                              "en": "Control has to be confirmed."}}, 400)
                 dev = {k: bool((body.get("urzadzenia") or {}).get(k, v)) for k, v in CONTROL_DEVICES.items()}
-                dev["ciepla_woda"] = False                # Eddi – jeszcze nie
+                # ciepła woda (Eddi): przełącznik działa normalnie; sterownik i tak rusza tylko z encją trybu pracy (eddi.step)
                 from .store import INTERVALS
                 iv, lim = body.get("interwal_min"), body.get("limit_dzienny")
                 store.set_control({"tryb": mode, "urzadzenia": dev, "debug": bool(body.get("debug")),

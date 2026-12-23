@@ -1177,6 +1177,17 @@ class Runner:
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] historia decyzji: {e}", "en": f"[eManager] decision history: {e}"})
 
+    _clock = None                    # stan zegara falownika (clock.Clock)
+    _collector = None
+
+    @property
+    def collector(self):
+        """Dowody na poprawność czujników (wspólne dla pętli i interfejsu)."""
+        if self._collector is None:
+            from .verify import Collector
+            self._collector = Collector()
+        return self._collector
+
     def run_now(self) -> bool:
         """Jeden przebieg. Zwraca False, gdy inny przebieg właśnie trwa."""
         from .snapshot import build, error_entry, history_entry
@@ -1328,7 +1339,28 @@ class Runner:
                         self.store.snapshot(), now, self.notice)
         except Exception as e:  # noqa: BLE001 – GivTCP nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] GivTCP – błąd: {e}", "en": f"[eManager] GivTCP – error: {e}"})
-        alarm = wd.step(FL.check(plan_state, f, trend), now, f, plan_state)
+        problem = FL.check(plan_state, f, trend)
+        try:                                                  # zegar falownika: ładowanie tuż przed oknem to nie awaria
+            from . import clock as CK
+            if self._clock is None:
+                self._clock = CK.Clock()
+            aware = now if now.tzinfo else now.replace(tzinfo=getattr(self, "_tz", None) or ZoneInfo("Europe/London"))
+            mine, ck = self._clock.step(self.store, states, dict(cfg.entities.inverter or {}), aware, problem, cfg.cheap_window)
+            if mine:
+                problem = None
+            if CK.notify_due(self.store, ck, aware):
+                m = CK.message(ck, states)
+                self.log({"pl": f"[eManager] ZEGAR: {m['pl']}", "en": f"[eManager] CLOCK: {m['en']}"})
+                self.notice(f"zegar:{now:%Y-%m-%d}", m["pl"], m["en"])
+        except Exception as e:  # noqa: BLE001 – kontrola zegara nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] zegar falownika – błąd: {e}", "en": f"[eManager] inverter clock – error: {e}"})
+        try:                                                  # dowody, że wybrane czujniki są właściwe
+            new = self.collector.tick(self.store, DV.all_devices(cfg, self.store.devices_copy()), states, f, now)
+            if new:
+                self.log({"pl": f"[eManager] potwierdzone czujniki: {', '.join(new)}", "en": f"[eManager] sensors confirmed: {', '.join(new)}"})
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] sprawdzanie czujników – błąd: {e}", "en": f"[eManager] sensor check – error: {e}"})
+        alarm = wd.step(problem, now, f, plan_state)
         prev = getattr(self.store, "alarm", None)
         self.store.alarm = alarm
         if alarm and not prev:

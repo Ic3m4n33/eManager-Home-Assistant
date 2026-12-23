@@ -21,6 +21,7 @@ from __future__ import annotations
 
 # rola → fragmenty nazw encji (od najbardziej charakterystycznych). Dopasowanie = wysoki wynik w wykrywaniu.
 _SOLAX_MODBUS = {
+    "zegar": ["_rtc$"],
     "bateria_procent": ["battery_capacity", "battery_soc"],
     "moc_pv": ["pv_power_total", "pv_total_power", "total_pv_power"],
     "zuzycie_domu": ["house_load", "load_power"],
@@ -50,6 +51,7 @@ _SOLAX_MODBUS = {
     "bms_limit_rozladowania": ["bms_discharge_current_limit", "battery_discharge_current_limit", "bms_discharge_limit"],
 }
 _SOLIS_MODBUS = {
+    "zegar": ["_rtc$", "inverter_time"],
     "bateria_procent": ["battery_soc"],
     "moc_pv": ["total_dc_output", "pv_total", "total_pv_power"],
     "zuzycie_domu": ["house_load", "household_load", "load_power"],
@@ -79,6 +81,9 @@ _SOLIS_MODBUS = {
     "bms_limit_rozladowania": ["bms_discharge_current_limit", "battery_discharge_current_limit", "bms_discharge_limit"],
 }
 _ESPHOME = {   # typowe nazwy z konfiguracji ESPHome (polskie i angielskie)
+    "zegar_godzina": ["zegar_godzina", "clock_hour", "rtc_hour"],
+    "zegar_minuta": ["zegar_minuta", "clock_minute", "rtc_minute"],
+    "zegar": ["inverter_clock", "inverter_time", "inverter_datetime"],
     "bateria_procent": ["poziom_naladowania_baterii", "battery_soc", "battery_level", "bateria_soc"],
     "moc_pv": ["aktualna_moc_pv", "moc_pv", "pv_power", "solar_power"],
     "zuzycie_domu": ["aktualne_zuzycie_domu", "zuzycie_domu", "house_load", "load_power"],
@@ -162,6 +167,7 @@ _TOU_ROLES = ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_st
 # --- Najpopularniejsze w Wielkiej Brytanii (tylko odczyt i rady) ---
 # GivEnergy przez GivTCP (dodatek): sensor.givtcp_<numer seryjny>_soc, …_pv_power, …_load_power, …_grid_power
 _GIVTCP = {
+    "zegar": ["invertor_time", "inverter_time"],
     "bateria_procent": ["_soc$"],
     "moc_pv": ["_pv_power$"],
     "zuzycie_domu": ["_load_power$"],
