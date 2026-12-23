@@ -31,9 +31,9 @@ from .drivers import DRIVERS, guess, guess_ev, missing, owned_by_other, pattern_
 
 ROLES = {
     # --- falownik i bateria (rdzeń) ---
-    "bateria_procent": R("Poziom baterii", "Battery level", ["sensor"], ["battery", "bateri", "soc", "naladowania"], ["%"], True,
+    "bateria_procent": R("Poziom baterii", "Battery level", ["sensor"], ["battery", "bateri", "soc", "naladowania", "pojemnosc", "capacity", "poziom", "charge_level"], ["%"], True,
                          "Procent naładowania baterii.", "Battery state of charge in %."),
-    "moc_pv": R("Moc paneli", "Solar power", ["sensor"], ["pv", "solar", "panel"], POWER, True,
+    "moc_pv": R("Moc paneli", "Solar power", ["sensor"], ["pv", "solar", "panel", "wejsciowa", "input_power"], POWER, True,
                 "Ile paneli produkują teraz (W).", "Current solar production (W)."),
     "zuzycie_domu": R("Zużycie domu", "House load", ["sensor"], ["load", "house", "zuzycie", "consumption", "domu"], POWER, True,
                       "Ile prądu dom zużywa teraz (W).", "Current house consumption (W)."),
@@ -382,10 +382,38 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
         words = []
     best, cands, dev = {}, {}, ""
     devof = {e["id"]: e.get("urzadzenie") or "" for e in entities}
+    platof = {e["id"]: (e.get("platforma") or "") for e in entities}
+    # Wykrywanie po INTEGRACJI falownika: encje z innej integracji nie mogą wygrać ról rdzenia.
+    # „integracja” to domena HA (np. huawei_solar) z rejestru – nie zależy od języka ani nazw nadanych ręcznie.
+    inv_plats = set((DRIVERS.get(brand) or {}).get("integracja") or []) if category == "falownik" else set()
+    inv_here = bool(inv_plats) and any(platof.get(e["id"]) in inv_plats for e in entities)
+    # te platformy nigdy nie są falownikiem – stąd brała się „menedżer kopii” jako status, bateria pilota jako SOC itp.
+    DENY = {"backup", "update", "person", "sun", "device_tracker", "script", "automation", "zone", "group",
+            "schedule", "input_number", "input_boolean", "input_select", "timer", "counter", "mobile_app"}
+
+    def _rel(e, r, role):
+        # „trafienie w rolę”: nazwa/klucz pasuje do słowa roli albo do wzorca sterownika (nie sama jednostka W/%).
+        m = _text(e)
+        if any(w in m for w in r["words"]):
+            return True
+        return brand in DRIVERS and pattern_bonus(brand, role, e["id"], e.get("platforma", "")) > 0
+
+    def _adj(e, base, r, role):
+        if category != "falownik":
+            return base
+        p = platof.get(e["id"], "")
+        if p in DENY:
+            return -1                                    # obca domena, nigdy falownik → poza kandydatami
+        if inv_here and p and p not in inv_plats:
+            return base - 40                             # encja z innej integracji niż wybrany falownik – mocno w dół
+        if inv_here and p in inv_plats and _rel(e, r, role):
+            return base + 6                              # encja właściwej integracji trafiająca w rolę – nad próg mimo obcej nazwy
+        return base                                      # właściwa integracja, ale bez trafienia – zostaje, lecz pod progiem
+
     for role in cat["roles"]:
         r = ROLES[role]
-        scored = sorted(((s + (4 if dev and devof.get(e["id"]) == dev else 0), e["id"]) for e in entities
-                         if (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
+        scored = sorted(((a + (0 if inv_here else (4 if dev and devof.get(e["id"]) == dev else 0)), e["id"]) for e in entities
+                         if (s := _score(e, r, words, brand, role)) >= 0 and (a := _adj(e, s, r, role)) >= 0), reverse=True)
         cands[role] = [i for _, i in scored[:40]]
         pick = next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
         best[role] = pick

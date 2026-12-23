@@ -124,7 +124,7 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 | **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, the Apply button, how often it recalculates, and exactly what it may do in Home Assistant |
 | **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
 | **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
-| **Settings → App / Aplikacja** | language (screens on this device, and notifications), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
+| **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
 | **Reports / Raporty** | history by day / week / month / year, with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; this month's report with an estimate for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
 | **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
 | **Why / Dlaczego** | **in short**: four plain sentences – what the battery does now and the price, tonight's charge and why, the expected cost for two days (and on a bad day), and how much cheaper it is than leaving the inverter as it is. Folded underneath: the detailed reasons; the **options compared**, each with **How to use this option** (battery % after the night charge and what to set on the inverter); inverter writes avoided; weather variants |
@@ -207,7 +207,11 @@ with how much that cost.
 eManager reads the inverter through Home Assistant, so the "driver" is the integration you use there. In
 **Devices → Inverter and battery → Brand**, pick the entry that matches how your inverter is connected.
 eManager then knows the exact entity names for that integration and fills in every field for you, including the
-TOU settings. It picks the matching driver by itself when it recognises the entity names.
+TOU settings. It picks the matching driver by itself when it recognises the entity names. Once a brand is chosen,
+the core readings (battery %, solar, battery power, grid, status) are taken **only from that inverter's own
+integration**, so sensors from other integrations — another inverter, a thermostat, a backup helper — are never
+picked by mistake. This works whatever language Home Assistant shows, because it matches the integration and the
+entities' stable keys, not their on-screen names. You can still pick any sensor by hand if you prefer.
 
 | Brand / driver | Connection | What eManager looks for |
 |---|---|---|

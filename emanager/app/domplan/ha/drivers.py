@@ -143,10 +143,12 @@ _DEYE_SOLARMAN = {
 # „Batteries”, „Power meter” → sensor.inverter_input_power, sensor.batteries_state_of_capacity, sensor.power_meter_active_power…
 # Huawei nie ma czujnika zużycia domu – trzeba pomocnika „Szablon” (opis w DOCS.md); wzorce łapią typowe nazwy.
 _HUAWEI_SOLAR = {
-    "bateria_procent": ["batteries_state_of_capacity", "battery_state_of_capacity", "battery_1_state_of_capacity"],
+    "bateria_procent": ["batteries_state_of_capacity", "battery_state_of_capacity", "battery_1_state_of_capacity",
+                        "state_of_capacity"],  # stały fragment klucza – łapie też „storage_state_of_capacity”
     "moc_pv": ["inverter_input_power", "input_power"],
     "zuzycie_domu": ["house_consumption", "house_load", "home_consumption", "house_power", "load_power"],
-    "moc_baterii": ["batteries_charge_discharge_power", "battery_charge_discharge_power", "battery_1_charge_discharge_power"],
+    "moc_baterii": ["batteries_charge_discharge_power", "battery_charge_discharge_power", "battery_1_charge_discharge_power",
+                    "charge_discharge_power"],  # j.w. – „storage_charge_discharge_power” itp.
     "moc_sieci_falownik": ["power_meter_active_power", "grid_active_power", "meter_active_power"],
     "tryby": ["batteries_working_mode", "working_mode"],
     "status_falownika": ["inverter_device_status", "device_status"],
@@ -406,25 +408,25 @@ DRIVERS = {
               "brak": ["podlaczony", "tryb", "bateria_auta"],
               "znaki": {"pl": "Integracja Zaptec (HACS, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
                         "en": "Zaptec integration (HACS, cloud). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
-    "solis_solax_modbus": {"label": {"pl": "Solis – Solax Modbus (RS485 → Ethernet)", "en": "Solis – Solax Modbus (RS485 → Ethernet)"},
+    "solis_solax_modbus": {"integracja": ['solax_modbus'], "label": {"pl": "Solis – Solax Modbus (RS485 → Ethernet)", "en": "Solis – Solax Modbus (RS485 → Ethernet)"},
                            "words": ["solax", "solis"], "patterns": _SOLAX_MODBUS,
                            "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
-    "solis_modbus": {"label": {"pl": "Solis – Solis Modbus (RS485 → Ethernet)", "en": "Solis – Solis Modbus (RS485 → Ethernet)"},
+    "solis_modbus": {"integracja": ['solis_modbus', 'solis'], "label": {"pl": "Solis – Solis Modbus (RS485 → Ethernet)", "en": "Solis – Solis Modbus (RS485 → Ethernet)"},
                      "words": ["solis"], "patterns": _SOLIS_MODBUS, "znaki": None, "eeprom": True},
     "solis_esphome": {"label": {"pl": "Solis – ESPHome (RS485)", "en": "Solis – ESPHome (RS485)"},
                       "words": [], "patterns": _ESPHOME, "eeprom": True,
                       "znaki": {"pl": "Typowo: bateria minus = ładowanie, licznik minus = pobór.", "en": "Typically: battery minus = charging, meter minus = import."}},
-    "solax_modbus": {"label": {"pl": "SolaX – Solax Modbus", "en": "SolaX – Solax Modbus"},
+    "solax_modbus": {"integracja": ['solax_modbus'], "label": {"pl": "SolaX – Solax Modbus", "en": "SolaX – Solax Modbus"},
                      "words": ["solax"], "patterns": _SOLAX_MODBUS, "eeprom": True,
                      "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
-    "deye_solarman": {"label": {"pl": "Deye / Sunsynk – Solarman (np. SUN-8K-SG04LP3)", "en": "Deye / Sunsynk – Solarman (e.g. SUN-8K-SG04LP3)"},
+    "deye_solarman": {"integracja": ['solarman', 'deye_solarman', 'deye'], "label": {"pl": "Deye / Sunsynk – Solarman (np. SUN-8K-SG04LP3)", "en": "Deye / Sunsynk – Solarman (e.g. SUN-8K-SG04LP3)"},
                       "words": [], "patterns": _DEYE_SOLARMAN, "zapis": False,
                       "brak": _TOU_ROLES + ["max_prad_rozladowania", "wymuszenie_soc_falownika"],
                       "znaki": {"pl": "Integracja Solarman (HACS). eManager czyta i doradza – ustawienia (Time of Use) zmieniasz w falowniku "
                                       "lub w aplikacji. Znaki baterii i sieci eManager sprawdza sam.",
                                 "en": "Solarman integration (HACS). eManager reads and advises – you change the settings (Time of Use) on the "
                                       "inverter or in its app. eManager checks the battery and grid signs itself."}},
-    "huawei_solar": {"label": {"pl": "Huawei SUN2000 – Huawei Solar (Modbus)", "en": "Huawei SUN2000 – Huawei Solar (Modbus)"},
+    "huawei_solar": {"integracja": ['huawei_solar'], "label": {"pl": "Huawei SUN2000 – Huawei Solar (Modbus)", "en": "Huawei SUN2000 – Huawei Solar (Modbus)"},
                      "words": [], "patterns": _HUAWEI_SOLAR, "zapis": False,
                      "brak": _TOU_ROLES + ["prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania",
                                            "wymuszenie_soc_falownika", "bms_limit_ladowania", "bms_limit_rozladowania"],
@@ -434,20 +436,20 @@ DRIVERS = {
                                "en": "Huawei Solar integration (HACS). Battery plus = charging, meter plus = export. "
                                      "Huawei has no house-load sensor – add a “Template” helper (Settings → Devices → Helpers); "
                                      "the recipe is in the Documentation. eManager reads and advises, it writes nothing."}},
-    "givenergy_givtcp": {"label": {"pl": "GivEnergy – GivTCP", "en": "GivEnergy – GivTCP"},
+    "givenergy_givtcp": {"integracja": ['givtcp'], "label": {"pl": "GivEnergy – GivTCP", "en": "GivEnergy – GivTCP"},
               "words": ["givtcp"], "patterns": _GIVTCP, "zapis": True, "sterownik": "givtcp",
               "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "zdrowie_baterii"],
               "znaki": {"pl": "Dodatek GivTCP (lokalnie). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "GivTCP add-on (local). eManager reads and advises – you change the settings in the inverter's app."}},
-    "foxess_modbus": {"label": {"pl": "Fox ESS – foxess_modbus", "en": "Fox ESS – foxess_modbus"},
+    "foxess_modbus": {"integracja": ['foxess_modbus'], "label": {"pl": "Fox ESS – foxess_modbus", "en": "Fox ESS – foxess_modbus"},
               "words": [], "patterns": _FOXESS, "zapis": False, "brak": _NO_CONTROL + ["bms_limit_ladowania", "bms_limit_rozladowania", "zdrowie_baterii"],
               "znaki": {"pl": "Integracja foxess_modbus (HACS, lokalnie). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "foxess_modbus integration (HACS, local). eManager reads and advises – you change the settings in the inverter's app."}},
-    "sunsynk_kellerza": {"label": {"pl": "Sunsynk / Deye – dodatek Sunsynk (kellerza)", "en": "Sunsynk / Deye – Sunsynk add-on (kellerza)"},
+    "sunsynk_kellerza": {"integracja": ['sunsynk'], "label": {"pl": "Sunsynk / Deye – dodatek Sunsynk (kellerza)", "en": "Sunsynk / Deye – Sunsynk add-on (kellerza)"},
               "words": [], "patterns": _SUNSYNK, "zapis": False, "brak": _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania"],
               "znaki": {"pl": "Dodatek Sunsynk (kellerza, MQTT). eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "Sunsynk add-on (kellerza, MQTT). eManager reads and advises – you change the settings in the inverter's app."}},
-    "solaredge_modbus": {"label": {"pl": "SolarEdge – SolarEdge Modbus Multi", "en": "SolarEdge – SolarEdge Modbus Multi"},
+    "solaredge_modbus": {"integracja": ['solaredge_modbus', 'solaredge'], "label": {"pl": "SolarEdge – SolarEdge Modbus Multi", "en": "SolarEdge – SolarEdge Modbus Multi"},
               "words": ["solaredge"], "patterns": _SOLAREDGE, "zapis": False, "brak": _NO_CONTROL + ["tryby", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "napiecie_baterii", "min_soc_falownika", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
               "znaki": {"pl": "SolarEdge Modbus Multi (HACS). Licznik plus = oddawanie. Słońce i zużycie domu – pomocniki „Szablon” z Dokumentacji. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "SolarEdge Modbus Multi (HACS). Meter plus = export. Solar and house load – “Template” helpers from the Documentation. eManager reads and advises – you change the settings in the inverter's app."}},
-    "sigenergy": {"label": {"pl": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)", "en": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)"},
+    "sigenergy": {"integracja": ['sigenergy'], "label": {"pl": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)", "en": "Sigenergy – Sigenergy ESS (SigenStor, Hybrid)"},
               "words": ["sigen"], "patterns": _SIGEN, "zapis": False,
               "brak": _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania", "prad_baterii", "napiecie_baterii",
                                      "temperatura_baterii", "min_soc_falownika", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
@@ -457,7 +459,7 @@ DRIVERS = {
                         "en": "Sigenergy ESS integration (HACS, local Modbus) or the Sigenergy cloud. Whole-system (“plant”) readings. "
                               "eManager works out the sign of battery and grid power itself. eManager reads and advises – you change "
                               "the settings in the mySigen app."}},
-    "tesla_powerwall": {"label": {"pl": "Tesla Powerwall", "en": "Tesla Powerwall"},
+    "tesla_powerwall": {"integracja": ['powerwall', 'tesla'], "label": {"pl": "Tesla Powerwall", "en": "Tesla Powerwall"},
               "words": ["powerwall"], "patterns": _POWERWALL, "zapis": False, "brak": _NO_CONTROL + ["tryby", "status_falownika", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii", "temperatura_baterii", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
               "znaki": {"pl": "Wbudowana integracja Powerwall. Bateria plus = rozładowanie, „site” plus = pobór z sieci. eManager czyta i doradza – ustawienia zmieniasz w aplikacji falownika.", "en": "Built-in Powerwall integration. Battery plus = discharging, “site” plus = grid import. eManager reads and advises – you change the settings in the inverter's app."}},
 }

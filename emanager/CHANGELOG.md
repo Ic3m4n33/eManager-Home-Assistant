@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.3
+**Inverters are detected by their integration**
+- When you pick an inverter brand, eManager now takes the core readings (battery %, solar, battery power, grid, status) **only from that inverter's own integration**. Sensors from other integrations — a different inverter's template sensors, a thermostat's battery, a backup-manager status — are no longer picked by mistake. They stay available if you want to choose one by hand.
+- Works whatever language Home Assistant uses: detection matches the integration and the entities' stable keys, not the names shown on screen.
+- Inverters that don't report house consumption (for example Huawei) leave that field empty instead of borrowing an unrelated sensor; add a Template helper as the guide describes.
+
+**Fixes**
+- The "Add device" dialog now lists the inverter, weather and tariff as well. Choosing one opens the existing device to edit it, instead of adding a duplicate.
+
+**New**
+- **Currency** can be chosen in *App* settings (GBP, EUR, PLN, USD). All amounts and the price symbol follow it.
+
 ## 0.36.2
 **Settings, reorganised**
 - Five tabs with one topic each: **Mode**, **Devices**, **Notifications**, **Diagnostics** (status, change log, history) and **App**. The long "General" page is gone. Old links still work.

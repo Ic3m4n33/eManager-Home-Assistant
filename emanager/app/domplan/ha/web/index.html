@@ -898,12 +898,12 @@ const T = {
   sc_title:"Status konfiguracji", sc_req:"Potrzebne do planu", sc_opt:"Opcjonalne — lepszy plan", sc_ok:"gotowe", sc_todo:"do ustawienia", sc_add:"Dodaj", sc_set:"Ustaw",
   dg_more:"Pokaż szczegóły", st_g_home:"Twój dom", st_more:"Więcej opcji",
   st_tech:"Szczegóły techniczne: falownik teraz, urządzenia i encje", st_tech_l:"Dokładne wartości z falownika, z jakich liczb liczy plan i z jakich encji Home Assistant korzysta eManager.",
-  tab_urzadzenia:"Urządzenia", set_ustawienia:"Tryb pracy", set_urzadzenia:"Urządzenia", set_powiadomienia:"Powiadomienia", set_diagnostyka:"Diagnostyka", set_aplikacja:"Aplikacja", dg_tab:"Stan", look_t:"Język i wygląd", lang_d:"Ekrany na tym urządzeniu i powiadomienia.", look_th:"Motyw", look_th_d:"Tylko na tym urządzeniu.", th_auto:"Automatyczny", th_light:"Jasny", th_dark:"Ciemny", set_zmiany:"Dziennik zmian", set_historia:"Historia",
+  tab_urzadzenia:"Urządzenia", set_ustawienia:"Tryb pracy", set_urzadzenia:"Urządzenia", set_powiadomienia:"Powiadomienia", set_diagnostyka:"Diagnostyka", set_aplikacja:"Aplikacja", dg_tab:"Stan", look_t:"Język i wygląd", lang_d:"Ekrany na tym urządzeniu i powiadomienia.", cur_t:"Waluta", cur_d:"Symbol w całej aplikacji i w raportach. To ta sama waluta co przy taryfie.", look_th:"Motyw", look_th_d:"Tylko na tym urządzeniu.", th_auto:"Automatyczny", th_light:"Jasny", th_dark:"Ciemny", set_zmiany:"Dziennik zmian", set_historia:"Historia",
   dev_title:"Urządzenia", dev_lead:"Wszystko, co eManager widzi w Home Assistant. Dotknij urządzenia, żeby zmienić jego ustawienia.",
   dev_add:"Dodaj urządzenie", dev_core:"Podstawa planu", dev_extra:"Inne urządzenia",
   dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.",
   in_plan:"W planie", ud_steruje:"eManager steruje", ud_proba:"Próba – tylko zapis w dzienniku", ud_moze:"Może sterować – wyłączone", ud_podglad:"Podgląd", pp_home:"W domu", pp_away:"Poza domem", no_loc:"Brak lokalizacji", rooms_l:"Pokoje", rooms_t:"Średnia temperatura", rooms_h:"Teraz grzeje", nt_gone:"Nie ma go już w Home Assistant – pewnie zmienił nazwę. Zaznacz nowy.", no_data:"Brak danych", not_set:"Nie ustawiono",
-  choose_cat:"Co chcesz dodać?", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
+  choose_cat:"Co chcesz dodać?", choose_core:"Podstawa planu", choose_more:"Dodatkowe urządzenia", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
   connect_lead:"eManager sam dopasował encje. Sprawdź i popraw, jeśli trzeba.", redetect:"Wykryj ponownie",
   t_cheap_h:"Wypełnia się samo z najtańszej stawki. Okres może przechodzić przez północ, np. 08:00–01:00.", t_cheap_auto:"Wykryte z taryfy – najtańsza stawka.",
   cap_entity:"Wykryto z integracji: {v} kWh.", cap_measured:"Wykryto z pomiarów: ok. {v} kWh (z {n} ładowań/rozładowań).", cap_use:"Użyj",
@@ -1228,12 +1228,12 @@ const T = {
   sc_title:"Setup status", sc_req:"Needed for the plan", sc_opt:"Optional — better plan", sc_ok:"ready", sc_todo:"to set up", sc_add:"Add", sc_set:"Set",
   dg_more:"Show details", st_g_home:"Your home", st_more:"More options",
   st_tech:"Technical details: inverter now, devices and entities", st_tech_l:"Exact values from the inverter, the numbers the plan uses and the Home Assistant entities eManager reads.",
-  tab_urzadzenia:"Devices", set_ustawienia:"Mode", set_urzadzenia:"Devices", set_powiadomienia:"Notifications", set_diagnostyka:"Diagnostics", set_aplikacja:"App", dg_tab:"Status", look_t:"Language and appearance", lang_d:"Screens on this device, and notifications.", look_th:"Theme", look_th_d:"On this device only.", th_auto:"Automatic", th_light:"Light", th_dark:"Dark", set_zmiany:"Change log", set_historia:"History",
+  tab_urzadzenia:"Devices", set_ustawienia:"Mode", set_urzadzenia:"Devices", set_powiadomienia:"Notifications", set_diagnostyka:"Diagnostics", set_aplikacja:"App", dg_tab:"Status", look_t:"Language and appearance", lang_d:"Screens on this device, and notifications.", cur_t:"Currency", cur_d:"Symbol across the app and reports. Same currency as your tariff.", look_th:"Theme", look_th_d:"On this device only.", th_auto:"Automatic", th_light:"Light", th_dark:"Dark", set_zmiany:"Change log", set_historia:"History",
   dev_title:"Devices", dev_lead:"Everything eManager sees in Home Assistant. Tap a device to change its settings.",
   dev_add:"Add device", dev_core:"The basics", dev_extra:"Other devices",
   dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.",
   in_plan:"In the plan", ud_steruje:"eManager controls it", ud_proba:"Trial – log only", ud_moze:"Can control – switched off", ud_podglad:"View only", pp_home:"Home", pp_away:"Away", no_loc:"No location", rooms_l:"Rooms", rooms_t:"Average temperature", rooms_h:"Heating now", nt_gone:"No longer in Home Assistant – probably renamed. Tick the new one.", no_data:"No data", not_set:"Not set",
-  choose_cat:"What would you like to add?", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
+  choose_cat:"What would you like to add?", choose_core:"The basics", choose_more:"More devices", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
   connect_lead:"eManager matched the entities itself. Check them and correct if needed.", redetect:"Detect again",
   t_cheap_h:"Fills in by itself from the cheapest rate. A period can cross midnight, e.g. 08:00–01:00.", t_cheap_auto:"Detected from the tariff – the cheapest rate.",
   cap_entity:"Detected from the integration: {v} kWh.", cap_measured:"Detected from measurements: about {v} kWh (from {n} charges/discharges).", cap_use:"Use",
@@ -1279,7 +1279,9 @@ const loc = () => (LANG === "pl" ? "pl-PL" : "en-GB");
 const num = (v, d = 0) => (v === null || v === undefined || isNaN(v)) ? "—"
   : Number(v).toLocaleString(loc(), {minimumFractionDigits: d, maximumFractionDigits: d});
 // bieżąca waluta (z ustawień taryfy); domyślnie funty. Ceny trzymamy w setnych (pensy/centy/grosze).
-const CUR_DEF = {kod: "GBP", sym: "£", minor: "p", pre: true};
+const CURRENCIES = {GBP: {kod: "GBP", sym: "£", minor: "p", pre: true}, EUR: {kod: "EUR", sym: "€", minor: "c", pre: false},
+  PLN: {kod: "PLN", sym: "zł", minor: "gr", pre: false}, USD: {kod: "USD", sym: "$", minor: "¢", pre: true}};
+const CUR_DEF = CURRENCIES.GBP;
 function cur() { return ((S.data || {}).ustawienia || {}).waluta || (((S.ctrl || {}).ustawienia || {}).waluta) || CUR_DEF; }
 function majorFmt(v, d) { const c = cur(); return c.pre ? c.sym + num(v, d) : num(v, d) + " " + c.sym; }
 // setne → „11 p” albo „£7,46” (jednostka wg waluty)
@@ -2580,6 +2582,7 @@ function viewApp() {
   const seg = (attr, opts, on) => `<div class="seg2" role="tablist">${opts.map(([v, l]) => `<button role="tab" data-${attr}="${v}" aria-selected="${v === on}">${esc(l)}</button>`).join("")}</div>`;
   const look = `<section class="card s6"><h2 class="sh">${icon("theme", 18)}${esc(tr("look_t"))}</h2>
     <div class="srow"><span>${esc(tr("lang"))}<span class="small muted" style="display:block">${esc(tr("lang_d"))}</span></span>${langSeg()}</div>
+    <div class="srow"><span>${esc(tr("cur_t"))}<span class="small muted" style="display:block">${esc(tr("cur_d"))}</span></span>${seg("cur", [["GBP", "£ GBP"], ["EUR", "€ EUR"], ["PLN", "zł PLN"], ["USD", "$ USD"]], cur().kod)}</div>
     <div class="srow"><span>${esc(tr("look_th"))}<span class="small muted" style="display:block">${esc(tr("look_th_d"))}</span></span>${seg("theme", [["auto", tr("th_auto")], ["jasny", tr("th_light")], ["ciemny", tr("th_dark")]], th)}</div></section>`;
   return `<div class="grid">${look}${c.app}${c.backup}${c.exp}</div>`;
 }
@@ -2593,8 +2596,24 @@ async function setLang(v) {
     const r = await (await fetch("api/powiadomienia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(u)})).json();
     if (r.ok && S.notif) S.notif.ustawienia = u; } catch (e) {}
 }
+async function setCurrency(code) {
+  if (!CURRENCIES[code] || code === cur().kod) return;
+  document.querySelectorAll("[data-cur]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.cur === code)));
+  if (S.data && S.data.ustawienia) S.data.ustawienia.waluta = CURRENCIES[code];     // symbole w całej apce od razu
+  render();
+  try {
+    const devs = (await getJSON("api/urzadzenia")).urzadzenia || [];
+    const tar = devs.find((x) => x.kategoria === "taryfa");
+    if (!tar) return;
+    tar.parametry = {...(tar.parametry || {}), waluta: code};
+    await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(tar)});
+    if (S.dev) { const d = (S.dev.urzadzenia || []).find((x) => x.id === "taryfa"); if (d) d.parametry = tar.parametry; }
+    getJSON("api/przelicz", {method: "POST"}).catch(() => 0);                        // raporty w nowej walucie (w tle)
+  } catch (e) {}
+}
 function bindLook() {
   document.querySelectorAll("[data-lang]").forEach((b) => b.onclick = () => setLang(b.dataset.lang));
+  document.querySelectorAll("[data-cur]").forEach((b) => b.onclick = () => setCurrency(b.dataset.cur));
   document.querySelectorAll("#view button[data-theme]").forEach((b) => b.onclick = () => { store.set("emanager-motyw", b.dataset.theme); applyTheme(); render(); });
 }
 // Podejście do ryzyka: selektor w Ustawieniach (silnik już to zna; domyślnie „automatyczne” = samo się stroi)
@@ -3273,9 +3292,12 @@ function renderSheet() {
   let title = tr("dev_add"), body = "", foot = "";
   if (sh.step === "kat") {
     title = tr("choose_cat");
-    body = `<div class="pick">${Object.entries(K.kategorie).filter(([, x]) => !x.core).map(([k, x]) => { const [bg, fg] = CAT_COLOR[k];
+    const catBtn = ([k, x]) => { const [bg, fg] = CAT_COLOR[k];
       return `<button data-cat="${k}"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:${bg};color:${fg}">${icon(x.icon, 22)}</span>
-        <b>${esc(L(x.label))}</b><span class="d">${esc(L(x.desc))}</span></button>`; }).join("")}</div>`;
+        <b>${esc(L(x.label))}</b><span class="d">${esc(L(x.desc))}</span></button>`; };
+    const cores = Object.entries(K.kategorie).filter(([, x]) => x.core), rest = Object.entries(K.kategorie).filter(([, x]) => !x.core);
+    body = `<p class="muted small" style="margin:0 0 10px">${esc(tr("choose_core"))}</p><div class="pick">${cores.map(catBtn).join("")}</div>
+      <p class="muted small" style="margin:14px 0 10px">${esc(tr("choose_more"))}</p><div class="pick">${rest.map(catBtn).join("")}</div>`;
     foot = `<button class="btn ghost" data-act="close">${esc(tr("cancel"))}</button>`;
   } else if (sh.step === "marka") {
     title = tr("choose_brand");
@@ -3396,7 +3418,10 @@ function bindSheet() {
   const bg = $("#sbg");
   bg.onpointerdown = (ev) => { sh.downBg = ev.target === bg; };
   bg.onclick = (ev) => { const ok = ev.target === bg && sh.downBg; sh.downBg = false; if (ok) softClose(); };
-  document.querySelectorAll("#sheet [data-cat]").forEach((b) => b.onclick = () => { d.kategoria = b.dataset.cat; sh.step = "marka"; renderSheet(); });
+  document.querySelectorAll("#sheet [data-cat]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.cat, core = (S.dev.urzadzenia || []).find((x) => x.rdzen && x.kategoria === k);
+    if (core) return openSheet(JSON.parse(JSON.stringify(core)));      // falownik/pogoda/taryfa już są – edytuj, nie dubluj
+    d.kategoria = k; sh.step = "marka"; renderSheet(); });
   document.querySelectorAll("#sheet [data-brand]").forEach((b) => b.onclick = async () => { d.marka = b.dataset.brand; d.encje = {}; sh.step = "encje";
     renderSheet(); await detect(true); renderSheet(); });
   bindPickers();                                    // pola wyboru encji (lista z wyszukiwarką)
