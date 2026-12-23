@@ -54,9 +54,9 @@ def lost_phones(settings: dict | None, services: list[str]) -> dict | None:
         return None
     n = ", ".join(gone)
     return {"stan": "warn", "tytul": _b("Powiadomienia", "Notifications"),
-            "opis": _b(f"Nie ma już w Home Assistant: {n}. Telefon pewnie zmienił nazwę – zaznacz go ponownie w Urządzenia → Powiadomienia.",
-                       f"No longer in Home Assistant: {n}. The phone was probably renamed – tick it again in Devices → Notifications."),
-            "akcja": {"idz": "urzadzenia"}}
+            "opis": _b(f"Nie ma już w Home Assistant: {n}. Telefon pewnie zmienił nazwę – zaznacz go ponownie w Ustawienia → Powiadomienia.",
+                       f"No longer in Home Assistant: {n}. The phone was probably renamed – tick it again in Settings → Notifications."),
+            "akcja": {"idz": "powiadomienia"}}
 
 
 def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, flow: dict | None,

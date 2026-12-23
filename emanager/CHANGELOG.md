@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.2
+**Settings, reorganised**
+- Five tabs with one topic each: **Mode**, **Devices**, **Notifications**, **Diagnostics** (status, change log, history) and **App**. The long "General" page is gone. Old links still work.
+- **Risk attitude** is now part of Mode, right under the choice of Monitor, Trial or Control.
+- **Notifications** have their own tab. Choices are saved at once; before, the page refresh could undo a choice you hadn't saved yet.
+- **Language** moved from the header to *App*, next to the theme. It now changes notifications too. On a new install you can pick it on the welcome screen.
+- A dot on Diagnostics shows when something needs attention.
+
 ## 0.36.1
 **Screens that say what is really happening**
 - Device cards now say *eManager controls it*, *Can control – switched off*, *Trial*, *In the plan* or *View only*, instead of "planning coming soon" on everything.

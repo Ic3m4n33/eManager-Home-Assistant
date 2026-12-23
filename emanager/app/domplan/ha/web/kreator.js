@@ -297,7 +297,7 @@ function renderWizard() {
 }
 // Świeża instalacja: powitanie z jednym przyciskiem
 function viewSetup() {
-  return `<div class="grid"><section class="card s12 wz-hi"><h2>${esc(tr("wz_hi"))}</h2><p class="lead">${esc(tr("wz_hi_l"))}</p><p class="muted">${esc(tr("wz_mon"))}</p>
+  return `<div class="grid"><section class="card s12 wz-hi"><div style="margin-bottom:18px">${langSeg()}</div><h2>${esc(tr("wz_hi"))}</h2><p class="lead">${esc(tr("wz_hi_l"))}</p><p class="muted">${esc(tr("wz_mon"))}</p>
     <button class="btn" id="wzStart">${esc(tr("wz_start"))}</button></section></div>`;
 }
-function bindSetup() { const b = $("#wzStart"); if (b) b.onclick = openWizard; }
+function bindSetup() { bindLook(); const b = $("#wzStart"); if (b) b.onclick = openWizard; }

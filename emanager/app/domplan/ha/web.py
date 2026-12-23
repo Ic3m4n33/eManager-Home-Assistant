@@ -506,7 +506,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     usl = NT.targets(body) or NT.targets(store.notify)
                     if not usl:
                         return self._json({"ok": False, "blad": "notify.*"}, 400)
-                    title, msg = NT.test_message(runner.cfg.lang if runner else "pl")
+                    title, msg = NT.test_message(body.get("jezyk") or store.notify.get("jezyk") or (runner.cfg.lang if runner else "pl"))
                     bad = []
                     for svc in usl:                       # test na każdy wybrany telefon
                         try:
@@ -522,6 +522,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 clean["uslugi"] = NT.targets(body)
                 if clean.get("zmiany_czest") not in NT.CZEST:
                     clean["zmiany_czest"] = "kazda"
+                if clean.get("jezyk") not in ("pl", "en"):
+                    clean["jezyk"] = ""                          # pusty = język z konfiguracji
                 store.set_notify(clean)
                 return self._json({"ok": True})
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”

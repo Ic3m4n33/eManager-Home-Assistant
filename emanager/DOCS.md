@@ -83,7 +83,7 @@ Your settings, history and what eManager has learned are kept across updates.
 
 ### Backup and restore
 
-**Settings → Backup.** *Download backup* saves everything eManager knows — your history, the learned patterns,
+**Settings → App → Backup.** *Download backup* saves everything eManager knows — your history, the learned patterns,
 the change log, reports, devices and tariff — as one file. *Restore from file* loads it back on any install.
 Use it to move to the GitHub-installed version without losing your history: download a backup on the old install,
 restore it on the new one. The file never contains your Home Assistant token or address.
@@ -114,22 +114,23 @@ You never need to edit `configuration.yaml`, and nothing has to be typed into th
 
 ## 3. The tabs
 
-The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. **Devices, Change log and History** are in
-**Settings** (the gear icon at the top) – a switch at the top of Settings moves between **General · Devices ·
-Change log · History**.
+The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything else is in
+**Settings** (the gear icon at the top), in five tabs: **Mode · Devices · Notifications · Diagnostics · App**.
 
 | Tab | What you see |
 |---|---|
 | **Now / Teraz** | **one battery card**: what the battery should do now, **Tonight / Dziś w nocy** (window, kWh from the grid, % → %, full by…, sun tomorrow) and the inverter settings check (a change needed appears right under the headline); **Last 7 days** (cost per day, self-sufficiency, average per day, monthly estimate); **Energy now / Energia teraz** – a live 3D model of your home (drag to turn it; panels, windows, battery level and energy flows follow live readings; **Play the plan** runs through the next 24 h of the plan; devices without 3D support show a 2D diagram); **Electricity cost today / Koszt prądu dziś**; the next 12 hours; water heating and oil |
 | **Plan** | 48-hour chart (battery %, solar with its likely range, usage, price) and the plan in words |
-| **Settings / Ustawienia** (gear icon at the top) | grouped as **Status** (diagnostics), **How eManager works** (mode, what it may change), **Your home** and **App and data**; the technical view (inverter now, entities) is folded at the bottom. Everything eManager is set up with: version and mode, battery, panels, tariff, fuse, oil price, every device with the entities it uses and their current values, the phones that get notifications, and exactly what eManager may do in Home Assistant. **Download your data**: everything as JSON (settings, plan and reasons, calculation runs, log, days, half-hours; your Home Assistant token is never included), history by day as CSV, and half-hours as CSV |
+| **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, the Apply button, how often it recalculates, and exactly what it may do in Home Assistant |
+| **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
+| **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
+| **Settings → App / Aplikacja** | language (screens on this device, and notifications), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
 | **Reports / Raporty** | history by day / week / month / year, with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; this month's report with an estimate for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
-| **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap) |
+| **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
 | **Why / Dlaczego** | **in short**: four plain sentences – what the battery does now and the price, tonight's charge and why, the expected cost for two days (and on a bad day), and how much cheaper it is than leaving the inverter as it is. Folded underneath: the detailed reasons; the **options compared**, each with **How to use this option** (battery % after the night charge and what to set on the inverter); inverter writes avoided; weather variants |
 | **Learning / Nauka** | **Your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, recent days, workday vs day-off average, busiest hour; eManager against what really happened (day-by-day folded); folded **technical details**: what it has learned, how accurate each solar forecast is, self-tuning, forecast accuracy |
-| **Settings → History / Historia** | every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie** |
 
-The **PL / EN** switch and the light/dark switch are in the top-right corner. The log follows the language too.
+Change the language in **Settings → App**. The light/dark switch is also in the top-right corner. The log follows the language too.
 
 ---
 
@@ -359,7 +360,7 @@ cloud changes nothing:
 Turn off any Home Assistant automation that also switches the Eddi, otherwise the two will fight.
 
 To control it, add the Eddi under **Hot water** with its **operating mode** entity (`select.<eddi>_operating_mode`,
-options such as *Normal* / *Stopped*). The **Hot water (Eddi)** switch in *How eManager works* then unlocks. eManager
+options such as *Normal* / *Stopped*). The **Hot water (Eddi)** switch in *Settings → Mode* then unlocks. eManager
 switches the mode between *Normal* (takes surplus solar) and *Stopped*. These are not inverter writes, so they don't use
 the inverter's EEPROM. The **Now** tab shows the Eddi's power, the water temperature and its state next to the 3D model,
 plus what eManager decided and why (house, solar above the house, grid and heater power).
@@ -371,7 +372,7 @@ holidays). Read only for now; the next version uses it to decide whether the car
 
 #### Mode: Monitor, Trial, Control
 
-At the top of **Settings** (gear icon) you choose what eManager may do. The current mode is always shown at the top
+In **Settings → Mode** (gear icon) you choose what eManager may do. The current mode is always shown at the top
 of every page.
 
 | Mode | What it does |
@@ -443,7 +444,7 @@ on in Settings → Mode → Devices. eManager then, every minute:
 Test it once with the car: switch to **Trial** first – the Trial log shows what eManager would set – then Control.
 
 **Tracing changes.** Every change is recorded three ways:
-- **Settings → Change log**: the last 20 changes to the inverter and the charger – time, from → to, and status for each
+- **Settings → Diagnostics → Change log**: the last 20 changes to the inverter and the charger – time, from → to, and status for each
   value, plus how many writes today.
   Changes made **outside** eManager (inverter app, HA, an automation) are listed too, marked *outside eManager*;
 - the **Home Assistant logbook**, on the entity that changed (also visible in that entity's history);
