@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.36.0"
+VERSION = "0.36.1"
 LANGS = ("pl", "en")
 
 
@@ -159,6 +159,8 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
             "solar": (sum(pv_vals) / len(pv_vals)) if pv_vals else None}
     prognozy = {}
     for k, (metoda, mae, unit) in res.forecast_methods.items():
+        if k == "oil" and not cfg.entities.oil_litres:
+            continue                                       # dom bez oleju nie ogląda pustego wiersza
         rel = (mae / mean[k]) if mae is not None and k in mean and mean[k] else None
         prognozy[k] = {"nazwa": bi(lambda lg, k=k: name(k, lg)), "metoda": bi(lambda lg, m=metoda: m[lg] if isinstance(m, dict) else tx(m, lg)), "blad": round(mae, 3) if (unit and mae is not None) else None,
                        "jednostka": unit, "blad_proc": round(100 * rel) if rel is not None else None,

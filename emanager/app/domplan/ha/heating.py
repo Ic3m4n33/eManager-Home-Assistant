@@ -35,7 +35,8 @@ def _nazwa(eid: str, attrs: dict) -> str:
 
 
 def _is_wiser_climate(eid: str) -> bool:
-    return eid.startswith("climate.") and "wiser" in eid.lower()
+    from .drivers import _origin              # integracja z rejestru HA – działa też po zmianie nazwy pokoju
+    return eid.startswith("climate.") and ("wiser" in eid.lower() or "wiser" in _origin(eid))
 
 
 def _is_hot_water(eid: str, attrs: dict) -> bool:

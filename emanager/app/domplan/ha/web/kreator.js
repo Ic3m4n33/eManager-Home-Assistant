@@ -21,7 +21,7 @@ Object.assign(T.pl, {
   wz_q_no:"Wybierz czujnik, który pokazuje to samo co aplikacja falownika:",
   wz_k:"Test czajnika", wz_k_l:"Naciśnij przycisk, a potem włącz czajnik (albo inny mocny sprzęt). Sprawdzę, czy widać go w odczytach.", wz_k_b:"Zacznij test", wz_k_w:"Włącz teraz czajnik… czekam jeszcze {s} s", wz_k_ok:"Widać go: dom wzrósł o {w}. Odczyt domu jest właściwy.",
   wz_k_no:"Nie zobaczyłem czajnika. Odczyt domu może odświeżać się rzadko – spróbuj jeszcze raz i zostaw czajnik włączony dłużej.", wz_k_o:"Zużycie domu się nie zmieniło, ale zmieniło się coś innego. Czy to jest zużycie domu?", wz_use:"Użyj tego",
-  wz_why:"Wpisz jeszcze pojemność baterii i moc paneli.", wz_num:"Dwie liczby, których nie da się odczytać", wz_kwh:"Pojemność baterii (kWh)", wz_kwh_h:"Z naklejki na baterii albo z umowy. Kilka baterii – podaj sumę.", wz_kwh_f:"Znalazłem w odczytach: {v} kWh.", wz_kwp:"Moc paneli (kWp)", wz_kwp_h:"Z umowy na panele. Liczba paneli × moc jednego, np. 12 × 0,43 = 5,2.",
+  wz_why:"Wpisz jeszcze pojemność baterii i moc paneli.", wz_ac:"Moc falownika (kW) – opcjonalnie", wz_ac_h:"Z naklejki na falowniku, np. 5. Puste = liczę dla 3 kW.", wz_num:"Liczby, których nie da się odczytać", wz_kwh:"Pojemność baterii (kWh)", wz_kwh_h:"Z naklejki na baterii albo z umowy. Kilka baterii – podaj sumę.", wz_kwh_f:"Znalazłem w odczytach: {v} kWh.", wz_kwp:"Moc paneli (kWp)", wz_kwp_h:"Z umowy na panele. Liczba paneli × moc jednego, np. 12 × 0,43 = 5,2.",
   wz_3:"Jak płacisz za prąd?", wz_3_l:"Ceny znajdziesz na rachunku albo w aplikacji dostawcy.", wz_3_have:"Taryfa jest już ustawiona", wz_3_chg:"Zmień taryfę",
   wz_noc:"Tańszy prąd w nocy", wz_noc_d:"Np. Economy 7, Octopus Go, G12", wz_flat:"Jedna cena cały czas", wz_flat_d:"Np. zwykła taryfa, G11", wz_agile:"Cena zmienia się co pół godziny", wz_agile_d:"Octopus Agile", wz_inna:"Inaczej", wz_inna_d:"Kilka cen w ciągu doby",
   wz_lo:"Cena nocna ({c})", wz_hi_p:"Cena w pozostałych godzinach ({c})", wz_one:"Cena ({c})", wz_from:"Tanio od", wz_to:"do", wz_exp:"Ile dostajesz za oddany prąd ({c})", wz_exp_h:"Jeśli nic – zostaw 0.", wz_cur:"Waluta", wz_no_octo:"Do tej taryfy potrzebna jest integracja Octopus Energy w Home Assistant. Nie widzę jej – dodaj ją i naciśnij „Szukaj ponownie”, albo wybierz inny rodzaj.", wz_octo_ok:"Ceny będą pobierane automatycznie z integracji Octopus Energy.",
@@ -48,7 +48,7 @@ Object.assign(T.en, {
   wz_q_no:"Pick the sensor that shows the same as your inverter's app:",
   wz_k:"Kettle test", wz_k_l:"Press the button, then switch on a kettle (or another powerful appliance). I'll check it shows up in the readings.", wz_k_b:"Start the test", wz_k_w:"Switch the kettle on now… waiting {s} s more", wz_k_ok:"I can see it: the home went up by {w}. The home reading is right.",
   wz_k_no:"I didn't see the kettle. The home reading may refresh rarely – try again and leave the kettle on longer.", wz_k_o:"The home reading didn't change, but something else did. Is this the home's use?", wz_use:"Use this",
-  wz_why:"Enter the battery capacity and panel size.", wz_num:"Two numbers I can't read", wz_kwh:"Battery capacity (kWh)", wz_kwh_h:"From the battery's label or your contract. Several batteries – enter the total.", wz_kwh_f:"Found in the readings: {v} kWh.", wz_kwp:"Solar panel size (kWp)", wz_kwp_h:"From your solar contract. Panels × size of one, e.g. 12 × 0.43 = 5.2.",
+  wz_why:"Enter the battery capacity and panel size.", wz_ac:"Inverter power (kW) – optional", wz_ac_h:"From the inverter's label, e.g. 5. Empty = I assume 3 kW.", wz_num:"Numbers I can't read", wz_kwh:"Battery capacity (kWh)", wz_kwh_h:"From the battery's label or your contract. Several batteries – enter the total.", wz_kwh_f:"Found in the readings: {v} kWh.", wz_kwp:"Solar panel size (kWp)", wz_kwp_h:"From your solar contract. Panels × size of one, e.g. 12 × 0.43 = 5.2.",
   wz_3:"How do you pay for electricity?", wz_3_l:"You'll find the prices on your bill or in your supplier's app.", wz_3_have:"Your tariff is already set", wz_3_chg:"Change the tariff",
   wz_noc:"Cheaper at night", wz_noc_d:"E.g. Economy 7, Octopus Go", wz_flat:"One price all day", wz_flat_d:"E.g. a standard tariff", wz_agile:"Price changes every half hour", wz_agile_d:"Octopus Agile", wz_inna:"Something else", wz_inna_d:"Several prices through the day",
   wz_lo:"Night price ({c})", wz_hi_p:"Price the rest of the time ({c})", wz_one:"Price ({c})", wz_from:"Cheap from", wz_to:"to", wz_exp:"What you're paid for exports ({c})", wz_exp_h:"Nothing? Leave 0.", wz_cur:"Currency", wz_no_octo:"This tariff needs the Octopus Energy integration in Home Assistant. I can't see it – add it and press “Search again”, or choose another type.", wz_octo_ok:"Prices will come automatically from the Octopus Energy integration.",
@@ -110,7 +110,7 @@ async function wzLoad() {
   try { const [d] = await Promise.all([getJSON("api/kreator"), loadDevices(), (async () => { S.ents = await getJSON("api/encje"); })()]);
     w.d = d; w.enc = {...d.falownik.encje, ...(w.mine || {})};      // świeże wykrycie + to, co użytkownik wybrał sam
     const p = d.falownik.parametry || {}, cap = S.dev && S.dev.pojemnosc;
-    w.kwh = w.kwh ?? (d.falownik.jest ? p.pojemnosc_baterii_kwh : cap ? cap.kwh : ""); w.kwp = w.kwp ?? (d.falownik.jest ? p.moc_paneli_kwp : "");
+    w.kwh = w.kwh ?? (d.falownik.jest ? p.pojemnosc_baterii_kwh : cap ? cap.kwh : ""); w.kwp = w.kwp ?? (d.falownik.jest ? p.moc_paneli_kwp : ""); w.ac = w.ac ?? (d.falownik.jest && p.limit_falownika_w ? p.limit_falownika_w / 1000 : "");
     const oldW = S.dev && S.dev.urzadzenia.find((x) => x.id === "pogoda"); w.hadT = !!(oldW && oldW.encje.temperatura_zewnetrzna);
     w.wx = w.wx || d.pogoda.encje.pogoda; w.off = w.off || {};
     if (!w.tax) { const t = S.dev.urzadzenia.find((x) => x.id === "taryfa"), have = !d.brakuje.includes("taryfa");
@@ -177,7 +177,8 @@ function wz2() {
     ${q}<div class="wz-box${k && k.stan === "ok" ? " good" : ""}" style="display:block"><b>${esc(tr("wz_k"))}</b>${kt}</div>
     <div class="wz-box" style="display:block"><b>${esc(tr("wz_num"))}</b>
       <label class="wz-f"><span>${esc(tr("wz_kwh"))}<i class="small muted">${esc(cap && !w.d.falownik.jest ? tr("wz_kwh_f", {v: num(cap.kwh, 1)}) : tr("wz_kwh_h"))}</i></span><input type="number" inputmode="decimal" id="wzKwh" min="1" max="200" step="0.1" value="${esc(w.kwh ?? "")}"></label>
-      <label class="wz-f"><span>${esc(tr("wz_kwp"))}<i class="small muted">${esc(tr("wz_kwp_h"))}</i></span><input type="number" inputmode="decimal" id="wzKwp" min="0.3" max="100" step="0.1" value="${esc(w.kwp ?? "")}"></label></div>`;
+      <label class="wz-f"><span>${esc(tr("wz_kwp"))}<i class="small muted">${esc(tr("wz_kwp_h"))}</i></span><input type="number" inputmode="decimal" id="wzKwp" min="0.3" max="100" step="0.1" value="${esc(w.kwp ?? "")}"></label>
+      <label class="wz-f"><span>${esc(tr("wz_ac"))}<i class="small muted">${esc(tr("wz_ac_h"))}</i></span><input type="number" inputmode="decimal" id="wzAc" min="0.5" max="30" step="0.1" value="${esc(w.ac ?? "")}"></label></div>`;
 }
 function wz3() {
   const t = S.wiz.tax, c = WZ_MINOR[t.cur];
@@ -234,7 +235,9 @@ async function wzSave() {
   w.busy = true; w.err = null; renderWizard();
   try {
     if (k === 2) { const f = w.d.falownik;
-      await post({id: "falownik", kategoria: "falownik", marka: f.marka, nazwa: f.nazwa, encje: w.enc, parametry: {...f.parametry, pojemnosc_baterii_kwh: w.kwh, moc_paneli_kwp: w.kwp}}); }
+      await post({id: "falownik", kategoria: "falownik", marka: f.marka, nazwa: f.nazwa, encje: w.enc, parametry: {...f.parametry, pojemnosc_baterii_kwh: w.kwh, moc_paneli_kwp: w.kwp,
+        // moc falownika: ogranicza też ładowanie i oddawanie z baterii, o ile użytkownik nie podał dokładniej
+        ...(w.ac === "" ? {} : {limit_falownika_w: Math.round(w.ac * 1000), moc_ladowania_w: f.parametry.moc_ladowania_w || Math.round(w.ac * 1000), moc_rozladowania_w: f.parametry.moc_rozladowania_w || Math.round(w.ac * 1000)})}}); }
     if (k === 3 && !w.tax.have) { const t = w.tax, old = S.dev.urzadzenia.find((x) => x.id === "taryfa"), p = (old && old.parametry) || {};
       const n = (x) => x === "" || x === null ? NaN : Number(x); let rates = [];
       if (t.typ === "noc") rates = [{od: t.od, do: t.do, pensy: n(t.lo)}, {od: t.do, do: t.od, pensy: n(t.hi)}];
@@ -255,7 +258,7 @@ function wzReady() {
   const w = S.wiz, r = (v, a, b) => Number(v) >= a && Number(v) <= b;
   if (w.load || !w.d) return false;
   if (w.k === 1) return WZ_MUST.every((x) => w.enc[x]);
-  if (w.k === 2) return !!w.chk && r(w.kwh, 1, 200) && r(w.kwp, 0.3, 100);
+  if (w.k === 2) return !!w.chk && r(w.kwh, 1, 200) && r(w.kwp, 0.3, 100) && (w.ac === "" || r(w.ac, 0.5, 30));
   if (w.k === 3) return w.tax.have || (!!w.tax.typ && !(w.tax.typ === "agile" && !((S.dev.octopus || {}).import || []).length));
   if (w.k === 4) return !!w.wx;
   return true;
@@ -283,7 +286,7 @@ function renderWizard() {
   all("[data-wzload]", (b) => b.onclick = () => { w.enc.zuzycie_domu = b.dataset.wzload; w.first = true; w.fixed = null; wzTick(); });
   all("[data-ans]", (b) => b.onclick = async () => { const a = b.dataset.ans; w.ans = a; renderWizard();
     if (a !== "nw") { const E = {}; ["bateria_procent", "moc_baterii"].forEach((r) => { if (w.enc[r]) E[r] = w.enc[r]; }); await wzPost("api/weryfikacja/potwierdz", {tak: a === "tak", encje: E}); wzTick(); } });
-  [["wzKwh", "kwh"], ["wzKwp", "kwp"]].forEach(([id, k]) => { const i = $("#" + id); if (i) i.oninput = () => { w[k] = i.value === "" ? "" : Number(i.value); const n = $("#wzNext"); if (n) n.disabled = !wzReady(); const y = $("#wzWhy"); if (y) y.hidden = wzReady(); }; });
+  [["wzKwh", "kwh"], ["wzKwp", "kwp"], ["wzAc", "ac"]].forEach(([id, k]) => { const i = $("#" + id); if (i) i.oninput = () => { w[k] = i.value === "" ? "" : Number(i.value); const n = $("#wzNext"); if (n) n.disabled = !wzReady(); const y = $("#wzWhy"); if (y) y.hidden = wzReady(); }; });
   all("[data-typ]", (b) => b.onclick = () => { w.tax.typ = b.dataset.typ; renderWizard(); });
   all("[data-tax]", (i) => i.onchange = i.oninput = () => { w.tax[i.dataset.tax] = i.value; if (i.dataset.tax === "cur") renderWizard(); });
   all("[data-tr]", (i) => i.oninput = () => { w.tax.rows[+i.dataset.tr][i.dataset.k] = i.value; });

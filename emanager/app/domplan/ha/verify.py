@@ -53,6 +53,11 @@ def reading(role: str, eid: str, states: dict, sun_down: bool = False) -> dict |
     if v in MISSING:
         if (ROLES.get(role) or {}).get("domains", [""])[0] == "button":
             return None
+        if role.startswith("osoba"):
+            return (_b("Telefon nie podaje lokalizacji. Włącz „Lokalizację w tle” w aplikacji Home Assistant albo wybierz osobę („person…”).",
+                       "The phone isn't sharing its location. Turn on “Background location” in the Home Assistant app, or pick a person (“person…”).")
+                    if eid.startswith("device_tracker.") else
+                    _b("Żadne urządzenie tej osoby nie podaje lokalizacji.", "None of this person's devices share a location."))
         return _b("Czujnik nie podaje teraz żadnej wartości.", "The sensor has no value right now.")
     unit = (st.get("attributes") or {}).get("unit_of_measurement") or ""
     want = (ROLES.get(role) or {}).get("units") or ()

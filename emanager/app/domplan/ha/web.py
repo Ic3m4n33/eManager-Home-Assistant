@@ -173,6 +173,18 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         a = st[eid].get("attributes") or {}
         return {"stan": st[eid].get("state"), "jednostka": a.get("unit_of_measurement"), "nazwa": a.get("friendly_name") or eid}
 
+    def heating_view():
+        """Ogrzewanie NA ŻYWO: te same stany HA, które apka i tak ma w pamięci (najwyżej co 15 s jedno zapytanie
+        dla wszystkich otwartych stron). Tylko odczyt – plan i sterowanie z tego nie korzystają."""
+        from . import heating as HE
+        st = ha_states(max_age=15)
+        if not st:
+            return {"ha": False}
+        age = time.monotonic() - cache["t"]                   # HA nie odpowiada → stary odczyt nie udaje świeżego
+        if age > 90:
+            return {"ha": False}
+        return {"ha": True, "ogrzewanie": HE.overview(st, DV.all_devices(runner.cfg_factory(), store.devices_copy()))}
+
     def verify_view():
         """Wynik sprawdzenia wszystkich podłączonych urządzeń (po dodaniu i na kartach)."""
         from . import verify as VF
@@ -244,6 +256,9 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if auto:
                     d["encje"].update({r: ents[i] for i, r in enumerate(roles)})
                     d["auto"] = auto
+        ctl = store.control_copy()
+        for d in devs:
+            d["udzial"] = DV.involvement(d, ctl)                 # napis na karcie: steruje / może / w planie / podgląd
         live = {}
         for d in devs:
             for eid in d["encje"].values():
@@ -310,7 +325,12 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 # biblioteka się nie zmienia – pamięć podręczna na dobę; em3d.js zmienia się z wersją dodatku
                 return self._send(200, f.read_bytes(), ct, cache="max-age=86400" if "/vendor/" in path else "no-cache")
             if path == "/api/stan":
-                return self._json({"status": store.status(), "wynik": store.snapshot()})
+                stt = store.status()
+                try:                                      # czy ten falownik w ogóle da się ustawiać (Deye, Huawei… – tylko odczyt)
+                    stt["falownik_zapis"] = DRV.can_write(getattr(runner.cfg_factory(), "inverter_brand", None)) if runner else True
+                except Exception:  # noqa: BLE001
+                    stt["falownik_zapis"] = True
+                return self._json({"status": stt, "wynik": store.snapshot()})
             if path == "/api/historia":
                 return self._json(list(reversed(store.history_list())))
             if path == "/api/dziennik":
@@ -355,11 +375,19 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001
                     fl = None
                 devs = DV.all_devices(cfg, store.devices_copy())
-                return self._json(DG.checks(store, cfg, devs, DV.catalog_for_ui(), ha_states(), fl, _dt.now().astimezone()))
+                res = DG.checks(store, cfg, devs, DV.catalog_for_ui(), ha_states(), fl, _dt.now().astimezone())
+                try:                                              # telefon do powiadomień zniknął / zmienił nazwę?
+                    if (gone := DG.lost_phones(store.notify, runner.client.notify_services())):
+                        res["kontrole"].append(gone)
+                except Exception:  # noqa: BLE001 – bez listy usług nie zgadujemy
+                    pass
+                return self._json(res)
             if path == "/api/urzadzenia":
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
                 return self._json(devices_view())
+            if path == "/api/ogrzewanie":
+                return self._json(heating_view() if runner is not None else {"ha": False})
             if path in ("/api/kreator", "/api/weryfikacja"):
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)

@@ -46,6 +46,19 @@ def _age_min(st: dict, now: datetime) -> float | None:
         return None
 
 
+def lost_phones(settings: dict | None, services: list[str]) -> dict | None:
+    """Telefon zaznaczony do powiadomień, którego usługi nie ma już w HA (np. po zmianie nazwy) – cicho przestałyby przychodzić."""
+    from .notify import targets
+    gone = [t for t in targets(settings) if t not in services] if services else []
+    if not gone:
+        return None
+    n = ", ".join(gone)
+    return {"stan": "warn", "tytul": _b("Powiadomienia", "Notifications"),
+            "opis": _b(f"Nie ma już w Home Assistant: {n}. Telefon pewnie zmienił nazwę – zaznacz go ponownie w Urządzenia → Powiadomienia.",
+                       f"No longer in Home Assistant: {n}. The phone was probably renamed – tick it again in Devices → Notifications."),
+            "akcja": {"idz": "urzadzenia"}}
+
+
 def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, flow: dict | None,
            now: datetime) -> dict:
     out = []
@@ -56,15 +69,21 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     wx_dev = next((d for d in devices if d.get("kategoria") == "pogoda"), {})
     c = store.control_copy()
     mode = c.get("tryb")
-    ap = c.get("przycisk", True)
+    from .drivers import can_write
+    inv_ok = can_write(getattr(cfg, "inverter_brand", None))
+    ap = c.get("przycisk", True) and inv_ok
     add("info", _b("Tryb pracy", "Mode"),
         _b("Sterowanie – eManager sam ustawia okno ładowania i prąd TOU według planu (powrót do taniego okna, w słoneczne "
            "dni wcześniejszy koniec okna), z bezpiecznikami – każdy zapis w Dzienniku zmian."
+           if mode == "sterowanie" and inv_ok else
+           "Sterowanie – ładowarka i ciepła woda. Tego falownika eManager nie ustawia, tylko doradza."
            if mode == "sterowanie" else
            ("Monitor" if mode == "doradca" else "Próba – eManager zapisuje w dzienniku, co by zmienił")
            + (". Ustawienia falownika zmienia tylko po „Zastosuj” i potwierdzeniu." if ap else ". Żadnych zapisów do urządzeń."),
            "Control – eManager sets the charge window and TOU current to follow the plan itself (back to the cheap window, "
            "an earlier end on sunny days), with safeguards – every write in the Change log."
+           if mode == "sterowanie" and inv_ok else
+           "Control – the EV charger and hot water. eManager doesn't set this inverter, it only advises."
            if mode == "sterowanie" else
            ("Monitor" if mode == "doradca" else "Trial – eManager logs what it would change")
            + (". Changes inverter settings only when you press Apply and confirm." if ap else ". No writes to devices.")))
@@ -241,6 +260,10 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
                 if s is None:
                     add("err", _b(f"{nm['pl']}: brak encji", f"{nm['en']}: entity missing"),
                         _b(f"„{lab['pl']}”: {eid} nie istnieje w Home Assistant.", f"'{lab['en']}': {eid} doesn't exist in Home Assistant."), fix(r))
+                    continue
+                if r.startswith("osoba") and s.get("state") in ("unavailable", "unknown", None):
+                    from .verify import reading
+                    add("info", _b(f"{nm['pl']}: brak lokalizacji", f"{nm['en']}: no location"), reading(r, eid, states), fix(r))
                     continue
                 if s.get("state") in ("unavailable", "unknown", None):
                     add("err", _b(f"{nm['pl']}: brak odczytu", f"{nm['en']}: no reading"),

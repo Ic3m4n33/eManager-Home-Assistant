@@ -136,8 +136,8 @@ ROLES = {
                                help_pl="Opcjonalnie – 0 A oznacza baterię „wstrzymaną”.", help_en="Optional – 0 A means the battery is on hold."),
     # --- domownicy (odczyt; w następnej wersji – decyzje o ładowaniu samochodu: noc czy słońce) ---
     "osoba_1": R("Osoba 1", "Person 1", ["person", "device_tracker"], ["person"], (),
-                 help_pl="Kto jest w domu (encja „person” z aplikacji Home Assistant na telefonie).",
-                 help_en="Who is home (a “person” entity from the Home Assistant phone app)."),
+                 help_pl="Najlepiej wybierz osobę („person…”), a nie telefon – osoba łączy wszystkie jej urządzenia.",
+                 help_en="Best to pick a person (“person…”), not a phone – a person combines all of their devices."),
     "osoba_2": R("Osoba 2", "Person 2", ["person", "device_tracker"], ["person"], (),
                  help_pl="Opcjonalnie – druga osoba.", help_en="Optional – a second person."),
     "dzien_roboczy": R("Dzień pracy", "Workday", ["binary_sensor"], ["workday", "dzien_roboczy", "dzien_pracy"], (),
@@ -278,10 +278,10 @@ CATALOG = {
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),
                    "zigbee": ({"pl": "Zigbee (inne)", "en": "Zigbee (other)"}, ["plug", "gniazd"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
     "domownicy": C("Domownicy i dni pracy", "Household and workdays", "home",
-                   "Kto jest w domu i czy jutro jest dzień pracy. Na razie tylko odczyt – następna wersja użyje tego "
-                   "do decyzji o ładowaniu samochodu (noc czy słońce).",
-                   "Who is home and whether tomorrow is a workday. Read only for now – the next version uses it "
-                   "to decide when to charge the car (night or sun).",
+                   "Kto jest w domu i czy jutro jest dzień pracy. "
+                   "Tylko podgląd – nie wpływa na plan.",
+                   "Who is home and whether tomorrow is a workday. "
+                   "View only – it doesn't affect the plan.",
                    ["osoba_1", "osoba_2", "dzien_roboczy"],
                    {"ha": ({"pl": "Home Assistant (osoby + Workday)", "en": "Home Assistant (people + Workday)"}, ["person", "workday"]),
                     "inny": ({"pl": "Inne", "en": "Other"}, [])}),
@@ -795,6 +795,24 @@ def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | Non
     ov["rdzen"]["falownik"] = cur
     ov["auto"] = sorted(done)
     return ov, added
+
+
+def involvement(dev: dict, control: dict) -> str:
+    """Co eManager NAPRAWDĘ robi z urządzeniem (napis na karcie):
+      steruje – sterowanie włączone; proba – tylko dziennik; moze – potrafi, ale wyłączone;
+      plan – używane w planie; podglad – same odczyty."""
+    from .drivers import can_write
+    from .eddi import eddi_device
+    from .ev import ev_device
+    kat, mode, on = dev.get("kategoria"), control.get("tryb"), control.get("urzadzenia") or {}
+    able = (can_write(dev.get("marka")) and bool((dev.get("encje") or {}).get("bateria_procent")) if kat == "falownik"
+            else ev_device([dev]) is not None if kat == "ev" else eddi_device([dev]) is not None if kat == "ciepla_woda" else False)
+    if able and on.get(kat) and mode in ("sterowanie", "proba"):
+        return "steruje" if mode == "sterowanie" else "proba"
+    if CATALOG[kat]["core"] or CATALOG[kat]["planned"]:
+        used = kat == "taryfa" or any((dev.get("encje") or {}).values())
+        return "plan" if used else "brak"                      # np. dom bez oleju: karta nie udaje, że coś planuje
+    return "moze" if able else "podglad"
 
 
 def remove_device(overrides: dict, dev_id: str) -> dict:

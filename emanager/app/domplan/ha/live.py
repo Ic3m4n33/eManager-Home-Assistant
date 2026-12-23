@@ -474,7 +474,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
     amps = D._num((states.get((E.inverter or {}).get("prad_ladowania_tou") or "") or {}).get("state"))
-    cap_kw = min(3.2, amps * 50 / 1000) if amps else 3.2     # realny sufit ładowania z falownika (prąd TOU / domyślny model RHI-3K)
+    top_kw = float(getattr(cfg, "charge_w", None) or 3200) / 1000          # z ustawień tego domu; puste = 3,2 kW
+    cap_kw = min(top_kw, amps * 50 / 1000) if amps else top_kw     # realny sufit ładowania (prąd TOU / ustawiona moc)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
         night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
@@ -1413,6 +1414,8 @@ class Runner:
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
                 return None
             if controller(brand) == "givtcp":                              # GivEnergy ma własny sterownik (givtcp.step w pętli)
+                return None
+            if self.cfg.cheap_window[0] == self.cfg.cheap_window[1]:       # jedna cena całą dobę: nie ma taniego okna do ustawienia
                 return None
             cap = None                                               # bez limitu zapisów (18 gru) – chroni wykrywanie pętli
             if self.store.control_copy().get("tryb") == "proba":     # Próba: ta sama decyzja, tylko wpis do dziennika

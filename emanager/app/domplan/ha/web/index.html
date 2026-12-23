@@ -344,9 +344,9 @@ th{color:var(--text2);font-weight:500;position:sticky;top:0;background:var(--car
 .dev .top{display:flex;gap:12px;align-items:center}
 .dev .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;flex:none}
 .dev .nm{font-weight:600;font-size:16px;line-height:1.2}
-.dev .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
-.dev .vals>div{background:var(--fill2);border-radius:12px;padding:8px 10px;min-width:0}
-.dev .vals .v{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:break-word;margin-top:2px}
+.dev .vals{display:flex;flex-wrap:wrap;gap:8px}
+.dev .vals>div{flex:1 1 78px;background:var(--fill2);border-radius:12px;padding:8px 10px;min-width:min-content;max-width:100%}
+.dev .vals .v{font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:normal;margin-top:2px}   /* słowa nie łamią się w środku – kafelek rośnie */
 @media (max-width:420px){.dev .vals>div{padding:8px}.dev .vals .v{font-size:14px}}   /* „pochmurno” łamało się na „pochmurn/o” */
 .sect{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin:10px 4px -4px}
 .addtile{display:flex;align-items:center;justify-content:center;gap:10px;border:2px dashed var(--sep);background:transparent;color:var(--blue);font-weight:600;min-height:120px;cursor:pointer;border-radius:var(--radius);font-size:15px}
@@ -622,7 +622,7 @@ const T = {
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
   ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
-  cd_on_woda:"nadwyżka słońca na wodę – tylko gdy prognoza optymistyczna (bateria prawie pełna)", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
+  cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", st_mode_ro:"Sterowanie – ładowarka i ciepła woda. Tego falownika eManager nie ustawia, tylko doradza.", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
   ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C",
   wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
   ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w}, a w słoneczne dni wcześniejszy koniec (niżej). Zapisuje tylko wartości, które się różnią.",
@@ -671,7 +671,7 @@ const T = {
   fn_cap:"Pojemność baterii", fn_cap_sub:"użytkowa {u} kWh (powyżej minimum)", fn_min:"Minimalny poziom",
   fn_ch:"Moc ładowania", fn_dis:"Moc rozładowania", fn_ac:"Wyjście AC falownika", fn_exp:"Limit eksportu",
   fn_eff:"Sprawność baterii (w obie strony)", fn_eff_sub:"zmierzona z Twoich danych albo domyślna", fn_wear:"Koszt zużycia baterii", fn_off:"wyłączony",
-  fn_src_falownik:"z falownika", fn_src_ustawienie:"z Twoich ustawień", fn_src_domyslne:"domyślne (Solis RHI-3K)", fn_src_bms:"obniżone przez BMS (np. zimno)",
+  fn_src_falownik:"z falownika", fn_src_ustawienie:"z Twoich ustawień", fn_src_domyslne:"domyślne – sprawdź, czy pasuje", fn_src_bms:"obniżone przez BMS (np. zimno)",
   fn_writes:"Co eManager może zmienić w falowniku",
   fn_writes_mon:"Tryb Monitor: nic. eManager tylko doradza – każdą zmianę robisz sam.",
   fn_writes_trial:"Tryb Próba: nic samo z siebie. Zmienia wyłącznie po naciśnięciu „Zastosuj” i potwierdzeniu.",
@@ -725,7 +725,7 @@ const T = {
   nc_sun:"Słońce: prognoza vs rzeczywistość", nc_sun_l:"Suma na dobę — jasny pasek: prognoza, ciemny: zmierzone.",
   nc_use:"Zużycie: przewidziane · nauczone · realne", nc_use_l:"Suma na dobę. Nauczone = prognoza po korekcie z nauki; powinna leżeć bliżej realnej niż przewidziane.",
   nc_pred:"przewidziane", nc_learned:"nauczone", nc_real:"realne", nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
-  ht_title:"Ogrzewanie", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem (grzejesz olejem).",
+  ht_title:"Ogrzewanie", ht_live:"Odczyty na żywo.", ht_old:"Odczyty z {t}.", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem.",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
   ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Nie wykryto pokoi Wiser – sprawdź, czy integracja Wiser działa.",
   forecast:"prognoza", measured:"pomiar",
@@ -838,8 +838,8 @@ const T = {
   n_full_at:"pełna ok. {t}", n_nofill:"Bateria może nie zdążyć się naładować: ok. {p}% o {t} przy ładowaniu {kw} kW.",
   n_kw_meas:"Moc zmierzona w ostatnich nocach – wyższy prąd ładowania TOU pomoże (sprawdź limit baterii).", n_kw_set:"Moc z ustawienia prądu ładowania TOU – zmierzę ją w najbliższych nocach.",
   iv_title:"Przeliczaj co", iv_d:"Pełne przeliczenie planu. Do tego od razu po zmianie ustawień, podłączeniu samochodu i gdy bateria nie trzyma się planu.",
-  p_moc_ladowania_w:"Maks. moc ładowania baterii (W) – opcjonalnie", ph_moc_ladowania_w:"Puste = 3200 W (Solis RHI-3K). Dotyczy ładowania z paneli i z sieci. Gdy bateria (BMS) pozwala na mniej, plan i tak bierze mniejszy limit.",
-  p_moc_rozladowania_w:"Maks. moc rozładowania baterii (W) – opcjonalnie", ph_moc_rozladowania_w:"Puste = 3200 W (Solis RHI-3K).",
+  p_moc_ladowania_w:"Maks. moc ładowania baterii (W) – opcjonalnie", ph_moc_ladowania_w:"Puste = 3200 W. Dotyczy ładowania z paneli i z sieci. Gdy bateria (BMS) pozwala na mniej, plan i tak bierze mniejszy limit.",
+  p_moc_rozladowania_w:"Maks. moc rozładowania baterii (W) – opcjonalnie", ph_moc_rozladowania_w:"Puste = 3200 W.",
   p_limit_falownika_w:"Limit wyjścia AC falownika (W) – opcjonalnie", ph_limit_falownika_w:"Puste = 3000 W. Ile falownik może oddać na dom i do sieci razem – ponad to energia z paneli jest obcinana, gdy bateria jest pełna.",
   p_limit_eksportu_w:"Limit eksportu do sieci (W) – opcjonalnie", ph_limit_eksportu_w:"Puste = 3200 W. Wpisz, jeśli operator sieci (DNO) ogranicza eksport, np. 3680 W (G98) albo mniej.",
   p_cena_baterii_gbp:"Cena baterii (£) – opcjonalnie", ph_cena_baterii_gbp:"Razem z liczbą cykli: koszt zużycia baterii w planie. eManager nie będzie jej „męczył” dla zysku mniejszego niż to zużycie. Puste = bez kosztu zużycia.",
@@ -891,9 +891,9 @@ const T = {
   st_tech:"Szczegóły techniczne: falownik teraz, urządzenia i encje", st_tech_l:"Dokładne wartości z falownika, z jakich liczb liczy plan i z jakich encji Home Assistant korzysta eManager.",
   tab_urzadzenia:"Urządzenia", set_ustawienia:"Ogólne", set_urzadzenia:"Urządzenia", set_zmiany:"Dziennik zmian", set_historia:"Historia",
   dev_title:"Urządzenia", dev_lead:"Wszystko, co eManager widzi w Home Assistant. Dotknij urządzenia, żeby zmienić jego ustawienia.",
-  dev_add:"Dodaj urządzenie", dev_core:"Używane w planie", dev_extra:"Inne urządzenia",
+  dev_add:"Dodaj urządzenie", dev_core:"Podstawa planu", dev_extra:"Inne urządzenia",
   dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.",
-  in_plan:"W planie", live_only:"Odczyty na żywo · planowanie wkrótce", no_data:"Brak danych", not_set:"Nie ustawiono",
+  in_plan:"W planie", ud_steruje:"eManager steruje", ud_proba:"Próba – tylko zapis w dzienniku", ud_moze:"Może sterować – wyłączone", ud_podglad:"Podgląd", pp_home:"W domu", pp_away:"Poza domem", no_loc:"Brak lokalizacji", rooms_l:"Pokoje", rooms_t:"Średnia temperatura", rooms_h:"Teraz grzeje", nt_gone:"Nie ma go już w Home Assistant – pewnie zmienił nazwę. Zaznacz nowy i zapisz.", no_data:"Brak danych", not_set:"Nie ustawiono",
   choose_cat:"Co chcesz dodać?", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
   connect_lead:"eManager sam dopasował encje. Sprawdź i popraw, jeśli trzeba.", redetect:"Wykryj ponownie",
   t_cheap_h:"Wypełnia się samo z najtańszej stawki. Okres może przechodzić przez północ, np. 08:00–01:00.", t_cheap_auto:"Wykryte z taryfy – najtańsza stawka.",
@@ -952,7 +952,7 @@ const T = {
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
   ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
-  cd_on_woda:"surplus solar to water – only when the forecast is optimistic (battery nearly full)", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
+  cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", st_mode_ro:"Control – the EV charger and hot water. eManager doesn't set this inverter, it only advises.", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
   ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C",
   wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
   ct_yes:"Switch Control on", ct_title:"Automatic changes", ct_d:"Charge window: back to the cheap window {w}, and an earlier end on sunny days (below). Writes only the values that differ.",
@@ -1001,7 +1001,7 @@ const T = {
   fn_cap:"Battery capacity", fn_cap_sub:"usable {u} kWh (above the minimum)", fn_min:"Minimum level",
   fn_ch:"Charge power", fn_dis:"Discharge power", fn_ac:"Inverter AC output", fn_exp:"Export limit",
   fn_eff:"Battery efficiency (round trip)", fn_eff_sub:"measured from your data, or the default", fn_wear:"Battery wear cost", fn_off:"off",
-  fn_src_falownik:"from the inverter", fn_src_ustawienie:"from your settings", fn_src_domyslne:"default (Solis RHI-3K)", fn_src_bms:"lowered by the BMS (e.g. cold)",
+  fn_src_falownik:"from the inverter", fn_src_ustawienie:"from your settings", fn_src_domyslne:"default – check it fits", fn_src_bms:"lowered by the BMS (e.g. cold)",
   fn_writes:"What eManager may change in the inverter",
   fn_writes_mon:"Monitor mode: nothing. eManager only advises – you make every change yourself.",
   fn_writes_trial:"Trial mode: nothing on its own. It changes settings only when you press Apply and confirm.",
@@ -1055,7 +1055,7 @@ const T = {
   nc_sun:"Solar: forecast vs actual", nc_sun_l:"Daily totals — light bar: forecast, dark: measured.",
   nc_use:"Use: predicted · learned · actual", nc_use_l:"Daily totals. 'Learned' is the forecast after the learning correction — it should sit closer to actual than 'predicted'.",
   nc_pred:"predicted", nc_learned:"learned", nc_real:"actual", nc_wait:"The comparison appears after the first full days with measurements.",
-  ht_title:"Heating", ht_readonly:"Overview only – eManager doesn't control heating (you heat with oil).",
+  ht_title:"Heating", ht_live:"Live readings.", ht_old:"Readings from {t}.", ht_readonly:"Overview only – eManager doesn't control heating.",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
   ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No Wiser rooms detected – check the Wiser integration is working.",
   forecast:"forecast", measured:"measured",
@@ -1168,8 +1168,8 @@ const T = {
   n_full_at:"full by about {t}", n_nofill:"The battery may not finish charging: about {p}% at {t} at {kw} kW.",
   n_kw_meas:"Rate measured over recent nights – a higher TOU charge current would help (check the battery's limit).", n_kw_set:"Rate from the TOU charge current setting – I'll measure it over the next nights.",
   iv_title:"Recalculate every", iv_d:"Full plan recalculation. Also straight away after a settings change, when the car is plugged in and when the battery isn't following the plan.",
-  p_moc_ladowania_w:"Max battery charge power (W) – optional", ph_moc_ladowania_w:"Empty = 3200 W (Solis RHI-3K). Applies to charging from solar and from the grid. If the battery (BMS) allows less, the plan still uses the lower limit.",
-  p_moc_rozladowania_w:"Max battery discharge power (W) – optional", ph_moc_rozladowania_w:"Empty = 3200 W (Solis RHI-3K).",
+  p_moc_ladowania_w:"Max battery charge power (W) – optional", ph_moc_ladowania_w:"Empty = 3200 W. Applies to charging from solar and from the grid. If the battery (BMS) allows less, the plan still uses the lower limit.",
+  p_moc_rozladowania_w:"Max battery discharge power (W) – optional", ph_moc_rozladowania_w:"Empty = 3200 W.",
   p_limit_falownika_w:"Inverter AC output limit (W) – optional", ph_limit_falownika_w:"Empty = 3000 W. How much the inverter can deliver to the house and grid together – above this, solar is clipped when the battery is full.",
   p_limit_eksportu_w:"Grid export limit (W) – optional", ph_limit_eksportu_w:"Empty = 3200 W. Fill in if your network operator (DNO) limits export, e.g. 3680 W (G98) or less.",
   p_cena_baterii_gbp:"Battery price (£) – optional", ph_cena_baterii_gbp:"With the cycle count: the cost of battery wear in the plan. eManager won't cycle the battery for a gain smaller than that wear. Empty = no wear cost.",
@@ -1221,9 +1221,9 @@ const T = {
   st_tech:"Technical details: inverter now, devices and entities", st_tech_l:"Exact values from the inverter, the numbers the plan uses and the Home Assistant entities eManager reads.",
   tab_urzadzenia:"Devices", set_ustawienia:"General", set_urzadzenia:"Devices", set_zmiany:"Change log", set_historia:"History",
   dev_title:"Devices", dev_lead:"Everything eManager sees in Home Assistant. Tap a device to change its settings.",
-  dev_add:"Add device", dev_core:"Used in the plan", dev_extra:"Other devices",
+  dev_add:"Add device", dev_core:"The basics", dev_extra:"Other devices",
   dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.",
-  in_plan:"In the plan", live_only:"Live readings · planning coming soon", no_data:"No data", not_set:"Not set",
+  in_plan:"In the plan", ud_steruje:"eManager controls it", ud_proba:"Trial – log only", ud_moze:"Can control – switched off", ud_podglad:"View only", pp_home:"Home", pp_away:"Away", no_loc:"No location", rooms_l:"Rooms", rooms_t:"Average temperature", rooms_h:"Heating now", nt_gone:"No longer in Home Assistant – probably renamed. Tick the new one and save.", no_data:"No data", not_set:"Not set",
   choose_cat:"What would you like to add?", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
   connect_lead:"eManager matched the entities itself. Check them and correct if needed.", redetect:"Detect again",
   t_cheap_h:"Fills in by itself from the cheapest rate. A period can cross midnight, e.g. 08:00–01:00.", t_cheap_auto:"Detected from the tariff – the cheapest rate.",
@@ -1257,7 +1257,7 @@ const tr = (k, vars) => { let s = (T[LANG] && T[LANG][k]) ?? T.pl[k] ?? k;
   if (typeof s !== "string") return s;                                                   // słowniki (np. wx – nazwy pogody)
   if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(b);
   const c = cur();
-  if (c.minor !== "p") s = s.replace(/\bp\/(kWh|L|day|dzień|litr)/g, c.minor + "/$1");   // jednostka drobna w opisach stawek
+  if (c.minor !== "p") s = s.replace(/\bp\/(kWh|L|day|dzień|litr)/g, c.minor + "/$1").replace(/(\d) p\b/g, "$1 " + c.minor).replace(/\(p (za dzień|per day)\)/g, "(" + c.minor + " $1)");   // jednostka drobna w opisach stawek
   if (c.sym !== "£") s = s.split("£").join(c.sym);                                       // symbol jednostki głównej (np. cena oleju/baterii)
   return s; };   // każde wystąpienie
 
@@ -1334,7 +1334,8 @@ const ICON = {
   chevl: '<path d="m15 6-6 6 6 6"/>',
   theme: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/>'
 };
-const icon = (n, s = 20, extra = "") => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICON[n] || ""}</svg>`;
+ICON.coin = '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>';      // cena w walucie innej niż funt
+const icon = (n, s = 20, extra = "") => (n = n === "pound" && cur().kod !== "GBP" ? "coin" : n, `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${ICON[n] || ""}</svg>`);
 
 // =====================================================================
 //  MOTYW: automatyczny (jak Home Assistant / system), jasny, ciemny
@@ -1385,9 +1386,15 @@ async function loadState() {
   try { const j = await getJSON("api/stan"); S.status = j.status; S.data = j.wynik; S.offline = false;
         if (S.data && S.data.jezyk && !store.get("emanager-jezyk")) LANG = S.data.jezyk; }
   catch (e) { S.offline = true; }
+  await loadHeat();
   if (S.tab === "historia") await loadHistory();
   if ((S.tab === "urzadzenia" || S.tab === "ustawienia") && !S.sheet) await loadDevices();
   render();
+}
+// Ogrzewanie na żywo – tylko, gdy jest takie urządzenie i widać je na ekranie. Bez odpowiedzi zostaje stan z ostatniego planu.
+async function loadHeat() {
+  if (!S.data || !S.data.ogrzewanie || !["teraz", "ogrzewanie", "urzadzenia"].includes(S.tab)) return;
+  try { const j = await getJSON("api/ogrzewanie"); S.heatAt = j.ha && j.ogrzewanie ? new Date() : null; if (S.heatAt) S.data.ogrzewanie = j.ogrzewanie; } catch (e) { S.heatAt = null; }
 }
 async function loadHistory() {
   try { [S.hist, S.log] = await Promise.all([getJSON("api/historia"), getJSON("api/dziennik")]); } catch (e) {}
@@ -1410,7 +1417,7 @@ function renderHeader() {
   const d = S.data;
   $("#sub").textContent = d ? tr("updated") + " " + ago(parseT(d.czas)) + (S.status && S.status.nastepny ? " · " + tr("next") + " " + hm(new Date(S.status.nastepny)) : "") : tr("sub");
   const md = modeNow();
-  $("#mode").innerHTML = `<span class="dot" style="background:${md === "sterowanie" ? "var(--orange)" : md === "proba" ? "var(--blue)" : "var(--green)"}"></span>${esc(tr(md === "sterowanie" ? "mode_ctrl" : (md === "proba" ? "mode_trial" : "mode") + (apOn() ? "_ap" : "")))}`;
+  $("#mode").innerHTML = `<span class="dot" style="background:${md === "sterowanie" ? "var(--orange)" : md === "proba" ? "var(--blue)" : "var(--green)"}"></span>${esc(tr(md === "sterowanie" ? (canInv() ? "mode_ctrl" : "mode_ro") : (md === "proba" ? "mode_trial" : "mode") + (apOn() ? "_ap" : "")))}`;
   $("#mode").title = tr("md_" + md + "_d");
   $("#mode").style.cursor = "pointer"; $("#mode").onclick = () => go("ustawienia");
   const sb = $("#settingsBtn"); sb.innerHTML = icon("gear", 20); sb.setAttribute("aria-label", tr("st_title")); sb.title = tr("st_title");
@@ -1429,7 +1436,8 @@ async function route() {
   if (S.tab === "ustawienia") { S.dev = null; S.notif = null; render(); await loadSettings(); }
   if (S.tab === "historia" && !S.hist) await loadHistory();
   if (S.tab === "zmiany") await loadCtrl();
-  if (S.tab === "urzadzenia") await Promise.all([loadDevices(), loadVerify()]);
+  if (S.tab === "ogrzewanie") await loadHeat();
+  if (S.tab === "urzadzenia") await Promise.all([loadDevices(), loadVerify(), loadHeat()]);
   render(); window.scrollTo({top: 0});
   if (S.tab === "urzadzenia" && S.openAfter && S.dev) {
     const d = S.dev.urzadzenia.find((x) => x.id === S.openAfter); S.openAfter = null;
@@ -2240,7 +2248,10 @@ function barChart(items, val, label, color, fmt) {
       <span class="small muted" style="white-space:nowrap;overflow:hidden;max-width:100%;font-size:10.5px">${esc(label(x))}</span></div>`; }).join("")}</div>`;
 }
 // ----- Tryb pracy (jak przełączniki w innych systemach): doradca / próba / sterowanie + urządzenia + szczegółowy dziennik -----
-function apOn() { return ((S.status || {}).sterowanie || {}).przycisk !== false; }
+function canInv() { return (S.status || {}).falownik_zapis !== false; }      // czy eManager umie ustawiać ten falownik
+function hasOil() { return !!(S.data || {}).olej_polaczony; }
+function flatTar() { const w = ((S.data || {}).ustawienia || {}).tanie_okno; return !!w && w[0] === w[1]; }
+function apOn() { return canInv() && ((S.status || {}).sterowanie || {}).przycisk !== false; }
 function modeNow() { return ((S.status || {}).sterowanie || {}).tryb || "doradca"; }
 function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && (d.encje || {}).limit_pradu); }
 function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ciepla_woda" && (d.encje || {}).tryb_pracy); }
@@ -2276,7 +2287,7 @@ function heatCard() {
                h.zapotrzebowanie != null ? tr("ht_demand") + " " + h.zapotrzebowanie + "%" : ""].filter(Boolean).join(" · ");
   return `<section class="card s12"><div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
       <h2>${icon("heat", 18)} ${esc(tr("ht_title"))}</h2><span class="muted small">${esc(sub)}</span></div>
-    <p class="muted small" style="margin:2px 0 10px">${esc(tr("ht_readonly"))}</p>
+    <p class="muted small" style="margin:2px 0 10px">${esc(tr("ht_readonly"))} ${esc(S.heatAt ? tr("ht_live") : S.data.czas ? tr("ht_old", {t: hm(parseT(S.data.czas))}) : "")}</p>
     ${rooms}${hwRow}</section>`;
 }
 // Zakładka Ogrzewanie: pełny podgląd (karta z pokojami); miejsce na przyszłe doradztwo / powiązanie z olejem
@@ -2311,7 +2322,7 @@ function controlCard() {
   const opt = (k, ic, lock) => `<button class="mopt${mode === k ? " on" : ""}" data-mode="${k}" ${lock ? "disabled" : ""} aria-pressed="${mode === k}">
       <span class="mic">${icon(ic, 20)}</span><b>${esc(tr("md_" + k))}</b><span class="small muted">${esc(tr("md_" + k + "_d"))}</span>
       ${lock ? `<span class="mlock">${esc(tr("md_soon"))}</span>` : ""}</button>`;
-  const subKey = (k, soon) => soon ? (k === "ev" ? "cd_no_ev" : k === "ciepla_woda" ? "cd_no_woda" : "md_soon")
+  const subKey = (k, soon) => k === "falownik" && !canInv() ? "cd_ro" : soon ? (k === "ev" ? "cd_no_ev" : k === "ciepla_woda" ? "cd_no_woda" : "md_soon")
     : k === "ev" && trial ? "cd_on_ev" : k === "ciepla_woda" && trial ? "cd_on_woda" : ctl ? "cd_on_ctrl" : trial ? "cd_on_d" : "cd_off_d";
   const devSw = (k, soon) => `<label class="switch msw${soon || !trial ? " dim" : ""}"><input type="checkbox" data-cdev="${k}" ${u.urzadzenia[k] && trial && !soon ? "checked" : ""}
       ${soon || !trial ? "disabled" : ""}><span><b>${esc(tr("cd_" + k))}</b><span class="small muted">${esc(tr(subKey(k, soon)))}</span></span></label>`;
@@ -2340,12 +2351,12 @@ function controlCard() {
     <div class="mopts">${opt("doradca", "info")}${opt("proba", "chart")}${opt("sterowanie", "bolt")}</div>
     ${S.ctrlAsk && !ctl ? `<div class="ctlask"><b>${esc(tr("ct_q"))}</b><p class="small muted" style="margin:4px 0 10px">${esc(tr("ct_q_d", {w: cwTxtCtl()}))}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ctlYes">${icon("bolt", 16)}${esc(tr("ct_yes"))}</button><button class="btn ghost" id="ctlNo">${esc(tr("ap_no"))}</button></div></div>` : ""}
-    ${ctl ? ctlBox(C) : ""}
+    ${ctl && canInv() ? (flatTar() ? `<p class="muted small">${esc(tr("ct_flat"))}</p>` : ctlBox(C)) : ""}
     <h3 class="rsec">${esc(tr("cd_title"))}</h3>
-    <div class="msws">${devSw("falownik")}${devSw("ev", !hasEv())}${devSw("ciepla_woda", !hasEddi())}</div>
-    <h3 class="rsec">${esc(tr("ap_title"))}</h3>
+    <div class="msws">${devSw("falownik", !canInv())}${devSw("ev", !hasEv())}${devSw("ciepla_woda", !hasEddi())}</div>
+    ${canInv() ? `<h3 class="rsec">${esc(tr("ap_title"))}</h3>
     <label class="switch msw"><input type="checkbox" id="capply" ${u.przycisk !== false ? "checked" : ""}><span><b>${esc(tr("ap_l"))}</b>
-      <span class="small muted">${esc(tr("ap_d"))}</span></span></label>
+      <span class="small muted">${esc(tr("ap_d"))}</span></span></label>` : ""}
     <details class="how" style="margin-top:18px"><summary>${esc(tr("st_more"))}</summary>
     <h3 class="rsec">${esc(tr("dbg_title"))}</h3>
     <label class="switch msw"><input type="checkbox" id="cdebug" ${u.debug ? "checked" : ""}><span><b>${esc(tr("dbg_l"))}</b>
@@ -2447,8 +2458,8 @@ function invNowCard(d) {
     <div class="grid"><div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_inv"))}</div>${inv}</div>
       <div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_plan"))}</div>${plan}</div></div>
     <div class="label" style="margin:14px 0 6px">${esc(tr("fn_writes"))}</div>
-    <p class="small" style="margin:0">${esc(tr("fn_writes_" + (mode === "sterowanie" ? "ctl" : mode === "proba" ? "trial" : "mon")))}</p>
-    ${wr ? `<p class="small muted" style="margin:6px 0 0">${esc(tr("fn_writes_ents"))} ${wr}</p>` : ""}</section>`;
+    <p class="small" style="margin:0">${esc(tr(!canInv() ? "cd_ro" : "fn_writes_" + (mode === "sterowanie" ? "ctl" : mode === "proba" ? "trial" : "mon")))}</p>
+    ${wr && canInv() ? `<p class="small muted" style="margin:6px 0 0">${esc(tr("fn_writes_ents"))} ${wr}</p>` : ""}</section>`;
 }
 
 // „notify.mobile_app_pixel_8” → „Pixel 8” (pełna nazwa usługi w podpowiedzi)
@@ -2488,7 +2499,7 @@ function viewSettings() {
   const days = S.HR ? S.HR.dni.length : null;
   const app = `<section class="card s6"><h2 class="sh">${icon("info", 18)}eManager</h2>
     ${row(tr("st_ver"), esc(d.wersja || "—"))}
-    ${row(tr("st_mode"), `<span class="ok-dot" style="background:${modeNow() === "sterowanie" ? "var(--orange)" : modeNow() === "proba" ? "var(--blue)" : "var(--green)"}"></span>${esc(tr(modeNow() === "sterowanie" ? "st_mode_c" : (modeNow() === "proba" ? "st_mode_t" : "st_mode_v") + (apOn() ? "_ap" : "")))}`)}
+    ${row(tr("st_mode"), `<span class="ok-dot" style="background:${modeNow() === "sterowanie" ? "var(--orange)" : modeNow() === "proba" ? "var(--blue)" : "var(--green)"}"></span>${esc(tr(modeNow() === "sterowanie" ? (canInv() ? "st_mode_c" : "st_mode_ro") : (modeNow() === "proba" ? "st_mode_t" : "st_mode_v") + (apOn() ? "_ap" : "")))}`)}
     ${row(tr("st_writes"), esc(tr(modeNow() === "sterowanie" ? "st_writes_c" : modeNow() === "proba" ? "st_writes_t" : apOn() ? "st_writes_ap" : "st_writes_v")))}
     ${row(tr("st_last"), d.czas ? esc(`${hm(parseT(d.czas))} · ${ago(parseT(d.czas))}`) : "—")}
     ${row(tr("st_next"), s.nastepny ? esc(hm(new Date(s.nastepny))) : "—")}
@@ -2506,17 +2517,17 @@ function viewSettings() {
       <a class="btn ghost" href="api/debug" download>${icon("down", 15)}${esc(tr("st_dbg"))}</a>
       <input type="file" id="bkpfile" accept="application/json,.json" style="display:none"></div></section>`;
   // 2) Dom i taryfa
-  const rates = (tar.taryfa || []).map((r) => `${r.od}–${r.do} · ${num(r.pensy, 2)} ${cur().minor}`).join("<br>");
+  const rates = (tar.taryfa || []).map((r) => `${r.od === r.do ? tr("all_day") : r.od + "–" + r.do} · ${num(r.pensy, 2)} ${cur().minor}`).join("<br>");
   const home = `<section class="card s6"><h2 class="sh">${icon("pound", 18)}${esc(tr("st_home"))}</h2>
     ${row(tr("p_pojemnosc_baterii_kwh"), esc(`${num(inv.parametry.pojemnosc_baterii_kwh ?? 0, 1)} kWh`) + (cap ? ` <span class="muted">(${esc(tr("st_measured", {v: num(cap.kwh, 1)}))})</span>` : ""))}
     ${row(tr("p_moc_paneli_kwp"), inv.parametry.moc_paneli_kwp ? esc(num(inv.parametry.moc_paneli_kwp, 2) + " kWp") : "—")}
     ${row(tr("t_rates"), rates || "—")}
-    ${row(tr("t_cheap"), tar.tanie_okno ? esc(tar.tanie_okno.join("–")) : "—")}
+    ${row(tr("t_cheap"), tar.tanie_okno ? esc(tar.tanie_okno[0] === tar.tanie_okno[1] ? tr("no_cheap") : tar.tanie_okno.join("–")) : "—")}
     ${row(tr("t_export"), tar.eksport_pensy !== undefined ? esc(num(tar.eksport_pensy, 2) + " " + cur().minor) : "—")}
     ${row(tr("t_standing"), esc(num(tar.oplata_stala_pensy || 0, 2) + " " + cur().minor), tar.oplata_stala_pensy ? "" : "warnv")}
     ${row(tr("t_fuse"), `${tar.bezpiecznik_a ? esc(num(tar.bezpiecznik_a, 0) + " A") : `<span class="warnv">${esc(tr("st_unset"))}</span>`}
       <button class="link" data-sedit="taryfa" data-focus="tfuse" style="margin-left:8px">${esc(tr(tar.bezpiecznik_a ? "st_edit" : "st_set"))}</button>`)}
-    ${row(tr("st_oil"), oil.cena_oleju_za_litr ? esc(num(oil.cena_oleju_za_litr * 100, 1) + " p/L") : "—")}
+    ${hasOil() ? row(tr("st_oil"), oil.cena_oleju_za_litr ? esc(num(oil.cena_oleju_za_litr * 100, 1) + " " + cur().minor + "/L") : "—") : ""}
     <div class="srow-btns"><button class="btn ghost" data-sedit="taryfa">${icon("edit", 15)}${esc(tr("st_edit_tariff"))}</button>
       <button class="btn ghost" data-sedit="falownik">${icon("edit", 15)}${esc(tr("st_edit_batt"))}</button></div></section>`;
   // 3) Urządzenia i ich encje (z aktualnymi wartościami); brak wymaganego pola – na czerwono
@@ -2537,19 +2548,19 @@ function viewSettings() {
   // 4) Powiadomienia
   const u = N.ustawienia || {}, ph = (u.uslugi || []);
   // rodzaje powiadomień jako krótkie etykiety (pełny opis w podpowiedzi po najechaniu)
-  const kinds = ["rano", "zmiany", "alarm", "noc", "olej", "tydzien", "bledy"].filter((k) => u[k]).map((k) => tr("nt_" + k))
+  const kinds = ["rano", "zmiany", "alarm", "noc", "olej", "tydzien", "bledy"].filter((k) => u[k] && (k !== "olej" || hasOil())).map((k) => tr("nt_" + k))
     .map((t) => `<span title="${esc(t)}" style="display:inline-block;margin:0 6px 6px 0;padding:5px 11px;border-radius:999px;background:var(--fill);font-size:13px">${esc(t.split(/[:(]/)[0].trim())}</span>`).join("");
   const notif = `<section class="card s6"><h2 class="sh">${icon("bell", 18)}${esc(tr("st_notif"))}</h2>
     ${row(tr("nt_svc"), ph.length ? ph.map((x) => `<span title="${esc(x)}">${esc(phoneName(x))}</span>`).join("<br>") : esc(tr("nt_off")), ph.length ? "" : "warnv")}
     <div class="srow" style="display:block"><span>${esc(tr("st_kinds"))}</span><div style="margin-top:8px;display:flex;flex-wrap:wrap">${kinds || "—"}</div></div>
     ${u.zmiany ? row(tr("nt_freq"), esc(tr("nt_f_" + (u.zmiany_czest || "kazda")))) : ""}
     ${row(tr("nt_time"), esc(u.noc_godz || "21:00"))}
-    ${row(tr("nt_oil"), esc(String(u.olej_prog ?? 600) + " L"))}
+    ${hasOil() ? row(tr("nt_oil"), esc(String(u.olej_prog ?? 600) + " L")) : ""}
     <div class="srow-btns"><button class="btn ghost" data-go="urzadzenia">${icon("edit", 15)}${esc(tr("st_edit"))}</button></div></section>`;
   // 5) Bezpieczeństwo: co eManager może zrobić w Home Assistant
   const safe = `<section class="card s6"><h2 class="sh">${icon("shield", 18)}${esc(tr("st_safe"))}</h2>
     <ul class="slist">${["st_s1", "st_s2", "st_s3", "st_s4"].map((k) => `<li>${icon("check", 15)}<span>${esc(tr(k))}</span></li>`).join("")}
-      ${modeNow() === "sterowanie" ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5c"))}</span></li>`
+      ${modeNow() === "sterowanie" && canInv() ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5c"))}</span></li>`
         : modeNow() !== "proba" && apOn() ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5a"))}</span></li>`
         : `<li class="no">${icon("x", 15)}<span>${esc(tr("st_s5"))}</span></li>`}</ul></section>`;
   // Układ: najpierw spokój („wszystko działa”), potem co eManager może robić, potem dom, na końcu aplikacja i dane.
@@ -2769,7 +2780,7 @@ function viewReports() {
       <p class="muted small" style="margin:8px 0 0">${esc(tr("r_solar_note"))}</p></section>`;
   // olej kontra prąd
   const h = r.cieplo;
-  const heat = h ? (() => { const rows = [["r_h_oil", h.olej_p], ["r_h_imm_c", h.grzalka_tania_p], ["r_h_imm_p", h.grzalka_droga_p], ["r_h_hp_c", h.pompa_tania_p], ["r_h_hp_p", h.pompa_droga_p]];
+  const heat = h && hasOil() ? (() => { const rows = [["r_h_oil", h.olej_p], ["r_h_imm_c", h.grzalka_tania_p], ["r_h_imm_p", h.grzalka_droga_p], ["r_h_hp_c", h.pompa_tania_p], ["r_h_hp_p", h.pompa_droga_p]];
       const best = Math.min(...rows.map(([, v]) => v)), max = Math.max(...rows.map(([, v]) => v));
       return `<section class="card s6"><h2>${icon("drop", 18)} ${esc(tr("r_heat"))}</h2><p class="lead">${esc(tr("r_heat_lead"))}</p>
         ${rows.map(([k, v]) => `<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:8px 0"><div><div class="small">${esc(tr(k, {c: h.cop}))}</div>
@@ -2863,7 +2874,7 @@ function showDetail(i) {
     + cell(tr("dt_state"), esc(tr("st_" + p.stan)), st(p.stan).c) + cell(tr("dt_batt"), num(p.bateria) + "%")
     + cell(tr("dt_pv"), num(p.pv, 2) + " kWh") + cell(tr("dt_use"), num(p.zu, 2) + " kWh")
     + cell(p.eksport > 0.005 ? tr("dt_exp") : tr("dt_grid"), num(p.eksport > 0.005 ? p.eksport : p.import, 2) + " kWh")
-    + cell(tr("dt_price"), num(p.cena, 1) + " p" + (p.tanie ? ` <span class="chip" style="background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);padding:2px 8px">${esc(tr("cheap"))}</span>` : ""));
+    + cell(tr("dt_price"), num(p.cena, 1) + " " + cur().minor + (p.tanie ? ` <span class="chip" style="background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);padding:2px 8px">${esc(tr("cheap"))}</span>` : ""));
 }
 
 function drawPlan() {
@@ -2968,6 +2979,8 @@ function fmtState(st) {
 // Wartość roli do wyświetlenia. Eddi (i podobne) podaje 127 °C, gdy czujnik temperatury nie jest podłączony.
 function roleVal(role, st) {
   if (role === "temperatura" && st && Number(st.stan) >= 120) return tr("no_probe");
+  if (/^osoba_/.test(role) && st) return st.stan === "home" ? tr("pp_home") : st.stan === "not_home" ? tr("pp_away") : ["unknown", "unavailable", null].includes(st.stan) ? tr("no_loc") : st.stan;   // nazwa strefy, np. Praca
+  if (role === "stan" && st && /^(stopped|paused)$/i.test(st.stan)) return tr("ew_stop");
   return fmtState(st);
 }
 function devLabel(d) { const c = S.dev.katalog.kategorie[d.kategoria]; return d.nazwa || L(c.label); }
@@ -2977,15 +2990,19 @@ function viewDevices() {
   const card = (d) => { const c = K.kategorie[d.kategoria], [bg, fg] = CAT_COLOR[d.kategoria] || ["var(--gray)", "#fff"];
     let vals = "";
     if (d.kategoria === "taryfa") {
-      const p = d.parametry; vals = p.taryfa.map((r) => `<div><div class="label">${esc(r.od)}–${esc(r.do)}</div><div class="v">${num(r.pensy, 2)} ${cur().minor}</div></div>`).join("")
+      const p = d.parametry; vals = p.taryfa.map((r) => `<div><div class="label">${esc(r.od === r.do ? tr("all_day") : r.od + "–" + r.do)}</div><div class="v">${num(r.pensy, 2)} ${cur().minor}</div></div>`).join("")
         + `<div><div class="label">${esc(tr("t_export"))}</div><div class="v">${num(p.eksport_pensy, 2)} ${cur().minor}</div></div>`;
     } else {
       vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r]).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
+      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;      // pokoje wykrywane same – nie ma czego „ustawiać”
+      if (he && he.pokoi) vals = [["rooms_l", he.pokoi], ["rooms_t", he.srednia_temp != null ? num(he.srednia_temp, 1) + " °C" : "—"], ["rooms_h", he.grzeje]]
+        .map(([k, v]) => `<div><div class="label">${esc(tr(k))}</div><div class="v">${esc(v)}</div></div>`).join("");
       if (!vals) vals = `<div><div class="label">${esc(tr("not_set"))}</div><div class="v">—</div></div>`;
     }
-    const chip = d.rdzen || c.planned ? `<span class="chip" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${icon("check", 13)}${esc(tr("in_plan"))}</span>`
-      : `<span class="chip" style="background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)">${esc(tr("live_only"))}</span>`;
+    const U = d.udzial || "podglad", uc = {steruje: "--green", proba: "--orange", moze: "--blue"}[U] || "--gray";
+    const chip = U === "brak" ? "" : U === "plan" ? `<span class="chip" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${icon("check", 13)}${esc(tr("in_plan"))}</span>`
+      : `<span class="chip" style="background:color-mix(in srgb,var(${uc}) 16%,transparent);color:color-mix(in srgb,var(${uc}) 75%,var(--text))">${esc(tr("ud_" + U))}</span>`;
     return `<button class="card dev s4" data-dev="${esc(d.id)}"><div class="top"><div class="ic" style="background:${bg};color:${fg}">${icon(c.icon, 24)}</div>
       <div style="min-width:0;flex:1"><div class="nm">${esc(devLabel(d))}</div><div class="muted small">${esc(L(K.kategorie[d.kategoria].marki[d.marka]) || "")}</div></div>
       <span class="muted">${icon("chev", 18)}</span></div><div class="vals">${vals}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chip}${vfBadge(d.id)}</div></button>`; };
@@ -3030,19 +3047,19 @@ async function loadNotify() {
   const pretty = (x) => cap1(x.replace(/^notify\.(mobile_app_)?/, "").replace(/_/g, " "));
   box.innerHTML = `<div class="field" style="border-top:0"><label>${esc(tr("nt_svc"))}</label><div class="h">${esc(tr("nt_svc_h"))}</div>
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
-        <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span></span></label>`).join("")}</div>`
+        <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${tg("olej")}${tg("tydzien")}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
       <div class="field" style="border-top:0"><label for="ntime">${esc(tr("nt_time"))}</label><input id="ntime" type="time" value="${esc(u.noc_godz || "21:00")}"></div>
-      <div class="field" style="border-top:0"><label for="noil">${esc(tr("nt_oil"))}</label><input id="noil" type="number" min="50" max="3000" step="10" value="${u.olej_prog ?? 600}"></div></div>
+      ${hasOil() ? `<div class="field" style="border-top:0"><label for="noil">${esc(tr("nt_oil"))}</label><input id="noil" type="number" min="50" max="3000" step="10" value="${u.olej_prog ?? 600}"></div>` : ""}</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button class="btn" id="nsave">${esc(tr("save"))}</button><button class="btn ghost" id="ntest">${esc(tr("nt_test"))}</button><span id="nmsg" class="small muted" style="align-self:center"></span></div>`;
   const phones = () => [...box.querySelectorAll("[data-nsvc]")].filter((el) => el.checked).map((el) => el.dataset.nsvc);
-  const collect = () => ({uslugi: phones(), noc_godz: $("#ntime").value || "21:00", olej_prog: Number($("#noil").value || 600),
+  const collect = () => ({uslugi: phones(), noc_godz: $("#ntime").value || "21:00", olej_prog: Number(($("#noil") || {}).value || u.olej_prog || 600),
     zmiany_czest: $("#nfreq").value || "kazda",
-    ...Object.fromEntries([...box.querySelectorAll("[data-nk]")].map((el) => [el.dataset.nk, el.checked]))});
+    ...(hasOil() ? {} : {olej: !!u.olej}), ...Object.fromEntries([...box.querySelectorAll("[data-nk]")].map((el) => [el.dataset.nk, el.checked]))});
   const post = async (url, body) => { const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); return r.json(); };
   $("#nsave").onclick = async () => { const b = collect(); const r = await post("api/powiadomienia", b);
     $("#nmsg").textContent = r.ok ? tr("nt_saved") : tr("nt_err"); if (r.ok) S.notif.ustawienia = b; };

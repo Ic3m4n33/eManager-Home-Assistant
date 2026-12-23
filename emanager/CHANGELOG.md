@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.36.1
+**Screens that say what is really happening**
+- Device cards now say *eManager controls it*, *Can control – switched off*, *Trial*, *In the plan* or *View only*, instead of "planning coming soon" on everything.
+- Inverters eManager can only read (for example Deye and Huawei) no longer claim that the charge window is set automatically. The mode, switches and permissions now say it only advises.
+- One price all day: no more "cheap window 00:00–00:00", and Control never tries to write such a window.
+- Homes without oil no longer see oil prices, oil alerts or the oil comparison.
+- Defaults are shown as defaults, not as one particular inverter or weather service. Amounts use your currency everywhere.
+
+**New**
+- Heating (Wiser) readings are live: refreshed about every 20 seconds while the page is open, instead of with each plan. Rooms are found even if you renamed them.
+- The setup guide asks for the inverter's power (optional), so larger inverters aren't planned as 3 kW.
+- People show as *Home*, *Away* or *No location*, with a hint when a phone doesn't share its location.
+- A warning when a phone chosen for notifications was renamed or removed in Home Assistant.
+
 ## 0.36.0
 **Setup without technical knowledge**
 - New setup guide: eManager finds your inverter, battery, solar, weather and other devices in Home Assistant and asks only what it can't read (battery size, panel size, prices). It opens on a new install; on an existing one, use *Devices → Run the setup guide*. It never changes the inverter.
