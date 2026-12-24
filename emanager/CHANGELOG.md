@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.8
+**Fixes**
+- **Plan chart no longer jumps** when you move along it. The details box above the chart now reserves room for its longest text (for example *the day after tomorrow 04:00–04:30* with *cheap*), and is measured again when the chart's width changes.
+- The *Different prices at weekends or by season* tick box showed as a large grey square.
+- **Hours templates keep your prices:** picking a template keeps the price of every band with the same hours (and days), and says which bands still need a price.
+- Changing the template right after typing a price could carry the previous template's days and seasons into the new rows.
+
 ## 0.36.7
 **Tariff prices from Home Assistant**
 - Tariff integrations are found by integration, not by entity names, and offered with **Connect**: Octopus Energy, RCE (PSE), Nord Pool, ENTSO-e, EPEX Spot, Energi Data Service and Energy Hub Poland. Other integrations with prices for the hours ahead are found by the shape of their data. A **Surcharge** adds network charges to market prices.

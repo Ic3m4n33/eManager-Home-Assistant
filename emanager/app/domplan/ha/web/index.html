@@ -379,6 +379,8 @@ th{color:var(--text2);font-weight:500;position:sticky;top:0;background:var(--car
 .tused{padding:10px 12px;border-radius:12px;background:var(--fill2);margin:0 0 14px}
 .trow{display:grid;grid-template-columns:1fr 1fr 1fr 40px;gap:8px;margin-bottom:8px;align-items:center}
 .trow input{padding:9px 10px}
+.field label.twhenon{display:flex;justify-content:flex-start;gap:10px;align-items:center;margin:4px 0 6px;font-weight:400;font-size:14px;cursor:pointer}
+.field label.twhenon input{width:22px;height:22px;min-height:0;padding:0;margin:0;border-radius:6px;accent-color:var(--blue);flex:none}
 .trow .twhen{grid-column:1 / -1;margin-top:-2px;padding:7px 10px}
 .trow.tadv{padding-bottom:8px;border-bottom:1px solid var(--line, rgba(127,127,127,.2))}
 .btn.danger{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
@@ -937,7 +939,7 @@ const T = {
   t_oct_import:"Encja cen importu (Octopus)", t_oct_import_h:"event.octopus_energy_electricity_…_current_day_rates z integracji Octopus Energy. eManager czyta ceny na dziś i jutro co 30 minut.",
   t_oct_export:"Encja cen eksportu (opcjonalnie)", t_oct_export_h:"Dla Agile Export / Flux: …_export_current_day_rates. Puste = stała cena eksportu niżej.",
   t_oct_pick:"— wybierz encję —", t_oct_none:"— brak (stała cena) —", t_rates_fallback:"(zapas – gdy brak cen z integracji)",
-  t_when:"Kiedy", t_when_on:"Inne ceny w weekendy lub sezony", t_when_h:"Np. G12w i G13: weekendy i święta całą dobę tanio, w G13 inne godziny latem (kwi–wrz) i zimą (paź–mar).",
+  t_fill_prices:"Wzór wstawił godziny. Wpisz ceny pasm bez ceny – pasma o tych samych godzinach zachowały Twoje ceny.", t_when:"Kiedy", t_when_on:"Inne ceny w weekendy lub sezony", t_when_h:"Np. G12w i G13: weekendy i święta całą dobę tanio, w G13 inne godziny latem (kwi–wrz) i zimą (paź–mar).",
   w_all:"Codziennie, cały rok", w_work:"Dni robocze", w_off:"Weekendy i święta", w_lato:"lato (kwi–wrz)", w_zima:"zima (paź–mar)", w_custom:"Wybrane miesiące",
   t_cheap:"Tanie okno (ładowanie z sieci)", t_lead:"Stawki muszą pokryć całą dobę. Okno może przechodzić przez północ (np. 23:30–05:30).",
   rates_n:"{n} stawki", wx:{"sunny":"słonecznie","clear-night":"pogodnie","partlycloudy":"częściowe zachmurzenie","cloudy":"pochmurno","rainy":"deszcz","pouring":"ulewa","snowy":"śnieg","snowy-rainy":"deszcz ze śniegiem","fog":"mgła","windy":"wietrznie","windy-variant":"wietrznie","lightning":"burza","lightning-rainy":"burza z deszczem","hail":"grad","exceptional":"wyjątkowa pogoda"},
@@ -1271,7 +1273,7 @@ const T = {
   t_oct_import:"Import rates entity (Octopus)", t_oct_import_h:"event.octopus_energy_electricity_…_current_day_rates from the Octopus Energy integration. eManager reads today's and tomorrow's half-hourly prices.",
   t_oct_export:"Export rates entity (optional)", t_oct_export_h:"For Agile Export / Flux: …_export_current_day_rates. Empty = the flat export price below.",
   t_oct_pick:"— pick an entity —", t_oct_none:"— none (flat price) —", t_rates_fallback:"(fallback – when the integration has no prices)",
-  t_when:"When", t_when_on:"Different prices at weekends or by season", t_when_h:"E.g. G12w and G13: weekends and holidays cheap all day; G13 has different hours in summer (Apr–Sep) and winter (Oct–Mar).",
+  t_fill_prices:"The template filled in the hours. Enter prices for the bands without one – bands with the same hours kept your prices.", t_when:"When", t_when_on:"Different prices at weekends or by season", t_when_h:"E.g. G12w and G13: weekends and holidays cheap all day; G13 has different hours in summer (Apr–Sep) and winter (Oct–Mar).",
   w_all:"Every day, all year", w_work:"Working days", w_off:"Weekends and holidays", w_lato:"summer (Apr–Sep)", w_zima:"winter (Oct–Mar)", w_custom:"Selected months",
   t_cheap:"Cheap window (grid charging)", t_lead:"Rates must cover the whole day. A window may cross midnight (e.g. 23:30–05:30).",
   rates_n:"{n} rates", wx:{"sunny":"sunny","clear-night":"clear","partlycloudy":"partly cloudy","cloudy":"cloudy","rainy":"rain","pouring":"heavy rain","snowy":"snow","snowy-rainy":"sleet","fog":"fog","windy":"windy","windy-variant":"windy","lightning":"thunder","lightning-rainy":"thunder and rain","hail":"hail","exceptional":"exceptional"},
@@ -2943,13 +2945,18 @@ function showDetail(i) {
 // Stała wysokość opisu: etykieta „tani prąd” albo dłuższy napis nie może przesuwać wykresu pod kursorem
 function fixDetail() {
   const el = $("#detail"), seen = new Set(); let h = 0; el.style.minHeight = "";
-  S.data.plan.forEach((p, i) => { const k = p.stan + p.tanie + (p.eksport > 0.005); if (seen.has(k)) return; seen.add(k); showDetail(i); h = Math.max(h, el.getBoundingClientRect().height); });
+  // klucz obejmuje też słowo dnia („dziś / jutro / pojutrze”) – dłuższe zawija czas do dwóch linii i to przesuwało wykres
+  S.data.plan.forEach((p, i) => { const k = [dayWord(parseT(p.t), parseT(S.data.czas)), p.stan, p.tanie, p.eksport > 0.005, String(num(p.cena, 1)).length].join("|");
+    if (seen.has(k)) return; seen.add(k); showDetail(i); h = Math.max(h, el.getBoundingClientRect().height); });
   el.style.minHeight = Math.ceil(h) + "px"; el.style.boxSizing = "border-box";
 }
 
 function drawPlan() {
   const box = $("#chart"); if (!box) return;
   fixDetail();
+  // zmiana szerokości bez zmiany okna (np. pojawia się pasek przewijania) → wysokość opisu liczona od nowa
+  if (window.ResizeObserver && !box._ro) { let w0 = box.clientWidth;
+    box._ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w0) > 1 && box.isConnected) { w0 = box.clientWidth; drawPlan(); } }); box._ro.observe(box); }
   const d = S.data, plan = d.plan, n = plan.length, ref = parseT(d.czas);
   const W = Math.max(300, box.clientWidth), L = 44, R = 10, iw = W - L - R, sx = iw / n;
   const narrow = W < 520;
@@ -3512,7 +3519,7 @@ function renderSheet() {
           <input type="number" step="0.01" min="0" max="200" data-rate="${i}" data-k="pensy" value="${r.pensy}"><button class="icon-btn" data-delrate="${i}" aria-label="−">${icon("x", 16)}</button>
           ${adv ? `<select class="twhen" data-rate="${i}" data-k="kiedy" aria-label="${esc(tr("t_when"))}">${WHENS.concat(WHENS.includes(whenKey(r)) ? [] : [whenKey(r)]).map((k) =>
             `<option value="${k}" ${whenKey(r) === k ? "selected" : ""}>${esc(whenName(k))}</option>`).join("")}</select>` : ""}</div>`).join("")}
-        ${adv ? `<div class="h" style="margin-top:2px">${esc(tr("t_when_h"))}</div>` : `<label class="small" style="display:flex;gap:6px;align-items:center;margin:2px 0 4px"><input type="checkbox" data-act="tadv"> ${esc(tr("t_when_on"))}</label>`}
+        ${adv ? `<div class="h" style="margin-top:2px">${esc(tr("t_when_h"))}</div>` : `<label class="twhenon"><input type="checkbox" data-act="tadv"><span>${esc(tr("t_when_on"))}</span></label>`}
         <button class="btn ghost" data-act="addrate" style="margin-top:4px">${icon("plus", 15)}${esc(tr("t_add"))}</button></div>
         <div class="field"><label for="tcur">${esc(tr("t_cur"))}</label><div class="h">${esc(tr("t_cur_h"))}</div>
           <select id="tcur">${[["GBP","£ GBP"],["EUR","€ EUR"],["PLN","zł PLN"],["USD","$ USD"]].map(([v,l])=>`<option value="${v}" ${(p.waluta||"GBP")===v?"selected":""}>${l}</option>`).join("")}</select></div>
@@ -3562,6 +3569,8 @@ function renderSheet() {
   }
   const prevBody = $("#sheet .body"), keepScroll = prevBody ? prevBody.scrollTop : 0;
   const wide = sh.step === "encje" ? " wide" : "";
+  S.drawing = true;                                 // pole z kursorem zgłasza „change” w trakcie podmiany – ignorujemy je
+  try { const ae = document.activeElement; if (ae && $("#sheet").contains(ae)) ae.blur(); } finally { S.drawing = false; }
   $("#sheet").innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet${wide}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header><h2>${esc(title)}</h2><button class="icon-btn" data-act="close" aria-label="${esc(tr("cancel"))}">${icon("x", 18)}</button></header>
     <div class="body">${body}</div><footer>${foot}</footer></div></div>`;
@@ -3579,6 +3588,7 @@ function readForm() {
   const db = $("#db"); if (db) d.marka = db.value;
   if (d.kategoria === "taryfa") {
     document.querySelectorAll("#sheet [data-rate]").forEach((el) => { const r = d.parametry.taryfa[+el.dataset.rate];
+      if (!r) return;                                 // stare pole w trakcie przerysowania (np. po wyborze wzoru) – pomiń
       if (el.dataset.k === "kiedy") {                 // dni|sezon → dni + miesiace („custom” = zostaw zapisane miesiące)
         const [dn, sz] = el.value.split("|");
         if (dn === "all") delete r.dni; else r.dni = dn;
@@ -3671,7 +3681,11 @@ function bindSheet() {
     const [grp, id] = tp.value.split(":"); const px = ((PRESETS[grp] || []).find((x) => x.id === id));
     if (!px) return;
     readForm();
-    d.parametry.taryfa = px.taryfa.map(presetRow);
+    const old = d.parametry.taryfa || [];               // ceny pasm o tych samych godzinach (i dniach) zostają
+    d.parametry.taryfa = px.taryfa.map(presetRow).map((r) => {
+      const o = old.find((x) => x.od === r.od && x.do === r.do && whenKey(x) === whenKey(r) && x.pensy !== "" && x.pensy != null);
+      return o ? {...r, pensy: o.pensy} : r; });
+    sh.invMsg = d.parametry.taryfa.some((r) => r.pensy === "") ? tr("t_fill_prices") : null;
     d.parametry.tanie_okno = px.okno || ["00:00", "00:00"];
     d.parametry.waluta = px.waluta;
     d.parametry.zrodlo = "custom";
@@ -3682,6 +3696,7 @@ function bindSheet() {
   document.querySelectorAll("#sheet [data-capuse]").forEach((b) => b.onclick = () => { readForm(); d.parametry.pojemnosc_baterii_kwh = Number(b.dataset.capuse); renderSheet(); });
   document.querySelectorAll("#sheet [data-delrate]").forEach((b) => b.onclick = () => { readForm(); d.parametry.taryfa.splice(+b.dataset.delrate, 1); renderSheet(); });
   document.querySelectorAll("#sheet [data-rate]").forEach((el) => el.addEventListener("change", () => {
+    if (S.drawing || !el.isConnected) return;       // „change” od pola zdejmowanego przy przerysowaniu – formularz już odczytany
     readForm(); const cw = cheapFrom(d.parametry.taryfa);
     if (cw) { d.parametry.tanie_okno = cw; const a = $("#tc0"), b = $("#tc1"); if (a) a.value = cw[0]; if (b) b.value = cw[1];
       const h = $("#tch"); if (h) h.textContent = tr("t_cheap_auto"); }

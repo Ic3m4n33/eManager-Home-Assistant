@@ -668,7 +668,8 @@ is consistently 10 % too high, eManager scales it down.
   programs, or the charge window) and leaves the prices for you to enter from your bill. **Times from the inverter**
   does the same on demand.
 - **Hours templates:** UK (Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux) and Poland (G11, G12,
-  G12w, G13) fill only the zone hours, cheap window and currency – **no prices**; enter yours from your bill. Zone
+  G12w, G13) fill only the zone hours, cheap window and currency – **no prices**; enter yours from your bill.
+  Bands with the same hours (and days) as before keep your prices. Zone
   hours can differ between network operators. The plans for your country are listed first.
 - **When / Kiedy:** each rate can apply every day, on working days only, or at weekends and public holidays only,
   and all year, in summer (Apr–Sep) or in winter (Oct–Mar) – as G12w and G13 need. Turn it on with *Different
