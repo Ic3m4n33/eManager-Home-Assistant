@@ -2,9 +2,9 @@
 
 eManager SAM rozpoznaje format danych z encji HA, więc działa z każdą popularną integracją:
 
-  • Solcast PV Forecast (HACS, klucz API – darmowy dla domów, 10 odczytów/dobę)
+  • Solcast PV Forecast (Marketplace, klucz API – darmowy dla domów, 10 odczytów/dobę)
       atrybut detailedForecast: średnia moc kW na półgodzinę + pasmo P10/P90 („gorszy/lepszy dzień”)
-  • Open-Meteo Solar Forecast (HACS, BEZ klucza)
+  • Open-Meteo Solar Forecast (Marketplace, BEZ klucza)
       atrybuty wh_period {czas: Wh} albo watts {czas: W}
   • Forecast.Solar (wbudowana w HA, BEZ klucza; płatny klucz = częstsze odczyty)
       czujniki mają tylko sumę dnia → godziny pobieramy akcją forecast_solar.get_forecast

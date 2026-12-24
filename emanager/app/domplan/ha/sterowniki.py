@@ -1,0 +1,561 @@
+"""Sterowanie falownikami, które ustawia się inaczej niż Solis (tryb Sterowanie / Próba), krok strażnika co minutę.
+
+Solis ma jedno okno ładowania (godzina/minuta) i prąd – to robi apply.py. Inne integracje mają własny układ ustawień,
+więc każda dostaje tu swój „profil”: z planu bierzemy TĘ SAMĄ decyzję (najbliższy blok ładowania z sieci: od–do i do
+ilu %), a profil zamienia ją na zapisy w encjach albo akcjach tej integracji.
+
+Encje bierzemy WYŁĄCZNIE z falownika wybranego przez użytkownika (inverters.scope) i rozpoznajemy po stałych kluczach
+integracji (nie po nazwach, nie po języku). Zapisujemy tylko to, co się różni. Każdy zapis ma odczyt kontrolny;
+dwa niepotwierdzone zapisy jednego dnia → przerwa do jutra. Monitor – nic; Próba – wpis do dziennika; Sterowanie – zapis.
+
+Profile (sprawdzone na kodzie integracji, nie na żywym sprzęcie):
+  • programy Deye (Solarman, dodatek Sunsynk): 6 programów (godzina startu, SOC, ładowanie z sieci),
+  • okno ładowania (inne falowniki przez Solarman: Kstar, Afore, Sofar, Solis): start, koniec, włącznik, SOC,
+  • Huawei Solar: wymuszone ładowanie do SOC (akcja integracji), gdy plan ładuje z sieci,
+  • Fox ESS (foxess_modbus): okresy ładowania 1 i 2 (akcja integracji, okres nie może przechodzić przez północ),
+  • Sigenergy: zdalny EMS „Command Charging (Grid First)”, gdy plan ładuje z sieci,
+  • SolarEdge (Modbus Multi): sterowanie baterią „Remote Control” + „Charge from Solar Power and Grid”.
+"""
+from __future__ import annotations
+
+import time as _time
+from datetime import datetime, timedelta
+
+PENDING_MIN = 5          # tyle minut czekamy na potwierdzenie zapisu (potem „niepotwierdzone”)
+FAILS_PAUSE = 2          # tyle niepotwierdzonych zapisów dziś → przerwa do jutra
+AHEAD_H = 18             # jak daleko w przód szukamy najbliższego ładowania z sieci
+START_GAP = 3            # wymuszone ładowanie (Huawei, Sigenergy, SolarEdge) zaczynamy, gdy brakuje ≥ tylu % do celu
+REG_TTL = 1800           # rejestr HA odświeżamy najwyżej co 30 min (strażnik działa co minutę)
+
+_REG = {"t": -1e9, "v": {}}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Plan → decyzja (ta sama dla wszystkich marek)
+# ---------------------------------------------------------------------------------------------------------------
+def charge_block(plan: list[dict], now: datetime) -> dict | None:
+    """Najbliższy spójny blok ładowania Z SIECI w ciągu AHEAD_H → {od, do (datetime), cel %}. None = plan nie ładuje z sieci."""
+    block = []
+    for p in plan or []:
+        try:
+            t = datetime.fromisoformat(p["t"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if t + timedelta(minutes=30) <= now:
+            continue
+        if t > now + timedelta(hours=AHEAD_H):
+            break
+        if p.get("stan") == "charge" and (p.get("import") or 0) > 1e-6:
+            block.append((t, p))
+        elif block:
+            break
+    if not block:
+        return None
+    cel = min(100, int(round(max(float(p.get("bateria") or 0) for _, p in block))) + 1)
+    return {"od": block[0][0], "do": block[-1][0] + timedelta(minutes=30), "cel": cel}
+
+
+def _mins(v) -> int | None:
+    """„1:00”, „01:00”, „01:00:00” → minuty od północy."""
+    try:
+        parts = str(v).strip().split(":")
+        return (int(parts[0]) % 24) * 60 + int(parts[1])
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+def _hms(m: int) -> str:
+    return f"{(m // 60) % 24:02d}:{m % 60:02d}:00"
+
+
+def _inside(x: int, a: int, b: int) -> bool:
+    """x w [a, b) na tarczy zegara (przez północ)."""
+    return a != b and (x - a) % 1440 < (b - a) % 1440
+
+
+def _between(x: int, a: int, b: int) -> bool:
+    """x ściśle pomiędzy a i b na tarczy zegara (sąsiednie programy Deye)."""
+    return a != b and 0 < (x - a) % 1440 < (b - a) % 1440
+
+
+def _num(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Encje wybranego falownika
+# ---------------------------------------------------------------------------------------------------------------
+def registry(client) -> dict:
+    """Rejestr HA (integracja, stały klucz, urządzenie). Ten sam, który ma interfejs; inaczej pobierany co 30 min."""
+    from . import drivers as DRV
+    if DRV.REG:
+        return DRV.REG
+    if _time.monotonic() - _REG["t"] > REG_TTL:
+        _REG["t"] = _time.monotonic()
+        try:
+            _REG["v"] = client.registry()
+        except Exception:  # noqa: BLE001 – bez rejestru nie sterujemy (nie zgadujemy po nazwach)
+            _REG["v"] = {}
+    return _REG["v"]
+
+
+def inverter_entities(brand: str, devices: list[dict], states: dict, reg: dict) -> list[dict] | None:
+    """Encje TYLKO z falownika, którego używa eManager (ten sam wybór, co przy dodawaniu falownika)."""
+    from . import devices as DV
+    from . import inverters as INV
+    ents = DV.entity_list(states, reg)
+    dev = next((d for d in devices if d.get("kategoria") == "falownik"), None)
+    used = [e for e in ((dev or {}).get("encje") or {}).values() if e]
+    sc = INV.scope(brand, ents, used=used)
+    if not sc or sc.get("stan") not in ("ok", "nie_odpowiada") or not sc.get("ids"):
+        return None
+    return [e for e in ents if e["id"] in sc["ids"]]
+
+
+def find(es: list[dict], key: str, domains: tuple = ()) -> dict | None:
+    """Encja o stałym kluczu integracji: najpierw klucz (translation_key), potem koniec unique_id, na końcu entity_id."""
+    key = key.lower()
+    pool = [e for e in es if not domains or e["domena"] in domains]
+    for test in (lambda e: (e.get("klucz") or "").lower() == key,
+                 lambda e: (e.get("uid") or "").lower() == key or (e.get("uid") or "").lower().endswith("_" + key),
+                 lambda e: e["id"].split(".", 1)[1].lower().endswith("_" + key) or e["id"].split(".", 1)[1].lower() == key):
+        hit = [e for e in pool if test(e)]
+        if hit:
+            return sorted(hit, key=lambda e: len(e["id"]))[0]
+    return None
+
+
+def _st(states: dict, e: dict | None) -> dict:
+    return states.get((e or {}).get("id") or "") or {}
+
+
+def _w(rola: str, e: dict, bylo, ustaw, pl: str, en: str, call: tuple, jak: str = "tekst", encja: str | None = None,
+       sprawdz=None) -> dict:
+    """Jeden zapis: co, gdzie, z czego na co, którą akcją HA, i jak potwierdzić (num / czas / tekst / poczatek / fox / brak).
+    „sprawdz” = czego szukać w stanie encji przy odczycie kontrolnym (domyślnie to, co ustawiamy)."""
+    return {"rola": rola, "encja": encja or e["id"], "bylo": bylo, "ustaw": ustaw, "co": {"pl": pl, "en": en},
+            "call": call, "jak": jak, "sprawdz": ustaw if sprawdz is None else sprawdz}
+
+
+def matches(state, want, how: str) -> bool:
+    if how == "num":
+        a, b = _num(state), _num(want)
+        return a is not None and b is not None and abs(a - b) < 0.5
+    if how == "czas":
+        return _mins(state) is not None and _mins(state) == _mins(want)
+    if how == "poczatek":
+        return str(state or "").lower().startswith(str(want).lower())
+    return str(state or "").strip().lower() == str(want).strip().lower()
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Profil: programy Deye (Solarman „deye_hybrid / deye_p3” i dodatek Sunsynk – te same rejestry)
+# ---------------------------------------------------------------------------------------------------------------
+def _flags(opt: str) -> tuple[bool, bool]:
+    """Opcja „ładowanie” programu → (z sieci, z generatora). Solarman: Disabled/Grid/Generator/Both;
+    Sunsynk: No Grid or Gen / Allow Grid / Allow Gen / Allow Grid & Gen."""
+    o = str(opt).lower()
+    if o in ("disabled", "none", "off") or o.startswith("no "):
+        return False, False
+    if o == "both":
+        return True, True
+    return "grid" in o, "gen" in o
+
+
+def _opt_with(options: list, grid: bool, gen: bool) -> str | None:
+    for o in options or []:
+        if _flags(o) == (grid, gen):
+            return o
+    return None
+
+
+def deye_programs(es, states, want, now, soc, cfg) -> tuple[list[dict], dict | None]:
+    sun = find(es, "prog1_time") is not None
+    k_time, k_soc, k_chg = (("prog{}_time", "prog{}_capacity", "prog{}_charge") if sun else
+                            ("program_{}_time", "program_{}_soc", "program_{}_charging"))
+    T, S, C = ([find(es, k.format(i)) for i in range(1, 7)] for k in (k_time, k_soc, k_chg))
+    if not all(T) or not all(C):
+        return [], {"pl": "Nie widzę 6 programów (godzina i „ładowanie”) w tym falowniku.", "en": "I can't see the 6 programs (time and “charging”) on this inverter."}
+    times = [_mins(_st(states, e).get("state")) for e in T]
+    if any(t is None for t in times):
+        return [], {"pl": "Godziny programów nie mają teraz wartości – falownik nie odpowiada.", "en": "The program times have no value right now – the inverter isn't responding."}
+    out: list[dict] = []
+    tou = find(es, "time_of_use", ("select",))
+    tou_off = tou is not None and str(_st(states, tou).get("state")).lower() == "disabled"
+    if want:
+        a, b = want["od"].hour * 60 + want["od"].minute, want["do"].hour * 60 + want["do"].minute
+        moved = set()
+        for edge in (a, b):                      # przesuń najbliższy program na początek / koniec okna (bez psucia kolejności)
+            if edge in times:
+                moved.add(times.index(edge))
+                continue
+            for i in sorted(range(6), key=lambda k: min((times[k] - edge) % 1440, (edge - times[k]) % 1440)):
+                if i in moved or not _between(edge, times[(i - 1) % 6], times[(i + 1) % 6]):
+                    continue
+                e = T[i]
+                if e["domena"] == "time":
+                    call = ("time", "set_value", {"entity_id": e["id"], "time": _hms(edge)})
+                else:                            # Sunsynk: godzina jest listą (select) – tylko dozwolona opcja
+                    opt = next((o for o in (_st(states, e).get("attributes") or {}).get("options") or [] if _mins(o) == edge), None)
+                    if not opt:
+                        continue
+                    call = ("select", "select_option", {"entity_id": e["id"], "option": opt})
+                out.append(_w(f"program_{i + 1}_czas", e, _st(states, e).get("state"), _hms(edge)[:5],
+                              f"Program {i + 1} – godzina", f"Program {i + 1} – time", call, "czas"))
+                times[i] = edge
+                moved.add(i)
+                break
+    for i in range(6):                           # które programy ładują z sieci
+        mid = (times[i] + ((times[(i + 1) % 6] - times[i]) % 1440 or 1440) // 2) % 1440
+        grid = bool(want) and _inside(mid, want["od"].hour * 60 + want["od"].minute, want["do"].hour * 60 + want["do"].minute)
+        st = _st(states, C[i])
+        cur = st.get("state")
+        g, gen = _flags(cur)
+        if g != grid:
+            opt = _opt_with((st.get("attributes") or {}).get("options") or [], grid, gen)
+            if opt:
+                out.append(_w(f"program_{i + 1}_siec", C[i], cur, opt, f"Program {i + 1} – ładowanie", f"Program {i + 1} – charging",
+                              ("select", "select_option", {"entity_id": C[i]["id"], "option": opt})))
+        if grid and S[i] and not matches(_st(states, S[i]).get("state"), want["cel"], "num"):
+            out.append(_w(f"program_{i + 1}_soc", S[i], _st(states, S[i]).get("state"), want["cel"],
+                          f"Program {i + 1} – SOC", f"Program {i + 1} – SOC",
+                          ("number", "set_value", {"entity_id": S[i]["id"], "value": want["cel"]}), "num"))
+        elif not grid and tou_off and want and S[i]:
+            # Time of Use było wyłączone: programy bez sieci dostają „Battery Low SOC” – bateria oddaje tak jak dotąd
+            low = _num(_st(states, find(es, "battery_low_soc", ("number",))).get("state"))
+            low = int(low) if low is not None and float(low).is_integer() else low
+            if low is not None and not matches(_st(states, S[i]).get("state"), low, "num"):
+                out.append(_w(f"program_{i + 1}_soc", S[i], _st(states, S[i]).get("state"), low,
+                              f"Program {i + 1} – SOC", f"Program {i + 1} – SOC",
+                              ("number", "set_value", {"entity_id": S[i]["id"], "value": low}), "num"))
+    if want:
+        sw = find(es, "grid_charge_enabled" if sun else "battery_grid_charging", ("switch",))
+        if sw and str(_st(states, sw).get("state")).lower() == "off":
+            out.append(_w("ladowanie_z_sieci", sw, "off", "on", "Ładowanie z sieci", "Grid charging",
+                          ("switch", "turn_on", {"entity_id": sw["id"]})))
+        if tou_off:
+            opts = (_st(states, tou).get("attributes") or {}).get("options") or []
+            on = next((o for o in ("Week", "Enabled") if o in opts), None)
+            if on:
+                out.append(_w("time_of_use", tou, "Disabled", on, "Time of Use", "Time of Use",
+                              ("select", "select_option", {"entity_id": tou["id"], "option": on})))
+    return out, None
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Profil: jedno okno ładowania (inne falowniki przez Solarman)
+# ---------------------------------------------------------------------------------------------------------------
+WINDOWS = (   # (nazwa, start, koniec, włącznik switch, wybór select (opcja: ładuj), SOC, przycisk „zapisz program”)
+    ("sofar_g3hyd", "timed_charge_start", "timed_charge_end", None, ("timed_control", "Charge"), None, "timed_set_program"),
+    ("kstar", "battery_grid_charging_start", "battery_grid_charging_end", "battery_grid_charging", None, "battery_grid_max_charge", None),
+    ("afore", "timed_charge_1_start", "timed_charge_1_end", None, None, "timed_max_charge", None),
+    ("sofar_hybrid", "program_start", "program_end", "program", None, "program_soc", None),
+    ("solis_solarman", "timed_charge_start", "timed_charge_end", None, None, None, None),
+)
+
+
+def window_profile(es, states, want, now, soc, cfg) -> tuple[list[dict], dict | None]:
+    for name, k_a, k_b, k_sw, k_sel, k_soc, k_btn in WINDOWS:
+        A, B = find(es, k_a, ("time",)), find(es, k_b, ("time",))
+        if not (A and B) or (k_sel and not find(es, k_sel[0], ("select",))):
+            continue
+        out: list[dict] = []
+        sw = find(es, k_sw, ("switch",)) if k_sw else None
+        sel = find(es, k_sel[0], ("select",)) if k_sel else None
+        if want:
+            a, b = _hms(want["od"].hour * 60 + want["od"].minute), _hms(want["do"].hour * 60 + want["do"].minute)
+        elif sw or sel:
+            a = b = None                                  # wyłączamy włącznikiem, okna nie ruszamy
+        else:
+            a = b = "00:00:00"                            # bez włącznika: puste okno = brak ładowania z sieci
+        for e, v, rola, pl, en in ((A, a, "okno_start", "Start ładowania", "Charge start"), (B, b, "okno_koniec", "Koniec ładowania", "Charge end")):
+            if v is not None and not matches(_st(states, e).get("state"), v, "czas"):
+                out.append(_w(rola, e, _st(states, e).get("state"), v[:5], pl, en,
+                              ("time", "set_value", {"entity_id": e["id"], "time": v}), "czas"))
+        if sw:
+            want_sw = "on" if want else "off"
+            if str(_st(states, sw).get("state")).lower() != want_sw:
+                out.append(_w("ladowanie_z_sieci", sw, _st(states, sw).get("state"), want_sw, "Ładowanie z sieci", "Grid charging",
+                              ("switch", "turn_" + want_sw, {"entity_id": sw["id"]})))
+        if sel:
+            st = _st(states, sel)
+            cur, opts = str(st.get("state")), (st.get("attributes") or {}).get("options") or []
+            charge = "charge" in cur.lower() or cur.lower() == "both"
+            if want and not charge:
+                opt = "Both" if cur.lower() == "discharge" and "Both" in opts else k_sel[1]
+            elif not want and charge:
+                opt = "Discharge" if cur.lower() == "both" and "Discharge" in opts else "Disable"
+            else:
+                opt = None
+            if opt and opt in opts:
+                out.append(_w("ladowanie_z_sieci", sel, cur, opt, "Ładowanie czasowe", "Timed charging",
+                              ("select", "select_option", {"entity_id": sel["id"], "option": opt})))
+        if want and k_soc and (e := find(es, k_soc, ("number",))) and not matches(_st(states, e).get("state"), want["cel"], "num"):
+            out.append(_w("soc", e, _st(states, e).get("state"), want["cel"], "Ładuj do (SOC)", "Charge to (SOC)",
+                          ("number", "set_value", {"entity_id": e["id"], "value": want["cel"]}), "num"))
+        if out and k_btn and (btn := find(es, k_btn, ("button",))):
+            out.append(_w("zapisz_program", btn, None, "naciśnięty", "Zapisz program", "Save program",
+                          ("button", "press", {"entity_id": btn["id"]}), "brak"))
+        return out, None
+    return [], {"pl": "Nie widzę w tym falowniku ustawień okna ładowania z sieci.", "en": "I can't see grid-charge window settings on this inverter."}
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Profile „na żądanie”: ładuj teraz / przestań (Huawei, Sigenergy, SolarEdge)
+# ---------------------------------------------------------------------------------------------------------------
+def _active(want, now, soc, running: bool) -> bool:
+    """Teraz trwa blok ładowania z sieci, a do celu brakuje. Już trwające ładowanie trwa do celu (bez przełączania co minutę)."""
+    if not want or not want["od"] <= now < want["do"]:
+        return False
+    if soc is None:
+        return True
+    return soc < want["cel"] - (0 if running else START_GAP)
+
+
+def _ours(store, encja: str, value: str) -> bool:
+    """Czy to eManager (dziś lub wczoraj) włączył ten stan – cudzych ustawień nie wyłączamy."""
+    for w in reversed(store.writes_copy()):
+        for r in w.get("zmiany") or []:
+            if r.get("encja") == encja:
+                return w.get("zrodlo") == "auto" and str(r.get("ustaw")).lower().startswith(str(value).lower())
+    return False
+
+
+def huawei(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+    batts = {e["urzadzenie"] for e in es if (e.get("klucz") or "") in ("storage_state_of_capacity",) and e.get("urzadzenie")}
+    if not batts:
+        return [], {"pl": "Nie widzę baterii Huawei w tym falowniku.", "en": "I can't see a Huawei battery on this inverter."}
+    out, problem = [], None
+    for dev in sorted(batts):
+        mine = [e for e in es if e.get("urzadzenie") == dev]
+        summ = find(mine, "forcible_charge_summary", ("sensor",)) or find(es, "forcible_charge_summary", ("sensor",))
+        if not summ:
+            problem = {"pl": "Brak czujnika „Forcible charge” – w integracji Huawei Solar włącz zmianę ustawień (uprawnienia do zapisu).", "en": "No “Forcible charge” sensor – enable settings changes (write access) in the Huawei Solar integration."}
+            continue
+        cur = str(_st(states, summ).get("state") or "")
+        running = cur.lower().startswith("charging")
+        if _active(want, now, soc, running):
+            sw = find(es, "storage_charge_from_grid_function", ("switch",))
+            if sw and str(_st(states, sw).get("state")).lower() == "off":
+                out.append(_w("ladowanie_z_sieci", sw, "off", "on", "Ładowanie z sieci", "Charge from grid",
+                              ("switch", "turn_on", {"entity_id": sw["id"]})))
+            tgt = (_st(states, summ).get("attributes") or {}).get("target_soc")
+            if not running or _num(tgt) != want["cel"]:
+                p = _num(_st(states, find(es, "storage_maximum_charging_power", ("number",))).get("state")) \
+                    or getattr(cfg, "charge_w", None) or 2500
+                out.append(_w("wymuszone_ladowanie", summ, cur, f"Charging {int(p)} W → {want['cel']}%",
+                              "Wymuszone ładowanie", "Forcible charge",
+                              ("huawei_solar", "forcible_charge_soc", {"device_id": dev, "target_soc": want["cel"], "power": str(int(p))}),
+                              "poczatek", sprawdz="Charging"))
+        elif running and store is not None and _ours(store, summ["id"], "charging"):
+            out.append(_w("wymuszone_ladowanie", summ, cur, "Stopped", "Wymuszone ładowanie", "Forcible charge",
+                          ("huawei_solar", "stop_forcible_charge", {"device_id": dev}), "poczatek"))
+    return out, problem
+
+
+def sigen(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+    sw, sel = find(es, "plant_remote_ems_enable", ("switch",)), find(es, "plant_remote_ems_control_mode", ("select",))
+    if not sw or not sel:
+        return [], {"pl": "Włącz w Home Assistant encje „Remote EMS” Sigenergy (domyślnie są wyłączone).", "en": "Enable the Sigenergy “Remote EMS” entities in Home Assistant (they're off by default)."}
+    on = str(_st(states, sw).get("state")).lower() == "on"
+    mode = str(_st(states, sel).get("state") or "")
+    GRID = "Command Charging (Grid First)"
+    running = on and mode == GRID
+    out = []
+    if _active(want, now, soc, running):
+        if not on:
+            out.append(_w("zdalny_ems", sw, "off", "on", "Zdalne sterowanie (EMS)", "Remote EMS", ("switch", "turn_on", {"entity_id": sw["id"]})))
+        if mode != GRID:
+            out.append(_w("tryb_ems", sel, mode, GRID, "Tryb EMS", "EMS mode", ("select", "select_option", {"entity_id": sel["id"], "option": GRID})))
+    elif on and store is not None and _ours(store, sw["id"], "on"):
+        out.append(_w("zdalny_ems", sw, "on", "off", "Zdalne sterowanie (EMS)", "Remote EMS", ("switch", "turn_off", {"entity_id": sw["id"]})))
+    return out, None
+
+
+def solaredge(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+    ctl, cmd = find(es, "storage_control_mode", ("select",)), find(es, "storage_command_mode", ("select",))
+    if not ctl or not cmd:
+        return [], {"pl": "Włącz w integracji SolarEdge Modbus Multi „Storage Control” (sterowanie baterią).", "en": "Enable “Storage Control” in the SolarEdge Modbus Multi integration."}
+    pol = find(es, "ac_charge_policy", ("select",))
+    if pol and str(_st(states, pol).get("state")).lower() == "disabled":
+        return [], {"pl": "W falowniku SolarEdge ładowanie z sieci jest zablokowane („AC Charge Policy: Disabled”).", "en": "Grid charging is blocked on the SolarEdge inverter (“AC Charge Policy: Disabled”)."}
+    c_now, m_now = str(_st(states, ctl).get("state") or ""), str(_st(states, cmd).get("state") or "")
+    CHG = "Charge from Solar Power and Grid"
+    running = c_now == "Remote Control" and m_now == CHG
+    out = []
+    if _active(want, now, soc, running):
+        if c_now != "Remote Control":
+            out.append(_w("sterowanie_baterii", ctl, c_now, "Remote Control", "Sterowanie baterią", "Storage control mode",
+                          ("select", "select_option", {"entity_id": ctl["id"], "option": "Remote Control"})))
+        if m_now != CHG:
+            out.append(_w("polecenie_baterii", cmd, m_now, CHG, "Polecenie dla baterii", "Storage command mode",
+                          ("select", "select_option", {"entity_id": cmd["id"], "option": CHG})))
+        tmo = find(es, "storage_command_timeout", ("number",))
+        if tmo and (_num(_st(states, tmo).get("state")) or 0) < 600:
+            out.append(_w("czas_polecenia", tmo, _st(states, tmo).get("state"), 3600, "Czas polecenia", "Command timeout",
+                          ("number", "set_value", {"entity_id": tmo["id"], "value": 3600}), "num"))
+    elif c_now == "Remote Control" and store is not None and _ours(store, ctl["id"], "remote control"):
+        back = next((r.get("bylo") for w in reversed(store.writes_copy()) for r in w.get("zmiany") or []
+                     if r.get("encja") == ctl["id"] and str(r.get("ustaw")) == "Remote Control"), None) or "Maximize Self Consumption"
+        out.append(_w("sterowanie_baterii", ctl, c_now, back, "Sterowanie baterią", "Storage control mode",
+                      ("select", "select_option", {"entity_id": ctl["id"], "option": back})))
+    return out, None
+
+
+def foxess(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+    s1, e1 = find(es, "time_period_1_start"), find(es, "time_period_1_end")
+    f1, f2 = find(es, "time_period_1_enable_force_charge"), find(es, "time_period_2_enable_force_charge")
+    if not (s1 and e1 and f1):
+        return [], {"pl": "Nie widzę okresów ładowania Fox ESS (Period 1) w tym falowniku.", "en": "I can't see the Fox ESS charge periods (Period 1) on this inverter."}
+    s2, e2 = find(es, "time_period_2_start"), find(es, "time_period_2_end")
+    g1, g2 = find(es, "time_period_1_enable_charge_from_grid"), find(es, "time_period_2_enable_charge_from_grid")
+    if want:
+        a, b = want["od"].hour * 60 + want["od"].minute, want["do"].hour * 60 + want["do"].minute
+        per = [(a, b)] if a < b else [(a, 1439), (0, b)] if b > 0 else [(a, 1439)]
+    else:
+        per = []
+    wanted = [{"enable_force_charge": True, "enable_charge_from_grid": True, "start": _hms(x), "end": _hms(y)} for x, y in per]
+    while len(wanted) < 2:
+        wanted.append({"enable_force_charge": False, "enable_charge_from_grid": False})
+    now_ = []
+    for s, e, f, g in ((s1, e1, f1, g1), (s2, e2, f2, g2)):
+        on = str(_st(states, f).get("state")).lower() == "on" if f else False
+        now_.append({"on": on, "grid": str(_st(states, g).get("state")).lower() == "on" if g else on,
+                     "a": _mins(_st(states, s).get("state")) if s else None, "b": _mins(_st(states, e).get("state")) if e else None})
+    same = all((w["enable_force_charge"] == c["on"]) and (not w["enable_force_charge"] or
+               (c["grid"] and c["a"] == _mins(w["start"]) and c["b"] == _mins(w["end"]))) for w, c in zip(wanted, now_))
+    if same:
+        return [], None
+    dev = s1.get("urzadzenie")
+    show = f"{wanted[0]['start'][:5]}–{(wanted[-1] if len(per) > 1 else wanted[0])['end'][:5]}" if per else "wyłączone"
+    was = f"{_hms(now_[0]['a'])[:5]}–{_hms(now_[0]['b'])[:5]}" if now_[0]["on"] and now_[0]["a"] is not None else "wyłączone"
+    return [_w("okresy_ladowania", s1, was, show, "Okresy ładowania z sieci", "Grid charge periods",
+               ("foxess_modbus", "update_all_charge_periods", {"inverter": dev, "charge_periods": wanted}), "fox",
+               encja=s1["id"])], None
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Który profil – po integracji i po tym, jakie ustawienia ma wybrany falownik
+# ---------------------------------------------------------------------------------------------------------------
+def profile(brand: str, es: list[dict]):
+    if brand == "huawei_solar":
+        return huawei, "huawei"
+    if brand == "sigenergy":
+        return sigen, "sigenergy"
+    if brand == "solaredge_modbus":
+        return solaredge, "solaredge"
+    if brand == "foxess_modbus":
+        return foxess, "foxess"
+    if brand in ("deye_solarman", "sunsynk_kellerza"):
+        if find(es, "prog1_time") or find(es, "program_1_time"):
+            return deye_programs, "programy"
+        return window_profile, "okno"
+    return None, None
+
+
+def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
+    """Co trzeba teraz zapisać → {"profil", "zapisy", "problem", "decyzja"}. Bez zapisu – też do Próby i testów."""
+    fn, name = profile(brand, es)
+    if not fn:
+        return {"profil": None, "zapisy": [], "problem": {"pl": "Tego falownika eManager nie umie jeszcze ustawiać.", "en": "eManager can't set this inverter yet."}, "decyzja": None}
+    want = charge_block((snap or {}).get("plan") or [], now)
+    kw = {"store": store} if name in ("huawei", "sigenergy", "solaredge", "foxess") else {}
+    out, problem = fn(es, states, want, now, soc, cfg, **kw)
+    return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want}
+
+
+def _confirm(client, store, states: dict, now: datetime) -> bool:
+    """Odczyt kontrolny poprzednich zapisów tego sterownika. → True, gdy któryś jeszcze czeka (nic nowego nie wysyłamy)."""
+    waiting = False
+    for w in store.writes_copy()[-10:]:
+        if w.get("urzadzenie") != "falownik" or not w.get("sterownik"):
+            continue
+        rows = [r for r in w.get("zmiany") or [] if r.get("stan") == "wyslane"]
+        if not rows:
+            continue
+        age = (now - datetime.fromisoformat(w["czas"])).total_seconds() / 60
+
+        def upd(x, age=age):
+            for r in x["zmiany"]:
+                if r.get("stan") != "wyslane":
+                    continue
+                st = (states.get(r["encja"]) or {}).get("state")
+                if r.get("jak") == "brak" or (r.get("jak") != "fox" and matches(st, r.get("sprawdz", r["ustaw"]), r.get("jak") or "tekst")) \
+                        or (r.get("jak") == "fox" and r.get("ustaw") != "wyłączone" and _mins(st) == _mins(str(r["ustaw"])[:5])) \
+                        or (r.get("jak") == "fox" and r.get("ustaw") == "wyłączone" and age >= 1):
+                    r["stan"] = "potwierdzone"
+                elif age >= PENDING_MIN:
+                    r["stan"] = "niepotwierdzone"
+            if any(r.get("stan") == "niepotwierdzone" for r in x["zmiany"]) and x.get("wynik") == "ok":
+                x["wynik"] = "niepotwierdzone"
+        e = store.update_write(w["id"], upd)
+        waiting = waiting or any(r.get("stan") == "wyslane" for r in (e or {}).get("zmiany") or [])
+    return waiting
+
+
+def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None) -> dict | None:
+    """Jeden krok (co minutę). → podsumowanie albo None (ten falownik nie ma tu sterownika / tryb bez zapisu)."""
+    from .drivers import controller
+    brand = getattr(cfg, "inverter_brand", None)
+    if controller(brand) != "profil":
+        return None
+    c = store.control_copy()
+    mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("falownik")
+    if mode not in ("sterowanie", "proba") or not on or not snap:
+        return None
+    es = inverter_entities(brand, devices, states, registry(client))
+    if es is None:
+        store.inverter_ctl = {"stan": "brak", "opis": {"pl": "Nie znalazłem wybranego falownika w Home Assistant.", "en": "I couldn't find the chosen inverter in Home Assistant."}}
+        return {"stan": "brak"}
+    soc = _num((states.get(getattr(cfg.entities, "soc", None) or "") or {}).get("state"))
+    if mode == "sterowanie" and _confirm(client, store, states, now):
+        return {"stan": "czeka"}
+    res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
+    store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
+    writes = res["zapisy"]
+    if not writes:
+        return {"stan": "bez_zmian", "problem": res["problem"]}
+    day = now.strftime("%Y-%m-%d")
+    from . import apply as AP
+    if mode == "proba":                                       # Próba: ta sama decyzja, tylko wpis do dziennika
+        sig = "profil|" + ";".join(f"{w['encja']}={w['ustaw']}" for w in writes)
+        if not any(x.get("sig") == sig and str(x.get("czas", ""))[:10] == day for x in store.trial_copy()):
+            store.add_trial({"czas": now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig, "stan": "zapis",
+                             "zmiany": [{"co": w["co"], "encja": w["encja"], "teraz": w["bylo"], "powinno": w["ustaw"]} for w in writes],
+                             "ile": len(writes), "uzyte": AP.writes_today(store, day), "limit": None})
+        return {"stan": "proba", "zmiany": len(writes)}
+    fails = [w for w in store.writes_copy() if w.get("sterownik") and str(w.get("czas", ""))[:10] == day
+             and w.get("wynik") in ("blad", "niepotwierdzone")]
+    if len(fails) >= FAILS_PAUSE:
+        if notice:
+            notice("auto_pauza:" + day,
+                   "Sterowanie falownikiem wstrzymane do jutra: falownik dwa razy nie przyjął zmiany. Sprawdź ustawienia w aplikacji falownika.",
+                   "Inverter control paused until tomorrow: the inverter twice didn't take a change. Check its settings in the inverter's app.")
+        return {"stan": "pauza"}
+    loop = AP.loop_detected(store, now)
+    if loop:
+        AP.trip(store, now, loop, notice)
+        return {"stan": "petla"}
+    from .ev import _entry
+    recs = []
+    for w in writes:
+        rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz")}
+        try:
+            client.inverter_call(*w["call"], confirmed=True)
+            rec["stan"] = "wyslane"
+        except Exception as ex:  # noqa: BLE001
+            rec.update(stan="blad", blad=str(ex)[:200])
+        recs.append(rec)
+    entry = _entry("auto", recs, now, dev="falownik")
+    entry["sterownik"] = res["profil"]
+    entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
+    if any(r["stan"] == "blad" for r in recs):
+        entry["wynik"] = "blad"
+    store.add_write(entry)
+    if notice:
+        notice("auto:" + entry["id"], "eManager zmienił w falowniku: " + entry["opis"]["pl"],
+               "eManager changed the inverter: " + entry["opis"]["en"])
+    return {"stan": "zapis", "zmiany": len(recs)}

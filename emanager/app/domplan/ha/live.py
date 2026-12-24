@@ -1340,6 +1340,14 @@ class Runner:
                         self.store.snapshot(), now, self.notice)
         except Exception as e:  # noqa: BLE001 – GivTCP nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] GivTCP – błąd: {e}", "en": f"[eManager] GivTCP – error: {e}"})
+        try:                                                  # inne falowniki (Deye, Huawei, Fox, Sunsynk, Sigenergy, SolarEdge…)
+            from . import sterowniki as SW
+            r = SW.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
+                        self.store.snapshot(), now, self.notice)
+            if r and r.get("stan") == "zapis":
+                self.log({"pl": f"[eManager] falownik: zapisano {r['zmiany']} ustawień", "en": f"[eManager] inverter: wrote {r['zmiany']} settings"})
+        except Exception as e:  # noqa: BLE001 – sterownik falownika nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] sterowanie falownikiem – błąd: {e}", "en": f"[eManager] inverter control – error: {e}"})
         problem = FL.check(plan_state, f, trend)
         try:                                                  # zegar falownika: ładowanie tuż przed oknem to nie awaria
             from . import clock as CK
@@ -1413,7 +1421,7 @@ class Runner:
             brand = getattr(self.cfg, "inverter_brand", None)
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
                 return None
-            if controller(brand) == "givtcp":                              # GivEnergy ma własny sterownik (givtcp.step w pętli)
+            if controller(brand) in ("givtcp", "profil"):                  # własny sterownik w pętli strażnika (givtcp / sterowniki)
                 return None
             if self.cfg.cheap_window[0] == self.cfg.cheap_window[1]:       # jedna cena całą dobę: nie ma taniego okna do ustawienia
                 return None

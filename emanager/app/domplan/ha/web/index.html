@@ -565,6 +565,13 @@ html{background:var(--bg)}
 .wz-spin{display:grid;place-items:center;padding:36px;color:var(--blue)}.wz-spin .spin{width:30px;height:30px}
 .wz-hi{padding:34px 28px}.wz-hi h2{font-size:28px;margin:0 0 6px}.wz-hi .btn{margin-top:10px;font-size:16px;padding:12px 22px}
 @media (max-width:720px){.wz-row .chip.vf{padding:4px 8px;font-size:11.5px}.wz-row{gap:9px;flex-wrap:nowrap}.wz-f:has(select){flex-direction:column;align-items:stretch}.wz-f select{width:100%}}
+.invbox{display:flex;gap:10px;margin:12px 0;padding:12px 14px;border:1px solid var(--line,rgba(128,128,128,.3));border-radius:12px;color:var(--orange)}.invbox.ok{color:var(--green)}
+.invbox p{margin:0 0 6px;color:var(--text)}.invbox svg{flex:none;margin-top:2px}
+.invs{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin:8px 0}.invs button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px;border-radius:12px;border:1px solid rgba(128,128,128,.35);background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.invs button[aria-pressed=true]{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+.invs button b{overflow-wrap:anywhere}.cn{margin:0 0 20px}.cn h3{margin:0 0 4px;font-size:16px}.cn h3 label{font:inherit;color:inherit}.cn input{width:100%;box-sizing:border-box}.cn details{margin:8px 0}
+.mopts.four{grid-template-columns:repeat(4,1fr)}@media (max-width:900px){.mopts.four{grid-template-columns:1fr 1fr}}@media (max-width:520px){.mopts.four{grid-template-columns:1fr}}
+details.how summary{width:max-content;border-radius:8px}
 </style>
 </head>
 <body>
@@ -581,7 +588,6 @@ html{background:var(--bg)}
       <span class="pill mode" id="mode"></span>
       <button class="btn" id="refresh"></button>
       <button class="icon-btn" id="settingsBtn" aria-label="Settings"></button>
-      <button class="icon-btn" id="theme" aria-label=""></button>
     </div>
   </header>
   <nav class="seg" id="seg" role="tablist"></nav>
@@ -634,14 +640,13 @@ const T = {
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
   ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C",
   wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
-  ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w}, a w słoneczne dni wcześniejszy koniec (niżej). Zapisuje tylko wartości, które się różnią.",
+  ct_yes:"Włącz Sterowanie", ct_title:"Zmiany automatyczne", ct_d:"Okno ładowania: powrót do taniego okna {w}, a w słoneczne dni wcześniejszy koniec. Zapisuje tylko wartości, które się różnią.",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
-  cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", 
+  cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", cd_on_ctrl_p:"ładowanie z sieci według planu – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", 
   md_saved_sterowanie:"Tryb: Sterowanie – okno ładowania automatycznie.", inv_auto_lead:"Tryb Sterowanie: eManager ustawi to sam (zaraz po przeliczeniu).",
   wr_src_auto:"automatycznie", nt_zmiany:"Zmiany automatyczne w falowniku (i błędy)",
   nt_freq:"Jak często o zmianach automatycznych", nt_freq_h:"Problemy (pętla, niepotwierdzony zapis, wstrzymanie Sterowania) zawsze od razu.",
   nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
-  ap_title:"Przycisk „Zastosuj”", ap_l:"Pozwól zmieniać ustawienia falownika przyciskiem", ap_d:"Tylko po naciśnięciu i potwierdzeniu. Okno TOU, prąd ładowania TOU i maks. prąd rozładowania.",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
   inv_before_worth:"Oszczędzi (najbliższe 48 h)",
   inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.",
@@ -683,8 +688,8 @@ const T = {
   fn_src_falownik:"z falownika", fn_src_ustawienie:"z Twoich ustawień", fn_src_domyslne:"domyślne – sprawdź, czy pasuje", fn_src_bms:"obniżone przez BMS (np. zimno)",
   fn_writes:"Co eManager może zmienić w falowniku",
   fn_writes_mon:"Tryb Monitor: nic. eManager tylko doradza – każdą zmianę robisz sam.",
-  fn_writes_trial:"Tryb Próba: nic samo z siebie. Zmienia wyłącznie po naciśnięciu „Zastosuj” i potwierdzeniu.",
-  fn_writes_ctl:"Tryb Sterowanie: sam ustawia okno ładowania (i prąd TOU, jeśli włączone), tylko gdy trzeba i gdy to się opłaca, bez przełączania w kółko. Każda zmiana trafia do zakładki Zmiany.",
+  fn_writes_trial:"Tryb Próba: nic samo z siebie. Zmienia wyłącznie po naciśnięciu „Zastosuj” i potwierdzeniu.", fn_writes_trial_p:"Tryb Próba: nic. Zapisuje w dzienniku, co Sterowanie by zmieniło.",
+  fn_writes_ctl:"Tryb Sterowanie: sam ustawia okno ładowania (i prąd TOU, jeśli włączone), tylko gdy trzeba i gdy to się opłaca, bez przełączania w kółko. Każda zmiana trafia do zakładki Zmiany.", fn_writes_ctl_p:"Tryb Sterowanie: sam ustawia ładowanie baterii z sieci według planu, tylko gdy coś trzeba zmienić. Każda zmiana trafia do zakładki Zmiany.",
   fn_writes_ents:"Encje, które może zmienić:",
   u_t:"Twoje zużycie prądu", u_wait:"Zbieram pomiary – pierwszy pełny dzień pojawi się jutro.",
   u_lead_roboczy:"Dziś dzień roboczy – porównanie z typowym dniem roboczym z ostatniego tygodnia.",
@@ -744,7 +749,7 @@ const T = {
   log:"Dziennik", log_lead:"Ostatnie wpisy – przydatne, gdy coś nie działa.", only_err:"Tylko błędy", copy:"Kopiuj", copied:"Skopiowano",
     version:"Wersja", batt_cap:"Pojemność baterii", pv_size:"Moc paneli", tariff:"Taryfa", export:"Eksport", cheap_win:"Tanie okno",
   risk:"Podejście do ryzyka", hist_days:"Dni historii", entities:"Encje Home Assistant", inverter:"Falownik (tylko odczyt)",
-  st_risk_l:"Jak mocno eManager wykorzystuje baterię. Automatyczne: co noc sam wybiera najtańsze podejście. Odważne: ładuje mniej z sieci, używa więcej baterii.",
+  st_risk_l:"Jak mocno eManager wykorzystuje baterię.", rk_auto:"Automatyczne", rk_auto_d:"Co noc wybiera najtańsze podejście.", rk_cautious:"Ostrożne", rk_cautious_d:"Ładuje więcej z sieci, trzyma większy zapas.", rk_balanced:"Zrównoważone", rk_balanced_d:"Środek między zapasem a oszczędnością.", rk_bold:"Odważne", rk_bold_d:"Ładuje mniej z sieci, używa więcej baterii.",
   risk_cautious:"ostrożne", risk_balanced:"zrównoważone", risk_bold:"odważne", risk_auto:"automatyczne",
   loading:"Liczę pierwszy plan…", loading_lead:"Pierwsze uruchomienie pobiera historię z Home Assistant – zwykle do 2 minut.",
   failed:"Nie udało się policzyć planu", failed_lead:"Szczegóły poniżej. eManager spróbuje ponownie przy następnym przebiegu.",
@@ -820,7 +825,7 @@ const T = {
   
   
   
-  st_s5c:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (okno ładowania i prąd TOU), z bezpiecznikami",
+  st_s5c:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (okno ładowania i prąd TOU), z bezpiecznikami", st_s5c_p:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (ładowanie z sieci według planu), z bezpiecznikami",
   st_s5a:"Zmieniać ustawienia falownika – tylko po „Zastosuj” i potwierdzeniu",
   st_last:"Ostatnie przeliczenie", st_next:"Następne przeliczenie", st_data:"Zapisane dane", st_data_v:"{n} dni · półgodziny z {h} dni",
   st_exp:"Pobierz dane", st_exp_l:"Twoje dane z eManagera – do kopii zapasowej albo do porównania z innym narzędziem. Token Home Assistant nigdy nie jest dołączany.",
@@ -837,9 +842,9 @@ const T = {
   st_s4:"Czytać prognozę pogody i słońca", st_s5:"Zmieniać ustawienia falownika, Eddi lub ładowarki – zablokowane w trybach Monitor i Próba",
   mode_trial:"Tryb próby · nic nie zmienia", 
   md_title:"Tryb pracy", md_lead:"Wybierz, co eManager może robić. Zmiana działa od razu.",
-  md_doradca:"Monitor", md_doradca_d:"Liczy plan, pokazuje i podpowiada. Ustawienia zmienia tylko, gdy naciśniesz „Zastosuj” i potwierdzisz.",
+  md_doradca:"Monitor", md_doradca_d:"Liczy plan, pokazuje i podpowiada. Ustawienia zmienia tylko, gdy naciśniesz „Zastosuj” i potwierdzisz.", md_doradca_d_p:"Liczy plan, pokazuje i podpowiada. Niczego w falowniku nie zmienia.",
   md_proba:"Próba", md_proba_d:"Próba Sterowania: ta sama decyzja, ale zamiast zapisu – wpis w dzienniku, co i kiedy by zapisało. Sam niczego nie zmienia.",
-  md_sterowanie:"Sterowanie", md_sterowanie_d:"Sam ustawia okno ładowania i prąd TOU zgodnie z planem, a ładowarkę auta – w tanim oknie i w granicy bezpiecznika.",
+  md_sterowanie:"Sterowanie", md_sterowanie_d:"Sam ustawia okno ładowania i prąd TOU zgodnie z planem, a ładowarkę auta – w tanim oknie i w granicy bezpiecznika.", md_sterowanie_d_p:"Sam ustawia ładowanie baterii z sieci zgodnie z planem, a ładowarkę auta – w tanim oknie i w granicy bezpiecznika.",
   md_soon:"wkrótce", md_saved_doradca:"Tryb: Monitor – tylko odczyt.", md_saved_proba:"Tryb: Próba – dziennik zmian włączony, nadal bez zapisów.",
   cd_title:"Urządzenia", cd_falownik:"Falownik i bateria", cd_ev:"Ładowarka samochodu", cd_ciepla_woda:"Ciepła woda (Eddi)",
   cd_on_d:"objęte próbą", cd_off_d:"wybierz Próbę, by włączyć",
@@ -903,12 +908,12 @@ const T = {
   dev_add:"Dodaj urządzenie", dev_core:"Podstawa planu", dev_extra:"Inne urządzenia",
   dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.",
   in_plan:"W planie", ud_steruje:"eManager steruje", ud_proba:"Próba – tylko zapis w dzienniku", ud_moze:"Może sterować – wyłączone", ud_podglad:"Podgląd", pp_home:"W domu", pp_away:"Poza domem", no_loc:"Brak lokalizacji", rooms_l:"Pokoje", rooms_t:"Średnia temperatura", rooms_h:"Teraz grzeje", nt_gone:"Nie ma go już w Home Assistant – pewnie zmienił nazwę. Zaznacz nowy.", no_data:"Brak danych", not_set:"Nie ustawiono",
-  choose_cat:"Co chcesz dodać?", choose_core:"Podstawa planu", choose_more:"Dodatkowe urządzenia", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
+  choose_cat:"Co chcesz dodać?", choose_core:"Podstawa planu", cn_t:"Dodaj falownik", cn_1:"Jak łączysz się z falownikiem?", cn_1l:"To integracje z Twojego Home Assistant, w których widzę falownik.", cn_0:"Nie widzę w Home Assistant żadnej integracji z falownikiem.", cn_n:"Falowniki: {n}", cn_more:"Inne integracje z pomiarem mocy", cn_miss:"Brakuje Twojej? Dodaj ją w Home Assistant: Ustawienia → Urządzenia i usługi albo Ustawienia → Marketplace.", cn_again:"Szukaj ponownie", cn_2:"Który falownik?", cn_3:"Jak go nazwać?", cn_ph:"np. Falownik na dachu", cn_next:"Pokaż odczyty", cn_chg:"Zmień połączenie lub falownik", cn_rep:"Na razie eManager prowadzi jeden falownik. Jeśli wybierzesz inny, po zapisaniu zastąpi: {n}.", inv_on:"Działa", inv_all:"Cała instalacja", inv_via:"integracja {i}", inv_off:"Nie odpowiada", inv_from:"Odczyty pochodzą tylko z falownika: {n} (integracja {i}).", inv_pick:"Falowniki w tej integracji: {n}. Wybierz, który dodać.", inv_dead:"Falownik {n} jest w Home Assistant, ale teraz nie odpowiada. Sprawdź jego połączenie.", inv_none:"W Home Assistant nie ma integracji {i}, więc niczego nie wstawiłem. Dodaj ją w Home Assistant albo wybierz inną markę.", inv_other:"Te falowniki są podłączone:", choose_more:"Dodatkowe urządzenia", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
   connect_lead:"eManager sam dopasował encje. Sprawdź i popraw, jeśli trzeba.", redetect:"Wykryj ponownie",
   t_cheap_h:"Wypełnia się samo z najtańszej stawki. Okres może przechodzić przez północ, np. 08:00–01:00.", t_cheap_auto:"Wykryte z taryfy – najtańsza stawka.",
   cap_entity:"Wykryto z integracji: {v} kWh.", cap_measured:"Wykryto z pomiarów: ok. {v} kWh (z {n} ładowań/rozładowań).", cap_use:"Użyj",
   clear_err:"Wyczyść błędy i sprawdź ponownie", cleared:"Błędy wyczyszczone – sprawdzam ponownie…",
-  dev_name:"Nazwa (opcjonalnie)", brand:"Marka", none_opt:"— nie używaj —", search_ent:"Szukaj encji (np. eddi power)", no_match:"Nic nie pasuje", suggested:"Proponowane", all_match:"Wszystkie pasujące",
+  dev_name:"Nazwa (opcjonalnie)", brand:"Marka", none_opt:"— nie używaj —", pick_opt:"Wybierz czujnik", cn_find:"Nie widzisz swojego? Wpisz nazwę falownika z Home Assistant", cn_find_ph:"np. Symo, SUN2000", cn_nohit:"Nie ma takiego urządzenia z pomiarem mocy. Sprawdź nazwę w Ustawienia → Urządzenia i usługi.", cn_many:"i jeszcze {n} – wpisz dokładniej", search_ent:"Szukaj encji (np. eddi power)", no_match:"Nic nie pasuje", suggested:"Proponowane", from_inv:"Z tego falownika", from_home:"Z reszty domu", all_match:"Wszystkie pasujące",
   now_val:"Teraz: {v}", required:"wymagane", back:"Wstecz", cancel:"Anuluj", save:"Zapisz", saving_btn:"Zapisuję…",
   del:"Usuń urządzenie", del_sure:"Na pewno usunąć?", saved:"Zapisano.", saved_recalc:"Zapisano. Przeliczam plan z nowymi ustawieniami…",
   removed:"Urządzenie usunięte.", ha_off:"Brak połączenia z Home Assistant – nie widać odczytów.",
@@ -966,12 +971,11 @@ const T = {
   wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
   ct_yes:"Switch Control on", ct_title:"Automatic changes", ct_d:"Charge window: back to the cheap window {w}, and an earlier end on sunny days (below). Writes only the values that differ.",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
-  cd_on_ctrl:"charge window and TOU current – automatic", mode_ctrl:"Control · window and TOU current automatic", 
+  cd_on_ctrl:"charge window and TOU current – automatic", cd_on_ctrl_p:"grid charging to the plan – automatic", mode_ctrl:"Control · window and TOU current automatic", 
   md_saved_sterowanie:"Mode: Control – charge window automatic.", inv_auto_lead:"Control mode: eManager sets this itself (right after the calculation).",
   wr_src_auto:"automatic", nt_zmiany:"Automatic inverter changes (and failures)",
   nt_freq:"How often about automatic changes", nt_freq_h:"Problems (a loop, an unconfirmed write, Control paused) always straight away.",
   nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
-  ap_title:"Apply button", ap_l:"Allow changing the inverter's settings with a button", ap_d:"Only when you press it and confirm. TOU window, TOU charge current and max discharge current.",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
   inv_before_worth:"Saves (next 48 h)",
   inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.",
@@ -1013,8 +1017,8 @@ const T = {
   fn_src_falownik:"from the inverter", fn_src_ustawienie:"from your settings", fn_src_domyslne:"default – check it fits", fn_src_bms:"lowered by the BMS (e.g. cold)",
   fn_writes:"What eManager may change in the inverter",
   fn_writes_mon:"Monitor mode: nothing. eManager only advises – you make every change yourself.",
-  fn_writes_trial:"Trial mode: nothing on its own. It changes settings only when you press Apply and confirm.",
-  fn_writes_ctl:"Control mode: sets the charge window itself (and the TOU current, if enabled), only when needed and worth it, without flip-flopping. Every change appears on the Changes tab.",
+  fn_writes_trial:"Trial mode: nothing on its own. It changes settings only when you press Apply and confirm.", fn_writes_trial_p:"Trial mode: nothing. It logs what Control would change.",
+  fn_writes_ctl:"Control mode: sets the charge window itself (and the TOU current, if enabled), only when needed and worth it, without flip-flopping. Every change appears on the Changes tab.", fn_writes_ctl_p:"Control mode: sets grid charging of the battery to the plan by itself, only when something needs changing. Every change appears on the Changes tab.",
   fn_writes_ents:"Entities it may change:",
   u_t:"Your electricity use", u_wait:"Collecting readings – the first full day appears tomorrow.",
   u_lead_roboczy:"Today is a workday – compared with a typical workday from the last week.",
@@ -1074,7 +1078,7 @@ const T = {
   log:"Log", log_lead:"Latest entries – useful when something isn't working.", only_err:"Errors only", copy:"Copy", copied:"Copied",
     version:"Version", batt_cap:"Battery capacity", pv_size:"Solar size", tariff:"Tariff", export:"Export", cheap_win:"Cheap window",
   risk:"Risk attitude", hist_days:"History days", entities:"Home Assistant entities", inverter:"Inverter (read only)",
-  st_risk_l:"How hard eManager uses the battery. Automatic: it picks the cheapest approach each night. Bold: charges less from the grid, uses more of it.",
+  st_risk_l:"How hard eManager uses the battery.", rk_auto:"Automatic", rk_auto_d:"Picks the cheapest approach each night.", rk_cautious:"Cautious", rk_cautious_d:"Charges more from the grid, keeps a bigger reserve.", rk_balanced:"Balanced", rk_balanced_d:"Between reserve and savings.", rk_bold:"Bold", rk_bold_d:"Charges less from the grid, uses more of the battery.",
   risk_cautious:"cautious", risk_balanced:"balanced", risk_bold:"bold", risk_auto:"automatic",
   loading:"Working out the first plan…", loading_lead:"The first run downloads history from Home Assistant – usually under 2 minutes.",
   failed:"Couldn't work out a plan", failed_lead:"Details below. eManager will try again at the next run.",
@@ -1163,13 +1167,13 @@ const T = {
   st_notif:"Notifications", st_safe:"What eManager may do in Home Assistant",
   st_s1:"Read entity states and history", st_s2:"Publish its own sensors (sensor.emanager_…)", st_s3:"Send notifications to the phones you chose",
   st_s4:"Read the weather and solar forecast", st_s5:"Change inverter, Eddi or charger settings – blocked in Monitor and Trial modes",
-  st_s5c:"Change inverter settings – in Control by itself (charge window and TOU current), with safeguards",
+  st_s5c:"Change inverter settings – in Control by itself (charge window and TOU current), with safeguards", st_s5c_p:"Change inverter settings – in Control by itself (grid charging to the plan), with safeguards",
   st_s5a:"Change inverter settings – only when you press Apply and confirm",
   mode_trial:"Trial mode · changes nothing", 
   md_title:"Mode", md_lead:"Choose what eManager may do. The change takes effect immediately.",
-  md_doradca:"Monitor", md_doradca_d:"Works out the plan, shows it and gives advice. Changes settings only when you press Apply and confirm.",
+  md_doradca:"Monitor", md_doradca_d:"Works out the plan, shows it and gives advice. Changes settings only when you press Apply and confirm.", md_doradca_d_p:"Works out the plan, shows it and gives advice. Changes nothing on the inverter.",
   md_proba:"Trial", md_proba_d:"A dry run of Control: the same decisions, but instead of writing it logs what it would write and when. Changes nothing by itself.",
-  md_sterowanie:"Control", md_sterowanie_d:"Sets the charge window and TOU current to follow the plan by itself, and charges the car in the cheap window within the fuse limit.",
+  md_sterowanie:"Control", md_sterowanie_d:"Sets the charge window and TOU current to follow the plan by itself, and charges the car in the cheap window within the fuse limit.", md_sterowanie_d_p:"Sets grid charging of the battery to follow the plan by itself, and charges the car in the cheap window within the fuse limit.",
   md_soon:"coming", md_saved_doradca:"Mode: Monitor – read only.", md_saved_proba:"Mode: Trial – change log on, still no writes.",
   cd_title:"Devices", cd_falownik:"Inverter and battery", cd_ev:"EV charger", cd_ciepla_woda:"Hot water (Eddi)",
   cd_on_d:"included in the trial", cd_off_d:"choose Trial to switch on",
@@ -1233,12 +1237,12 @@ const T = {
   dev_add:"Add device", dev_core:"The basics", dev_extra:"Other devices",
   dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.",
   in_plan:"In the plan", ud_steruje:"eManager controls it", ud_proba:"Trial – log only", ud_moze:"Can control – switched off", ud_podglad:"View only", pp_home:"Home", pp_away:"Away", no_loc:"No location", rooms_l:"Rooms", rooms_t:"Average temperature", rooms_h:"Heating now", nt_gone:"No longer in Home Assistant – probably renamed. Tick the new one.", no_data:"No data", not_set:"Not set",
-  choose_cat:"What would you like to add?", choose_core:"The basics", choose_more:"More devices", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
+  choose_cat:"What would you like to add?", choose_core:"The basics", cn_t:"Add an inverter", cn_1:"How is your inverter connected?", cn_1l:"These are the integrations in your Home Assistant where I can see an inverter.", cn_0:"I can't see any integration with an inverter in Home Assistant.", cn_n:"Inverters: {n}", cn_more:"Other integrations that measure power", cn_miss:"Is yours missing? Add it in Home Assistant: Settings → Devices & services, or Settings → Marketplace.", cn_again:"Search again", cn_2:"Which inverter?", cn_3:"What should it be called?", cn_ph:"e.g. Roof inverter", cn_next:"Show readings", cn_chg:"Change connection or inverter", cn_rep:"eManager runs one inverter. If you choose another, saving it will replace: {n}.", inv_on:"Working", inv_all:"Whole system", inv_via:"{i} integration", inv_off:"Not responding", inv_from:"Readings come only from this inverter: {n} ({i} integration).", inv_pick:"This integration has {n} inverters. Choose which one to add.", inv_dead:"{n} is in Home Assistant but isn't responding right now. Check its connection.", inv_none:"Home Assistant has no {i} integration, so nothing was filled in. Add it in Home Assistant or choose another brand.", inv_other:"These inverters are connected:", choose_more:"More devices", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
   connect_lead:"eManager matched the entities itself. Check them and correct if needed.", redetect:"Detect again",
   t_cheap_h:"Fills in by itself from the cheapest rate. A period can cross midnight, e.g. 08:00–01:00.", t_cheap_auto:"Detected from the tariff – the cheapest rate.",
   cap_entity:"Detected from the integration: {v} kWh.", cap_measured:"Detected from measurements: about {v} kWh (from {n} charges/discharges).", cap_use:"Use",
   clear_err:"Clear errors and check again", cleared:"Errors cleared – checking again…",
-  dev_name:"Name (optional)", brand:"Brand", none_opt:"— don't use —", search_ent:"Search entities (e.g. eddi power)", no_match:"Nothing matches", suggested:"Suggested", all_match:"All matching",
+  dev_name:"Name (optional)", brand:"Brand", none_opt:"— don't use —", pick_opt:"Choose a sensor", cn_find:"Can't see yours? Type the inverter's name from Home Assistant", cn_find_ph:"e.g. Symo, SUN2000", cn_nohit:"No device with that name measures power. Check the name in Settings → Devices & services.", cn_many:"and {n} more – type a bit more", search_ent:"Search entities (e.g. eddi power)", no_match:"Nothing matches", suggested:"Suggested", from_inv:"From this inverter", from_home:"From the rest of the home", all_match:"All matching",
   now_val:"Now: {v}", required:"required", back:"Back", cancel:"Cancel", save:"Save", saving_btn:"Saving…",
   del:"Remove device", del_sure:"Really remove?", saved:"Saved.", saved_recalc:"Saved. Recalculating the plan with the new settings…",
   removed:"Device removed.", ha_off:"No connection to Home Assistant – readings not visible.",
@@ -1369,13 +1373,7 @@ function applyTheme() {
   let dark = mode === "ciemny" ? true : mode === "jasny" ? false : haIsDark();
   if (dark === null) dark = matchMedia("(prefers-color-scheme: dark)").matches;
   document.documentElement.dataset.theme = dark ? "dark" : "light";
-  const b = $("#theme"); b.innerHTML = icon("theme", 20);
-  b.title = b.ariaLabel = tr(mode === "ciemny" ? "t_dark" : mode === "jasny" ? "t_light" : "t_auto");
 }
-$("#theme").onclick = () => {
-  const order = ["auto", "jasny", "ciemny"], cur = store.get("emanager-motyw") || "auto";
-  store.set("emanager-motyw", order[(order.indexOf(cur) + 1) % 3]); applyTheme(); render();
-};
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { applyTheme(); render(); });
 
 // =====================================================================
@@ -1622,7 +1620,33 @@ async function apPoll(id, t0) {
   await loadState();                                  // po potwierdzeniu eManager przelicza plan z nowymi ustawieniami
   setTimeout(() => { if (S.ap && S.ap.entry && S.ap.entry.id === id) { S.ap = null; if (S.tab === "teraz") render(); } }, 60000);
 }
-function viewChanges() { return `<div class="grid">${invLogCard() || `<section class="card s12"><p class="muted">${esc(tr("loading"))}</p></section>`}</div>`; }
+function viewChanges() { return `<div class="grid">${invLogCard() || `<section class="card s12"><p class="muted">${esc(tr("loading"))}</p></section>`}${trialLogCard()}</div>`; }
+function trialLogCard() {
+  const C = S.ctrl; if (!C) return "";
+  const mode = C.ustawienia.tryb;
+  // dziennik próby: co eManager zmieniłby i kiedy (wpis tylko, gdy potrzebna zmiana się zmienia)
+  const P = C.proba || [], real = P.filter((x) => x.dry && x.stan === "zapis"), wouldN = real.reduce((a, x) => a + (x.ile || 0), 0);
+  const start = [...P].reverse().find((x) => x.start);
+  const rows = P.slice(0, 12).map((x) => { const t = parseT(x.czas), when = `${dayWord(t, new Date())} ${hm(t)}`;
+    if (x.start) return `<div class="tl"><span class="tt">${esc(when)}</span><span class="muted">${esc(tr("tl_start"))}</span></div>`;
+    if (x.sprawdzenie) {      // wieczorne sprawdzenie: ile wariantów porównał i co z tego wyszło
+      const what = (x.zmiany || []).length ? tr("tl_chk_ch", {n: x.zmiany.length}) : tr("tl_chk_none");
+      return `<div class="tl"><span class="tt">${esc(when)}</span><span>${icon("check", 14)} ${esc(tr("tl_chk", {n: x.opcje || 0}))} ${esc(what)}${
+        x.oszczednosc_p ? ` <span class="muted">${esc(tr("tl_chk_save", {p: money(x.oszczednosc_p)}))}</span>` : ""}</span></div>`;
+    }
+    const ch = (x.zmiany || []).map((c) => `${esc(L(c.co))}: <b>${esc(String(c.teraz ?? "?"))} → ${esc(String(c.powinno))}</b>`).join("<br>");
+    if (x.dry) {          // dokładnie to, co zrobiłoby Sterowanie (ta sama decyzja, bez zapisu)
+      const head = x.stan === "limit" ? `<span style="color:var(--orange)">${esc(tr("tl_dry_lim", {l: x.limit}))}</span>`
+        : `<b>${esc(tr("tl_dry"))}</b> <span class="muted">${esc(tr("tl_dry_n", {n: (x.uzyte || 0) + (x.ile || 0), l: x.limit}))}</span>`;
+      return `<div class="tl"><span class="tt">${esc(when)}</span><span>${head}<br>${ch}</span></div>`;
+    }
+    return `<div class="tl"><span class="tt">${esc(when)}</span><span>${ch || `<span style="color:var(--green)">${esc(tr("tl_none"))}</span>`}</span></div>`; }).join("");
+  // dziennik próby – w trybie Próba (albo gdy ma już wpisy); jeden komunikat, gdy pusty
+  const log = mode === "proba" || P.length ? `<section class="card s12"><h2 class="sh">${icon("chart", 18)}${esc(tr("tl_title"))}</h2>
+    ${start ? `<p class="muted small" style="margin:0 0 6px">${esc(tr("tl_sum", {t: `${dayWord(parseT(start.czas), new Date())} ${hm(parseT(start.czas))}`, n: wouldN}))}</p>` : ""}
+    <div class="tls">${rows || `<p class="muted small">${esc(tr("tl_empty"))}</p>`}</div></section>` : "";
+  return log;
+}
 function invLogCard() {
   const C = S.ctrl; if (!C) return "";
   const W = C.zapisy || [], today = new Date().toISOString().slice(0, 10);
@@ -2267,7 +2291,10 @@ function barChart(items, val, label, color, fmt) {
 function canInv() { return (S.status || {}).falownik_zapis !== false; }      // czy eManager umie ustawiać ten falownik
 function hasOil() { return !!(S.data || {}).olej_polaczony; }
 function flatTar() { const w = ((S.data || {}).ustawienia || {}).tanie_okno; return !!w && w[0] === w[1]; }
-function apOn() { return canInv() && ((S.status || {}).sterowanie || {}).przycisk !== false; }
+// „Zastosuj”: Monitor i Sterowanie (tylko to, czego Sterowanie nie robi samo) – zawsze z potwierdzeniem; w Próbie nic nie jest zapisywane
+// teksty zależne od falownika: „_p” = falownik ustawiany przez własny sterownik (bez okna i prądu Solisa, bez „Zastosuj”)
+function tp(k) { return (S.status || {}).falownik_przycisk === false && T[LANG] && T[LANG][k + "_p"] ? k + "_p" : k; }
+function apOn() { return canInv() && (S.status || {}).falownik_przycisk !== false && modeNow() !== "proba" && ((S.status || {}).sterowanie || {}).przycisk !== false; }
 function modeNow() { return ((S.status || {}).sterowanie || {}).tryb || "doradca"; }
 function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && (d.encje || {}).limit_pradu); }
 function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ciepla_woda" && (d.encje || {}).tryb_pracy); }
@@ -2336,50 +2363,29 @@ function controlCard() {
   const C = S.ctrl; if (!C) return "";
   const u = C.ustawienia, mode = u.tryb, ctl = mode === "sterowanie", trial = mode === "proba" || ctl;
   const opt = (k, ic, lock) => `<button class="mopt${mode === k ? " on" : ""}" data-mode="${k}" ${lock ? "disabled" : ""} aria-pressed="${mode === k}">
-      <span class="mic">${icon(ic, 20)}</span><b>${esc(tr("md_" + k))}</b><span class="small muted">${esc(tr("md_" + k + "_d"))}</span>
+      <span class="mic">${icon(ic, 20)}</span><b>${esc(tr("md_" + k))}</b><span class="small muted">${esc(tr(tp("md_" + k + "_d")))}</span>
       ${lock ? `<span class="mlock">${esc(tr("md_soon"))}</span>` : ""}</button>`;
   const subKey = (k, soon) => k === "falownik" && !canInv() ? "cd_ro" : soon ? (k === "ev" ? "cd_no_ev" : k === "ciepla_woda" ? "cd_no_woda" : "md_soon")
-    : k === "ev" && trial ? "cd_on_ev" : k === "ciepla_woda" && trial ? "cd_on_woda" : ctl ? "cd_on_ctrl" : trial ? "cd_on_d" : "cd_off_d";
+    : k === "ev" && trial ? "cd_on_ev" : k === "ciepla_woda" && trial ? "cd_on_woda" : ctl ? tp("cd_on_ctrl") : trial ? "cd_on_d" : "cd_off_d";
   const devSw = (k, soon) => `<label class="switch msw${soon || !trial ? " dim" : ""}"><input type="checkbox" data-cdev="${k}" ${u.urzadzenia[k] && trial && !soon ? "checked" : ""}
       ${soon || !trial ? "disabled" : ""}><span><b>${esc(tr("cd_" + k))}</b><span class="small muted">${esc(tr(subKey(k, soon)))}</span></span></label>`;
-  // dziennik próby: co eManager zmieniłby i kiedy (wpis tylko, gdy potrzebna zmiana się zmienia)
-  const P = C.proba || [], real = P.filter((x) => x.dry && x.stan === "zapis"), wouldN = real.reduce((a, x) => a + (x.ile || 0), 0);
-  const start = [...P].reverse().find((x) => x.start);
-  const rows = P.slice(0, 12).map((x) => { const t = parseT(x.czas), when = `${dayWord(t, new Date())} ${hm(t)}`;
-    if (x.start) return `<div class="tl"><span class="tt">${esc(when)}</span><span class="muted">${esc(tr("tl_start"))}</span></div>`;
-    if (x.sprawdzenie) {      // wieczorne sprawdzenie: ile wariantów porównał i co z tego wyszło
-      const what = (x.zmiany || []).length ? tr("tl_chk_ch", {n: x.zmiany.length}) : tr("tl_chk_none");
-      return `<div class="tl"><span class="tt">${esc(when)}</span><span>${icon("check", 14)} ${esc(tr("tl_chk", {n: x.opcje || 0}))} ${esc(what)}${
-        x.oszczednosc_p ? ` <span class="muted">${esc(tr("tl_chk_save", {p: money(x.oszczednosc_p)}))}</span>` : ""}</span></div>`;
-    }
-    const ch = (x.zmiany || []).map((c) => `${esc(L(c.co))}: <b>${esc(String(c.teraz ?? "?"))} → ${esc(String(c.powinno))}</b>`).join("<br>");
-    if (x.dry) {          // dokładnie to, co zrobiłoby Sterowanie (ta sama decyzja, bez zapisu)
-      const head = x.stan === "limit" ? `<span style="color:var(--orange)">${esc(tr("tl_dry_lim", {l: x.limit}))}</span>`
-        : `<b>${esc(tr("tl_dry"))}</b> <span class="muted">${esc(tr("tl_dry_n", {n: (x.uzyte || 0) + (x.ile || 0), l: x.limit}))}</span>`;
-      return `<div class="tl"><span class="tt">${esc(when)}</span><span>${head}<br>${ch}</span></div>`;
-    }
-    return `<div class="tl"><span class="tt">${esc(when)}</span><span>${ch || `<span style="color:var(--green)">${esc(tr("tl_none"))}</span>`}</span></div>`; }).join("");
-  // dziennik próby – w trybie Próba (albo gdy ma już wpisy); jeden komunikat, gdy pusty
-  const log = mode === "proba" || P.length ? `<h3 class="rsec">${esc(tr("tl_title"))}</h3>
-    ${start ? `<p class="muted small" style="margin:-4px 0 8px">${esc(tr("tl_sum", {t: `${dayWord(parseT(start.czas), new Date())} ${hm(parseT(start.czas))}`, n: wouldN}))}</p>` : ""}
-    <div class="tls">${rows || `<p class="muted small">${esc(tr("tl_empty"))}</p>`}</div>` : "";
   return `<section class="card s12"><h2 class="sh">${icon("shield", 18)}${esc(tr("md_title"))}</h2><p class="lead" style="margin-top:0">${esc(tr("md_lead"))}</p>
     <div class="mopts">${opt("doradca", "info")}${opt("proba", "chart")}${opt("sterowanie", "bolt")}</div>
     ${S.ctrlAsk && !ctl ? `<div class="ctlask"><b>${esc(tr("ct_q"))}</b><p class="small muted" style="margin:4px 0 10px">${esc(tr("ct_q_d", {w: cwTxtCtl()}))}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ctlYes">${icon("bolt", 16)}${esc(tr("ct_yes"))}</button><button class="btn ghost" id="ctlNo">${esc(tr("ap_no"))}</button></div></div>` : ""}
-    ${ctl && canInv() ? (flatTar() ? `<p class="muted small">${esc(tr("ct_flat"))}</p>` : ctlBox(C)) : ""}
+    ${ctl && canInv() && flatTar() ? `<p class="muted small">${esc(tr("ct_flat"))}</p>` : ""}
     ${riskPart(S.data || {})}
     <h3 class="rsec">${esc(tr("cd_title"))}</h3>
     <div class="msws">${devSw("falownik", !canInv())}${devSw("ev", !hasEv())}${devSw("ciepla_woda", !hasEddi())}</div>
-    ${canInv() ? `<h3 class="rsec">${esc(tr("ap_title"))}</h3>
-    <label class="switch msw"><input type="checkbox" id="capply" ${u.przycisk !== false ? "checked" : ""}><span><b>${esc(tr("ap_l"))}</b>
-      <span class="small muted">${esc(tr("ap_d"))}</span></span></label>` : ""}
+    ${trial && ((S.status || {}).falownik_sterownik || {}).stan === "problem" && S.status.falownik_sterownik.opis
+      ? `<p class="small" role="status" style="color:var(--orange);margin:10px 0 0">${icon("warn", 15)} ${esc(L(S.status.falownik_sterownik.opis))}</p>` : ""}
     <details class="how" style="margin-top:18px"><summary>${esc(tr("st_more"))}</summary>
+    ${ctl && canInv() && (S.status || {}).falownik_przycisk !== false && !flatTar() ? ctlBox(C) : ""}
     <h3 class="rsec">${esc(tr("dbg_title"))}</h3>
     <label class="switch msw"><input type="checkbox" id="cdebug" ${u.debug ? "checked" : ""}><span><b>${esc(tr("dbg_l"))}</b>
       <span class="small muted">${esc(tr("dbg_d"))}</span></span></label>
     <h3 class="rsec">${esc(tr("iv_title"))}</h3><p class="muted small" style="margin:-4px 0 8px">${esc(tr("iv_d"))}</p>
-    <div class="seg2" role="tablist">${[5, 10, 15, 30].map((v) => `<button role="tab" data-iv="${v}" aria-selected="${(u.interwal_min || 30) === v}">${v} min</button>`).join("")}</div></details>${log}</section>`;
+    <div class="seg2" role="tablist">${[5, 10, 15, 30].map((v) => `<button role="tab" data-iv="${v}" aria-selected="${(u.interwal_min || 30) === v}">${v} min</button>`).join("")}</div></details></section>`;
 }
 // ----- Diagnostyka: kontrole z kolorami i ostatnie problemy -----
 function diagCard() {
@@ -2417,7 +2423,7 @@ function bindControl() {
   document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => { const m = b.dataset.mode;
     if (m === S.ctrl.ustawienia.tryb) return;
     if (m === "sterowanie") { S.ctrlAsk = true; render(); return; }     // zmiany automatyczne – tylko po potwierdzeniu
-    S.ctrlAsk = false; saveCtrl({tryb: m}); });
+    S.ctrlAsk = false; saveCtrl({tryb: m, ...(m === "doradca" ? {przycisk: true} : {})}); });   // Monitor = zmiany po „Zastosuj”
   const cy = $("#ctlYes"), cn = $("#ctlNo");
   if (cy) cy.onclick = () => { S.ctrlAsk = false;
     saveCtrl({tryb: "sterowanie", potwierdzam: true, urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {falownik: true})}); };
@@ -2427,7 +2433,6 @@ function bindControl() {
   document.querySelectorAll("[data-cdev]").forEach((el) => el.onchange = () =>
     saveCtrl({urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {[el.dataset.cdev]: el.checked})}));
   const dbg = $("#cdebug"); if (dbg) dbg.onchange = () => saveCtrl({debug: dbg.checked});
-  const cap = $("#capply"); if (cap) cap.onchange = () => saveCtrl({przycisk: cap.checked});
   document.querySelectorAll("[data-iv]").forEach((b) => b.onclick = () => saveCtrl({interwal_min: Number(b.dataset.iv)}));
   const re = $("#diagRe"); if (re) re.onclick = async () => { re.disabled = true; await loadDiag(); render(); };
   document.querySelectorAll("[data-dfix]").forEach((b) => b.onclick = () => {
@@ -2475,7 +2480,7 @@ function invNowCard(d) {
     <div class="grid"><div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_inv"))}</div>${inv}</div>
       <div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_plan"))}</div>${plan}</div></div>
     <div class="label" style="margin:14px 0 6px">${esc(tr("fn_writes"))}</div>
-    <p class="small" style="margin:0">${esc(tr(!canInv() ? "cd_ro" : "fn_writes_" + (mode === "sterowanie" ? "ctl" : mode === "proba" ? "trial" : "mon")))}</p>
+    <p class="small" style="margin:0">${esc(tr(!canInv() ? "cd_ro" : tp("fn_writes_" + (mode === "sterowanie" ? "ctl" : mode === "proba" ? "trial" : "mon"))))}</p>
     ${wr && canInv() ? `<p class="small muted" style="margin:6px 0 0">${esc(tr("fn_writes_ents"))} ${wr}</p>` : ""}</section>`;
 }
 
@@ -2566,7 +2571,7 @@ function setCards() {
   // 5) Bezpieczeństwo: co eManager może zrobić w Home Assistant
   const safe = `<section class="card s12"><h2 class="sh">${icon("shield", 18)}${esc(tr("st_safe"))}</h2>
     <ul class="slist">${["st_s1", "st_s2", "st_s3", "st_s4"].map((k) => `<li>${icon("check", 15)}<span>${esc(tr(k))}</span></li>`).join("")}
-      ${modeNow() === "sterowanie" && canInv() ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5c"))}</span></li>`
+      ${modeNow() === "sterowanie" && canInv() ? `<li>${icon("check", 15)}<span>${esc(tr(tp("st_s5c")))}</span></li>`
         : modeNow() !== "proba" && apOn() ? `<li>${icon("check", 15)}<span>${esc(tr("st_s5a"))}</span></li>`
         : `<li class="no">${icon("x", 15)}<span>${esc(tr("st_s5"))}</span></li>`}</ul></section>`;
   const tech = `<details class="card s12 fold"><summary>${esc(tr("st_tech"))}</summary><p class="muted small" style="margin:6px 0 0">${esc(tr("st_tech_l"))}</p>
@@ -2621,11 +2626,11 @@ function riskPart(d) {
   const cur = (d.ryzyko && d.ryzyko.ustawienie) || "auto", opts = ["auto", "cautious", "balanced", "bold"];
   const now = (cur === "auto" && d.ryzyko && d.ryzyko.uzyte) ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("risk_auto_now", {v: tr("risk_" + d.ryzyko.uzyte)}))}</p>` : "";
   return `<h3 class="rsec">${esc(tr("risk"))}</h3><p class="muted small" style="margin:-4px 0 8px">${esc(tr("st_risk_l"))}</p>
-    <div class="seg2 fit" role="tablist">${opts.map((r) => `<button role="tab" aria-selected="${cur === r}" data-risk="${r}">${esc(tr("risk_" + r))}</button>`).join("")}</div>${now}`;
+    <div class="mopts four">${opts.map((r) => `<button class="mopt${cur === r ? " on" : ""}" aria-pressed="${cur === r}" data-risk="${r}"><span class="mic">${icon({auto: "refresh", cautious: "shield", balanced: "gauge", bold: "bolt"}[r], 20)}</span><b>${esc(tr("rk_" + r))}</b><span class="small muted">${esc(tr("rk_" + r + "_d"))}</span></button>`).join("")}</div>${now}`;
 }
 function setRisk(v) {
   // od razu zaznacz wybór (bez czekania na przeliczenie) – zapis i replan lecą w tle
-  document.querySelectorAll("[data-risk]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.risk === v)));
+  document.querySelectorAll("[data-risk]").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.risk === v)); b.classList.toggle("on", b.dataset.risk === v); });
   (async () => {
     try {
       const devs = (await getJSON("api/urzadzenia")).urzadzenia || [];
@@ -2920,8 +2925,16 @@ function showDetail(i) {
     + cell(tr("dt_price"), num(p.cena, 1) + " " + cur().minor + (p.tanie ? ` <span class="chip" style="background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);padding:2px 8px">${esc(tr("cheap"))}</span>` : ""));
 }
 
+// Stała wysokość opisu: etykieta „tani prąd” albo dłuższy napis nie może przesuwać wykresu pod kursorem
+function fixDetail() {
+  const el = $("#detail"), seen = new Set(); let h = 0; el.style.minHeight = "";
+  S.data.plan.forEach((p, i) => { const k = p.stan + p.tanie + (p.eksport > 0.005); if (seen.has(k)) return; seen.add(k); showDetail(i); h = Math.max(h, el.getBoundingClientRect().height); });
+  el.style.minHeight = Math.ceil(h) + "px"; el.style.boxSizing = "border-box";
+}
+
 function drawPlan() {
   const box = $("#chart"); if (!box) return;
+  fixDetail();
   const d = S.data, plan = d.plan, n = plan.length, ref = parseT(d.czas);
   const W = Math.max(300, box.clientWidth), L = 44, R = 10, iw = W - L - R, sx = iw / n;
   const narrow = W < 520;
@@ -2935,8 +2948,8 @@ function drawPlan() {
     s += `<rect x="${X(i)}" y="${top}" width="${(j - i + 1) * sx}" height="${H - top - bottom}" fill="var(--green)" opacity=".09" rx="4"/>`; i = j + 1; } else i++; }
   // granice dni
   plan.forEach((p, k) => { const t = parseT(p.t); if (k > 0 && t.getHours() === 0 && t.getMinutes() === 0) {
-    s += `<line x1="${X(k)}" x2="${X(k)}" y1="${top - 4}" y2="${H - bottom}" stroke="var(--sep)" stroke-width="1.5"/>`
-      + `<text x="${X(k) + 5}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(dayWord(t, ref))}</text>`; } });
+    s += `<line x1="${X(k)}" x2="${X(k)}" y1="${top - 4}" y2="${H - bottom}" stroke="var(--sep)" stroke-width="1.5"/>`;
+    if (X(k) + 70 <= W) s += `<text x="${X(k) + 5}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(dayWord(t, ref))}</text>`; } });
   // „dziś” tylko, gdy jest na nie miejsce przed pierwszą północą (o 23:00 nachodziło na „jutro”)
   const mid = plan.findIndex((p, k) => { const t = parseT(p.t); return k > 0 && t.getHours() === 0 && t.getMinutes() === 0; });
   if (mid < 0 || X(mid) - L >= 46) s += `<text x="${L}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(tr("today"))}</text>`;
@@ -3128,11 +3141,28 @@ function bindDevices() {
 }
 
 // ----- Arkusz: dodawanie / edycja urządzenia -----
+// Falownik: najpierw połączenie i wybór urządzenia; dopiero potem jego odczyty
+async function openLink(dev) {
+  S.conn = null; S.sheet = {step: "lacze", dev, cand: {}, link: {con: null, unit: null, name: ""}}; const sh = S.sheet; renderSheet();
+  await loadConn(); if (S.sheet !== sh) return;
+  if (!S.conn.rejestr) return openSheet(dev);                                  // bez rejestru HA nie ma z czego wybierać
+  if (!S.ents) { try { S.ents = await getJSON("api/encje"); } catch (e) { S.ents = []; } }
+  const sure = S.conn.polaczenia.filter((c) => c.pewne);
+  if (sure.length === 1) { const one = connPick(sh.link, sure[0].integracja); if (one) { sh.link.unit = one.id; sh.link.name = one.pelna || one.nazwa || one.model || ""; } }
+  renderSheet();
+}
+async function linkNext() {
+  const sh = S.sheet, d = sh.dev, u = connUnit(sh.link); if (!u) return;
+  sh.link.busy = true; renderSheet();
+  d.marka = u.marka; d.nazwa = (sh.link.name || "").trim(); sh.unit = u.id;
+  await detect(true, true); sh.link.busy = false; sh.step = "encje"; renderSheet();
+}
 async function openSheet(dev, focusId) {
   S.sheet = dev ? {step: "encje", dev, cand: {}} : {step: "kat", dev: {kategoria: null, marka: null, nazwa: "", encje: {}, parametry: {}}, cand: {}};
   renderSheet();
   if (!S.ents) { try { S.ents = await getJSON("api/encje"); } catch (e) { S.ents = []; } }
   if (dev && dev.kategoria === "taryfa" && !(dev.parametry.taryfa || []).length) dev.parametry.taryfa = [{od: "00:00", do: "00:00", pensy: ""}];
+  if (dev && dev.kategoria === "falownik" && !S.conn) await loadConn();
   if (dev && dev.kategoria !== "taryfa") await detect(!Object.values(dev.encje || {}).some(Boolean));
   renderSheet();
   if (S.sheet && S.sheet.step === "encje") { try { readForm(); } catch (e) {} S.sheet.orig = JSON.stringify(S.sheet.dev); }
@@ -3144,11 +3174,60 @@ async function openSheet(dev, focusId) {
   const fx = focusId && $("#" + focusId);
   if (fx) { fx.closest(".field").scrollIntoView({block: "center"}); fx.focus({preventScroll: true}); fx.closest(".field").classList.add("flash"); }
 }
-async function detect(apply) {
+async function detect(apply, fresh) {
   const d = S.sheet.dev;
-  try { const r = await getJSON("api/wykryj", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({kategoria: d.kategoria, marka: d.marka, id: d.id})});
-    S.sheet.cand = r.kandydaci || {};
+  try { const r = await getJSON("api/wykryj", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({kategoria: d.kategoria, marka: d.marka, id: d.id, jednostka: S.sheet.unit})});
+    S.sheet.cand = r.kandydaci || {}; S.sheet.inv = r.stan ? r : null;
+    // falownik: nowy wybór zastępuje stare odczyty w całości – nic obcego nie zostaje
+    if (apply && fresh && d.kategoria === "falownik") d.encje = {};
     if (apply) for (const [k, v] of Object.entries(r.encje || {})) if (v) d.encje[k] = v; } catch (e) {}
+}
+// Falownik: jaka integracja, który falownik i co zrobić, gdy czegoś brakuje
+function invBtns(list, cur) {
+  const M = S.dev.katalog.kategorie.falownik.marki;
+  return `<div class="invs">${list.map((u) => `<button type="button" data-unit="${esc(u.id)}" data-ub="${esc(u.marka)}" aria-pressed="${u.id === cur}"><b>${esc(u.pelna || u.nazwa || u.model || u.integracja)}</b>
+    <span class="small muted">${esc([u.calosc ? tr("inv_all") : "", u.producent, u.model && u.model !== u.nazwa ? u.model : ""].filter(Boolean).join(", "))}</span><span class="small" style="color:var(${u.dziala ? "--green" : "--orange"})">${esc(tr(u.dziala ? "inv_on" : "inv_off"))}</span></button>`).join("")}</div>`;
+}
+// Jak się łączysz → który falownik → jak go nazwać. Ten sam ekran w „Dodaj urządzenie” i w kreatorze; o = {con, unit, name}
+async function loadConn() { try { S.conn = await getJSON("api/falowniki"); } catch (e) { S.conn = {rejestr: false, polaczenia: [], urzadzenia: []}; }
+  return S.conn; }
+function connUnit(o) { return o.dev || ((S.conn.polaczenia.find((c) => c.integracja === o.con) || {}).falowniki || []).find((u) => u.id === o.unit); }
+function connPanel(o) {
+  const P = S.conn.polaczenia, sure = P.filter((c) => c.pewne), rest = P.filter((c) => !c.pewne), cur = P.find((c) => c.integracja === o.con);
+  const btn = (c) => `<button type="button" data-con="${esc(c.integracja)}" aria-pressed="${c.integracja === o.con}"><b>${esc(c.nazwa)}</b><span class="small muted">${esc(tr("cn_n", {n: c.falowniki.length}))}</span></button>`;
+  let h = `<section class="cn"><h3>${esc(tr("cn_1"))}</h3><p class="small muted">${esc(tr(P.length ? "cn_1l" : "cn_0"))}</p>
+    ${sure.length ? `<div class="invs">${sure.map(btn).join("")}</div>` : ""}
+    ${rest.length ? `<details ${rest.includes(cur) ? "open" : ""}><summary>${esc(tr("cn_more"))}</summary><div class="invs">${rest.map(btn).join("")}</div></details>` : ""}
+    <p class="small muted">${esc(tr("cn_miss"))} <button type="button" class="link" data-conagain>${esc(tr("cn_again"))}</button></p>
+    <div class="field" style="border-top:0;padding:4px 0 0"><label for="cnFind">${esc(tr("cn_find"))}</label><input id="cnFind" type="search" autocomplete="off" value="${esc(o.q || "")}" placeholder="${esc(tr("cn_find_ph"))}"></div><div id="cnHits">${connHits(o)}</div></section>`;
+  if (cur) h += `<section class="cn"><h3>${esc(tr("cn_2"))}</h3>${invBtns(cur.falowniki, o.unit)}</section>`;
+  if (o.unit) h += `<section class="cn field" style="border-top:0"><h3><label for="cnName">${esc(tr("cn_3"))}</label></h3><input id="cnName" maxlength="60" value="${esc(o.name || "")}" placeholder="${esc(tr("cn_ph"))}"></section>`;
+  return h;
+}
+// Szukanie po nazwie z HA: każde wpisane słowo musi pasować do nazwy, modelu, producenta, integracji albo numeru
+function connHits(o) {
+  const w = (o.q || "").toLowerCase().split(/\s+/).filter(Boolean); if (!w.length || w.join("").length < 2) return "";
+  const hit = (S.conn.urzadzenia || []).filter((u) => { const t = [u.pelna, u.nazwa, u.model, u.producent, u.integracja, u.integracja_nazwa].join(" ").toLowerCase(); return w.every((x) => t.includes(x)); });
+  return hit.length ? invBtns(hit.slice(0, 8), o.unit) + (hit.length > 8 ? `<p class="small muted">${esc(tr("cn_many", {n: hit.length - 8}))}</p>` : "") : `<p class="small muted">${esc(tr("cn_nohit"))}</p>`;
+}
+function connPick(o, con) { o.con = con; o.dev = null; o.q = ""; const f = (S.conn.polaczenia.find((c) => c.integracja === con) || {}).falowniki || []; o.unit = null; return f.length === 1 ? f[0] : null; }
+function bindConn(o, redraw, picked) {
+  const all = (q, f) => document.querySelectorAll("#sheet " + q).forEach(f);
+  const take = async (u) => { o.unit = u.id; o.name = u.pelna || u.nazwa || u.model || ""; redraw(); await picked(u); redraw(); };
+  all("[data-con]", (b) => b.onclick = () => { const one = connPick(o, b.dataset.con); if (one) take(one); else { picked(null); redraw(); } });
+  const hits = () => all("#cnHits [data-unit]", (b) => b.onclick = () => { const u = S.conn.urzadzenia.find((x) => x.id === b.dataset.unit); o.con = null; o.dev = u; take(u); });
+  hits(); const fi = $("#cnFind"); if (fi) fi.oninput = () => { o.q = fi.value; $("#cnHits").innerHTML = connHits(o); hits(); };
+  all(".cn:not(:has(#cnHits)) [data-unit]", (b) => b.onclick = () => { const c = S.conn.polaczenia.find((x) => x.integracja === o.con); take(c.falowniki.find((u) => u.id === b.dataset.unit)); });
+  all("[data-conagain]", (b) => b.onclick = async () => { b.disabled = true; await loadConn(); redraw(); });
+  const n = $("#cnName"); if (n) n.oninput = () => { o.name = n.value; };
+}
+function invBox(r, brand) {
+  if (!r) return "";
+  const one = r.falowniki.find((u) => u.id === r.jednostka), more = r.falowniki.length > 1 && r.stan === "wybierz", cn = ((S.conn || {}).polaczenia || []).find((c) => c.integracja === r.integracja), iname = cn ? cn.nazwa : r.integracja;
+  const txt = r.stan === "brak_integracji" ? tr("inv_none", {i: r.integracja}) : r.stan === "wybierz" ? tr("inv_pick", {n: r.falowniki.length})
+    : r.stan === "nie_odpowiada" ? tr("inv_dead", {n: (one && one.nazwa) || r.integracja}) : tr("inv_from", {n: (one && (one.nazwa || one.model)) || r.integracja, i: iname});
+  return `<div class="invbox ${r.stan}" role="status">${icon(r.stan === "ok" ? "check" : "warn", 18)}<div style="flex:1;min-width:0"><p>${esc(txt)}</p>
+    ${more ? invBtns(r.falowniki, r.jednostka) : ""}${r.stan === "brak_integracji" && r.inne.length ? `<p class="small muted">${esc(tr("inv_other"))}</p>${invBtns(r.inne, null)}` : ""}</div></div>`;
 }
 function closeSheet() { S.sheet = null; $("#sheet").innerHTML = ""; document.body.style.overflow = ""; }
 function entLabel(id) { const e = (S.ents || []).find((x) => x.id === id); return e && e.nazwa && e.nazwa !== id ? `${e.nazwa} · ${id}` : id; }
@@ -3169,10 +3248,10 @@ function entRow(role, id, cur) {
     <span class="cb-n">${esc((e && e.nazwa) || id)}</span><span class="cb-v">${esc(v ?? "—")}</span><span class="cb-i">${esc(id)}</span></button>`;
 }
 function entList(role) {
-  const cur = S.sheet.dev.encje[role] || "", {cands, all} = entItems(role, (S.sheet.q || {})[role]), LIM = 120;
+  const cur = S.sheet.dev.encje[role] || "", {cands, all} = entItems(role, (S.sheet.q || {})[role]), LIM = 120, own = !!((S.sheet.inv || {}).jednostka);
   return `<button type="button" class="cb-it none${!cur ? " on" : ""}" data-pick="" role="option"><span class="cb-n">${esc(tr("none_opt"))}</span></button>
-    ${cands.length ? `<div class="cb-g">${esc(tr("suggested"))}</div>${cands.map((id) => entRow(role, id, cur)).join("")}` : ""}
-    ${all.length ? `<div class="cb-g">${esc(tr("all_match"))}</div>${all.slice(0, LIM).map((id) => entRow(role, id, cur)).join("")}` : ""}
+    ${cands.length ? `<div class="cb-g">${esc(tr(own ? "from_inv" : "suggested"))}</div>${cands.map((id) => entRow(role, id, cur)).join("")}` : ""}
+    ${all.length ? `<div class="cb-g">${esc(tr(own ? "from_home" : "all_match"))}</div>${all.slice(0, LIM).map((id) => entRow(role, id, cur)).join("")}` : ""}
     ${all.length > LIM ? `<div class="cb-more">${esc(tr("cb_more", {n: all.length - LIM}))}</div>` : ""}
     ${!cands.length && !all.length ? `<div class="cb-more">${esc(tr("no_match"))}</div>` : ""}`;
 }
@@ -3182,7 +3261,7 @@ function dupOf(role) {
   return cur ? Object.entries(d.encje).filter(([r, v]) => r !== role && v === cur && R[r]).map(([r]) => L(R[r].label)) : [];
 }
 function selHtml(id) { const e = entBy()[id];
-  return `<span class="cb-n">${esc(id ? ((e && e.nazwa) || id) : tr("none_opt"))}</span>${id ? `<span class="cb-i">${esc(id)}</span>` : ""}`; }
+  return `<span class="cb-n">${esc(id ? ((e && e.nazwa) || id) : tr("pick_opt"))}</span>${id ? `<span class="cb-i">${esc(id)}</span>` : ""}`; }
 function roleField(role) {
   const R = S.dev.katalog.odczyty[role], cur = S.sheet.dev.encje[role] || "", dup = dupOf(role);
   return `<div class="rf" data-rf="${role}">
@@ -3290,7 +3369,12 @@ function renderSheet() {
   if (sh.step === "spr") return renderCheck();
   const K = S.dev.katalog, d = sh.dev, c = d.kategoria ? K.kategorie[d.kategoria] : null;
   let title = tr("dev_add"), body = "", foot = "";
-  if (sh.step === "kat") {
+  if (sh.step === "lacze") {
+    title = tr("cn_t");
+    const old = S.dev.urzadzenia.find((x) => x.id === "falownik"), had = old && Object.values(old.encje || {}).some(Boolean);
+    body = !S.conn ? `<div class="wz-spin"><div class="spin"></div></div>` : (had ? `<p class="small muted">${esc(tr("cn_rep", {n: devLabel(old)}))}</p>` : "") + connPanel(sh.link);
+    foot = `<button class="btn ghost" data-act="close">${esc(tr("cancel"))}</button><button class="btn" data-act="linknext" ${sh.link.unit && !sh.link.busy ? "" : "disabled"}>${esc(tr("cn_next"))}</button>`;
+  } else if (sh.step === "kat") {
     title = tr("choose_cat");
     const catBtn = ([k, x]) => { const [bg, fg] = CAT_COLOR[k];
       return `<button data-cat="${k}"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:${bg};color:${fg}">${icon(x.icon, 22)}</span>
@@ -3304,11 +3388,13 @@ function renderSheet() {
     body = `<div class="pick">${Object.entries(c.marki).map(([k, n]) => `<button data-brand="${k}"><b>${esc(L(n))}</b></button>`).join("")}</div>`;
     foot = `<button class="btn ghost" data-act="back">${esc(tr("back"))}</button>`;
   } else {
-    title = d.id && d.rdzen ? L(c.label) : (d.nazwa || L(c.label));
+    title = d.id && d.rdzen && d.kategoria !== "falownik" ? L(c.label) : (d.nazwa || L(c.label));
     let f = "";
     if (sh.err) f += `<div class="formerr">${esc(L(sh.err))}</div>`;
-    if (!d.rdzen) f += `<div class="field"><label for="dn">${esc(tr("dev_name"))}</label><input id="dn" value="${esc(d.nazwa || "")}" placeholder="${esc(L(c.label))}" maxlength="60"></div>`;
-    if (Object.keys(c.marki).length > 1) f += `<div class="field"><label for="db">${esc(tr("brand"))}</label><select id="db">${Object.entries(c.marki).map(([k, n]) => `<option value="${k}" ${k === d.marka ? "selected" : ""}>${esc(L(n))}</option>`).join("")}</select>${(K.znaki || {})[d.marka] ? `<div class="h">${esc(L(K.znaki[d.marka]))}</div>` : ""}</div>`;
+    if (!d.rdzen || d.kategoria === "falownik") f += `<div class="field"><label for="dn">${esc(tr("dev_name"))}</label><input id="dn" value="${esc(d.nazwa || "")}" placeholder="${esc(L(c.label))}" maxlength="60"></div>`;
+    const viaHa = d.kategoria === "falownik" && S.conn && S.conn.rejestr;       // połączenie wybiera się z listy, nie z marek
+    if (viaHa) f += `<div class="field"><button type="button" class="btn ghost" data-act="relink">${icon("refresh", 15)}${esc(tr("cn_chg"))}</button></div>`;
+    if (!viaHa && Object.keys(c.marki).length > 1) f += `<div class="field"><label for="db">${esc(tr("brand"))}</label><select id="db">${Object.entries(c.marki).map(([k, n]) => `<option value="${k}" ${k === d.marka ? "selected" : ""}>${esc(L(n))}</option>`).join("")}</select>${(K.znaki || {})[d.marka] ? `<div class="h">${esc(L(K.znaki[d.marka]))}</div>` : ""}</div>`;
     if (d.kategoria === "taryfa") {
       const p = d.parametry;
       const oc = (S.dev && S.dev.octopus) || {import: [], eksport: []}, src = p.zrodlo || "custom";
@@ -3336,7 +3422,7 @@ function renderSheet() {
         <div class="field"><label for="tfuse">${esc(tr("t_fuse"))}</label><div class="h">${esc(tr("t_fuse_h"))}</div><input id="tfuse" type="number" step="1" min="16" max="200" placeholder="100" value="${p.bezpiecznik_a || ""}"></div>
         <div class="field"><label>${esc(tr("t_cheap"))}</label><div class="h" id="tch">${esc(tr("t_cheap_h"))}</div><div class="trow" style="grid-template-columns:1fr 1fr"><input type="time" id="tc0" value="${esc(p.tanie_okno[0])}"><input type="time" id="tc1" value="${esc(p.tanie_okno[1])}"></div></div>`;
     } else {
-      f += `<div class="field" style="border-top:0"><h2 style="font-size:16px;margin:4px 0 2px">${esc(tr("connect"))}</h2><div class="h" style="margin:0">${esc(tr("connect_lead"))}</div>
+      f += `<div class="field" style="border-top:0"><h2 style="font-size:16px;margin:4px 0 2px">${esc(tr("connect"))}</h2><div class="h" style="margin:0">${esc(tr("connect_lead"))}</div>${invBox(sh.inv, d.marka)}
         <button class="link" data-act="redetect" style="margin-top:6px">${icon("refresh", 14)} ${esc(tr("redetect"))}</button></div>`;
       // odczyty, których integracja tej marki nie ma (np. Zaptec: „samochód podłączony”, „tryb”), nie są pokazywane –
       // chyba że już coś w nich wybrano. Bateria auta pochodzi z integracji samochodu: pole pojawia się na życzenie.
@@ -3420,12 +3506,15 @@ function bindSheet() {
   bg.onclick = (ev) => { const ok = ev.target === bg && sh.downBg; sh.downBg = false; if (ok) softClose(); };
   document.querySelectorAll("#sheet [data-cat]").forEach((b) => b.onclick = () => {
     const k = b.dataset.cat, core = (S.dev.urzadzenia || []).find((x) => x.rdzen && x.kategoria === k);
+    if (k === "falownik" && core) return openLink(JSON.parse(JSON.stringify(core)));
     if (core) return openSheet(JSON.parse(JSON.stringify(core)));      // falownik/pogoda/taryfa już są – edytuj, nie dubluj
     d.kategoria = k; sh.step = "marka"; renderSheet(); });
   document.querySelectorAll("#sheet [data-brand]").forEach((b) => b.onclick = async () => { d.marka = b.dataset.brand; d.encje = {}; sh.step = "encje";
     renderSheet(); await detect(true); renderSheet(); });
+  if (sh.step === "lacze" && S.conn) bindConn(sh.link, () => { if (S.sheet === sh && sh.step === "lacze") renderSheet(); }, async () => {});
   bindPickers();                                    // pola wyboru encji (lista z wyszukiwarką)
-  const db = $("#db"); if (db) db.onchange = async () => { readForm(); if (!d.id) { d.encje = {}; await detect(true); } renderSheet(); };
+  const db = $("#db"); if (db) db.onchange = async () => { readForm(); S.sheet.unit = null; if (!d.id || d.kategoria === "falownik") { d.encje = {}; await detect(true, true); } renderSheet(); };
+  document.querySelectorAll("#sheet .invbox [data-unit]").forEach((b) => b.onclick = async () => { readForm(); d.marka = b.dataset.ub; const x = $("#db"); if (x) x.value = d.marka; S.sheet.unit = b.dataset.unit; await detect(true, true); renderSheet(); });
   const ts = $("#tsrc"); if (ts) ts.onchange = () => { readForm(); renderSheet(); };   // Custom ↔ Octopus: pokaż/ukryj wybór encji
   const tp = $("#tpreset"); if (tp) tp.onchange = () => {    // gotowa taryfa: wypełnij pasma, tanie okno i walutę (stawki do poprawy)
     const [grp, id] = tp.value.split(":"); const px = ((PRESETS[grp] || []).find((x) => x.id === id));
@@ -3450,6 +3539,8 @@ function bindSheet() {
     if (a === "close") return closeSheet();
     if (a === "back") { sh.step = sh.step === "encje" ? "marka" : "kat"; sh.err = null; return renderSheet(); }
     if (a === "addrate") { readForm(); d.parametry.taryfa.push({od: "00:00", do: "00:00", pensy: 0}); return renderSheet(); }
+    if (a === "linknext") return linkNext();
+    if (a === "relink") return openLink(d);
     if (a === "redetect") { readForm(); await detect(true); return renderSheet(); }
     if (a === "showrole") { readForm(); S.sheet.show = (S.sheet.show || []).concat(b.dataset.show); return renderSheet(); }
     if (a === "bcnow") { readForm(); d.parametry.bateria_od = ymd(new Date()); return renderSheet(); }

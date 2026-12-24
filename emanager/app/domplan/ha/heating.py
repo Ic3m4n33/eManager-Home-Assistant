@@ -1,6 +1,6 @@
 """Przegląd ogrzewania domu – tylko odczyt.
 
-Wiser (integracja HACS msp1974): każdy pokój to encja ``climate.wiser_*`` z temperaturą bieżącą,
+Wiser (integracja Marketplace msp1974): każdy pokój to encja ``climate.wiser_*`` z temperaturą bieżącą,
 celem i akcją (``hvac_action``: heating/idle). Ciepła woda jest osobną encją. Ogólne zapotrzebowanie
 bierzemy z czujnika Wisera, jeśli jest, a jak nie – liczymy z udziału pokoi wołających o ciepło.
 

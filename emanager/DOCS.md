@@ -121,7 +121,7 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 |---|---|
 | **Now / Teraz** | **one battery card**: what the battery should do now, **Tonight / Dziś w nocy** (window, kWh from the grid, % → %, full by…, sun tomorrow) and the inverter settings check (a change needed appears right under the headline); **Last 7 days** (cost per day, self-sufficiency, average per day, monthly estimate); **Energy now / Energia teraz** – a live 3D model of your home (drag to turn it; panels, windows, battery level and energy flows follow live readings; **Play the plan** runs through the next 24 h of the plan; devices without 3D support show a 2D diagram); **Electricity cost today / Koszt prądu dziś**; the next 12 hours; water heating and oil |
 | **Plan** | 48-hour chart (battery %, solar with its likely range, usage, price) and the plan in words |
-| **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, the Apply button, how often it recalculates, and exactly what it may do in Home Assistant |
+| **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, and – under **More options** – the automatic-change switches, how often it recalculates, and exactly what it may do in Home Assistant. The Trial log is in **Diagnostics → Change log** |
 | **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
 | **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
 | **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
@@ -130,7 +130,7 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 | **Why / Dlaczego** | **in short**: four plain sentences – what the battery does now and the price, tonight's charge and why, the expected cost for two days (and on a bad day), and how much cheaper it is than leaving the inverter as it is. Folded underneath: the detailed reasons; the **options compared**, each with **How to use this option** (battery % after the night charge and what to set on the inverter); inverter writes avoided; weather variants |
 | **Learning / Nauka** | **Your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, recent days, workday vs day-off average, busiest hour; eManager against what really happened (day-by-day folded); folded **technical details**: what it has learned, how accurate each solar forecast is, self-tuning, forecast accuracy |
 
-Change the language in **Settings → App**. The light/dark switch is also in the top-right corner. The log follows the language too.
+Change the language in **Settings → App**. The log follows the language too.
 
 ---
 
@@ -217,25 +217,70 @@ entity's device class and which device it belongs to — so when the inverter is
 (inverter, batteries, power meter) the solar, battery and grid readings are told apart by their device, whatever
 language Home Assistant shows and even without stable keys. You can still pick any sensor by hand if you prefer.
 
+**Adding the inverter** (Devices → Inverter and battery, and the first-run wizard) goes in this order:
+1. **How do you connect to the inverter?** – the integrations found in your Home Assistant that have an inverter.
+   If yours isn't listed, type the inverter's name as Home Assistant shows it; when several inverters match (for
+   example two Deye and you type *deye*), all of them are listed and you pick one.
+2. **Which inverter?** – only the inverters of that integration, each with its own battery and meter. With one
+   inverter it is picked for you; with several nothing is filled in until you choose.
+3. **What to call it** – a suggestion from Home Assistant that you can change.
+4. **Readings** – taken only from that inverter. When eManager isn't sure, the field stays empty with suggestions
+   and their current values.
+
+If the integration isn't in Home Assistant, eManager says so and fills nothing in. **Change connection or inverter**
+later clears the old readings first.
+
 | Brand / driver | Connection | What eManager looks for |
 |---|---|---|
 | **Solis – Solax Modbus (RS485 → Ethernet)** | Solax Modbus integration (wills106) with the Solis plugin, over an RS485-to-Ethernet converter (Modbus TCP) | `battery_capacity` (%), `pv_power_total`, `house_load`, `battery_power_charge`, `measured_power`, `timed_charge_*` |
 | **Solis – Solis Modbus (RS485 → Ethernet)** | Solis Modbus integration (Pho3niX90) | `battery_soc`, `total_dc_output`, `battery_power`, `ac_grid_port_power`, `time_charging_*` |
 | **Solis – ESPHome (RS485)** | an ESP32 with an RS485 module, running ESPHome | common Polish and English names, e.g. *Poziom naładowania baterii*, *Aktualna moc PV*, *Kierunek baterii*, *Sygnowana moc licznika*, *TOU prąd ładowania* |
 | **SolaX – Solax Modbus** | Solax Modbus integration with a SolaX inverter | same names as the first row |
-| **Deye / Sunsynk – Solarman** (e.g. SUN-8K-SG04LP3) | Solarman integration (HACS: davidrapan/ha-solarman), profile `deye_p3` (three-phase) or `deye_hybrid` (single-phase) | `…_battery` (%), `pv_power`, `load_power`, `battery_power`, `grid_power`, `today_energy_import/export`, `battery_shutdown_soc`, `battery_bms_*_current_limit` |
-| **Huawei SUN2000 – Huawei Solar** | Huawei Solar integration (HACS: wlcrs/huawei_solar), Modbus over the SDongle or the inverter's own Wi-Fi | `batteries_state_of_capacity`, `inverter_input_power`, `batteries_charge_discharge_power`, `power_meter_active_power`, `batteries_end_of_discharge_soc` |
+| **Deye / Sunsynk – Solarman** (e.g. SUN-8K-SG04LP3) | Solarman integration (Marketplace: davidrapan/ha-solarman), profile `deye_p3` (three-phase) or `deye_hybrid` (single-phase) | `…_battery` (%), `pv_power`, `load_power`, `battery_power`, `grid_power`, `today_energy_import/export`, `battery_shutdown_soc`, `battery_bms_*_current_limit` |
+| **Huawei SUN2000 – Huawei Solar** | Huawei Solar integration (Marketplace: wlcrs/huawei_solar), Modbus over the SDongle or the inverter's own Wi-Fi | `batteries_state_of_capacity`, `inverter_input_power`, `batteries_charge_discharge_power`, `power_meter_active_power`, `batteries_end_of_discharge_soc` |
 | **GivEnergy – GivTCP** | GivTCP add-on (local) | `givtcp_<serial>_soc`, `…_pv_power`, `…_load_power`, `…_battery_power`, `…_grid_power`, `…_battery_power_reserve` |
-| **Fox ESS – foxess_modbus** | foxess_modbus integration (HACS: nathanmarlor) | `battery_soc`, `pv_power_now`, `load_power`, `invbatpower`, `grid_ct`, `min_soc_on_grid` |
+| **Fox ESS – foxess_modbus** | foxess_modbus integration (Marketplace: nathanmarlor) | `battery_soc`, `pv_power_now`, `load_power`, `invbatpower`, `grid_ct`, `min_soc_on_grid` |
 | **Sunsynk / Deye – Sunsynk add-on** | Sunsynk add-on (kellerza, MQTT), usually with the `ss_` prefix | `ss_battery_soc`, `ss_pv_power`, `ss_load_power`, `ss_battery_power`, `ss_grid_power`, `ss_day_grid_import/export` |
-| **SolarEdge – SolarEdge Modbus Multi** | SolarEdge Modbus Multi (HACS: WillCodeForCats) | `solaredge_b1_state_of_energy`, `…_b1_dc_power`, `…_m1_ac_power`, plus two Template helpers (below) |
-| **Sigenergy (SigenStor, Hybrid)** | Sigenergy ESS (HACS: TypQxQ/Sigenergy-Local-Modbus, local) or the Sigenergy cloud | `sigen_plant_battery_state_of_charge`, `…_plant_pv_power`, `…_plant_consumed_power`, `…_plant_battery_power`, `…_plant_grid_active_power` |
+| **SolarEdge – SolarEdge Modbus Multi** | SolarEdge Modbus Multi (Marketplace: WillCodeForCats) | `solaredge_b1_state_of_energy`, `…_b1_dc_power`, `…_m1_ac_power`, plus two Template helpers (below) |
+| **Sigenergy (SigenStor, Hybrid)** | Sigenergy ESS (Marketplace: TypQxQ/Sigenergy-Local-Modbus, local) or the Sigenergy cloud | `sigen_plant_battery_state_of_charge`, `…_plant_pv_power`, `…_plant_consumed_power`, `…_plant_battery_power`, `…_plant_grid_active_power` |
 | **Tesla Powerwall** | built-in Powerwall integration | `powerwall_charge`, `powerwall_solar_power`, `powerwall_load_power`, `powerwall_battery_power`, `powerwall_site_power`, `powerwall_backup_reserve` |
 
-**Deye, Huawei, GivEnergy, Fox ESS, Sunsynk, SolarEdge, Sigenergy and Powerwall: read and advise only.** eManager reads everything it needs from these inverters, plans and tells
-you what to set (charge window, charge current, holding the battery). The **Apply** button and **Control** mode don't
-write to them yet: each brand schedules charging its own way (Deye: six *Time of Use* programs; Huawei: TOU periods and
-forced charging; GivEnergy: charge slots and rates…). You set the advice in the inverter's app or on its screen.
+**Control for every detected integration.** You choose the mode (Monitor, Trial or Control) for any inverter. In
+**Control** eManager takes the same decision from the plan for every brand – the next grid charge (from, to, up to
+what %) – and sets it the way that integration works:
+
+| Integration | What Control sets |
+|---|---|
+| **Solis, SolaX** | TOU charge window and current, as before; the **Apply** button works in Monitor |
+| **GivEnergy (GivTCP)** | charge slot, target SOC and grid charging, as before |
+| **Deye – Solarman, Sunsynk add-on** | the *Time of Use* programs: time, SOC and grid charging, and *Battery Grid Charging* on |
+| **Other inverters on Solarman** (Kstar, Afore, Sofar, Solis) | the grid charge window: start, end, enable and SOC where the profile has them |
+| **Huawei Solar** | a forcible charge from the grid to the planned % during the cheap window, then stop |
+| **Fox ESS (foxess_modbus)** | grid charge periods 1 and 2 (a window over midnight uses both) |
+| **Sigenergy** | Remote EMS *Command Charging (Grid First)* during the window, then hands control back |
+| **SolarEdge Modbus Multi** | *Storage Control: Remote Control* with *Charge from Solar Power and Grid* during the window, then the previous mode |
+| **Tesla Powerwall** | nothing – the local integration can't change charging; eManager reads and advises |
+
+The same safeguards apply to every brand: only the inverter you picked is touched, only values that differ are
+written, every write is read back, and after two unconfirmed writes in a day control pauses until tomorrow.
+eManager never stops a forcible charge or remote mode it didn't start. Monitor writes nothing; Trial logs what
+Control would write. If something is missing, the Mode page says what (for example *enable the Remote EMS
+entities*).
+
+What each integration needs:
+- **Huawei Solar:** settings changes (write access) enabled in the integration's options.
+- **Sigenergy:** the *Remote EMS* switch and *Remote EMS control mode* entities enabled in Home Assistant (they
+  are off by default).
+- **SolarEdge:** *Storage Control* enabled in the integration. If the inverter's *AC Charge Policy* is *Disabled*,
+  eManager doesn't change it and doesn't charge from the grid.
+- **Deye:** if *Time of Use* was off, eManager switches it on and gives the programs without grid charging your
+  *Battery Low SOC*, so the battery discharges as before. Program times are moved only between their neighbours,
+  so the order of the six programs is never broken.
+- **Fox ESS:** the battery charges up to the inverter's *Max SoC*; eManager doesn't change it, because it also
+  limits solar charging.
+
+These controllers are checked against each integration's own entities, not yet on every real inverter: run
+**Trial** for a few nights first – the log shows exactly what Control would write.
 
 **Huawei: house load.** Huawei Solar has no "house load" sensor. Add one without touching any file:
 **Settings → Devices & services → Helpers → Create helper → Template → Template a sensor**, name it
@@ -293,15 +338,15 @@ power, status, car connected, mode and session energy by itself (most appear und
 
 | Charger | Home Assistant integration | eManager |
 |---|---|---|
-| **myenergi Zappi** | myenergi (HACS: CJNE/ha-myenergi) | reads and advises |
+| **myenergi Zappi** | myenergi (Marketplace: CJNE/ha-myenergi) | reads and advises |
 | **Ohme** (Home Pro, ePod) | built-in Ohme integration | reads and advises |
 | **Wallbox** (Pulsar Plus, Pulsar Max) | built-in Wallbox integration | reads and advises |
-| **Easee** | Easee (HACS: nordicopen/easee_hass) | reads and advises |
-| **Hypervolt** | Hypervolt (HACS: gndean/home-assistant-hypervolt-charger) | reads and advises |
-| **Pod Point** (Solo 3) | Pod Point (HACS: mattrayner/pod-point-home-assistant-component) | reads and advises – no live power: pick a circuit monitor (e.g. Emporia) as **Power**, so add it with **Add device** |
+| **Easee** | Easee (Marketplace: nordicopen/easee_hass) | reads and advises |
+| **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | reads and advises |
+| **Pod Point** (Solo 3) | Pod Point (Marketplace: mattrayner/pod-point-home-assistant-component) | reads and advises – no live power: pick a circuit monitor (e.g. Emporia) as **Power**, so add it with **Add device** |
 | **Tesla Wall Connector** | built-in Tesla Wall Connector integration | reads and advises |
-| **Zaptec Go / Go 2** (cloud) | Zaptec (HACS: custom-components/zaptec) | reads and advises |
-| **Any OCPP charger** – Zaptec, Wallbox, Easee, GivEnergy, Hypervolt 3 and others that speak OCPP 1.6J | OCPP (HACS) | **reads and controls** |
+| **Zaptec Go / Go 2** (cloud) | Zaptec (Marketplace: custom-components/zaptec) | reads and advises |
+| **Any OCPP charger** – Zaptec, Wallbox, Easee, GivEnergy, Hypervolt 3 and others that speak OCPP 1.6J | OCPP (Marketplace) | **reads and controls** |
 
 **Why only OCPP controls the charger.** eManager pauses charging outside the cheap window by setting the charger's
 current limit to 0 A, and raises it within your main fuse. The makers' cloud integrations either refuse 0 A (Wallbox,
@@ -385,7 +430,7 @@ of every page.
 
 | Mode | What it does |
 |---|---|
-| **Monitor** | Works out the plan, shows it and gives advice. Changes inverter settings only when you press **Apply** and confirm. |
+| **Monitor** | Works out the plan, shows it and gives advice. On Solis and SolaX it changes inverter settings only when you press **Apply** and confirm; other inverters are only advised. |
 | **Trial** | A **dry run of Control**: exactly the same decisions (same timing, only the values that differ, same protection against flip-flopping), but instead of writing it logs *Control would now write: Charge start – hour 9 → 1 … (2 today)*. One entry per situation, not per calculation. Changes nothing by itself. Run it for a few nights before switching Control on. |
 | **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and – with "Also the TOU charge current" on – the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise). With "Also end the window early on sunny days" on (on by default), it can also end the charge window early when that works out cheaper, write cost included, so the charged battery powers the house before the cheap rate ends; if the plan changes later it can lengthen the window again. There is no limit on the number of changes; instead a change is made only when the plan saves at least 10 p, wants it on two runs in a row, and the same setting wasn't changed by eManager in the last hour (going back from 0 A to charging always happens straight away). Settings for the next night are written as soon as they show on the card (up to 14 h ahead), so the inverter is ready even if Home Assistant is down at 01:00. A window you shorten yourself during the night is never put back before the cheap window is over. With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). Switching Control on needs a confirmation. |
 
@@ -418,8 +463,8 @@ fresh from the inverter first and **writes only what is different** (e.g. for 09
 the two hours; the minutes are already 0 and are skipped). After writing it reads the values back (RS485 can take a
 few seconds) and shows *confirmed*, *already set – not written*, *not confirmed* or *error* for each one, then
 recalculates the plan. It refuses if the plan was recalculated since you looked (check the card again), if there is
-nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. Turn
-the button off in **Settings → Mode → Apply button** and eManager won't write at all.
+nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. The
+button is for Solis and SolaX in Monitor; in Trial it is hidden, and other inverters are set by Control mode.
 
 **Control mode (automatic).** Right after each calculation, if the TOU window needs to go back to the cheap
 window, eManager writes it itself – only the values that differ (usually just the two hours), reads them back,
@@ -494,7 +539,7 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 Chargers that speak OCPP 1.6J, including the Zaptec Go and Go 2 in "OCPP Native" mode, can talk directly to Home
 Assistant instead of the maker's cloud:
 
-1. In HACS, install the **OCPP** integration, then add it in **Settings → Devices & services**. It runs an OCPP
+1. In **Settings → Marketplace**, install the **OCPP** integration, then add it in **Settings → Devices & services**. It runs an OCPP
    server inside Home Assistant (by default on port 9000). The **charge point identity** you enter becomes the start
    of every entity name, for example `zaptec` gives `sensor.zaptec_power_active_import`.
 2. Point the charger at `ws://<Home Assistant IP>:9000`. On a Zaptec, OCPP Native is switched on once in the Zaptec
@@ -584,8 +629,8 @@ eManager recognises each source by its **data**, not its name, so it works with 
 
 | Source | API key | What eManager uses |
 |---|---|---|
-| **Solcast PV Forecast** (HACS) | yes, free for homes | half-hourly forecast + **P10–P90 range** (a worse and a better day) |
-| **Open-Meteo Solar Forecast** (HACS) | no | hourly / 15-minute forecast |
+| **Solcast PV Forecast** (Marketplace) | yes, free for homes | half-hourly forecast + **P10–P90 range** (a worse and a better day) |
+| **Open-Meteo Solar Forecast** (Marketplace) | no | hourly / 15-minute forecast |
 | **Forecast.Solar** (built into HA) | no | hourly figures via a read-only action; on older HA versions only the daily total |
 | your own template / any daily-total sensor | – | the figures, or the daily total spread over the day with eManager's sun model |
 | **no integration** | no | cloud cover from the weather entity (Met Éireann, Met.no…) |

@@ -478,7 +478,8 @@ class Store:
                     "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka", "teraz_w", "siec_w", "dom_w", "grzalka_w")},
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,
-                    "alarm": getattr(self, "alarm", None)}
+                    "alarm": getattr(self, "alarm", None),
+                    "falownik_sterownik": getattr(self, "inverter_ctl", None)}
 
     def snapshot(self) -> dict | None:
         with self.lock:

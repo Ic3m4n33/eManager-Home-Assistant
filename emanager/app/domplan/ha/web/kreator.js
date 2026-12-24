@@ -13,6 +13,7 @@ Object.assign(T.pl, {
   wz_noinv:"Nie widzę falownika w Home Assistant", wz_noinv_l:"eManager czyta falownik przez Home Assistant. Dodaj tam integrację swojego falownika (Ustawienia → Urządzenia i usługi → Dodaj integrację), a potem wróć tutaj i naciśnij „Szukaj ponownie”.",
   wz_miss:"Brakuje mi: {x}. Wybierz z listy – obok nazwy jest wartość z tej chwili.", wz_nobatt:"eManager planuje pracę baterii, więc na razie potrzebuje domu z baterią.",
   wz_2:"Sprawdzam, czy odczyty są właściwe", wz_2_ok:"Wszystko się zgadza", wz_2_ok_l:"To, co wpływa do domu, równa się temu, co dom i bateria zużywają. Czujniki są wybrane dobrze.",
+  wz_many:"Znalezione falowniki: {n}", wz_many_l:"Wybierz jeden. Odczyty wezmę tylko z niego.",
   wz_2_run:"Porównuję: słońce i sieć z domem i baterią. Zgodne odczyty: {g} z {n}.", wz_2_wait:"Teraz płynie za mało prądu, żeby mieć pewność. Możesz włączyć czajnik albo iść dalej – dokończę sprawdzanie sam.",
   wz_2_some:"Na razie wszystko się zgadza. Oznaczone na zielono są pewne, resztę potwierdzę, gdy popłynie przez nie więcej prądu – pomoże czajnik.",
   wz_2_bad:"Odczyty nie zgadzają się ze sobą. Szukam lepszych czujników…", wz_2_part:"Nie ma czujnika mocy baterii albo sieci, więc nie da się porównać całości. Włącz czajnik, a sprawdzę odczyt domu.",
@@ -40,6 +41,7 @@ Object.assign(T.en, {
   wz_noinv:"I can't see an inverter in Home Assistant", wz_noinv_l:"eManager reads the inverter through Home Assistant. Add your inverter's integration there (Settings → Devices & services → Add integration), then come back and press “Search again”.",
   wz_miss:"I'm missing: {x}. Choose from the list – each name shows its value right now.", wz_nobatt:"eManager plans what the battery does, so for now it needs a home with a battery.",
   wz_2:"Checking the readings are right", wz_2_ok:"Everything adds up", wz_2_ok_l:"What flows into the home equals what the home and battery use. The right sensors are selected.",
+  wz_many:"{n} inverters found", wz_many_l:"Choose one. Readings will come only from it.",
   wz_2_run:"Comparing solar and grid with home and battery. Matching readings: {g} of {n}.", wz_2_wait:"Too little power is flowing to be sure. You can switch on a kettle or carry on – I'll finish checking by myself.",
   wz_2_some:"Everything matches so far. The green ones are certain; I'll confirm the rest once more power flows through them – a kettle helps.",
   wz_2_bad:"The readings don't match each other. Looking for better sensors…", wz_2_part:"There's no battery or grid power sensor, so I can't compare everything. Switch on a kettle and I'll check the home reading.",
@@ -107,7 +109,7 @@ async function openWizard() {
 }
 async function wzLoad() {
   const w = S.wiz; w.load = true; renderWizard();
-  try { const [d] = await Promise.all([getJSON("api/kreator"), loadDevices(), (async () => { S.ents = await getJSON("api/encje"); })()]);
+  try { const [d] = await Promise.all([getJSON("api/kreator"), loadDevices(), loadConn(), (async () => { S.ents = await getJSON("api/encje"); })()]);
     w.d = d; w.enc = {...d.falownik.encje, ...(w.mine || {})};      // świeże wykrycie + to, co użytkownik wybrał sam
     const p = d.falownik.parametry || {}, cap = S.dev && S.dev.pojemnosc;
     w.kwh = w.kwh ?? (d.falownik.jest ? p.pojemnosc_baterii_kwh : cap ? cap.kwh : ""); w.kwp = w.kwp ?? (d.falownik.jest ? p.moc_paneli_kwp : ""); w.ac = w.ac ?? (d.falownik.jest && p.limit_falownika_w ? p.limit_falownika_w / 1000 : "");
@@ -116,7 +118,23 @@ async function wzLoad() {
     if (!w.tax) { const t = S.dev.urzadzenia.find((x) => x.id === "taryfa"), have = !d.brakuje.includes("taryfa");
       w.tax = {have, typ: null, cur: (have && t && t.parametry.waluta) || (WZ_MINOR[d.waluta] ? d.waluta : "GBP"), lo: "", hi: "", od: "00:00", do: "07:00", exp: have && t ? t.parametry.eksport_pensy : 0, rows: [{od: "00:00", do: "00:00", pensy: ""}]}; }
     w.err = null; } catch (e) { w.err = tr("offline"); }
+  w.link = w.link || {con: null, unit: null, name: ""};
+  if (!w.err && S.conn.rejestr && !w.d.falownik.jest) {                       // bez wyboru użytkownika nic nie jest wstawione
+    if (w.link.unit && !connUnit(w.link)) w.link.unit = null;
+    const sure = S.conn.polaczenia.filter((c) => c.pewne), one = !w.link.con && sure.length === 1 ? connPick(w.link, sure[0].integracja) : null;
+    if (one) { w.link.unit = one.id; w.link.name = one.pelna || one.nazwa || one.model || ""; }
+    const u = w.link.unit && connUnit(w.link); if (u) await wzUnit(u.marka, u.id); else w.enc = {};
+  }
   w.load = false; if (S.wiz === w && S.sheet) renderWizard();
+}
+// Wybrany falownik: odczyty tylko z niego (nic nie jest jeszcze zapisane)
+async function wzUnit(marka, id) {
+  const w = S.wiz; w.err = null;
+  try { const r = await wzPost("api/wykryj", {kategoria: "falownik", marka, jednostka: id, id: "falownik"});
+    Object.assign(w.d.falownik, {marka, jednostka: r.jednostka, stan: r.stan, kandydaci: r.kandydaci, parametry: w.d.falownik.parametry});
+    w.enc = {}; w.mine = {}; w.unit = [marka, id];
+    for (const [k, v] of Object.entries(r.encje || {})) if (v) w.enc[k] = v; } catch (e) { w.err = tr("offline"); }
+  if (S.wiz === w) renderWizard();
 }
 function wzClose() { const w = S.wiz; if (w) clearTimeout(w.t); S.wiz = null; closeSheet(); loadState(); }
 function wzGo(k) { const w = S.wiz; clearTimeout(w.t); w.k = k; w.err = null; const b = $("#sheet .body"); if (b) b.scrollTop = 0;
@@ -144,10 +162,12 @@ function wzSelect(role, cur) {
 const wzSt = (id) => { const s = S.wiz.chk && S.wiz.chk.stany[id]; if (s) return s; const e = id && entBy()[id]; return e ? {stan: e.stan, jednostka: e.jednostka, nazwa: e.nazwa} : null; };
 function wz1() {
   const w = S.wiz, d = w.d, miss = WZ_MUST.filter((r) => !w.enc[r]);
+  const con = S.conn && S.conn.rejestr && !d.falownik.jest, pickBox = con ? connPanel(w.link) : "";
+  if (con && !w.link.unit) return pickBox;
   if (miss.length === 3) return `<div class="wz-head"><h3>${esc(tr("wz_noinv"))}</h3><p class="lead">${esc(tr("wz_noinv_l"))}</p></div><p class="muted small">${esc(tr("wz_nobatt"))}</p>`;
   const M = S.dev.katalog.kategorie.falownik.marki, wx = d.pogoda.encje;
   const row = (ic, name, sub, val, ok) => `<div class="wz-row"><span class="wz-ic${ok ? "" : " off"}">${icon(ic, 18)}</span><div class="wz-m"><b>${esc(name)}</b>${sub ? `<span class="small muted">${esc(sub)}</span>` : ""}</div><span class="wz-v">${esc(val)}</span></div>`;
-  return `<div class="wz-head"><h3>${esc(tr("wz_1"))}</h3><p class="lead">${esc(tr("wz_1_l"))}</p></div>
+  return `${pickBox}<div class="wz-head"><h3>${esc(tr("wz_1"))}</h3><p class="lead">${esc(tr("wz_1_l"))}</p></div>
     <div class="wz-rows">${WZ_CORE.map(([r, k, ic]) => { const s = wzSt(w.enc[r]);
       return row(ic, tr(k), s ? s.nazwa : tr(WZ_MUST.includes(r) ? "wz_none" : "wz_opt"), s ? wzRoleVal(r, s) : "—", !!s); }).join("")}
       ${row("cloud", tr("wz_wx"), wzSt(wx.pogoda) ? wzSt(wx.pogoda).nazwa : tr("wz_none"), wzSt(wx.pogoda) ? wzVal(wzSt(wx.pogoda)) : "—", !!wx.pogoda)}</div>
@@ -235,7 +255,7 @@ async function wzSave() {
   w.busy = true; w.err = null; renderWizard();
   try {
     if (k === 2) { const f = w.d.falownik;
-      await post({id: "falownik", kategoria: "falownik", marka: f.marka, nazwa: f.nazwa, encje: w.enc, parametry: {...f.parametry, pojemnosc_baterii_kwh: w.kwh, moc_paneli_kwp: w.kwp,
+      await post({id: "falownik", kategoria: "falownik", marka: f.marka, nazwa: (w.link && w.link.unit ? w.link.name : f.nazwa) || null, encje: w.enc, parametry: {...f.parametry, pojemnosc_baterii_kwh: w.kwh, moc_paneli_kwp: w.kwp,
         // moc falownika: ogranicza też ładowanie i oddawanie z baterii, o ile użytkownik nie podał dokładniej
         ...(w.ac === "" ? {} : {limit_falownika_w: Math.round(w.ac * 1000), moc_ladowania_w: f.parametry.moc_ladowania_w || Math.round(w.ac * 1000), moc_rozladowania_w: f.parametry.moc_rozladowania_w || Math.round(w.ac * 1000)})}}); }
     if (k === 3 && !w.tax.have) { const t = w.tax, old = S.dev.urzadzenia.find((x) => x.id === "taryfa"), p = (old && old.parametry) || {};
@@ -257,6 +277,7 @@ async function wzSave() {
 function wzReady() {
   const w = S.wiz, r = (v, a, b) => Number(v) >= a && Number(v) <= b;
   if (w.load || !w.d) return false;
+  if (w.k === 1 && S.conn && S.conn.rejestr && !w.d.falownik.jest && !w.link.unit) return false;
   if (w.k === 1) return WZ_MUST.every((x) => w.enc[x]);
   if (w.k === 2) return !!w.chk && r(w.kwh, 1, 200) && r(w.kwp, 0.3, 100) && (w.ac === "" || r(w.ac, 0.5, 30));
   if (w.k === 3) return w.tax.have || (!!w.tax.typ && !(w.tax.typ === "agile" && !((S.dev.octopus || {}).import || []).length));
@@ -283,6 +304,8 @@ function renderWizard() {
   on("wzChg", () => { w.tax.have = false; renderWizard(); });
   on("wzRow", () => { w.tax.rows.push({od: "00:00", do: "00:00", pensy: ""}); renderWizard(); });
   all("[data-wzrole]", (s) => s.onchange = () => { w.mine = w.mine || {}; if (s.value) w.enc[s.dataset.wzrole] = w.mine[s.dataset.wzrole] = s.value; else { delete w.enc[s.dataset.wzrole]; delete w.mine[s.dataset.wzrole]; } w.first = true; w.fixed = null; if (w.k === 2) { s.blur(); wzTick(); } else renderWizard(); });
+  if (w.k === 1 && w.link && S.conn) bindConn(w.link, () => { if (S.wiz === w && w.k === 1) renderWizard(); }, async (u) => {
+    if (u) return wzUnit(u.marka, u.id); w.enc = {}; w.mine = {}; w.unit = null; });
   all("[data-wzload]", (b) => b.onclick = () => { w.enc.zuzycie_domu = b.dataset.wzload; w.first = true; w.fixed = null; wzTick(); });
   all("[data-ans]", (b) => b.onclick = async () => { const a = b.dataset.ans; w.ans = a; renderWizard();
     if (a !== "nw") { const E = {}; ["bateria_procent", "moc_baterii"].forEach((r) => { if (w.enc[r]) E[r] = w.enc[r]; }); await wzPost("api/weryfikacja/potwierdz", {tak: a === "tak", encje: E}); wzTick(); } });

@@ -47,7 +47,8 @@ def targets(settings: dict | None) -> list[str]:
 
 
 def _money(p: float) -> str:
-    return f"{p:.0f} p" if abs(p) < 99.5 else f"£{p / 100:.2f}"
+    from ..i18n import money
+    return money(p)
 
 
 def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dict | None,

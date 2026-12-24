@@ -175,6 +175,10 @@ class HAClient:
         from .ws import ws_calls
         ents, devs = ws_calls(self.ws_url(), self.token, ["config/entity_registry/list", "config/device_registry/list"],
                               timeout=self.timeout)
+        try:                                                 # pokoje tylko do odróżnienia dwóch takich samych urządzeń
+            areas = {a.get("area_id"): a.get("name") for a in ws_calls(self.ws_url(), self.token, ["config/area_registry/list"], timeout=self.timeout)[0] or []}
+        except Exception:  # noqa: BLE001
+            areas = {}
         dmap = {d.get("id"): d for d in devs or [] if isinstance(d, dict)}
         out = {}
         for e in ents or []:
@@ -185,11 +189,42 @@ class HAClient:
             out[e["entity_id"]] = {"platforma": e.get("platform") or "", "klucz": e.get("translation_key") or "",
                                    "uid": uid, "urzadzenie": e.get("device_id") or "",
                                    "producent": d.get("manufacturer") or "", "model": d.get("model") or "",
+                                   "nazwa_urz": d.get("name_by_user") or d.get("name") or "",
+                                   "via": d.get("via_device_id") or "", "wpis": e.get("config_entry_id") or "",
+                                   "sn": str(d.get("serial_number") or ""), "pokoj": areas.get(d.get("area_id")) or "",
                                    "klasa": e.get("original_device_class") or e.get("device_class") or ""}
+        from .inverters import prepare
+        return prepare(out)
+
+    def integration_names(self) -> dict[str, str]:
+        """domena → nazwa integracji tak, jak pokazuje ją Home Assistant. Tylko odczyt."""
+        from .ws import ws_calls
+        return {m["domain"]: m.get("name") or m["domain"] for m in ws_calls(self.ws_url(), self.token, ["manifest/list"], timeout=self.timeout)[0] or []
+                if isinstance(m, dict) and m.get("domain")}
+
+    def energy_roles(self) -> dict[str, list[str]]:
+        """Co użytkownik sam wskazał w panelu Energia HA: rola → encje (moc sieci, paneli, baterii, domu, % baterii).
+        To najlepsza klasyfikacja, bo zrobiona w HA – bez nazw i bez naszej listy kluczy. Tylko odczyt."""
+        from .ws import ws_calls
+        prefs = ws_calls(self.ws_url(), self.token, ["energy/get_prefs"], timeout=self.timeout)[0] or {}
+        rows = prefs.get("energy_sources") or [s for k, v in prefs.items() if k.endswith("_sources") for s in (v or [])
+                                               if s.setdefault("type", k[:-8])]
+        role = {"grid": "moc_sieci_falownik", "solar": "moc_pv", "battery": "moc_baterii", "home": "zuzycie_domu"}
+        out: dict[str, list[str]] = {}
+        for s in rows:
+            if not (r := role.get(s.get("type"))):
+                continue
+            cfg = s.get("rate_config") or s.get("power_config") or {}
+            old = [p.get("stat_rate") for p in s.get("power") or []]
+            for e in [s.get("stat_rate"), cfg.get("stat_rate"), cfg.get("stat_rate_inverted"), *old]:
+                if e and "." in e and e not in out.setdefault(r, []):
+                    out[r].append(e)
+            if s.get("type") == "battery" and "." in (s.get("stat_soc") or ""):
+                out.setdefault("bateria_procent", []).append(s["stat_soc"])
         return out
 
     def platforms(self, domains: list[str]) -> dict[str, str]:
-        """encja → integracja, dla wskazanych integracji (np. Zaptec z HACS). Nazwy encji bywają po polsku
+        """encja → integracja, dla wskazanych integracji (np. Zaptec z Marketplace). Nazwy encji bywają po polsku
         i bez nazwy marki („sensor.garaz_ladowarka_moc_ladowania”), a integracja zawsze jest ta sama. Tylko odczyt."""
         tpl = "{{ {" + ", ".join(f"'{d}': integration_entities('{d}')" for d in domains) + "} | tojson }}"
         res = self._req("POST", "/api/template", body={"template": tpl}) or {}
@@ -281,6 +316,23 @@ class HAClient:
             self._req("POST", f"/api/services/switch/{svc}", body={"entity_id": entity_id})
         else:
             raise HAError(f"Nieobsługiwana domena do sterowania GivTCP: {entity_id}")
+
+    # ---- Sterowanie innymi falownikami (sterowniki.py) ---------------------------------------------------------
+    # Tylko te akcje i tylko po potwierdzeniu. Encje wybiera sterownik WYŁĄCZNIE z falownika wskazanego przez
+    # użytkownika (po stałych kluczach integracji), więc niczego poza falownikiem tu nie zmieniamy.
+    INVERTER_CALLS = {("time", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
+                      ("switch", "turn_off"), ("button", "press"), ("huawei_solar", "forcible_charge_soc"),
+                      ("huawei_solar", "stop_forcible_charge"), ("foxess_modbus", "update_all_charge_periods")}
+
+    def inverter_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
+        if not confirmed:
+            raise HAError(f"Zapis bez potwierdzenia zablokowany: {domain}.{service}")
+        if (domain, service) not in self.INVERTER_CALLS:
+            raise HAError(f"Tej akcji eManager nie używa do sterowania falownikiem: {domain}.{service}")
+        eid = str(data.get("entity_id") or "")
+        if eid and ("/" in eid or eid.split(".", 1)[0] != domain):
+            raise HAError(f"Zła encja dla {domain}.{service}: {eid}")
+        self._req("POST", f"/api/services/{domain}/{service}", body=data)
 
     def logbook(self, message: str, entity_id: str | None = None) -> None:
         """Wpis w dzienniku HA (Logbook) – ślad zmiany widoczny też w historii encji. Nic nie steruje."""

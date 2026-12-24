@@ -225,6 +225,7 @@ CATALOG = {
                   INV_ROLES, {**{k: (v["label"], v["words"]) for k, v in DRIVERS.items() if v.get("kat", "falownik") == "falownik"},
                               "solis": ("Solis", ["solis"]), "sofar": ("Sofar", ["sofar"]), "solax": ("SolaX", ["solax"]),
                               "growatt": ("Growatt", ["growatt"]), "victron": ("Victron", ["victron"]),
+                              "obcy": ({"pl": "Inna integracja", "en": "Other integration"}, []),
                               "inny": ({"pl": "Inny", "en": "Other"}, [])}, core=True, planned=True),
     "pogoda": C("Pogoda i prognoza słońca", "Weather and solar forecast", "sun",
                 "Skąd eManager wie, ile będzie słońca i jak zimno.", "Where eManager learns how sunny and cold it will be.",
@@ -323,7 +324,9 @@ def entity_list(states: dict[str, dict], registry: dict | None = None) -> list[d
                     "jednostka": a.get("unit_of_measurement"), "domena": eid.split(".")[0],
                     "klasa": a.get("device_class") or r.get("klasa"),
                     "platforma": r.get("platforma") or "", "klucz": r.get("klucz") or r.get("uid") or "",
-                    "urzadzenie": r.get("urzadzenie") or "",
+                    "urzadzenie": r.get("urzadzenie") or "", "uid": r.get("uid") or "", "model": r.get("model") or "",
+                    "producent": r.get("producent") or "",
+                    "nazwa_urz": r.get("nazwa_urz") or "", "via": r.get("via") or "", "wpis": r.get("wpis") or "", "sn": r.get("sn") or "", "pokoj": r.get("pokoj") or "",
                     "pochodzenie": " ".join(str(r.get(k) or "") for k in ("platforma", "producent", "model"))})
     return sorted(out, key=lambda e: e["id"])
 
@@ -373,100 +376,113 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
     return sc
 
 
-def detect(category: str, brand: str, entities: list[dict], taken: set[str] = frozenset()) -> dict:
-    """Najlepsza encja dla każdego odczytu + lista kandydatów (najpierw najlepsze)."""
+def _hints(entities: list[dict]) -> dict[str, str]:
+    """Podpowiedź bez kluczy i nazw: device_class + urządzenie. Tylko gdy odpowiedź jest JEDNA – inaczej nic."""
+    def power(dev=None):
+        return [e for e in entities if (e.get("klasa") or "").lower() == "power" and e.get("jednostka") in ("W", "kW")
+                and (dev is None or e.get("urzadzenie") == dev)]
+    out, soc = {}, [e for e in entities if (e.get("klasa") or "").lower() == "battery" and e.get("jednostka") == "%"]
+    if not soc:                                              # integracja nie nadaje klasy – jedyny procent też jest jednoznaczny
+        soc = [e for e in entities if e["domena"] == "sensor" and e.get("jednostka") == "%" and not e.get("klasa")
+               and any(w in _text(e) for w in ROLES["bateria_procent"]["words"])]
+    if len(soc) != 1 or not soc[0].get("urzadzenie"):
+        return out
+    batt = soc[0]["urzadzenie"]
+    out["bateria_procent"] = soc[0]["id"]
+    rest = {e.get("urzadzenie") for e in power()} - {batt}
+    if not rest:                                             # wszystko na jednym urządzeniu – mocy tak nie rozróżnimy
+        return out
+    if len(p := power(batt)) == 1:
+        out["moc_baterii"] = p[0]["id"]
+    text = {e.get("urzadzenie") for e in entities if e["domena"] == "sensor" and not e.get("jednostka")
+            and (e.get("klasa") or "").lower() in ("", "enum") and not str(e.get("stan")).replace(".", "").lstrip("-").isdigit()}
+    inv = rest & text                                        # urządzenie z tekstowym statusem = falownik, drugie = licznik
+    if len(rest) == 2 and len(inv) == 1:
+        for role, dev in (("moc_pv", next(iter(inv))), ("moc_sieci_falownik", next(iter(rest - inv)))):
+            if len(p := power(dev)) == 1:
+                out[role] = p[0]["id"]
+    return out
+
+
+def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
+    """Odczyty z JEDNEGO, wskazanego falownika. Wstawiamy tylko to, co jest jednoznaczne; reszta to propozycje do wyboru."""
+    from . import drivers as _D
+    from .drivers import exact
+    from .inverters import keys as _keys
+    hints, best, cands = _hints(entities), {}, {}
+    known = (DRIVERS.get(brand) or {}).get("patterns", {})
+    by, taken = {e["id"]: e for e in entities}, set(taken)
+    for role in CATALOG["falownik"]["roles"]:
+        r, rows = ROLES[role], []
+        for e in entities:
+            if (s := _score(e, r, [], brand, role)) < 0:
+                continue
+            key = pattern_bonus(brand, role, e["id"], e.get("platforma", ""))
+            unit_ok = not r["units"] or (e["jednostka"] or "") in r["units"]
+            word = any(w in " ".join((e["id"], str(e["nazwa"]), e.get("klucz") or "")).lower() for w in r["words"])
+            # siła dowodu: 4 = tak jest ustawione w panelu Energia HA, 3 = stały klucz integracji, 2 = klasa + urządzenie, 1 = słowo i jednostka, 0 = tylko propozycja
+            ex = exact(brand, role, _keys(e)) if key > 0 and unit_ok else 0
+            lvl = 4 if e["id"] in _D.ENERGY.get(role, []) and unit_ok else 3 if ex else 2 if hints.get(role) == e["id"] else 1 if word and unit_ok else 0
+            if lvl == 3 and e["domena"] == "number" and "sensor" in r["domains"]:
+                key += 100                                   # ustawienie, które da się zmienić, przed samym podglądem
+            rows.append((lvl, key + ex if lvl == 3 else s, -len(e.get("klucz") or e.get("uid") or e["id"]), e["id"]))
+        rows.sort(reverse=True)
+        cands[role] = [x[3] for x in rows if x[0]][:40] + [x[3] for x in rows if not x[0]][:12]
+        # samo słowo w nazwie to za mało, także przy integracji, której nie znamy: podpowiadamy, wybiera użytkownik
+        free = [x for x in rows if x[3] not in taken and x[0] >= 2]
+        best[role] = None
+        if free:
+            top = [x for x in free if x[:2] == free[0][:2]]
+            same_dev = len({by[x[3]].get("urzadzenie") for x in top}) == 1
+            # remis: przy stałym kluczu na tym samym urządzeniu wygrywa najkrótsza nazwa; w innym razie wybiera użytkownik
+            if len(top) == 1 or (top[0][0] == 3 and same_dev and (len(top) < 2 or top[0][2] > top[1][2])):
+                best[role] = top[0][3]
+                taken.add(top[0][3])
+    return {"encje": best, "kandydaci": cands}
+
+
+def detect(category: str, brand: str, entities: list[dict], taken: set[str] = frozenset(), unit: str | None = None,
+           used=()) -> dict:
+    """Najlepsza encja dla każdego odczytu + lista kandydatów (najpierw najlepsze).
+    Falownik z własną integracją: odczyty wyłącznie z niej (patrz inverters.py); w wyniku także „stan” i lista falowników."""
     cat = CATALOG[category]
+    if category == "falownik":
+        from .inverters import scope
+        if (sc := scope(brand, entities, unit, used)) is not None:
+            ids = sc.pop("ids")
+            res = _detect_scoped(brand, [e for e in entities if e["id"] in ids], set(taken))
+            # czujnik spoza falownika wskazany w panelu Energia (np. osobny licznik): pierwsza propozycja, nigdy automat
+            from . import drivers as _D
+            have = {e["id"] for e in entities}
+            for role, es in _D.ENERGY.items():
+                if sc["jednostka"] and role in res["kandydaci"]:
+                    res["kandydaci"][role] = (c := res["kandydaci"][role])[:1 if res["encje"].get(role) else 0] + [x for x in es if x in have and x not in ids] + c[1 if res["encje"].get(role) else 0:]
+            return sc | res
     words = cat["brands"].get(brand, ("", []))[1]
     # Nazwy encji często nie zawierają marki (np. własne polskie nazwy) – wtedy szukamy jak dla „Inny”
     if words and not any(w in _text(e) for e in entities for w in words):
         words = []
     best, cands, dev = {}, {}, ""
     devof = {e["id"]: e.get("urzadzenie") or "" for e in entities}
-    platof = {e["id"]: (e.get("platforma") or "") for e in entities}
-    # Wykrywanie po INTEGRACJI falownika: encje z innej integracji nie mogą wygrać ról rdzenia.
-    # „integracja” to domena HA (np. huawei_solar) z rejestru – nie zależy od języka ani nazw nadanych ręcznie.
-    inv_plats = set((DRIVERS.get(brand) or {}).get("integracja") or []) if category == "falownik" else set()
-    inv_here = bool(inv_plats) and any(platof.get(e["id"]) in inv_plats for e in entities)
-    # te platformy nigdy nie są falownikiem – stąd brała się „menedżer kopii” jako status, bateria pilota jako SOC itp.
-    DENY = {"backup", "update", "person", "sun", "device_tracker", "script", "automation", "zone", "group",
-            "schedule", "input_number", "input_boolean", "input_select", "timer", "counter", "mobile_app"}
-
-    # Klasyfikacja po tym, jak Home Assistant sam opisuje encje: device_class (klasa) + do którego URZĄDZENIA należą.
-    # To nie zależy ani od języka, ani od nadanych nazw, ani nawet od stałego klucza – gdy falownik dzieli się na
-    # osobne urządzenia (Huawei: Inwerter / Akumulatory / Pomiar mocy), rozróżniamy trzy czujniki mocy po urządzeniu.
-    def _klasa(e):
-        return (e.get("klasa") or "").lower()
-
-    def _liczba(s):
-        try:
-            float(str(s).replace(",", ".")); return True
-        except (TypeError, ValueError):
-            return False
-
-    def _status_like(e):
-        # status falownika: select, albo sensor tekstowy bez jednostki (Standby/Running/Fault…)
-        if e.get("domena") == "select":
-            return True
-        return (e.get("domena") == "sensor" and not (e.get("jednostka") or "")
-                and _klasa(e) in ("", "enum") and not _liczba(e.get("stan")))
-
-    struct: dict[str, str] = {}
-    if inv_here:
-        ie = [e for e in entities if platof.get(e["id"]) in inv_plats]
-        soc = [e for e in ie if _klasa(e) == "battery" and (e.get("jednostka") or "") == "%"]
-        powr = [e for e in ie if _klasa(e) == "power" and (e.get("jednostka") or "") in ("W", "kW")]
-        batt_dev = soc[0].get("urzadzenie") if soc else None
-        if soc:
-            struct["bateria_procent"] = soc[0]["id"]
-        if batt_dev:
-            bp = [e for e in powr if e.get("urzadzenie") == batt_dev]
-            if bp:
-                struct["moc_baterii"] = bp[0]["id"]
-        st = [e for e in ie if _status_like(e)]       # tekstowe sensory – służą tylko do wskazania urządzenia falownika
-        # (status jako rola zostaje zwykłej ścieżce: słowo „stan/state” + wzorzec; tu nie wymuszamy, by nie wziąć np. numeru seryjnego)
-        # PV vs sieć rozróżniamy po urządzeniu TYLKO gdy falownik i licznik to osobne urządzenia:
-        inv_devs = {e.get("urzadzenie") for e in st} - {batt_dev}
-        rest = [e for e in powr if e.get("urzadzenie") != batt_dev]
-        if len({e.get("urzadzenie") for e in rest}) >= 2 and inv_devs:
-            pv = [e for e in rest if e.get("urzadzenie") in inv_devs]
-            gr = [e for e in rest if e.get("urzadzenie") not in inv_devs]
-            if pv:
-                struct["moc_pv"] = pv[0]["id"]
-            if gr:
-                struct["moc_sieci_falownik"] = gr[0]["id"]
-
-    def _rel(e, r, role):
-        # „trafienie w rolę”: nazwa/klucz pasuje do słowa roli albo do wzorca sterownika (nie sama jednostka W/%).
-        m = _text(e)
-        if any(w in m for w in r["words"]):
-            return True
-        return brand in DRIVERS and pattern_bonus(brand, role, e["id"], e.get("platforma", "")) > 0
-
-    def _adj(e, base, r, role):
-        if category != "falownik":
-            return base
-        p = platof.get(e["id"], "")
-        if p in DENY:
-            return -1                                    # obca domena, nigdy falownik → poza kandydatami
-        if struct.get(role) == e["id"]:
-            return base + 50                             # wybór z klasyfikacji HA (device_class + urządzenie) – wygrywa niezależnie od nazw
-        if inv_here and p and p not in inv_plats:
-            return base - 40                             # encja z innej integracji niż wybrany falownik – mocno w dół
-        if inv_here and p in inv_plats and _rel(e, r, role):
-            return base + 6                              # encja właściwej integracji trafiająca w rolę – nad próg mimo obcej nazwy
-        return base                                      # właściwa integracja, ale bez trafienia – zostaje, lecz pod progiem
-
+    # Rejestr HA jest, a falownika tej marki w nim nie rozpoznaliśmy → NICZEGO nie wstawiamy po nazwach. Tylko propozycje.
+    only_hint = category == "falownik" and any(e.get("platforma") for e in entities)
+    never = {e["id"] for e in entities if category == "falownik" and e.get("platforma") in NOT_INVERTER}
     for role in cat["roles"]:
         r = ROLES[role]
-        scored = sorted(((a + (0 if inv_here else (4 if dev and devof.get(e["id"]) == dev else 0)), e["id"]) for e in entities
-                         if (s := _score(e, r, words, brand, role)) >= 0 and (a := _adj(e, s, r, role)) >= 0), reverse=True)
+        scored = sorted(((s + (4 if dev and devof.get(e["id"]) == dev else 0), e["id"]) for e in entities
+                         if e["id"] not in never and (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
         cands[role] = [i for _, i in scored[:40]]
-        pick = next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
+        pick = None if only_hint else next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
         best[role] = pick
         if pick:
             taken = set(taken) | {pick}
             dev = dev or devof.get(pick, "")
     return {"encje": best, "kandydaci": cands}
+
+
+# Integracje, które nigdy nie są falownikiem (gdy marki nie da się sprawdzić po integracji, np. „Inny”)
+NOT_INVERTER = {"backup", "hassio", "update", "person", "sun", "device_tracker", "script", "automation", "zone", "schedule",
+                "timer", "counter", "mobile_app"}
 
 
 # Marki, które eManager sam wyszukuje w HA i proponuje dodać jednym dotknięciem
@@ -530,6 +546,12 @@ def _guess_brand(category: str, ids: list[str]) -> str:
 
 def driver_for(entities: list[dict]) -> str:
     """Sterownik falownika pasujący do encji w HA (dla wykrywania bez wskazanej marki)."""
+    from .inverters import find
+    units = [u for u in find(entities) if u["dziala"]] or find(entities)
+    if units:
+        return units[0]["marka"]
+    if any(e.get("platforma") for e in entities):            # rejestr jest i nie ma w nim znanego falownika – nie zgadujemy
+        return "inny"
     return guess([e["id"].lower() for e in entities]) or "inny"
 
 
@@ -846,10 +868,11 @@ def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | Non
     brand = inv.get("marka")
     drivers = [brand] if brand in DRIVERS else [d for d in DRIVERS if DRIVERS[d].get("kat", "falownik") == "falownik"]
     used = {e for d in all_devices(cfg, overrides) for e in d["encje"].values() if e}
-    ents = entity_list(states)
+    from . import drivers as _D
+    ents = entity_list(states, _D.REG)
     found: dict = {}
     for drv in drivers:
-        res = detect("falownik", drv, ents, used)["encje"]
+        res = detect("falownik", drv, ents, used, used=used)["encje"]
         for r in todo:
             eid = res.get(r)
             if r not in found and eid and pattern_bonus(drv, r, eid) > 0 and eid not in found.values():

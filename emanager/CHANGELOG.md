@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.36.5
+**Control for every detected inverter**
+- You choose the mode (Monitor, Trial or Control) for any inverter. In **Control** eManager now sets: **Deye** (Solarman and the Sunsynk add-on) – the *Time of Use* programs; **other inverters on Solarman** (Kstar, Afore, Sofar, Solis) – the grid charge window; **Huawei** – a forcible charge to the planned %; **Fox ESS** – the grid charge periods; **Sigenergy** – Remote EMS grid charging; **SolarEdge** – *Remote Control* grid charging. Solis, SolaX and GivEnergy work as before. The local Tesla Powerwall integration can't change charging, so Powerwall stays read and advise.
+- Same safeguards for every brand: only the chosen inverter, only values that differ, every write read back, a pause until tomorrow after two unconfirmed writes, and a charge eManager didn't start is never stopped. If something is missing (for example the Sigenergy *Remote EMS* entities), the Mode page says what. These are checked against each integration's entities, not on every real inverter yet: run **Trial** first.
+
+**Adding the inverter, step by step**
+- *How do you connect to the inverter?* → *Which inverter?* → *What to call it* → readings. The same in the first-run wizard.
+- Don't know the integration? Type the inverter's name as Home Assistant shows it. When several match, all are listed and you pick.
+- Readings come only from the chosen inverter. When eManager isn't sure, the field stays empty with suggestions. If the integration isn't in Home Assistant, it says so and fills nothing in.
+- **Change connection or inverter** clears the old readings first.
+
+**Mode page**
+- No separate Apply switch: the mode decides. Risk attitude as four equal cards; the automatic-change switches are under *More options*; the Trial log is in *Diagnostics → Change log*.
+
+**Fixes**
+- With several power sensors on one device (for example Huawei), 0.36.4 could pick the wrong solar, battery or grid sensor. Fixed: the stable integration key decides, whatever the order of entities.
+- The plan chart no longer jumps when you touch it.
+- The light/dark button is gone from the header; the theme is in *Settings → App*.
+
 ## 0.36.4
 **Detection by how Home Assistant classifies devices**
 - The core readings are now matched by Home Assistant's own classification — each entity's device class (battery, power, energy) and which **device** it belongs to — not by the words in its name. When an inverter is split into separate devices (for example Huawei: inverter, batteries, power meter), the battery %, battery power, solar and grid readings are told apart by their device, so it works whatever language Home Assistant is in, even without stable keys.

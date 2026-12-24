@@ -64,6 +64,10 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     plat["v"] = plat["v"] or runner.client.platforms(DV.PLATFORMS)
                 except Exception:  # noqa: BLE001
                     pass
+            try:
+                DRV.set_energy(runner.client.energy_roles())
+            except Exception:  # noqa: BLE001 – brak panelu Energia to nie błąd
+                pass
             plat["t"] = time.monotonic()
             DRV.set_registry(plat["v"] if plat["v"] and isinstance(next(iter(plat["v"].values())), dict) else {})
         return plat["v"]
@@ -85,6 +89,18 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             pass
         return trend["v"]
 
+    def connections_view():
+        """Krok „Jak łączysz się z falownikiem?”: integracje z tego domu i ich falowniki (świeżo z HA, nic nie zapisuje)."""
+        from .inverters import connections, search_list
+        plat["t"] = -1e9
+        ents = DV.entity_list(ha_states(max_age=0) or {}, ha_platforms())
+        try:
+            names = runner.client.integration_names()
+        except Exception:  # noqa: BLE001 – bez nazw: domena integracji
+            names = {}
+        return {"rejestr": any(e["platforma"] for e in ents), "polaczenia": connections(ents, names),
+                "urzadzenia": [u | {"integracja_nazwa": names.get(u["integracja"], u["integracja"])} for u in search_list(ents)]}
+
     wiz = {"col": None, "ids": None}
 
     def wizard_view():
@@ -101,10 +117,15 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         inv = devs["falownik"]
         ready = "falownik" not in miss
         brand = inv.get("marka") if ready else DV.driver_for(ents)
-        res = DV.detect("falownik", brand, ents, set())
+        from .inverters import find, public
+        units = find(ents)
+        res = DV.detect("falownik", brand, ents, set(), used=[v for v in (inv["encje"] or {}).values() if v])
+        # kilka falowników (także różnych marek): niczego nie wybieramy za użytkownika
+        if not ready and len(units) > 1:
+            res = {"encje": {}, "kandydaci": {}, "stan": "wybierz"}
         # poza głównymi odczytami bierzemy tylko PEWNE trafienia (wzorzec integracji) – użytkownik ich tu nie widzi
         sure = {k: v for k, v in res["encje"].items()
-                if v and (k in ("bateria_procent", "moc_pv", "zuzycie_domu") or DRV.pattern_bonus(brand, k, v) > 0)}
+                if v and ("stan" in res or k in ("bateria_procent", "moc_pv", "zuzycie_domu") or DRV.pattern_bonus(brand, k, v) > 0)}
         # moc baterii i sieci u nieznanego falownika: tylko, gdy nazwa naprawdę o nich mówi (nie „power” z lodówki);
         # inaczej szuka ich bilans energii w następnym kroku
         names = {x["id"]: DV._text(x) for x in ents}
@@ -115,6 +136,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         e = {**sure, **{k: v for k, v in (inv["encje"] or {}).items() if v}}
         out["falownik"] = {"marka": brand, "encje": e, "kandydaci": {r: res["kandydaci"].get(r, [])[:12] for r in DV.INV_ROLES},
                            "parametry": inv["parametry"], "nazwa": inv.get("nazwa"), "jest": ready,
+                           "stan": res.get("stan"), "jednostka": res.get("jednostka"), "falowniki": [public(u) for u in units],
                            "komplet": all(e.get(r) for r in ("bateria_procent", "moc_pv", "zuzycie_domu"))}
         wx = devs["pogoda"]
         good = [x["id"] for x in ents if x["domena"] == "weather"]
@@ -328,6 +350,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 stt = store.status()
                 try:                                      # czy ten falownik w ogóle da się ustawiać (Deye, Huawei… – tylko odczyt)
                     stt["falownik_zapis"] = DRV.can_write(getattr(runner.cfg_factory(), "inverter_brand", None)) if runner else True
+                    # „Zastosuj” zna tylko okno i prąd Solisa; GivEnergy i inne marki ustawia ich sterownik w trybie Sterowanie
+                    stt["falownik_przycisk"] = DRV.controller(getattr(runner.cfg_factory(), "inverter_brand", None)) is None if runner else True
                 except Exception:  # noqa: BLE001
                     stt["falownik_zapis"] = True
                 return self._json({"status": stt, "wynik": store.snapshot()})
@@ -404,6 +428,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001
                     pass
                 return self._json({"uslugi": uslugi, "ustawienia": {**NT.DEFAULTS, **store.notify, "uslugi": NT.targets(store.notify)}})
+            if path == "/api/falowniki":
+                return self._json(connections_view() if runner is not None else {"rejestr": False, "polaczenia": []})
             if path == "/api/encje":
                 st = ha_states()
                 return self._json(DV.entity_list(st, ha_platforms()) if st else [])
@@ -458,7 +484,12 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         kat = body.get("kategoria")
                         if kat not in DV.CATALOG:
                             return self._json({"encje": {}, "kandydaci": {}})
-                        res = DV.detect(kat, body.get("marka"), DV.entity_list(st or {}, ha_platforms()), taken)
+                        if kat == "falownik":
+                            plat["t"] = -1e9                     # świeżo dodana integracja ma być widoczna od razu
+                        own = next((d["encje"] for d in DV.all_devices(runner.cfg_factory(), store.devices_copy())
+                                    if d.get("id") == body.get("id") and d.get("marka") == body.get("marka")), {})
+                        res = DV.detect(kat, body.get("marka"), DV.entity_list(st or {}, ha_platforms()), taken,
+                                        unit=body.get("jednostka"), used=[e for e in own.values() if e])
                         # prognozy słońca rozpoznajemy po ZAWARTOŚCI (nazwy encji zależą od języka HA)
                         roles = {"pogoda": ("solcast_dzis", "solcast_jutro", "solcast_dzien_3"),
                                  "prognoza_pv": ("pv_dzis", "pv_jutro", "pv_dzien_3")}.get(kat)
@@ -547,6 +578,10 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                                             "(eManager pokazuje, co i na ile).",
                                             "eManager can't set this inverter yet – change the settings in the inverter's app "
                                             "(eManager shows what to set).", 403)
+                    from .drivers import controller
+                    if controller(getattr(cfg, "inverter_brand", None)):
+                        raise AP.ApplyError("Ten falownik eManager ustawia sam w trybie Sterowanie (Ustawienia → Tryb).",
+                                            "eManager sets this inverter itself in Control mode (Settings → Mode).", 403)
                     entry = AP.apply(runner.client, store, dict(cfg.entities.inverter or {}), store.snapshot(), body.get("czas"),
                                      now=runner.local_now())
                 except AP.ApplyError as e:
