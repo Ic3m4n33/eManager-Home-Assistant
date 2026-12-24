@@ -207,11 +207,15 @@ with how much that cost.
 eManager reads the inverter through Home Assistant, so the "driver" is the integration you use there. In
 **Devices → Inverter and battery → Brand**, pick the entry that matches how your inverter is connected.
 eManager then knows the exact entity names for that integration and fills in every field for you, including the
-TOU settings. It picks the matching driver by itself when it recognises the entity names. Once a brand is chosen,
-the core readings (battery %, solar, battery power, grid, status) are taken **only from that inverter's own
+TOU settings. The brand is recognised from the integration actually present in Home Assistant (for example
+`huawei_solar`, `solarman`), so it is picked correctly even when other integrations are installed alongside; if the
+integration isn't recognised (for example Solis over ESPHome), it falls back to the entity names. Once a brand is
+chosen, the core readings (battery %, solar, battery power, grid, status) are taken **only from that inverter's own
 integration**, so sensors from other integrations — another inverter, a thermostat, a backup helper — are never
-picked by mistake. This works whatever language Home Assistant shows, because it matches the integration and the
-entities' stable keys, not their on-screen names. You can still pick any sensor by hand if you prefer.
+picked by mistake. Within the integration the readings are matched by Home Assistant's own classification — each
+entity's device class and which device it belongs to — so when the inverter is split into separate devices
+(inverter, batteries, power meter) the solar, battery and grid readings are told apart by their device, whatever
+language Home Assistant shows and even without stable keys. You can still pick any sensor by hand if you prefer.
 
 | Brand / driver | Connection | What eManager looks for |
 |---|---|---|

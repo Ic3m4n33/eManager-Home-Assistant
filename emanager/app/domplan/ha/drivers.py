@@ -555,10 +555,32 @@ def owned_by_other(brand: str, role: str, entity_id: str) -> bool:
     return any(_hit(p, n) for r, ps in pats.items() if r != role for p in ps for n in names)
 
 
+def _platform(entity_id: str) -> str:
+    r = REG.get(entity_id.lower()) or REG.get(entity_id) or {}
+    return str(r.get("platforma") or "").lower()
+
+
 def guess(entity_ids: list[str]) -> str | None:
-    """Który sterownik pasuje do encji w HA: najwięcej trafień wzorców ról rdzenia (min. 3 z 5),
-    a przy remisie – najwięcej rozpoznanych ról w ogóle (np. Deye i ESPHome mają podobne nazwy mocy,
-    ale tylko Deye zna „battery_shutdown_soc”, „today_energy_import”…)."""
+    """Który sterownik pasuje do encji w HA. Najpewniej: po INTEGRACJI z rejestru (np. „huawei_solar”) –
+    nie zależy od języka ani nazw. Dopiero gdy integracja niczego nie wskaże, po wzorcach nazw/kluczy ról rdzenia
+    (min. 3 z 5), a przy remisie – najwięcej rozpoznanych ról (Deye i ESPHome mają podobne nazwy mocy, ale tylko
+    Deye zna „battery_shutdown_soc”, „today_energy_import”…)."""
+    # 1) Po integracji: która domena falownika jest naprawdę obecna w HA. Obce czujniki (template, mqtt) nie liczą się.
+    plat_to_drv: dict[str, str] = {}
+    for key, drv in DRIVERS.items():
+        if drv.get("kat", "falownik") != "falownik":
+            continue
+        for ig in drv.get("integracja") or []:
+            plat_to_drv.setdefault(ig, key)
+    present: dict[str, int] = {}
+    for e in entity_ids:
+        p = _platform(e)
+        if p in plat_to_drv:
+            present[p] = present.get(p, 0) + 1
+    if present:
+        return plat_to_drv[max(present, key=lambda p: present[p])]
+
+    # 2) Fallback: po wzorcach nazw/kluczy (gdy integracja falownika nie jest w rejestrze, np. Solis przez ESPHome).
     best, score = None, (0, 0, 0)
     sens = [n for e in entity_ids if e.startswith("sensor.") for n in _names(e)]
     alls = [n for e in entity_ids for n in _names(e)]

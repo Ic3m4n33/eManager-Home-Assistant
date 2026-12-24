@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.4
+**Detection by how Home Assistant classifies devices**
+- The core readings are now matched by Home Assistant's own classification — each entity's device class (battery, power, energy) and which **device** it belongs to — not by the words in its name. When an inverter is split into separate devices (for example Huawei: inverter, batteries, power meter), the battery %, battery power, solar and grid readings are told apart by their device, so it works whatever language Home Assistant is in, even without stable keys.
+- The **brand** is now recognised from the integration actually present in Home Assistant (for example `huawei_solar`, `solarman`), not from entity names. Sensors from other integrations (templates, MQTT) no longer pull the guess to the wrong brand. If the inverter's integration isn't recognised (for example Solis over ESPHome), it still falls back to names as before.
+- Inverters on a single device keep working through their stable keys, as in 0.36.3.
+
 ## 0.36.3
 **Inverters are detected by their integration**
 - When you pick an inverter brand, eManager now takes the core readings (battery %, solar, battery power, grid, status) **only from that inverter's own integration**. Sensors from other integrations — a different inverter's template sensors, a thermostat's battery, a backup-manager status — are no longer picked by mistake. They stay available if you want to choose one by hand.

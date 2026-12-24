@@ -391,6 +391,50 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
     DENY = {"backup", "update", "person", "sun", "device_tracker", "script", "automation", "zone", "group",
             "schedule", "input_number", "input_boolean", "input_select", "timer", "counter", "mobile_app"}
 
+    # Klasyfikacja po tym, jak Home Assistant sam opisuje encje: device_class (klasa) + do którego URZĄDZENIA należą.
+    # To nie zależy ani od języka, ani od nadanych nazw, ani nawet od stałego klucza – gdy falownik dzieli się na
+    # osobne urządzenia (Huawei: Inwerter / Akumulatory / Pomiar mocy), rozróżniamy trzy czujniki mocy po urządzeniu.
+    def _klasa(e):
+        return (e.get("klasa") or "").lower()
+
+    def _liczba(s):
+        try:
+            float(str(s).replace(",", ".")); return True
+        except (TypeError, ValueError):
+            return False
+
+    def _status_like(e):
+        # status falownika: select, albo sensor tekstowy bez jednostki (Standby/Running/Fault…)
+        if e.get("domena") == "select":
+            return True
+        return (e.get("domena") == "sensor" and not (e.get("jednostka") or "")
+                and _klasa(e) in ("", "enum") and not _liczba(e.get("stan")))
+
+    struct: dict[str, str] = {}
+    if inv_here:
+        ie = [e for e in entities if platof.get(e["id"]) in inv_plats]
+        soc = [e for e in ie if _klasa(e) == "battery" and (e.get("jednostka") or "") == "%"]
+        powr = [e for e in ie if _klasa(e) == "power" and (e.get("jednostka") or "") in ("W", "kW")]
+        batt_dev = soc[0].get("urzadzenie") if soc else None
+        if soc:
+            struct["bateria_procent"] = soc[0]["id"]
+        if batt_dev:
+            bp = [e for e in powr if e.get("urzadzenie") == batt_dev]
+            if bp:
+                struct["moc_baterii"] = bp[0]["id"]
+        st = [e for e in ie if _status_like(e)]       # tekstowe sensory – służą tylko do wskazania urządzenia falownika
+        # (status jako rola zostaje zwykłej ścieżce: słowo „stan/state” + wzorzec; tu nie wymuszamy, by nie wziąć np. numeru seryjnego)
+        # PV vs sieć rozróżniamy po urządzeniu TYLKO gdy falownik i licznik to osobne urządzenia:
+        inv_devs = {e.get("urzadzenie") for e in st} - {batt_dev}
+        rest = [e for e in powr if e.get("urzadzenie") != batt_dev]
+        if len({e.get("urzadzenie") for e in rest}) >= 2 and inv_devs:
+            pv = [e for e in rest if e.get("urzadzenie") in inv_devs]
+            gr = [e for e in rest if e.get("urzadzenie") not in inv_devs]
+            if pv:
+                struct["moc_pv"] = pv[0]["id"]
+            if gr:
+                struct["moc_sieci_falownik"] = gr[0]["id"]
+
     def _rel(e, r, role):
         # „trafienie w rolę”: nazwa/klucz pasuje do słowa roli albo do wzorca sterownika (nie sama jednostka W/%).
         m = _text(e)
@@ -404,6 +448,8 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
         p = platof.get(e["id"], "")
         if p in DENY:
             return -1                                    # obca domena, nigdy falownik → poza kandydatami
+        if struct.get(role) == e["id"]:
+            return base + 50                             # wybór z klasyfikacji HA (device_class + urządzenie) – wygrywa niezależnie od nazw
         if inv_here and p and p not in inv_plats:
             return base - 40                             # encja z innej integracji niż wybrany falownik – mocno w dół
         if inv_here and p in inv_plats and _rel(e, r, role):
