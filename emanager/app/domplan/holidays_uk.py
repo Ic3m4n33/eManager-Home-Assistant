@@ -38,8 +38,21 @@ def _last_monday(y: int, m: int) -> date:
     return d - timedelta(days=d.weekday())
 
 
+def _poland(y: int) -> frozenset:
+    """Dni ustawowo wolne w Polsce (bez przenoszenia z weekendu). Wigilia od 2025 r."""
+    e = _easter(y)
+    out = {date(y, 1, 1), date(y, 1, 6), e, e + timedelta(days=1), date(y, 5, 1), date(y, 5, 3),
+           e + timedelta(days=49), e + timedelta(days=60),                 # Zielone Świątki, Boże Ciało
+           date(y, 8, 15), date(y, 11, 1), date(y, 11, 11), date(y, 12, 25), date(y, 12, 26)}
+    if y >= 2025:
+        out.add(date(y, 12, 24))
+    return frozenset(out)
+
+
 @lru_cache(maxsize=64)
 def bank_holidays(y: int, region: str | None) -> frozenset:
+    if region == "PL":
+        return _poland(y)
     if region not in ("GB", "NIR"):
         return frozenset()
     fixed = [date(y, 1, 1)]
@@ -73,6 +86,8 @@ def is_day_off(d: date, region: str | None = None) -> bool:
 
 def region_from_location(country: str | None, lat: float, lon: float) -> str | None:
     """Z ustawień Home Assistant: kraj + współrzędne (Irlandia Północna ma własne dni wolne)."""
+    if (country or "").upper() == "PL":
+        return "PL"
     if (country or "").upper() not in ("GB", "UK"):
         return None
     if 54.0 <= lat <= 55.35 and -8.2 <= lon <= -5.4:

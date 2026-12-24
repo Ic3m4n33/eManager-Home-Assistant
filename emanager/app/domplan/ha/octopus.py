@@ -54,27 +54,32 @@ def _next_day_id(entity_id: str) -> str:
     return entity_id.replace("current_day_rates", "next_day_rates")
 
 
-def build_map(states: dict, import_entity: str | None, export_entity: str | None) -> tuple[list, list]:
-    """Mapa półgodzinna (import, eksport) na dziś + jutro z encji zdarzeń Octopus."""
+def build_map(states: dict, import_entity: str | None, export_entity: str | None, reg: dict | None = None) -> tuple[list, list]:
+    """Mapa półgodzinna (import, eksport) na dziś + jutro z encji zdarzeń Octopus. Encję „na jutro” bierzemy z rejestru
+    HA (ten sam unique_id integracji z „next_day”); bez rejestru – z nazwy encji (stare instalacje)."""
+    from .ceny import next_day_entity
     imp: dict[str, float] = {}
     exp: dict[str, float] = {}
     for ent, bucket in ((import_entity, imp), (export_entity, exp)):
         if not ent:
             continue
-        for eid in (ent, _next_day_id(ent)):          # dziś, potem jutro (nadpisuje tylko swoje sloty)
+        nxt = next_day_entity(reg, ent) if reg else _next_day_id(ent)
+        for eid in (ent, nxt):
+            if not eid:
+                continue          # dziś, potem jutro (nadpisuje tylko swoje sloty)
             for k, v in _pairs_from_state(states.get(eid)):
                 bucket[k] = v
     return sorted(imp.items()), sorted(exp.items())
 
 
-def apply(cfg, states: dict):
+def apply(cfg, states: dict, reg: dict | None = None):
     """Zwróć kopię cfg z taryfą Octopus (ceny półgodzinne), jeśli źródło = octopus i encja wskazana.
     Gdy brak danych (encje puste / wyłączone), zostaw taryfę bez zmian – plan użyje wpisanych stawek."""
     if getattr(cfg, "tariff_source", "custom") != "octopus":
         return cfg
     imp_ent = getattr(cfg, "octopus_import_entity", None)
     exp_ent = getattr(cfg, "octopus_export_entity", None)
-    imp, exp = build_map(states, imp_ent, exp_ent)
+    imp, exp = build_map(states, imp_ent, exp_ent, reg)
     if not imp:
         return cfg                                     # nic do podstawienia – nie psujemy istniejącej taryfy
     # wzorzec zapasowy dla slotów poza mapą (dalej niż jutro): wpisane stawki, a jeśli brak – średnia z Agile

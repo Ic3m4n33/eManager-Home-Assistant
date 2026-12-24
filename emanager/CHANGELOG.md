@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.7
+**Tariff prices from Home Assistant**
+- Tariff integrations are found by integration, not by entity names, and offered with **Connect**: Octopus Energy, RCE (PSE), Nord Pool, ENTSO-e, EPEX Spot, Energi Data Service and Energy Hub Poland. Other integrations with prices for the hours ahead are found by the shape of their data. A **Surcharge** adds network charges to market prices.
+- **Energy Hub Poland zones (G11, G12, G12w, G13):** zone hours from the integration's settings and zone prices from its entity, refreshed every hour.
+- **Octopus Energy** is now found through its integration, and tomorrow's rates through the same tariff, so renamed entities keep working.
+- **Nothing found:** the form says so, copies the hours of the inverter's TOU plan and leaves the prices for you to enter.
+
+**Weekends, holidays and seasons**
+- Each rate can apply every day, on working days, or at weekends and public holidays, all year or in summer (Apr–Sep) / winter (Oct–Mar). G12w and G13 now work as billed: weekends and holidays at the cheap rate, G13 hours by season.
+- Polish public holidays (Christmas Eve from 2025) are recognised alongside UK bank holidays.
+- The cheap window comes from the current season's working-day rates; the longest cheap run wins.
+
+**Hours templates instead of price presets**
+- Tariff presets now fill only the hours, cheap window and currency – no prices built in. Enter your prices from your bill, or connect an integration.
+
 ## 0.36.6
 **Fixes**
 - **Deye in Control mode:** programs outside the cheap window now get *Battery Low SOC*. In 0.36.5 they kept their old SOC, so a program at 100% would have held the battery full all afternoon while the house used the grid. Monitor and Trial never wrote anything.

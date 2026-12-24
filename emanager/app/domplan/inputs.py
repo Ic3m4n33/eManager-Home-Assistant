@@ -17,11 +17,31 @@ class Rate:
     start: time
     end: time
     pence: float
+    days: str = "all"                     # „all” – każdy dzień, „work” – dni robocze, „off” – weekendy i święta (np. G12w, G13)
+    months: tuple[int, ...] = ()          # puste = cały rok; np. (4, 5, 6, 7, 8, 9) = lato w G13
 
     def covers(self, t: time) -> bool:
         if self.start < self.end:
             return self.start <= t < self.end
         return t >= self.start or t < self.end  # wraps midnight
+
+    def applies(self, dt: datetime, off: bool) -> bool:
+        """Czy stawka obowiązuje w tej chwili: miesiąc, rodzaj dnia i godzina."""
+        if self.months and dt.month not in self.months:
+            return False
+        if (self.days == "work" and off) or (self.days == "off" and not off):
+            return False
+        return self.covers(dt.time())
+
+
+DAYS = ("all", "work", "off")
+
+
+def rate_from_row(r: dict, parse) -> Rate:
+    """Wiersz taryfy z ustawień ({od, do, pensy, dni?, miesiace?}) → Rate. „parse” zamienia „HH:MM” na time."""
+    days = r.get("dni") if r.get("dni") in DAYS else "all"
+    months = tuple(sorted({int(m) for m in (r.get("miesiace") or []) if 1 <= int(m) <= 12}))
+    return Rate(parse(r["od"]), parse(r["do"]), float(r["pensy"]), days, months if len(months) < 12 else ())
 
 
 def _slot_key(dt: datetime) -> str:
@@ -38,6 +58,7 @@ class Tariff:
     # Gdy slot jest w mapie – używamy prawdziwej ceny; poza mapą (dalej niż jutro) – wzorzec „import_rates”.
     half_hourly: tuple[tuple[str, float], ...] = ()
     half_hourly_export: tuple[tuple[str, float], ...] = ()
+    holidays: str | None = None           # region świąt dla stawek „work/off” (np. „PL”); None = jak model zużycia
 
     def __post_init__(self):
         object.__setattr__(self, "_imp", dict(self.half_hourly))
@@ -47,6 +68,12 @@ class Tariff:
         hh = self._imp.get(_slot_key(dt))
         if hh is not None:
             return hh
+        if any(r.days != "all" or r.months for r in self.import_rates):
+            from .holidays_uk import is_day_off
+            off = is_day_off(dt.date(), self.holidays)
+            for r in self.import_rates:
+                if r.applies(dt, off):
+                    return r.pence
         for r in self.import_rates:
             if r.covers(dt.time()):
                 return r.pence

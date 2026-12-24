@@ -15,7 +15,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from . import devices as DV
 from . import drivers as DRV
@@ -73,6 +73,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         return plat["v"]
 
     trend = {"t": 0.0, "v": 0}
+    names_cache = {"v": None}                                # nazwy integracji (manifest) – raz na uruchomienie
 
     def soc_trend(cfg) -> int:
         """Czy % baterii w ostatnich 20 min rośnie (+1), maleje (−1), czy stoi (0) – odświeżane co 2 min."""
@@ -299,11 +300,20 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         from .capacity import from_entities
         cap = ((store.snapshot() or {}).get("pojemnosc_wykryta")) or (from_entities(states) if states else None)
         # kandydaci cen Octopus: encje zdarzeń integracji (import + eksport „current_day_rates”) do wyboru w taryfie
-        octo = {"import": [], "eksport": []}
-        for eid in states:
-            if eid.startswith("event.octopus_energy_electricity_") and eid.endswith("current_day_rates") and "previous" not in eid and "next" not in eid:
-                (octo["eksport"] if "export" in eid else octo["import"]).append(eid)
-        octo = {k: sorted(v) for k, v in octo.items()}
+        from . import ceny as CN                             # integracje z cenami (Octopus, RCE, ENTSO-e, Nord Pool, Energy Hub…)
+        reg = ha_platforms() if runner is not None else {}
+        reg = reg if reg and isinstance(next(iter(reg.values())), dict) else {}
+        octo = CN.octopus_rates(reg)                         # po integracji i jej stałym kluczu, nie po nazwie encji
+        octo = {k: [e for e in v if e in states] for k, v in octo.items()}
+        try:
+            if names_cache["v"] is None and runner is not None:
+                try:
+                    names_cache["v"] = runner.client.integration_names()
+                except Exception:  # noqa: BLE001 – bez nazw: domena integracji
+                    names_cache["v"] = {}
+            ceny = CN.detect(states, reg, names_cache["v"] or {})
+        except Exception:  # noqa: BLE001 – wykrywanie cen nie może zepsuć listy urządzeń
+            ceny = []
         kraj = None                                          # kraj z HA → które gotowe taryfy pokazać najpierw
         if runner is not None:
             try:
@@ -311,7 +321,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             except Exception:  # noqa: BLE001
                 kraj = None
         return {"katalog": DV.catalog_for_ui(), "urzadzenia": devs, "stany": live, "ha": states != {}, "propozycje": props,
-                "octopus": octo, "kraj": kraj,
+                "octopus": octo, "ceny": ceny, "kraj": kraj,
                 "pojemnosc": cap}
 
     class H(BaseHTTPRequestHandler):
@@ -412,6 +422,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001 – bez listy usług nie zgadujemy
                     pass
                 return self._json(res)
+            if path == "/api/taryfa/plan":             # strefy i ceny z integracji taryfy → wiersze formularza
+                if runner is None:
+                    return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})
+                from . import ceny as CN
+                eid = (parse_qs(urlparse(self.path).query).get("encja") or [""])[0]
+                rows, prob = CN.plan_rows(runner.client, ha_platforms(), ha_states(max_age=5) or {}, eid, fresh=True)
+                return self._json({"taryfa": rows} if rows else {"blad": prob})
             if path == "/api/taryfa/falownik":         # godziny programów / okna z falownika → pasma taryfy
                 if runner is None:
                     return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})

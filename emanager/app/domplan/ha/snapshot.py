@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.36.6"
+VERSION = "0.36.7"
 LANGS = ("pl", "en")
 
 
@@ -254,7 +254,9 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "ustawienia": {
             "bateria_kwh": cap, "pv_kwp": cfg.pv_kwp, "ryzyko": cfg.risk, "dni_historii": cfg.history_days,
             "tanie_okno": [_hm(win[0]), _hm(win[1])],
-            "taryfa": [{"od": _hm(r.start), "do": _hm(r.end), "pensy": r.pence} for r in cfg.tariff.import_rates],
+            "taryfa": [{"od": _hm(r.start), "do": _hm(r.end), "pensy": r.pence,
+                        **({"dni": r.days} if r.days != "all" else {}), **({"miesiace": list(r.months)} if r.months else {})}
+                       for r in cfg.tariff.import_rates],
             "eksport_pensy": cfg.tariff.export_pence,
             "waluta": _currency(getattr(cfg, "currency", "GBP")),
             "encje": {k: v for k, v in {

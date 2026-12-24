@@ -13,10 +13,10 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import replace
-from datetime import date, time
+from datetime import date, datetime, time
 
 from ..i18n import CURRENCIES
-from ..inputs import Rate, Tariff
+from ..inputs import Rate, Tariff, rate_from_row
 from .config import Entities, LiveConfig
 
 # ----------------------------------------------------------------------------------------------
@@ -583,6 +583,8 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
                        "zrodlo": getattr(cfg, "tariff_source", "custom"),
                        "octopus_import": getattr(cfg, "octopus_import_entity", None),
                        "octopus_eksport": getattr(cfg, "octopus_export_entity", None),
+                       "cena_encja": getattr(cfg, "price_entity", None),
+                       "doplata": getattr(cfg, "price_addon", 0.0) or 0.0,
                        "bezpiecznik_a": getattr(cfg, "main_fuse_a", 0) or 0,
                        "tanie_okno": [cfg.cheap_window[0].strftime("%H:%M"), cfg.cheap_window[1].strftime("%H:%M")]}},
     ]
@@ -660,7 +662,7 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
     if "taryfa" in ov:
         p = ov["taryfa"].get("parametry", {})
         if p.get("taryfa"):
-            rates = tuple(Rate(_t(r["od"]), _t(r["do"]), float(r["pensy"])) for r in p["taryfa"])
+            rates = tuple(rate_from_row(r, _t) for r in p["taryfa"])
             kw["tariff"] = Tariff(rates, float(p.get("eksport_pensy", cfg.tariff.export_pence)))
         if p.get("oplata_stala_pensy") is not None:
             kw["standing_pence"] = float(p["oplata_stala_pensy"])
@@ -672,10 +674,15 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
             kw["octopus_import_entity"] = p["octopus_import"] or None
         if "octopus_eksport" in p:
             kw["octopus_export_entity"] = p["octopus_eksport"] or None
+        if "cena_encja" in p:
+            kw["price_entity"] = p["cena_encja"] or None
+        if "doplata" in p:
+            kw["price_addon"] = float(p["doplata"] or 0)
         if p.get("bezpiecznik_a") is not None:
             kw["main_fuse_a"] = float(p["bezpiecznik_a"])
         cw = p.get("tanie_okno")
-        if (not cw or cw[0] == cw[1]) and p.get("taryfa"):     # brak / 00:00–00:00 → z najtańszej stawki
+        seasonal = any(r.get("miesiace") for r in p.get("taryfa") or [])
+        if (not cw or cw[0] == cw[1] or seasonal) and p.get("taryfa"):  # brak / 00:00–00:00 / taryfa sezonowa → z najtańszej stawki
             cw = cheap_window_from(p["taryfa"]) or cw
         if cw:
             kw["cheap_window"] = (_t(cw[0]), _t(cw[1]))
@@ -746,27 +753,57 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         src = str(p.get("zrodlo") or "custom")
         octo_imp = (p.get("octopus_import") or None) if src == "octopus" else None
         octo_exp = (p.get("octopus_eksport") or None) if src == "octopus" else None
+        if src not in ("custom", "octopus", "encja", "plan"):
+            src = "custom"
+        price_ent = (str(p.get("cena_encja") or "") or None) if src in ("encja", "plan") else None
+        if price_ent and not re.fullmatch(r"(sensor|event)\.[a-z0-9_]+", price_ent):
+            raise DeviceError("Zła encja cen", "Bad price entity")
+        try:
+            addon = float(p.get("doplata") or 0)
+        except (TypeError, ValueError):
+            raise DeviceError("Zła dopłata", "Bad surcharge") from None
+        if not -100 <= addon <= 500:
+            raise DeviceError("Dopłata poza zakresem −100–500", "Surcharge out of range −100–500")
         rates = []
         for r in p.get("taryfa", []):
             try:
                 price = float(r.get("pensy"))
             except (TypeError, ValueError):
                 raise DeviceError(f"Wpisz cenę dla {r.get('od')}–{r.get('do')}", f"Enter the price for {r.get('od')}–{r.get('do')}") from None
-            rates.append({"od": _check_time(r.get("od")), "do": _check_time(r.get("do")), "pensy": price})
+            row = {"od": _check_time(r.get("od")), "do": _check_time(r.get("do")), "pensy": price}
+            if r.get("dni") in ("work", "off"):                 # tylko dni robocze / tylko weekendy i święta
+                row["dni"] = r["dni"]
+            try:
+                mon = sorted({int(x) for x in (r.get("miesiace") or [])})
+            except (TypeError, ValueError):
+                raise DeviceError("Złe miesiące w taryfie", "Bad months in the tariff") from None
+            if any(not 1 <= x <= 12 for x in mon):
+                raise DeviceError("Złe miesiące w taryfie", "Bad months in the tariff")
+            if mon and len(mon) < 12:                           # np. lato kwiecień–wrzesień w G13
+                row["miesiace"] = mon
+            rates.append(row)
         # Octopus (Agile): ceny bierzemy z integracji, więc wpisane stawki nie są wymagane (służą tylko jako zapas).
-        if not rates and src != "octopus":
+        if src in ("encja", "plan") and not price_ent:
+            raise DeviceError("Wybierz encję z cenami prądu", "Pick the electricity price entity")
+        if not rates and src not in ("octopus", "encja"):
             raise DeviceError("Dodaj co najmniej jedną stawkę", "Add at least one rate")
         if src == "octopus" and not octo_imp:
             raise DeviceError("Wybierz encję cen Octopus (…current_day_rates)", "Pick the Octopus rates entity (…current_day_rates)")
         if any(not 0 <= r["pensy"] <= 200 for r in rates):
             raise DeviceError("Cena poza zakresem 0–200 p", "Price out of range 0–200 p")
         if rates:                                               # przy wpisanych stawkach wymagamy pełnej doby
-            tar = Tariff(tuple(Rate(_t(r["od"]), _t(r["do"]), r["pensy"]) for r in rates), 0)
-            for h in range(48):                                 # każda półgodzina doby musi mieć cenę
-                tt = time(h // 2, 30 * (h % 2))
-                if not any(r.covers(tt) for r in tar.import_rates):
-                    raise DeviceError(f"Brak ceny o {tt:%H:%M} – stawki muszą pokryć całą dobę",
-                                      f"No price at {tt:%H:%M} – rates must cover the whole day")
+            tar = Tariff(tuple(rate_from_row(r, _t) for r in rates), 0)
+            mnames = ("", "sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru")
+            for mo in range(1, 13):                             # każda półgodzina doby, w każdym miesiącu,
+                for off in (False, True):                       # w dzień roboczy i w weekend musi mieć cenę
+                    for h in range(48):
+                        tt = time(h // 2, 30 * (h % 2))
+                        if any(r.applies(datetime(2026, mo, 1, tt.hour, tt.minute), off) for r in tar.import_rates):
+                            continue
+                        kiedy = ("weekend, " if off else "dzień roboczy, ") + mnames[mo] if any(
+                            r.days != "all" or r.months for r in tar.import_rates) else ""
+                        raise DeviceError(f"Brak ceny o {tt:%H:%M}{' (' + kiedy + ')' if kiedy else ''} – stawki muszą pokryć całą dobę",
+                                          f"No price at {tt:%H:%M}{' (' + ('weekend' if off else 'weekday') + ', month ' + str(mo) + ')' if kiedy else ''} – rates must cover the whole day")
         cw = [_check_time(x) for x in (p.get("tanie_okno") or ["00:00", "00:00"])]
         if cw[0] == cw[1]:                       # nie ustawione → wykryj z taryfy (najtańsza stawka)
             cw = cheap_window_from(rates) or cw
@@ -783,7 +820,8 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         plan = plan if re.fullmatch(r"(uk|pl):[a-z0-9_]{1,20}", plan) else None
         params = {"taryfa": rates, "eksport_pensy": float(p.get("eksport_pensy", 0)), "tanie_okno": cw,
                   "oplata_stala_pensy": st, "waluta": cur, "bezpiecznik_a": fuse,
-                  "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp, "plan": plan}
+                  "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp, "plan": plan,
+                  "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0}
     if cat == "ev":                              # optymalizator auta: nadwyżka słońca (tak/nie) i godzina wyjazdu
         q = dev.get("parametry") or {}
         params["slonce"] = bool(q.get("slonce"))
@@ -809,23 +847,32 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
     return {"id": dev.get("id"), "kategoria": cat, "marka": brand, "nazwa": name, "encje": ents, "parametry": params}
 
 
-def cheap_window_from(rates: list[dict]) -> list[str] | None:
+def cheap_window_from(rates: list[dict], today: date | None = None) -> list[str] | None:
     """Tanie okno = najtańsza stawka taryfy (sąsiednie wiersze z tą samą ceną są łączone,
-    np. 00:00–01:00 i 01:00–05:00 → 00:00–05:00). Przy taryfie płaskiej – None."""
+    np. 00:00–01:00 i 01:00–05:00 → 00:00–05:00). Przy taryfie płaskiej – None.
+    Liczymy z dni roboczych bieżącego sezonu (G13: zimą 21–7, latem 22–7); weekendowe „cała doba” pomijamy."""
+    m = (today or date.today()).month
+    rates = [r for r in rates if r.get("dni", "all") != "off" and (not r.get("miesiace") or m in r["miesiace"])]
     prices = [float(r["pensy"]) for r in rates]
     if not prices or max(prices) - min(prices) < 0.01:
         return None
     low = sorted((r for r in rates if abs(float(r["pensy"]) - min(prices)) < 0.01), key=lambda r: r["od"])
-    od, do = low[0]["od"], low[0]["do"]
-    changed = True
-    while changed:                                   # dołączaj sąsiadów (także przez północ)
-        changed = False
-        for r in low:
-            if r["od"] == do and r["do"] != od:
-                do, changed = r["do"], True
-            elif r["do"] == od and r["od"] != do:
-                od, changed = r["od"], True
-    return [od, do]
+    best, best_len = None, -1
+    for first in low:                                # każdy ciąg sąsiednich tanich wierszy; wygrywa najdłuższy
+        od, do = first["od"], first["do"]
+        changed = True
+        while changed:                               # dołączaj sąsiadów (także przez północ)
+            changed = False
+            for r in low:
+                if r["od"] == do and r["do"] != od:
+                    do, changed = r["do"], True
+                elif r["do"] == od and r["od"] != do:
+                    od, changed = r["od"], True
+        mins = lambda x: int(x[:2]) * 60 + int(x[3:])  # noqa: E731
+        span = (mins(do) - mins(od)) % 1440 or 1440
+        if span > best_len:
+            best, best_len = [od, do], span
+    return best
 
 
 def save_device(overrides: dict, dev: dict, known_entities: set[str] | None) -> tuple[dict, bool]:

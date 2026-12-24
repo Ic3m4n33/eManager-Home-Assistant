@@ -652,22 +652,32 @@ is consistently 10 % too high, eManager scales it down.
 - **In use now:** the top of the form, and the Tariff card in Devices, show the tariff eManager is using (for example
   *Tariff G13 (three zones)*, with *rates changed* if you edited them). A plan you picked but haven't saved yet is
   shown separately until you press **Save**.
-- **Tariff presets:** pick your plan (UK: Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux; Poland: G11, G12, G12w, G13) and eManager fills the time bands, cheap window and currency. Adjust the rates to your bill. The plans for your country (from Home Assistant) are listed first.
-- **Times from the inverter:** fills the bands from the inverter's own times (Deye/Sunsynk programs, or the charge
-  window). The inverter doesn't know prices: prices you already typed are kept where the band matches; fill in the
-  rest. A band without a price can't be saved.
-- **Price source / Źródło cen:** **Custom** (type in your rate rows) or **Octopus Energy** (shown only when the
-  Octopus Energy integration is in Home Assistant). With Octopus Energy,
-  pick your `event.octopus_energy_electricity_…_current_day_rates` entity (from the Octopus Energy integration,
-  BottlecapDave). eManager reads the real half-hourly import prices for today and tomorrow and plans against the
-  actual curve — ideal for **Agile**. For **Agile Export / Flux**, also pick the `…_export_current_day_rates`
-  entity. Beyond tomorrow (where the integration has no prices yet) the plan uses the average, or the rate rows
-  you optionally keep as a fallback. These entities are often disabled by default in the Octopus integration —
-  enable them under the integration's entities if you don't see them.
+- **Prices from Home Assistant first.** The form looks for tariff integrations in Home Assistant by integration (not
+  by entity names) and offers **Connect**:
+  - **Octopus Energy** (BottlecapDave): real half-hourly import prices for today and tomorrow, ideal for **Agile**;
+    the export rates too, when you have them. These entities are often disabled by default in the Octopus
+    integration – enable them under the integration's entities if you don't see them.
+  - **Prices for today and tomorrow:** RCE (PSE), Nord Pool, ENTSO-e, EPEX Spot, Energi Data Service and Energy Hub
+    Poland (dynamic). Market prices exclude network charges – add them as a **Surcharge**. Other integrations with
+    future prices are found by the shape of their data and listed last. (Nord Pool built into Home Assistant gives
+    prices only through an action, so it isn't listed.)
+  - **Tariff zones from Energy Hub Poland** (G11, G12, G12w, G13): zone hours from the integration's settings, zone
+    prices from its entity, refreshed every hour – nothing to type.
+  Beyond the dates the integration covers, the plan uses your rate rows as a fallback.
+- **Nothing found:** the form says so, copies the hours of the inverter's TOU plan into the rate rows (Deye/Sunsynk
+  programs, or the charge window) and leaves the prices for you to enter from your bill. **Times from the inverter**
+  does the same on demand.
+- **Hours templates:** UK (Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux) and Poland (G11, G12,
+  G12w, G13) fill only the zone hours, cheap window and currency – **no prices**; enter yours from your bill. Zone
+  hours can differ between network operators. The plans for your country are listed first.
+- **When / Kiedy:** each rate can apply every day, on working days only, or at weekends and public holidays only,
+  and all year, in summer (Apr–Sep) or in winter (Oct–Mar) – as G12w and G13 need. Turn it on with *Different
+  prices at weekends or by season*. Public holidays follow your country (UK and Poland).
+- A rate without a price can't be saved, and every half-hour of every kind of day must have a price.
 - **Rates:** add one row per price period. A period may cross midnight (e.g. `08:00–01:00`). The rows must
   cover the whole day.
-- **Cheap window / Tanie okno:** filled in **automatically** from the cheapest rate. Neighbouring rows with the
-  same price are joined.
+- **Cheap window / Tanie okno:** filled in **automatically** from the cheapest working-day rate of the current season.
+  Neighbouring rows with the same price are joined; the longest run wins.
 - **Export / Eksport:** pence per kWh for exported energy.
 - **Currency:** choose **£ (GBP) / € (EUR) / zł (PLN) / $ (USD)**. Every amount in the app, the change log and the
   published sensors uses it. You still enter prices in the **minor unit** (pence / cents / grosze).

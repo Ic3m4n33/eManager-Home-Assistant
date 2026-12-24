@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from ..inputs import Rate, Tariff
+from ..inputs import Rate, Tariff, rate_from_row  # noqa: F401
 
 
 @dataclass
@@ -47,6 +47,8 @@ class LiveConfig:
     tariff_source: str = "custom"          # „custom” = wpisane stawki, „octopus” = ceny półgodzinne z integracji Octopus
     octopus_import_entity: str | None = None   # event.octopus_energy_electricity_…_current_day_rates
     octopus_export_entity: str | None = None   # event.octopus_energy_electricity_…_export_current_day_rates
+    price_entity: str | None = None        # „encja”: encja z cenami na dziś/jutro (RCE, ENTSO-e, Nord Pool, EPEX…)
+    price_addon: float = 0.0               # dopłata do ceny z encji (dystrybucja, opłaty) w groszach/pensach za kWh
     main_fuse_a: float = 0.0               # główny bezpiecznik domu (A); 0 = nie podano
     battery_since: str | None = None       # „2026-12-09” – od tego dnia nowa / rozbudowana bateria (pomiary od nowa)
     battery_min_pct: float = 20.0
@@ -70,7 +72,7 @@ class LiveConfig:
         """Ten sam format co emanager.yaml (używany też przez dodatek HA)."""
         # Wszystko może być puste (świeża instalacja) – brakujące rzeczy użytkownik ustawia w zakładce Urządzenia.
         ha, e, tar = raw["home_assistant"], raw.get("encje") or {}, raw.get("taryfa") or {}
-        rates = tuple(Rate(_t(r["od"]), _t(r["do"]), float(r["pensy"])) for r in (tar.get("import") or []))
+        rates = tuple(rate_from_row(r, _t) for r in (tar.get("import") or []))
         cw = raw.get("tanie_okno", {"od": "01:00", "do": "08:00"})
         return LiveConfig(
             url=ha["url"], token=ha["token"],
@@ -92,6 +94,8 @@ class LiveConfig:
             tariff_source=str(tar.get("zrodlo") or "custom"),
             octopus_import_entity=tar.get("octopus_import") or None,
             octopus_export_entity=tar.get("octopus_eksport") or None,
+            price_entity=tar.get("cena_encja") or None,
+            price_addon=float(tar.get("doplata") or 0),
             main_fuse_a=float(tar.get("bezpiecznik_a") or 0),
             allow_writes=False,   # celowo ignorujemy ustawienie z pliku w tej wersji
         )

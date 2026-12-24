@@ -51,7 +51,8 @@ def setup_missing(cfg) -> list[str]:
         out.append("pogoda")
     # Taryfa „gotowa”, gdy są wpisane stawki ALBO wybrano Octopus z encją cen (ceny przyjdą z integracji na żywo).
     octopus_ok = getattr(cfg, "tariff_source", "custom") == "octopus" and getattr(cfg, "octopus_import_entity", None)
-    if not cfg.tariff.import_rates and not octopus_ok:
+    entity_ok = getattr(cfg, "tariff_source", "custom") in ("encja", "plan") and getattr(cfg, "price_entity", None)
+    if not cfg.tariff.import_rates and not octopus_ok and not entity_ok:
         out.append("taryfa")
     return out
 
@@ -246,7 +247,15 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # Taryfa Octopus (Agile): podmień ceny na prawdziwe półgodzinne z integracji (dziś + jutro) – tylko odczyt.
     if getattr(cfg, "tariff_source", "custom") == "octopus":
         from . import octopus as OCT
-        cfg = OCT.apply(cfg, states)
+        from .sterowniki import registry as _registry
+        cfg = OCT.apply(cfg, states, _registry(client))
+    if getattr(cfg, "tariff_source", "custom") == "plan":           # strefy i ceny z integracji taryfy (Energy Hub Poland)
+        from . import ceny as CN
+        from .sterowniki import registry as _registry
+        cfg = CN.apply_plan(cfg, client, _registry(client), states)
+    if getattr(cfg, "tariff_source", "custom") == "encja":          # ceny z encji (RCE, ENTSO-e, Nord Pool…) – tylko odczyt
+        from . import ceny as CN
+        cfg = CN.apply(cfg, states)
     # minimalny poziom baterii prosto z falownika (gdy podłączony) – plan i falownik nigdy się nie rozjadą
     min_inv = inverter_min_pct(E.inverter or {}, states)
     if min_inv is not None and abs(min_inv - getattr(cfg, "battery_min_pct", 20.0)) >= 0.5:

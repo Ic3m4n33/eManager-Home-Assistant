@@ -163,6 +163,13 @@ class HAClient:
         res = self._req("POST", f"/api/services/{domain}/{service}", body=data, query={"return_response": ""}) or {}
         return res.get("service_response", res) if isinstance(res, dict) else {}
 
+    def entry_diagnostics(self, entry_id: str) -> dict:
+        """Diagnostyka wpisu integracji (tylko odczyt) – np. strefy taryfy z ustawień Energy Hub Poland."""
+        if not entry_id or not all(c.isalnum() for c in entry_id):
+            return {}
+        res = self._req("GET", f"/api/diagnostics/config_entry/{entry_id}")
+        return res if isinstance(res, dict) else {}
+
     def ws_url(self) -> str:
         """Adres WebSocket HA: przez Supervisora …/core/websocket, bezpośrednio …/api/websocket."""
         base = ("wss://" + self.url[8:]) if self.url.startswith("https://") else ("ws://" + self.url.split("://", 1)[-1])
