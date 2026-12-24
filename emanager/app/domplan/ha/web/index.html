@@ -264,6 +264,16 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .conn-t b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 .conn-bar{height:8px;border-radius:5px;background:var(--fill);margin-top:6px;overflow:hidden}
 .conn-bar i{display:block;height:100%;border-radius:5px;transition:width .6s ease,background .6s ease}
+/* ---------- Falownik i bateria (pod obciążeniem przyłącza) ---------- */
+/* symetrycznie: kafelki w rzędzie zawsze równej szerokości i na całą szerokość (ostatni rząd też się rozciąga) */
+.ibox{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ib{flex:1 1 140px;background:var(--fill2);border-radius:12px;padding:10px 12px;min-width:0}
+.ib-wide{flex-basis:100%}
+.ib-l{font-size:12.5px;color:var(--text2)}
+.ib-v{font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;margin-top:2px}
+.ib-s{font-size:12px;color:var(--text2);margin-top:4px}
+/* wąski ekran: etykieta zawsze na dwie linie, żeby liczby w jednym rzędzie stały na tej samej wysokości */
+@media (max-width:600px){.ib:not(.ib-wide) .ib-l{min-height:2.6em}}
 /* ---------- Powiadomienia: telefony ---------- */
 .nphones{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-top:4px}
 .field .nphone,.nphone{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--fill2);cursor:pointer;font-weight:400}
@@ -879,7 +889,9 @@ const T = {
   h_est:"Pobór i oddawanie wyliczone z zużycia, słońca i % baterii – zwykle 5–10% za mało. Dodaj liczniki falownika (Urządzenia → Falownik), by koszt był dokładny.",
   g_bms:"Stan baterii i progi z falownika", g_pv:"Wejścia paneli (PV1 / PV2)", g_read:"Odczyty do planu", g_night:"Ładowanie w tanim oknie (TOU)", g_dis:"Rozładowanie i tryby", g_ctrl:"Sterowanie (później)",
   dup_used:"Ta sama encja jest też w polu: {r}. Sprawdź, czy to nie pomyłka.", cb_more:"…i {n} więcej – wpisz kilka liter, by zawęzić.",
-  no_probe:"brak czujnika", conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
+  no_probe:"brak czujnika", ib_load:"Obciążenie falownika", ib_of:"{w} z {m}", ib_est:"szacunkowo", ib_nolimit:"wpisz limit falownika w Urządzeniach, żeby zobaczyć %",
+  ib_tinv:"Temperatura falownika", ib_tbat:"Temperatura baterii", ib_vbat:"Napięcie baterii", ib_abat:"Prąd baterii", ib_soh:"Zdrowie baterii",
+  ib_chg:"ładuje", ib_dis:"oddaje", ib_idle:"spoczynek", conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
   nt_none:"Nie znaleziono telefonów – zainstaluj aplikację Home Assistant na telefonie i zaloguj się.", nt_pick:"Zaznacz co najmniej jeden telefon.", nt_sent_n:"Wysłano na {n} – sprawdź telefony.",
   nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Alarm baterii (rozbieżność z planem)", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"Błąd liczenia planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
@@ -1213,7 +1225,9 @@ const T = {
   h_est:"Import and export worked out from house use, solar and battery % – usually 5–10% low. Add the inverter's meters (Devices → Inverter) for exact cost.",
   g_bms:"Battery condition and inverter thresholds", g_pv:"Solar inputs (PV1 / PV2)", g_read:"Readings for the plan", g_night:"Charging in the cheap window (TOU)", g_dis:"Discharge and modes", g_ctrl:"Control (later)",
   dup_used:"The same entity is also used for: {r}. Check this isn't a mistake.", cb_more:"…and {n} more – type a few letters to narrow it down.",
-  no_probe:"no probe", conn_l:"Load on your connection", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
+  no_probe:"no probe", ib_load:"Inverter load", ib_of:"{w} of {m}", ib_est:"estimated", ib_nolimit:"enter the inverter limit in Devices to see %",
+  ib_tinv:"Inverter temperature", ib_tbat:"Battery temperature", ib_vbat:"Battery voltage", ib_abat:"Battery current", ib_soh:"Battery health",
+  ib_chg:"charging", ib_dis:"discharging", ib_idle:"idle", conn_l:"Load on your connection", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
   nt_none:"No phones found – install the Home Assistant app on your phone and sign in.", nt_pick:"Tick at least one phone.", nt_sent_n:"Sent to {n} – check your phones.",
   nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"Battery alarm (doesn't match the plan)", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"Plan calculation error",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
@@ -2010,7 +2024,7 @@ function drawFlow(f) {
   // samosprawdzenie czujników: czy słońce + sieć = dom + bateria (z tolerancją na straty falownika)
   const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
     ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
-  box.style.display = "block"; box.innerHTML = svg + hint + autoNote + bal + connBar(f); box.dataset.sig = flowSig(f);
+  box.style.display = "block"; box.innerHTML = svg + hint + autoNote + bal + connBar(f) + liveInvBox(f); box.dataset.sig = flowSig(f);
   if (REDUCED) flowArrows(box, edges, N);           // animacje wyłączone w urządzeniu → kierunek strzałką
   else flowDots(box);
   box.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => { S.openAfter = "falownik"; go(el.dataset.go); });
@@ -2053,6 +2067,27 @@ function connBar(f) {
   return `<div class="conn" id="connBox"><div class="conn-t"><span>${esc(tr("conn_l"))}</span><b id="connTxt">${esc(connTxt(c))}</b></div>
     <div class="conn-bar"><i id="connFill" style="width:${Math.min(100, c.proc)}%;background:${connColor(c)}"></i></div></div>`;
 }
+// Falownik i bateria na żywo (pod obciążeniem przyłącza): obciążenie falownika, temperatury, napięcie, prąd, SoH.
+// Tylko to, co jest podłączone – bez czujnika kafelek znika, bez żadnego cała sekcja. Tylko odczyt.
+function liveInvTiles(f) {
+  const t = [], L2 = f.falownik, W = (w) => Math.abs(w) >= 1000 ? num(w / 1000, 2) + " kW" : Math.round(w) + " W";
+  if (L2) {
+    const pr = L2.proc, col = pr == null ? "var(--blue)" : pr >= 95 ? "var(--red)" : pr >= 80 ? "var(--orange)" : "var(--green)";
+    t.push(`<div class="ib ib-wide"><div class="ib-l">${esc(tr("ib_load"))}${L2.szac ? ` <span class="muted">· ${esc(tr("ib_est"))}</span>` : ""}</div>
+      <div class="ib-v">${pr == null ? esc(W(L2.w)) : (L2.szac ? "~" : "") + num(pr, 0) + "%"}</div>
+      ${pr == null ? `<div class="ib-s">${esc(tr("ib_nolimit"))}</div>` : `<div class="conn-bar"><i style="width:${Math.min(100, pr)}%;background:${col}"></i></div>
+      <div class="ib-s">${esc(tr("ib_of", {w: W(L2.w), m: W(L2.max)}))}</div>`}</div>`);
+  }
+  const tile = (lab, val, sub, warn) => `<div class="ib"><div class="ib-l">${esc(lab)}</div><div class="ib-v"${warn ? ` style="color:var(--orange)"` : ""}>${esc(val)}</div>${sub ? `<div class="ib-s">${esc(sub)}</div>` : ""}</div>`;
+  if (f.temp_falownika_c != null) t.push(tile(tr("ib_tinv"), num(f.temp_falownika_c, 1) + " °C", "", f.temp_falownika_c >= 60));
+  if (f.temp_baterii_c != null) t.push(tile(tr("ib_tbat"), num(f.temp_baterii_c, 1) + " °C", "", f.temp_baterii_c <= 5 || f.temp_baterii_c >= 45));
+  if (f.napiecie_baterii_v != null) t.push(tile(tr("ib_vbat"), num(f.napiecie_baterii_v, 1) + " V", ""));
+  if (f.prad_baterii_a != null) { const b = f.bateria || 0;
+    t.push(tile(tr("ib_abat"), num(Math.abs(f.prad_baterii_a), 1) + " A", tr(b > 30 ? "ib_chg" : b < -30 ? "ib_dis" : "ib_idle"))); }
+  if (f.soh != null) t.push(tile(tr("ib_soh"), num(f.soh, 0) + "%", ""));
+  return t.join("");
+}
+function liveInvBox(f) { const h = liveInvTiles(f); return h ? `<div class="ibox" id="invBox">${h}</div>` : ""; }
 // ===== Scena 3D (0.34.0) =====================================================================
 // Prawdziwe 3D (WebGL, Three.js dołączone do dodatku). Moduł em3d.js ładuje się dopiero przy pierwszym
 // wejściu na „Teraz”; gdy WebGL nie działa lub moduł się nie wczyta – zostaje scena 2D (sceneSvg).
@@ -2170,7 +2205,7 @@ function extra3d(f) {
   const hint = f.przyblizone ? `<div class="banner" style="margin:10px 0 0;background:var(--fill2)">${icon("info", 18)}<div class="small">${esc(tr("fl_approx"))}</div></div>` : "";
   const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
     ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
-  const html = hint + bal + connBar(f);
+  const html = hint + bal + connBar(f) + liveInvBox(f);
   if (x.dataset.h !== html) { x.innerHTML = html; x.dataset.h = html; }
 }
 // --- odtwarzanie planu: najbliższe 24 h planu eManagera w scenie 3D ---
@@ -2243,6 +2278,8 @@ function updateFlow(f) {
   const c = f.przylacze, ct = $("#connTxt"), cf = $("#connFill");
   if (c && ct && cf) { ct.textContent = connTxt(c); cf.style.width = Math.min(100, c.proc) + "%"; cf.style.background = connColor(c); }
   else if (!!c !== !!$("#connBox")) return drawFlow(f);
+  const ib = $("#invBox"), it = liveInvTiles(f);                       // kafelki falownika i baterii – same liczby, co odczyt
+  if (ib && it) ib.innerHTML = it; else if (!!ib !== !!it) return drawFlow(f);
   const t = $("#flowTime"); if (t) t.textContent = tr("fl_live", {t: f.czas.slice(0, 5)});
   if (H3D && H3D.host.isConnected && box.contains(H3D.host)) { if (!S.replay) set3d(f); return; }
   if (box.dataset.sig !== flowSig(f)) return drawFlow(f);          // zmienił się kierunek / skala / urządzenia → narysuj od nowa

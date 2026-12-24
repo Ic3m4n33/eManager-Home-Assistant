@@ -539,6 +539,15 @@ for every half-hour from the meters, and History notes which days come from the 
 Enter your main fuse (for example 100 A) in **Devices → Electricity tariff**. The **Now** tab then shows the load on
 your connection in amps, in both directions (exporting loads the fuse too). The bar turns orange from 80% and red from 95%.
 
+#### Inverter and battery on the Now tab
+
+Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
+**inverter load** (AC power against the *Inverter AC output limit* in Devices; bar orange from 80%, red from 95%),
+**inverter temperature**, **battery temperature**, **voltage**, **current** (charging / discharging / idle) and
+**health (SoH)**. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
+temperature* in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
+Without an inverter limit the tile shows the power only.
+
 #### EV charger over OCPP (local, no cloud)
 
 Chargers that speak OCPP 1.6J, including the Zaptec Go and Go 2 in "OCPP Native" mode, can talk directly to Home

@@ -27,6 +27,27 @@ LIMITS = {
     "max_prad_rozladowania": (0, 100, "Maks. prąd rozładowania", "Max discharge current"),
 }
 SENSOR = "sensor.emanager_ostatnia_zmiana_falownika"
+TIME_ROLES = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
+SOLAX_COMMIT = "update_charge_discharge_times"   # SolaX Modbus (Solis): godziny trzyma lokalnie, do falownika wysyła ten przycisk
+
+
+def _solax_prepare(reg: dict, plan: list[dict]) -> str | None:
+    """Solis przez SolaX Modbus: godziny TOU to wartości LOKALNE integracji (bez zapisu do falownika). Do falownika
+    trafiają dopiero po naciśnięciu przycisku „Update Charge/Discharge Times” tego samego urządzenia. Odczyt kontrolny
+    robimy z czujnika o tym samym kluczu (czyta rejestr falownika), a nie z pola number (pokazuje wartość lokalną).
+    → encja przycisku albo None (to nie SolaX Modbus / brak godzin do zapisania). Szukamy po rejestrze HA, nie po nazwach."""
+    button = None
+    for w in plan:
+        r = (reg or {}).get(w["encja"]) or {}
+        if r.get("platforma") != "solax_modbus":
+            continue
+        uid, dev = r.get("uid") or "", r.get("urzadzenie") or ""
+        w["sprawdz"] = next((e for e, x in reg.items() if e.startswith("sensor.") and x.get("platforma") == "solax_modbus"
+                             and uid and x.get("uid") == uid), None)
+        if w["rola"] in TIME_ROLES and button is None:
+            button = next((e for e, x in reg.items() if e.startswith("button.") and x.get("platforma") == "solax_modbus"
+                           and x.get("urzadzenie") == dev and (x.get("uid") or "").endswith(SOLAX_COMMIT)), None) or ""
+    return button
 VERIFY_S = 90           # ile czekamy na potwierdzenie z falownika
 VERIFY_EVERY_S = 3
 
@@ -110,12 +131,19 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
     if not changes:
         raise ApplyError("Nic do zmiany – ustawienia są zgodne z planem.", "Nothing to change – the settings match the plan.", 409)
     plan = targets(changes, inv)
+    try:
+        from .sterowniki import registry as _registry
+        commit = _solax_prepare(_registry(client), plan)
+    except Exception:  # noqa: BLE001 – bez rejestru: zwykły zapis (jak dotąd)
+        commit = None
     now = now or datetime.now()
     entry = {"id": uuid.uuid4().hex[:12], "czas": now.strftime("%Y-%m-%dT%H:%M:%S"), "zrodlo": source,
              "plan_czas": seen, "zmiany": [], "wynik": "ok"}
     for w in plan:
         lo, hi, pl, en = LIMITS[w["rola"]]
         rec = {"rola": w["rola"], "co": {"pl": pl, "en": en}, "encja": w["encja"], "ustaw": w["ustaw"]}
+        if w.get("sprawdz"):
+            rec["sprawdz"] = w["sprawdz"]                # odczyt kontrolny z rejestru falownika (SolaX Modbus)
         try:
             st = client.state(w["encja"])           # świeży odczyt – nie z pamięci podręcznej
         except Exception as e:  # noqa: BLE001
@@ -138,6 +166,18 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
                 rec.update(stan="blad", blad=str(e)[:200])
         entry["zmiany"].append(rec)
     sent = [r for r in entry["zmiany"] if r["stan"] == "wyslane"]
+    if commit is not None and any(r["rola"] in TIME_ROLES for r in sent):
+        # SolaX Modbus: wyślij godziny do falownika przyciskiem integracji (tylko gdy któraś godzina się zmieniła)
+        try:
+            if not commit:
+                raise RuntimeError("no Update Charge/Discharge Times button on this inverter")
+            client.inverter_call("button", "press", {"entity_id": commit}, confirmed=True)
+            entry["przycisk"] = commit
+        except Exception as e:  # noqa: BLE001
+            for r in sent:
+                if r["rola"] in TIME_ROLES:
+                    r.update(stan="blad", blad=("brak przycisku wysyłającego godziny / " if not commit else "") + str(e)[:160])
+        sent = [r for r in entry["zmiany"] if r["stan"] == "wyslane"]
     if any(r["stan"] == "blad" for r in entry["zmiany"]):
         entry["wynik"] = "blad"
     elif not sent:
@@ -175,7 +215,7 @@ def verify_writes(client, store, wid: str, timeout: float = VERIFY_S, every: flo
         ok = set()
         for r in todo:
             try:
-                if _same(_num((client.state(r["encja"]) or {}).get("state")), r["ustaw"]):
+                if _same(_num((client.state(r.get("sprawdz") or r["encja"]) or {}).get("state")), r["ustaw"]):
                     ok.add(r["encja"] + r["rola"])
             except Exception:  # noqa: BLE001
                 pass

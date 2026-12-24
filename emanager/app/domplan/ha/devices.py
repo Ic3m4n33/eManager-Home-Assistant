@@ -94,6 +94,16 @@ ROLES = {
                           ["battery_voltage", "napiecie_baterii", "bateri", "battery", "volt", "napiec"], ["V"],
                           help_pl="Opcjonalnie – razem z prądem baterii eManager sprawdza czujnik mocy baterii (V × A).",
                           help_en="Optional – together with the battery current, eManager cross-checks the battery power sensor (V × A)."),
+    "temperatura_falownika": R("Temperatura falownika", "Inverter temperature", ["sensor"],
+                               ["inverter_temp", "temperatura_falownika", "falownik", "inverter", "temp"], ["°C"],
+                               help_pl="Opcjonalnie – pokazywana na zakładce Teraz pod schematem energii.",
+                               help_en="Optional – shown on the Now tab under the energy diagram."),
+    "moc_ac_falownika": R("Moc wyjścia AC falownika", "Inverter AC output power", ["sensor"],
+                          ["active_power", "moc_wyjscia_ac", "ac_power", "output_power", "inverter_power"], POWER,
+                          help_pl="Opcjonalnie – moc po stronie AC falownika. Z niej (i z limitu falownika w Urządzeniach) "
+                                  "eManager pokazuje obciążenie falownika na zakładce Teraz.",
+                          help_en="Optional – the inverter's AC-side power. With the inverter limit in Devices, eManager shows "
+                                  "how loaded the inverter is on the Now tab."),
     "min_soc_falownika": R("Minimalny poziom (falownik)", "Minimum level (inverter)", ["sensor", "number"],
                            ["min_rozladowanie", "overdischarge", "over_discharge", "min_soc", "discharge_soc"], ["%"],
                            help_pl="Opcjonalnie – minimalny poziom baterii ustawiony W FALOWNIKU. Gdy jest podłączony, eManager planuje "
@@ -215,7 +225,8 @@ INV_ROLES = ["bateria_procent", "moc_pv", "zuzycie_domu", "prad_ladowania_tou", 
              "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "tryby",
              "prad_rozladowania_tou", "max_prad_rozladowania", "moc_baterii", "moc_sieci_falownik", "status_falownika",
              "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii",
-             "temperatura_baterii", "napiecie_baterii", "min_soc_falownika", "wymuszenie_soc_falownika",
+             "temperatura_baterii", "napiecie_baterii", "temperatura_falownika", "moc_ac_falownika",
+             "min_soc_falownika", "wymuszenie_soc_falownika",
              "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
              "zegar_godzina", "zegar_minuta", "zegar",                     # 0.36: kontrola zegara falownika
              "gt_ladowanie_start", "gt_ladowanie_koniec", "gt_docelowy_soc", "gt_wlacz_ladowanie"]
@@ -356,6 +367,10 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
     # „temperatura” jest w domu wiele – baterii tylko wtedy, gdy nazwa albo klucz naprawdę mówi o baterii
     if role_key == "temperatura_baterii" and not any(w in text for w in ("bat", "bms", "akku", "accu", "pylon", "dyness")):
         return -1
+    # temperatura falownika – nie baterii, nie wody, nie pokoju
+    if role_key == "temperatura_falownika" and (any(w in text for w in ("bat", "bms", "akku", "tank", "water", "wod", "room", "pokoj"))
+                                                or not any(w in text for w in ("inverter", "falownik", "inwerter", "radiator", "heatsink", "igbt"))):
+        return -1
     sc = 0.0
     if brand_words and any(w in text for w in brand_words):
         sc += 5
@@ -423,7 +438,7 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
             # siła dowodu: 4 = tak jest ustawione w panelu Energia HA, 3 = stały klucz integracji, 2 = klasa + urządzenie, 1 = słowo i jednostka, 0 = tylko propozycja
             ex = exact(brand, role, _keys(e)) if key > 0 and unit_ok else 0
             lvl = 4 if e["id"] in _D.ENERGY.get(role, []) and unit_ok else 3 if ex else 2 if hints.get(role) == e["id"] else 1 if word and unit_ok else 0
-            if lvl == 3 and e["domena"] == "number" and "sensor" in r["domains"]:
+            if lvl == 3 and e["domena"] in ("number", "select") and "sensor" in r["domains"]:
                 key += 100                                   # ustawienie, które da się zmienić, przed samym podglądem
             rows.append((lvl, key + ex if lvl == 3 else s, -len(e.get("klucz") or e.get("uid") or e["id"]), e["id"]))
         rows.sort(reverse=True)
@@ -899,7 +914,8 @@ NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika",
                  # 0.12.1 – nowe rejestry w ESPHome: wejścia PV, zdrowie baterii i limity BMS
                  "zdrowie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
                  "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
-                 "zegar_godzina", "zegar_minuta", "zegar")            # 0.36: kontrola zegara
+                 "zegar_godzina", "zegar_minuta", "zegar",            # 0.36: kontrola zegara
+                 "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
 
 
 def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | None, list[tuple[str, str]]]:
@@ -981,13 +997,19 @@ def remove_device(overrides: dict, dev_id: str) -> dict:
     return ov
 
 
+def _drv_missing(brand: str, role: str) -> bool:
+    """Odczyt, którego ta integracja nie ma (np. pola GivTCP przy Solisie) – formularz go nie pokazuje."""
+    from .drivers import missing
+    return missing(brand, role)
+
+
 def catalog_for_ui() -> dict:
     return {"kategorie": {k: {kk: vv for kk, vv in c.items() if kk != "brands"} | {"marki": {b: n for b, (n, _) in c["brands"].items()}}
                           for k, c in CATALOG.items()},
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
             "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")},
             # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
-            "brak": {k: list(v.get("brak") or []) for k, v in DRIVERS.items() if v.get("brak")},
+            "brak": {k: [r for r in ROLES if _drv_missing(k, r)] for k in DRIVERS if any(_drv_missing(k, r) for r in ROLES)},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}
                         for k, r in ROLES.items()},
             "parametry": {k: {p: list(rng) for p, rng in v.items()} for k, v in CORE_PARAMS.items()}}

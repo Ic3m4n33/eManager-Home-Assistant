@@ -45,6 +45,9 @@ _SOLAX_MODBUS = {
     "napiecie_baterii": ["battery_voltage"],
     "min_soc_falownika": ["battery_minimum_capacity", "overdischarge_soc", "battery_minimum_soc"],
     "wymuszenie_soc_falownika": ["force_charge_soc", "battery_force_charge_soc"],
+    "temperatura_falownika": ["inverter_temperature"],
+    "moc_ac_falownika": ["active_power"],
+    "max_prad_rozladowania": ["battery_discharge_current"],        # Solis 43118 (osobno od limitu BMS „…_current_limit”)
     "pv1_napiecie": ["pv_voltage_1", "pv1_voltage", "dc_voltage_1"],
     "pv1_prad": ["pv_current_1", "pv1_current", "dc_current_1"],
     "pv2_napiecie": ["pv_voltage_2", "pv2_voltage", "dc_voltage_2"],
@@ -86,6 +89,8 @@ _ESPHOME = {   # typowe nazwy z konfiguracji ESPHome (polskie i angielskie)
     "zegar_godzina": ["zegar_godzina", "clock_hour", "rtc_hour"],
     "zegar_minuta": ["zegar_minuta", "clock_minute", "rtc_minute"],
     "zegar": ["inverter_clock", "inverter_time", "inverter_datetime"],
+    "temperatura_falownika": ["temperatura_falownika", "inverter_temperature"],
+    "moc_ac_falownika": ["moc_wyjscia_ac_falownika", "inverter_active_power", "active_power"],
     "bateria_procent": ["poziom_naladowania_baterii", "battery_soc", "battery_level", "bateria_soc"],
     "moc_pv": ["aktualna_moc_pv", "moc_pv", "pv_power", "solar_power"],
     "zuzycie_domu": ["aktualne_zuzycie_domu", "zuzycie_domu", "house_load", "load_power"],

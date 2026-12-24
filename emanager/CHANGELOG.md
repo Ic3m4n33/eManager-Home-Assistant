@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.36.9
+**Now tab**
+- **Inverter and battery, live:** under the connection load – inverter load (AC power against your inverter limit), inverter and battery temperature, battery voltage, current and health. Only connected readings are shown; tiles are equal width on every screen.
+- New optional readings in **Inverter and battery**: *Inverter temperature* and *Inverter AC output power*.
+
+**Solis over SolaX Modbus (e.g. an RS485-to-Ethernet adapter)**
+- **Charge times now reach the inverter.** This integration keeps the TOU times locally until its *Update Charge/Discharge Times* button is pressed. eManager now presses it after changing the times and checks the result on the sensor that reads the inverter, so a write is no longer shown as confirmed when the inverter didn't get it.
+- Working modes and max discharge current are found automatically; GivEnergy-only fields are no longer shown for other inverters.
+
+**Fixes**
+- **Immersion (Eddi) in Control:** when the integration is briefly unavailable, eManager now writes nothing. Before, "unavailable" looked like "stopped" and a change was sent and logged.
+
 ## 0.36.8
 **Fixes**
 - **Plan chart no longer jumps** when you move along it. The details box above the chart now reserves room for its longest text (for example *the day after tomorrow 04:00–04:30* with *cheap*), and is measured again when the chart's width changes.

@@ -133,6 +133,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     st = states.get(mode_e) or {}
     options = (st.get("attributes") or {}).get("options") or []
     cur = st.get("state")
+    if cur in (None, "", "unavailable", "unknown"):       # integracja grzałki chwilowo bez danych – nic nie zapisujemy
+        return {"stan": "niedostepna"}                    # (inaczej „unavailable” wyglądało jak „wyłączona” i szedł zapis)
     on_opt, off_opt = _pick(options, ON_OPTIONS), _pick(options, OFF_OPTIONS)
     if not on_opt or not off_opt:                         # nieznane opcje trybu – nie ryzykujemy zapisu
         return {"stan": "nieznany_tryb"}
