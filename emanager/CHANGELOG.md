@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.36.6
+**Fixes**
+- **Deye in Control mode:** programs outside the cheap window now get *Battery Low SOC*. In 0.36.5 they kept their old SOC, so a program at 100% would have held the battery full all afternoon while the house used the grid. Monitor and Trial never wrote anything.
+- Diagnostics no longer says "changes only after Apply" for inverters that don't use the Apply button.
+
+**Tariff**
+- The tariff **in use now** is shown at the top of the form and on the Tariff card (for example *Tariff G13 (three zones)*), and the preset list opens on it. A plan picked but not saved yet is marked as such.
+- Plans for your country (from Home Assistant) are listed first.
+- **Octopus Energy** appears as a price source only when its integration is in Home Assistant.
+- **Times from the inverter:** fills the tariff bands from the inverter's program times or charge window; prices you already typed are kept where they fit.
+- A band without a price is refused with a clear message instead of being saved as 0.
+
+**Devices**
+- **Remove inverter:** disconnects the inverter's readings (battery and panel settings stay). The plan waits for a new inverter, and its card opens straight to *How do you connect to the inverter?*.
+
 ## 0.36.5
 **Control for every detected inverter**
 - You choose the mode (Monitor, Trial or Control) for any inverter. In **Control** eManager now sets: **Deye** (Solarman and the Sunsynk add-on) – the *Time of Use* programs; **other inverters on Solarman** (Kstar, Afore, Sofar, Solis) – the grid charge window; **Huawei** – a forcible charge to the planned %; **Fox ESS** – the grid charge periods; **Sigenergy** – Remote EMS grid charging; **SolarEdge** – *Remote Control* grid charging. Solis, SolaX and GivEnergy work as before. The local Tesla Powerwall integration can't change charging, so Powerwall stays read and advise.

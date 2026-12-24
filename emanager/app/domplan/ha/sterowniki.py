@@ -208,6 +208,11 @@ def deye_programs(es, states, want, now, soc, cfg) -> tuple[list[dict], dict | N
                 times[i] = edge
                 moved.add(i)
                 break
+    low = _num(_st(states, find(es, "battery_low_capacity" if sun else "battery_low_soc", ("number",))).get("state"))
+    low = int(low) if low is not None and float(low).is_integer() else low
+    if low is None:
+        return [], {"pl": "Nie widzę „Battery Low SOC” w tym falowniku – bez niego programy mogłyby trzymać baterię pełną.",
+                    "en": "I can't see “Battery Low SOC” on this inverter – without it the programs could keep the battery full."}
     for i in range(6):                           # które programy ładują z sieci
         mid = (times[i] + ((times[(i + 1) % 6] - times[i]) % 1440 or 1440) // 2) % 1440
         grid = bool(want) and _inside(mid, want["od"].hour * 60 + want["od"].minute, want["do"].hour * 60 + want["do"].minute)
@@ -223,10 +228,10 @@ def deye_programs(es, states, want, now, soc, cfg) -> tuple[list[dict], dict | N
             out.append(_w(f"program_{i + 1}_soc", S[i], _st(states, S[i]).get("state"), want["cel"],
                           f"Program {i + 1} – SOC", f"Program {i + 1} – SOC",
                           ("number", "set_value", {"entity_id": S[i]["id"], "value": want["cel"]}), "num"))
-        elif not grid and tou_off and want and S[i]:
-            # Time of Use było wyłączone: programy bez sieci dostają „Battery Low SOC” – bateria oddaje tak jak dotąd
-            low = _num(_st(states, find(es, "battery_low_soc", ("number",))).get("state"))
-            low = int(low) if low is not None and float(low).is_integer() else low
+        elif not grid and S[i]:
+            # W programie bez sieci SOC to poziom, poniżej którego bateria NIE oddaje prądu domowi. Plan zakłada, że
+            # bateria pracuje do swojego minimum, więc dostaje „Battery Low SOC” (jak przy wyłączonym Time of Use).
+            # Bez tego np. 100% w programie od 13:00 trzymałoby baterię pełną do wieczora, a dom brałby z sieci.
             if low is not None and not matches(_st(states, S[i]).get("state"), low, "num"):
                 out.append(_w(f"program_{i + 1}_soc", S[i], _st(states, S[i]).get("state"), low,
                               f"Program {i + 1} – SOC", f"Program {i + 1} – SOC",
@@ -559,3 +564,39 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         notice("auto:" + entry["id"], "eManager zmienił w falowniku: " + entry["opis"]["pl"],
                "eManager changed the inverter: " + entry["opis"]["en"])
     return {"stan": "zapis", "zmiany": len(recs)}
+
+
+def inverter_times(cfg, devices: list[dict], states: dict, reg: dict) -> dict:
+    """Godziny, o których falownik zmienia zachowanie (programy Time of Use / okno ładowania) – podpowiedź pasm taryfy.
+    Falownik zna tylko godziny, nie ceny. → {"granice": [minuty], "skad": {pl, en}} albo {"blad": {pl, en}}."""
+    brand = getattr(cfg, "inverter_brand", None)
+    es = inverter_entities(brand, devices, states, reg) if reg else None
+    mins: list[int] = []
+    skad = None
+    if es:
+        for keys, pl, en in ((["program_{}_time".format(i) for i in range(1, 7)], "programy Time of Use", "Time of Use programs"),
+                             (["prog{}_time".format(i) for i in range(1, 7)], "programy (Sunsynk)", "programs (Sunsynk)")):
+            got = [_mins(_st(states, find(es, k)).get("state")) for k in keys]
+            if all(m is not None for m in got):
+                mins, skad = got, {"pl": pl, "en": en}
+                break
+        if not mins:
+            for _n, a, b, *_ in WINDOWS:
+                A, B = find(es, a, ("time",)), find(es, b, ("time",))
+                ma, mb = (_mins(_st(states, A).get("state")), _mins(_st(states, B).get("state"))) if A and B else (None, None)
+                if ma is not None and mb is not None and ma != mb:
+                    mins, skad = [ma, mb], {"pl": "okno ładowania z sieci", "en": "grid charge window"}
+                    break
+    if not mins:                                              # Solis / SolaX: okno TOU z pól wskazanych w Urządzeniach
+        inv = (getattr(cfg.entities, "inverter", None) or {}) if cfg is not None else {}
+
+        def hm(h, m):
+            vh, vm = _num(_st(states, {"id": inv.get(h)}).get("state")), _num(_st(states, {"id": inv.get(m)}).get("state"))
+            return None if vh is None else int(vh) % 24 * 60 + int(vm or 0)
+        ma, mb = hm("ladowanie_start_godzina", "ladowanie_start_minuta"), hm("ladowanie_stop_godzina", "ladowanie_stop_minuta")
+        if ma is not None and mb is not None and ma != mb:
+            mins, skad = [ma, mb], {"pl": "okno ładowania TOU", "en": "TOU charge window"}
+    if not mins:
+        return {"blad": {"pl": "W falowniku nie znalazłem godzin programów ani okna ładowania.",
+                         "en": "I couldn't find program times or a charge window on the inverter."}}
+    return {"granice": sorted(set(mins)), "skad": skad}

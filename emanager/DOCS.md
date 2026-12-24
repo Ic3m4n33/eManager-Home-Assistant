@@ -227,6 +227,9 @@ language Home Assistant shows and even without stable keys. You can still pick a
 4. **Readings** – taken only from that inverter. When eManager isn't sure, the field stays empty with suggestions
    and their current values.
 
+**Remove inverter** (in the inverter's card, with a confirmation) disconnects all its readings and switches inverter
+control off; the battery and panel settings stay. The plan then waits for a new inverter.
+
 If the integration isn't in Home Assistant, eManager says so and fills nothing in. **Change connection or inverter**
 later clears the old readings first.
 
@@ -273,9 +276,11 @@ What each integration needs:
   are off by default).
 - **SolarEdge:** *Storage Control* enabled in the integration. If the inverter's *AC Charge Policy* is *Disabled*,
   eManager doesn't change it and doesn't charge from the grid.
-- **Deye:** if *Time of Use* was off, eManager switches it on and gives the programs without grid charging your
-  *Battery Low SOC*, so the battery discharges as before. Program times are moved only between their neighbours,
-  so the order of the six programs is never broken.
+- **Deye:** grid charging stays on only in the programs inside the cheap window. Every other program gets your
+  *Battery Low SOC* (in a Deye program the SOC is the level the battery won't discharge below, so 100% there would
+  keep the battery full while the house uses the grid). If *Time of Use* was off, eManager switches it on. Program
+  times are moved only between their neighbours, so the order of the six programs is never broken. Without a
+  *Battery Low SOC* entity eManager writes nothing and says so.
 - **Fox ESS:** the battery charges up to the inverter's *Max SoC*; eManager doesn't change it, because it also
   limits solar charging.
 
@@ -644,8 +649,15 @@ is consistently 10 % too high, eManager scales it down.
 
 ## 7. Tariff / *Taryfa prądu*
 
-- **Tariff presets:** pick your plan (UK: Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux; Poland: G11, G12, G12w, G13) and eManager fills the time bands, cheap window and currency. Adjust the rates to your bill.
-- **Price source / Źródło cen:** **Custom** (type in your rate rows) or **Octopus Energy**. With Octopus Energy,
+- **In use now:** the top of the form, and the Tariff card in Devices, show the tariff eManager is using (for example
+  *Tariff G13 (three zones)*, with *rates changed* if you edited them). A plan you picked but haven't saved yet is
+  shown separately until you press **Save**.
+- **Tariff presets:** pick your plan (UK: Economy 7/10, Power NI, Octopus Go / Intelligent Go / Cosy / Flux; Poland: G11, G12, G12w, G13) and eManager fills the time bands, cheap window and currency. Adjust the rates to your bill. The plans for your country (from Home Assistant) are listed first.
+- **Times from the inverter:** fills the bands from the inverter's own times (Deye/Sunsynk programs, or the charge
+  window). The inverter doesn't know prices: prices you already typed are kept where the band matches; fill in the
+  rest. A band without a price can't be saved.
+- **Price source / Źródło cen:** **Custom** (type in your rate rows) or **Octopus Energy** (shown only when the
+  Octopus Energy integration is in Home Assistant). With Octopus Energy,
   pick your `event.octopus_energy_electricity_…_current_day_rates` entity (from the Octopus Energy integration,
   BottlecapDave). eManager reads the real half-hourly import prices for today and tomorrow and plans against the
   actual curve — ideal for **Agile**. For **Agile Export / Flux**, also pick the `…_export_current_day_rates`

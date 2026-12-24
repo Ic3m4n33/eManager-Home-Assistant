@@ -590,6 +590,8 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
         o = ov.get(d["id"], {})
         d["marka"] = o.get("marka") or _guess_brand(d["kategoria"], list(d["encje"].values()))
         d["nazwa"] = o.get("nazwa") or None
+        if d["id"] == "taryfa":                                # który gotowy plan wybrano (tylko do pokazania)
+            d["parametry"]["plan"] = (o.get("parametry") or {}).get("plan")
     return devs
 
 
@@ -744,8 +746,13 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         src = str(p.get("zrodlo") or "custom")
         octo_imp = (p.get("octopus_import") or None) if src == "octopus" else None
         octo_exp = (p.get("octopus_eksport") or None) if src == "octopus" else None
-        rates = [{"od": _check_time(r.get("od")), "do": _check_time(r.get("do")), "pensy": float(r.get("pensy"))}
-                 for r in p.get("taryfa", [])]
+        rates = []
+        for r in p.get("taryfa", []):
+            try:
+                price = float(r.get("pensy"))
+            except (TypeError, ValueError):
+                raise DeviceError(f"Wpisz cenę dla {r.get('od')}–{r.get('do')}", f"Enter the price for {r.get('od')}–{r.get('do')}") from None
+            rates.append({"od": _check_time(r.get("od")), "do": _check_time(r.get("do")), "pensy": price})
         # Octopus (Agile): ceny bierzemy z integracji, więc wpisane stawki nie są wymagane (służą tylko jako zapas).
         if not rates and src != "octopus":
             raise DeviceError("Dodaj co najmniej jedną stawkę", "Add at least one rate")
@@ -772,9 +779,11 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         cur = str(p.get("waluta") or "GBP")
         if cur not in CURRENCIES:
             cur = "GBP"
+        plan = str(p.get("plan") or "")                         # gotowa taryfa wybrana w formularzu (np. „pl:g13”)
+        plan = plan if re.fullmatch(r"(uk|pl):[a-z0-9_]{1,20}", plan) else None
         params = {"taryfa": rates, "eksport_pensy": float(p.get("eksport_pensy", 0)), "tanie_okno": cw,
                   "oplata_stala_pensy": st, "waluta": cur, "bezpiecznik_a": fuse,
-                  "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp}
+                  "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp, "plan": plan}
     if cat == "ev":                              # optymalizator auta: nadwyżka słońca (tak/nie) i godzina wyjazdu
         q = dev.get("parametry") or {}
         params["slonce"] = bool(q.get("slonce"))
@@ -914,6 +923,12 @@ def involvement(dev: dict, control: dict) -> str:
 
 def remove_device(overrides: dict, dev_id: str) -> dict:
     ov = {"rdzen": dict(overrides.get("rdzen", {})), "dodatkowe": [d for d in overrides.get("dodatkowe", []) if d["id"] != dev_id]}
+    if dev_id == "falownik":
+        # falownik jest w rdzeniu: odłączamy go (marka, nazwa, wszystkie odczyty), parametry baterii i paneli zostają.
+        # Plan czeka wtedy na nowy falownik („połącz falownik i baterię w Urządzeniach”).
+        old = dict(ov["rdzen"].get("falownik") or {})
+        ov["rdzen"]["falownik"] = {"marka": None, "nazwa": None, "encje": {r: None for r in CATALOG["falownik"]["roles"]},
+                                   "parametry": dict(old.get("parametry") or {})}
     if overrides.get("auto"):
         ov["auto"] = list(overrides["auto"])
     return ov

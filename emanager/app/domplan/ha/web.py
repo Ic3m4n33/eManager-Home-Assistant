@@ -304,8 +304,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if eid.startswith("event.octopus_energy_electricity_") and eid.endswith("current_day_rates") and "previous" not in eid and "next" not in eid:
                 (octo["eksport"] if "export" in eid else octo["import"]).append(eid)
         octo = {k: sorted(v) for k, v in octo.items()}
+        kraj = None                                          # kraj z HA → które gotowe taryfy pokazać najpierw
+        if runner is not None:
+            try:
+                kraj = (runner.client._req("GET", "/api/config") or {}).get("country")
+            except Exception:  # noqa: BLE001
+                kraj = None
         return {"katalog": DV.catalog_for_ui(), "urzadzenia": devs, "stany": live, "ha": states != {}, "propozycje": props,
-                "octopus": octo,
+                "octopus": octo, "kraj": kraj,
                 "pojemnosc": cap}
 
     class H(BaseHTTPRequestHandler):
@@ -406,6 +412,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001 – bez listy usług nie zgadujemy
                     pass
                 return self._json(res)
+            if path == "/api/taryfa/falownik":         # godziny programów / okna z falownika → pasma taryfy
+                if runner is None:
+                    return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})
+                from . import sterowniki as SW
+                cfg = runner.cfg_factory()
+                st = ha_states(max_age=5) or {}
+                return self._json(SW.inverter_times(cfg, DV.all_devices(cfg, store.devices_copy()), st, SW.registry(runner.client)))
             if path == "/api/urzadzenia":
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
@@ -510,10 +523,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         old = store.devices_copy()
                         planned = any(d.get("id") == str(body.get("id")) and DV.CATALOG.get(d.get("kategoria"), {}).get("planned")
                                       for d in old.get("dodatkowe", []))
-                        store.set_devices(DV.remove_device(old, str(body.get("id"))), planned)
-                        if planned:
+                        inv = str(body.get("id")) == "falownik"
+                        store.set_devices(DV.remove_device(old, str(body.get("id"))), planned or inv)
+                        if inv:                           # bez falownika nic do niego nie zapisujemy
+                            c = store.control_copy()
+                            store.set_control({**c, "urzadzenia": {**(c.get("urzadzenia") or {}), "falownik": False}})
+                        if planned or inv:
                             store.wake.set()              # usunięto źródło prognozy → przelicz plan
-                        return self._json({"ok": True, "przelicz": planned})
+                        return self._json({"ok": True, "przelicz": planned or inv})
                     if path == "/api/urzadzenia":
                         old = {d["id"] for d in store.devices_copy().get("dodatkowe", [])}
                         ov, core = DV.save_device(store.devices_copy(), body, set(st) if st else None)
