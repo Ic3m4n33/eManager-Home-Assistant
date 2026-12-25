@@ -53,6 +53,12 @@ class SiteSpec:
     inverter_ac_w: float = 3000.0      # AC output limit (Solis RHI-3K)
     export_limit_w: float = 3200.0
     grid_charge_w: float = 3200.0      # max power drawn from grid to charge
+    tou_charge_w: float | None = None  # prąd ładowania TOU × napięcie: sufit ładowania Z SIECI (słońce ładuje do max_charge_w)
+
+    @property
+    def planned_charge_w(self) -> float:
+        """Moc baterii w stanie „ładuj z sieci”."""
+        return min(self.battery.max_charge_w, self.tou_charge_w) if self.tou_charge_w else self.battery.max_charge_w
 
 
 @dataclass(frozen=True)

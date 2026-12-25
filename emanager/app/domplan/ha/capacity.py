@@ -71,6 +71,21 @@ def power_limits(cfg) -> tuple[dict, dict]:
     return bat, site
 
 
+def amp_limits(view, volts: float | None) -> tuple[dict, dict]:
+    """Prądy ustawione w falowniku → (do BatterySpec, do SiteSpec). Mniejszy prąd = wolniejsze ładowanie z sieci i
+    rozładowanie, więc plan musi to wiedzieć. 0 A (eManager wstrzymał) nie jest limitem – liczy się prąd, który wróci.
+    Bateria 48 V: napięcie nominalne 51,2 V (62,5 A = 3200 W). Bateria wysokonapięciowa: zmierzone napięcie."""
+    v = 51.2 if volts is None or 40 <= volts <= 60 else volts if 60 < volts <= 1000 else None
+    if v is None or (volts is None and max(view.charge_a_max or 0, view.discharge_a_max or 0) < 40):
+        return {}, {}                                   # nieznane napięcie, a mały prąd wygląda na baterię wysokonapięciową
+    bat, site = {}, {}
+    if view.charge_a is not None:
+        site["tou_charge_w"] = round((view.charge_a if view.charge_a > 0 else view.back_charge_a) * v)
+    if view.max_discharge_a:
+        bat["max_discharge_w"] = round(view.max_discharge_a * v)
+    return bat, site
+
+
 def wear_p_per_kwh(cfg) -> float:
     """Koszt zużycia baterii w pensach za każdą kWh włożoną LUB wyjętą:
     cena ÷ (cykle × 2 × pojemność użytkowa). Pełny cykl = naładowanie i rozładowanie całej pojemności użytkowej.

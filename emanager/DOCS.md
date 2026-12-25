@@ -163,7 +163,33 @@ limiting right now, and whether a solar input sits at the inverter's 11 A per-in
 
 **Power limits (optional).** *Max battery charge / discharge power*, *Inverter AC output limit* and *Grid export
 limit* (W) tell the plan what your system can do. Empty = Solis RHI-3K values (3124 W; AC output 3000 W). They do
-not change the inverter – its own charge/discharge currents are set in amps on the inverter (e.g. TOU charge current).
+not change the inverter – its own charge/discharge currents are set in amps, see *How fast the battery charges and discharges* below.
+
+**How fast the battery charges and discharges.** The card with this name in *Settings → Devices* sets how hard the inverter charges and
+discharges the battery. Enter a value, press **Set on the inverter** and confirm. eManager reads the value back and lists
+the change on the Changes tab as *set by hand*. It is an upper limit – the inverter or the battery may give less.
+
+| Inverter | What you can set | Good to know |
+|---|---|---|
+| **Solis, SolaX** | TOU charge and discharge current, max discharge current (A) | only currents whose entity is connected |
+| **Deye (Solarman)** | grid charge, max charge and max discharge current (A) | range shared by many models; other Solarman inverters show what their profile has |
+| **Sunsynk add-on** | grid charge, max charge and max discharge current (A) | range shared by many models |
+| **Huawei Solar** | grid charge (if available), max charge and max discharge power (W) | needs write access in the integration's options |
+| **GivEnergy (GivTCP)** | charge and discharge rate (W) | GivTCP rounds to a percentage of battery capacity, so the value read back differs a little |
+| **Fox ESS** | max charge and max discharge current (A) | range shared by many models |
+| **SolarEdge** | storage charge and discharge limit (W) | only while the battery is in *Remote Control* |
+| **Sigenergy** | ESS max charging and discharging limit (kW) | enable the two entities in Home Assistant first |
+| **Tesla Powerwall** | – | the local integration can't change it |
+
+**What you will really get.** A higher current changes nothing if something else limits more. The card takes the lowest of
+three limits – the value set in the inverter, what the battery accepts now (its BMS, if connected) and the inverter's AC
+power – and says which one it is. It updates while you type. The inverter's power comes from *Inverter AC output limit*;
+until you enter yours, 3000 W is used and the card says so.
+
+Where the range is shared by many models there is no **Fastest** button, and eManager warns you before you raise a value:
+check your battery's and inverter's data sheet first. The plan uses the new values: the grid limit slows charging from the
+grid only, the other limits slow all charging or discharging. In Control mode on Solis and SolaX, eManager can set the
+charge current to 0 A on nights when no grid charge is needed, and then goes back to your value.
 
 **Battery wear (optional).** Fill in *Battery price (£)* and *Battery cycles* and the plan counts the wear of every
 kWh that goes in and out of the battery, so it never cycles the battery for less than the wear costs. Leave them
@@ -460,7 +486,9 @@ How eManager decides (so there are no pointless changes):
   doesn't charge; if either is wrong, the answer is always the whole cheap window (01:00–08:00);
 - the window is **never shortened** inside the cheap window: while the TOU window is on, the inverter doesn't
   discharge the battery until the window ends, so 01:00–03:00 would let the battery run the house on the cheap rate;
-- a TOU current higher than needed (e.g. 63 A instead of 61 A) is fine – the inverter limits it anyway;
+- a TOU charge current that is set (above 0 A) is left as it is. When it is 0 A and the plan needs a grid charge,
+  eManager puts back the current you had before it was set to 0 A, or, if it doesn't know it, the maximum the
+  inverter's entity accepts (e.g. 62.5 A on a Solis RHI-3K). The same goes for the max discharge current after a hold;
 - a change worth less than **5p** over the next 48 h is not suggested at all;
 - a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it).
 
