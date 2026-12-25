@@ -45,9 +45,7 @@ class Store:
         # tryb pracy: „doradca” (tylko odczyt) albo „proba” (zapisuje w dzienniku, co BY zmienił – nadal bez zapisów)
         self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                               "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
-                              "limit_dzienny": 4,    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
-                              "auto_prad": True,     # Sterowanie: także prąd TOU (0 A w słoneczne noce / pełny)
-                              "auto_okno": True}     # Sterowanie: wcześniejszy koniec okna TOU, gdy wyliczy, że taniej
+                              "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
         self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
@@ -101,12 +99,8 @@ class Store:
                                     "debug": bool(c.get("debug")),
                                     "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
                                     "przycisk": c.get("przycisk", True) is not False,
-                                    "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4,
-                                    "auto_prad": c.get("auto_prad", True) is not False,
-                                    # 0.33.0–0.33.1 zapisywały „wyłączone” jako DOMYŚLNE – bez znacznika wyboru
-                                    # użytkownika (auto_okno_v) włączamy raz; świadomie wyłączone zostaje wyłączone
-                                    "auto_okno": (c.get("auto_okno", True) is not False) if c.get("auto_okno_v") else True,
-                                    "auto_okno_v": 2}
+                                    "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
+                    # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
             except (ValueError, OSError):
                 pass
@@ -191,7 +185,7 @@ class Store:
             self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
-                            "przycisk": True, "limit_dzienny": 4, "auto_prad": True, "auto_okno": True}
+                            "przycisk": True, "limit_dzienny": 4}
             self.verify, self.clock = {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self._load()
@@ -357,7 +351,7 @@ class Store:
     def set_control(self, c: dict) -> None:
         with self.lock:
             old = self.control.get("tryb")
-            self.control = {**c, "auto_okno_v": 2}        # od teraz „auto_okno” to wybór użytkownika
+            self.control = dict(c)
             if c["tryb"] == "proba" and old != "proba":
                 self.trial.append({"czas": datetime.now().strftime("%Y-%m-%dT%H:%M"), "start": True, "zmiany": []})
             self._save_control()
@@ -470,9 +464,7 @@ class Store:
         with self.lock:
             return {"trwa": self.running, "powtorka": self.replay_running,
                     "sterowanie": {"tryb": self.control.get("tryb"), "debug": self.control.get("debug"),
-                                   "przycisk": self.control.get("przycisk", True),
-                                   "auto_prad": self.control.get("auto_prad", True) is not False,
-                                   "auto_okno": self.control.get("auto_okno", True) is not False},
+                                   "przycisk": self.control.get("przycisk", True)},
                     "ostatni_zapis": self._last_write(),
                     "ev": {k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma", "cel", "soc")},
                     "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka", "teraz_w", "siec_w", "dom_w", "grzalka_w")},

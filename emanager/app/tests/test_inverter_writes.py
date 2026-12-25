@@ -16,7 +16,7 @@ D = datetime(2026, 12, 25)
 class Store:
     def __init__(self, mode="sterowanie"):
         self.w, self.t, self.wake = [], [], threading.Event()
-        self.control = {"tryb": mode, "przycisk": True, "urzadzenia": {"falownik": True}, "auto_prad": True, "auto_okno": True}
+        self.control = {"tryb": mode, "przycisk": True, "urzadzenia": {"falownik": True}}
 
     def control_copy(self): return dict(self.control)
     def set_control(self, c): self.control = c
@@ -300,3 +300,26 @@ def test_charging_is_switched_off_when_the_plan_no_longer_wants_it(monkeypatch):
     monkeypatch.setitem(globals(), "plan", lambda now, a, b, cel: real(now, a, b, cel, daily=False))
     log, _, st, _ = giv(monkeypatch, D.replace(hour=1), 9, D.replace(hour=1), D.replace(hour=8))
     assert [(e, v) for _, e, v in log] == [("switch.d", "off")]
+
+
+def test_control_ignores_old_switches(tmp_path):
+    """Dawne przełączniki (auto_prad / auto_okno) wyłączone w zapisanych ustawieniach: Sterowanie i tak robi wszystko."""
+    import json
+
+    from domplan.ha.store import Store
+    (tmp_path / "sterowanie.json").write_text(json.dumps({"ustawienia": {
+        "tryb": "sterowanie", "urzadzenia": {"falownik": True}, "auto_prad": False, "auto_okno": False, "auto_okno_v": 2}}))
+    c = Store(str(tmp_path)).control_copy()
+    assert c["tryb"] == "sterowanie" and "auto_prad" not in c and "auto_okno" not in c
+
+
+def test_control_shortens_window_and_sets_current(monkeypatch):
+    """Sterowanie samo kończy okno wcześniej i zmienia prąd TOU, także gdy w ustawieniach zostały stare „wyłączone”."""
+    store = Store()
+    store.control |= {"auto_prad": False, "auto_okno": False}
+    want = [{"klucz": "chg.window", "teraz": "01:00–08:00", "powinno": "01:00–06:00"}, {"klucz": "chg.tou_zero", "teraz": 62.5, "powinno": 0}]
+    seen = []
+    monkeypatch.setattr(A, "pending", lambda snap: want)
+    monkeypatch.setattr(A, "targets", lambda ch, inv: seen.append([x["klucz"] for x in ch]) or [])
+    A.decide(NS(), store, {}, {"czas": "x"}, "01:00–08:00", D.replace(hour=22))
+    assert seen and seen[0] == ["chg.window", "chg.tou_zero"]

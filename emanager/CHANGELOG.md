@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.20
+**Control does it all, and tidier Devices**
+- **Control has no extra switches:** choosing Control now always covers the charge window, including ending it early when that works out cheaper, and the TOU charge current. The plan, with your risk attitude, decides when to use them. **If you had switched one of the two off, it is on again after this update.** If you don't want eManager to change the inverter, choose Monitor or Trial.
+- **What eManager controls:** the list in Settings → Mode now says plainly when a device is switched off and left alone, and a heat pump is listed as readings only, because eManager doesn't control heat pumps yet.
+- **Settings → Devices, The basics:** four equal cards, two by two. They now also show battery capacity, solar size, cheap window, daily charge, main fuse and oil price, so the separate *Home and tariff* card, which repeated the tariff, is gone.
+- **Other devices** always fill the whole row, and there is one **Add device** button, at the top.
+- **How fast the battery charges and discharges** is now at the bottom of the page. The two inverter power fields are only there, no longer also in the inverter's settings.
+
 ## 0.36.19
 **A tidier Now tab and Reports, and no more jumping**
 - **No more jumping or shaking:** a refresh now replaces only the cards that changed, so the page stays still while you read. The inverter readings under the 3D house are now one row of equal tiles, together with the load on your connection; before, that box could move sideways with new readings.

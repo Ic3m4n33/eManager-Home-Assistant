@@ -564,12 +564,11 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
     c = store.control_copy()
     if not (c.get("urzadzenia") or {}).get("falownik") or not snap:
         return None
-    # okno – powrót do taniego okna; prąd TOU (gdy włączone) – tylko 0 A albo pełny prąd z planu;
-    # wcześniejszy koniec okna zamiast 0 A (gdy włączone) – najwyżej raz na noc
-    auto_a, auto_w = c.get("auto_prad", True), c.get("auto_okno", True) is not False
+    # Sterowanie obejmuje wszystko, bez osobnych przełączników: powrót do taniego okna, wcześniejszy koniec okna
+    # i prąd TOU (0 A albo pełny prąd z planu). Kiedy czego użyć, decyduje plan (z podejściem do ryzyka).
     ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
-          or (auto_a and x.get("klucz") in ("chg.tou_zero", "chg.tou_current"))
-          or (auto_w and is_early_end(x, cheap))]
+          or x.get("klucz") in ("chg.tou_zero", "chg.tou_current")
+          or is_early_end(x, cheap)]
     # bez limitu „raz na noc” (18 gru); przed przełączaniem w kółko chroni anti_flap()
     if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and _in_cheap(now, cheap) \
             and early_ends_tonight(store, inv, now, cheap, dry) > early_ends_tonight(store, inv, now, cheap, dry, manual=False):
