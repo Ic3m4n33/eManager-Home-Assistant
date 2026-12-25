@@ -113,8 +113,8 @@ def targets(changes: list[dict], inv: dict) -> list[dict]:
     return out
 
 
-def _same(a, b) -> bool:
-    return a is not None and b is not None and abs(a - b) < 0.01
+def _same(a, b, tol: float = 0.01) -> bool:
+    return a is not None and b is not None and abs(a - b) < tol
 
 
 def _fmt(v) -> str:
@@ -212,10 +212,11 @@ def amp_fields(inv: dict, states: dict) -> list[dict]:
         st = states.get(eid) or {}
         a, cur = st.get("attributes") or {}, _num(st.get("state"))
         lo, hi, pl, en = LIMITS[role]
-        if cur is None:
+        if cur is None or a.get("unit_of_measurement") not in (None, "", "A"):
             continue
         out.append({"rola": role, "encja": eid, "co": {"pl": pl, "en": en}, "teraz": cur, "min": max(lo, _num(a.get("min")) or 0),
-                    "max": min(hi, _num(a.get("max")) or hi), "krok": _num(a.get("step")) or 0.5})
+                    "max": min(hi, _num(a.get("max")) or hi), "krok": _num(a.get("step")) or 0.5,
+                    "jedn": "A", "pewny": _num(a.get("max")) is not None, "wolne": True})
     return out
 
 
@@ -256,7 +257,7 @@ def verify_writes(client, store, wid: str, timeout: float = VERIFY_S, every: flo
         ok = set()
         for r in todo:
             try:
-                if _same(_num((client.state(r.get("sprawdz") or r["encja"]) or {}).get("state")), r["ustaw"]):
+                if _same(_num((client.state(r.get("sprawdz") or r["encja"]) or {}).get("state")), r["ustaw"], r.get("tol") or 0.01):
                     ok.add(r["encja"] + r["rola"])
             except Exception:  # noqa: BLE001
                 pass

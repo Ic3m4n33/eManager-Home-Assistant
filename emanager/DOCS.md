@@ -163,15 +163,28 @@ limiting right now, and whether a solar input sits at the inverter's 11 A per-in
 
 **Power limits (optional).** *Max battery charge / discharge power*, *Inverter AC output limit* and *Grid export
 limit* (W) tell the plan what your system can do. Empty = Solis RHI-3K values (3124 W; AC output 3000 W). They do
-not change the inverter – its own charge/discharge currents are set in amps, see *Battery current* below.
+not change the inverter – its own charge/discharge currents are set in amps, see *Battery power and current* below.
 
-**Battery current (Solis, SolaX).** *Settings → Devices → Battery current* sets the inverter's charge and discharge
-current in amps. Enter a value (or press **Maximum**), press **Set on the inverter** and confirm. The range is the one
-your inverter reports, the value is read back, and the change is listed on the Changes tab as *set by hand*. The plan uses
-the new power straight away: the TOU charge current limits charging from the grid, not from solar. It is an upper limit –
-the inverter or the battery may give less. In Control mode eManager can set the charge current to 0 A on nights when no
-grid charge is needed, and then goes back to your value. A current appears only if its entity is connected and can be
-changed. Other inverters: change the current in the inverter's own app.
+**Battery power and current.** *Settings → Devices → Battery power and current* sets how hard the inverter charges and
+discharges the battery. Enter a value, press **Set on the inverter** and confirm. eManager reads the value back and lists
+the change on the Changes tab as *set by hand*. It is an upper limit – the inverter or the battery may give less.
+
+| Inverter | What you can set | Good to know |
+|---|---|---|
+| **Solis, SolaX** | TOU charge and discharge current, max discharge current (A) | only currents whose entity is connected |
+| **Deye (Solarman)** | grid charge, max charge and max discharge current (A) | range shared by many models; other Solarman inverters show what their profile has |
+| **Sunsynk add-on** | grid charge, max charge and max discharge current (A) | range shared by many models |
+| **Huawei Solar** | grid charge (if available), max charge and max discharge power (W) | needs write access in the integration's options |
+| **GivEnergy (GivTCP)** | charge and discharge rate (W) | GivTCP rounds to a percentage of battery capacity, so the value read back differs a little |
+| **Fox ESS** | max charge and max discharge current (A) | range shared by many models |
+| **SolarEdge** | storage charge and discharge limit (W) | only while the battery is in *Remote Control* |
+| **Sigenergy** | ESS max charging and discharging limit (kW) | enable the two entities in Home Assistant first |
+| **Tesla Powerwall** | – | the local integration can't change it |
+
+Where the range is shared by many models there is no **Maximum** button, and eManager warns you before you raise a value:
+check your battery's and inverter's data sheet first. The plan uses the new values: the grid limit slows charging from the
+grid only, the other limits slow all charging or discharging. In Control mode on Solis and SolaX, eManager can set the
+charge current to 0 A on nights when no grid charge is needed, and then goes back to your value.
 
 **Battery wear (optional).** Fill in *Battery price (£)* and *Battery cycles* and the plan counts the wear of every
 kWh that goes in and out of the battery, so it never cycles the battery for less than the wear costs. Leave them

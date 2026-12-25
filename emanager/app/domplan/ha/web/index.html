@@ -700,10 +700,10 @@ const T = {
   fn_zdrowie_baterii:"Zdrowie baterii (SoH)", fn_temperatura_baterii:"Temperatura baterii",
   fn_none:"nie podłączono", fn_unavail:"brak odczytu",
   fn_cap:"Pojemność baterii", fn_cap_sub:"użytkowa {u} kWh (powyżej minimum)", fn_min:"Minimalny poziom",
-  am_t:"Prąd baterii", am_l:"Jakim prądem falownik ładuje i rozładowuje baterię. Wpisz wartość i potwierdź – eManager zapisze ją w falowniku, a plan od razu policzy z nową mocą.",
+  am_t:"Moc i prąd baterii", am_l:"Jak mocno falownik ładuje i rozładowuje baterię. Wpisz wartość i potwierdź – eManager zapisze ją w falowniku, a plan od razu policzy z nową mocą.",
   am_prad_ladowania_tou:"Ładowanie z sieci", am_max_prad_rozladowania:"Rozładowanie (maksimum)", am_prad_rozladowania_tou:"Rozładowanie w oknie TOU",
-  am_range:"teraz {n} A, zakres {a}–{b} A", am_kw:"≈ {k} kW", am_go:"Ustaw w falowniku", am_max:"Maksimum", am_q:"Zapisać w falowniku?", am_ok:"Zapisane w falowniku.", am_bad:"Falownik nie potwierdził zmiany – sprawdź zakładkę Zmiany.",
-  am_note:"To górna granica: falownik i bateria mogą dać mniej. Każda zmiana to zapis w pamięci falownika. W trybie Sterowanie eManager może czasowo ustawić 0 A, a potem wraca do Twojej wartości.",
+  am_range:"teraz {n}, zakres {a}–{b} {u}", am_unset:"bez limitu", am_na:"nie można teraz zmienić", am_up:"To więcej niż teraz, a zakres z integracji jest wspólny dla wielu modeli. Sprawdź najwyższą wartość w danych swojej baterii i falownika.", am_wait:"Wysłane. Falownik jeszcze nie potwierdził – wynik pojawi się w zakładce Zmiany.", am_kw:"≈ {k} kW", am_go:"Ustaw w falowniku", am_max:"Maksimum", am_q:"Zapisać w falowniku?", am_ok:"Zapisane w falowniku.", am_bad:"Falownik nie potwierdził zmiany – sprawdź zakładkę Zmiany.",
+  am_note:"To górna granica: falownik i bateria mogą dać mniej. Każda zmiana to zapis w pamięci falownika.", am_note0:"W trybie Sterowanie eManager może czasowo ustawić 0 A, a potem wraca do Twojej wartości.",
   fn_chg:"Ładowanie z sieci", fn_src_prad:"z prądu ustawionego w falowniku",
   fn_ch:"Moc ładowania", fn_dis:"Moc rozładowania", fn_ac:"Wyjście AC falownika", fn_exp:"Limit eksportu",
   fn_eff:"Sprawność baterii (w obie strony)", fn_eff_sub:"zmierzona z Twoich danych albo domyślna", fn_wear:"Koszt zużycia baterii", fn_off:"wyłączony",
@@ -1041,10 +1041,10 @@ const T = {
   fn_zdrowie_baterii:"Battery health (SoH)", fn_temperatura_baterii:"Battery temperature",
   fn_none:"not connected", fn_unavail:"no reading",
   fn_cap:"Battery capacity", fn_cap_sub:"usable {u} kWh (above the minimum)", fn_min:"Minimum level",
-  am_t:"Battery current", am_l:"The current the inverter charges and discharges the battery with. Enter a value and confirm – eManager writes it to the inverter and the plan uses the new power straight away.",
+  am_t:"Battery power and current", am_l:"How hard the inverter charges and discharges the battery. Enter a value and confirm – eManager writes it to the inverter and the plan uses the new power straight away.",
   am_prad_ladowania_tou:"Charging from the grid", am_max_prad_rozladowania:"Discharging (maximum)", am_prad_rozladowania_tou:"Discharging in the TOU window",
-  am_range:"now {n} A, range {a}–{b} A", am_kw:"≈ {k} kW", am_go:"Set on the inverter", am_max:"Maximum", am_q:"Write to the inverter?", am_ok:"Written to the inverter.", am_bad:"The inverter didn't confirm the change – check the Changes tab.",
-  am_note:"This is an upper limit: the inverter and battery may give less. Every change is a write to inverter memory. In Control mode eManager may set 0 A for a while, then goes back to your value.",
+  am_range:"now {n}, range {a}–{b} {u}", am_unset:"no limit", am_na:"can't be changed right now", am_up:"This is more than now, and the integration's range is shared by many models. Check the highest value in your battery's and inverter's data sheet.", am_wait:"Sent. The inverter hasn't confirmed it yet – the result will appear on the Changes tab.", am_kw:"≈ {k} kW", am_go:"Set on the inverter", am_max:"Maximum", am_q:"Write to the inverter?", am_ok:"Written to the inverter.", am_bad:"The inverter didn't confirm the change – check the Changes tab.",
+  am_note:"This is an upper limit: the inverter and battery may give less. Every change is a write to inverter memory.", am_note0:"In Control mode eManager may set 0 A for a while, then goes back to your value.",
   fn_chg:"Charging from the grid", fn_src_prad:"from the current set in the inverter",
   fn_ch:"Charge power", fn_dis:"Discharge power", fn_ac:"Inverter AC output", fn_exp:"Export limit",
   fn_eff:"Battery efficiency (round trip)", fn_eff_sub:"measured from your data, or the default", fn_wear:"Battery wear cost", fn_off:"off",
@@ -3157,48 +3157,55 @@ function viewDevices() {
     <div class="sect s12">${esc(tr("st_g_home"))}</div>${setCards().home}</div>`;
 }
 // „Prąd baterii”: prąd ładowania i rozładowania w falowniku. Stan w S.am – odświeżenie strony nie kasuje wpisanej liczby
-async function loadAmps() { try { const r = await getJSON("api/prad"); S.am = {...(S.am || {val: {}}), pola: r.pola || [], v: r.napiecie, ac: r.falownik_w}; } catch (e) {} }
-function ampKw(a) { const v = S.am.v && S.am.v > 40 ? S.am.v : 51.2; return tr("am_kw", {k: num(a * v / 1000, 1)}); }
-function ampChanged() { const A = S.am; return A.pola.filter((f) => { const x = A.val[f.rola]; return x !== undefined && x !== "" && Number(x) !== f.teraz; }); }
+async function loadAmps() { try { const r = await getJSON("api/prad"); S.am = {...(S.am || {val: {}}), pola: r.pola || [], v: r.napiecie, uwaga: r.uwaga, solis: r.solis}; } catch (e) {} }
+function ampKw(f, x) { if (x === "" || x === null || x === undefined) return f.jedn; const a = Number(x) || 0, v = S.am.v && S.am.v > 40 ? S.am.v : S.am.solis ? 51.2 : 0;
+  if (f.jedn === "W") return tr("am_kw", {k: num(a / 1000, 1)});
+  return f.jedn === "A" && v ? tr("am_kw", {k: num(a * v / 1000, 1)}) : f.jedn; }
+function ampName(f) { const k = "am_" + f.rola; return tr(k) === k ? L(f.co) : tr(k); }
+function ampN(x) { return x === null || x === undefined ? tr("am_unset") : num(x, x % 1 ? (Math.abs(x * 10 % 1) > 1e-6 ? 2 : 1) : 0); }
+function ampChanged() { const A = S.am; return A.pola.filter((f) => { const x = A.val[f.rola]; return f.wolne && x !== undefined && x !== "" && Number(x) !== f.teraz; }); }
 function ampCard() {
-  const A = S.am; if (!A || !(A.pola || []).length) return "";
-  const busy = A.stage === "busy", ch = ampChanged();
-  const row = (f) => { const x = A.val[f.rola] ?? f.teraz;
-    return `<div class="field" style="border-top:1px solid var(--sep)"><label for="am_${f.rola}">${esc(tr("am_" + f.rola))}</label>
-      <div class="h">${esc(tr("am_range", {n: num(f.teraz, f.teraz % 1 ? 1 : 0), a: num(f.min), b: num(f.max, f.max % 1 ? 1 : 0)}))}</div>
-      <div style="display:grid;grid-template-columns:minmax(0,1fr) 5.5em auto;gap:10px;align-items:center">
-        <input id="am_${f.rola}" data-amp="${f.rola}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="${f.krok}" value="${esc(x)}" ${busy ? "disabled" : ""}>
-        <span class="muted small" data-ampkw="${f.rola}">${esc(ampKw(Number(x) || 0))}</span>
-        <button class="btn ghost" data-ampmax="${f.rola}" ${busy ? "disabled" : ""}>${esc(tr("am_max"))}</button></div></div>`; };
-  const ask = A.stage === "confirm" && ch.length;
+  const A = S.am; if (!A || !((A.pola || []).length || A.uwaga)) return "";
+  const busy = A.stage === "busy", ch = ampChanged(), any = A.pola.some((f) => f.wolne);
+  const row = (f) => { const x = A.val[f.rola] ?? f.teraz ?? "", off = busy || !f.wolne;
+    return `<div class="field" style="border-top:1px solid var(--sep)"><label for="am_${f.rola}">${esc(ampName(f))}</label>
+      <div class="h">${esc(f.wolne ? tr("am_range", {n: ampN(f.teraz) + (f.teraz === null ? "" : " " + f.jedn), a: ampN(f.min), b: ampN(f.max), u: f.jedn}) : tr("am_na"))}</div>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 5.5em${f.pewny ? " auto" : ""};gap:10px;align-items:center">
+        <input id="am_${f.rola}" data-amp="${f.rola}" type="number" inputmode="decimal" min="${f.min}" max="${f.max}" step="any" value="${esc(x)}" ${off ? "disabled" : ""}>
+        <span class="muted small" data-ampkw="${f.rola}">${esc(ampKw(f, x))}</span>
+        ${f.pewny ? `<button class="btn ghost" data-ampmax="${f.rola}" ${off ? "disabled" : ""}>${esc(tr("am_max"))}</button>` : ""}</div></div>`; };
+  const ask = A.stage === "confirm" && ch.length, up = ch.some((f) => !f.pewny && f.teraz !== null && Number(A.val[f.rola]) > f.teraz);
   return `<section class="card s12" id="ampCard"><h2 class="sh">${icon("batt", 18)}${esc(tr("am_t"))}</h2><p class="lead" style="margin-top:0">${esc(tr("am_l"))}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 22px">${A.pola.map(row).join("")}</div>
+    ${A.uwaga ? `<p class="small" style="margin:8px 0 0;color:var(--orange)">${esc(L(A.uwaga))}</p>` : ""}
     ${A.err ? `<p class="small" style="color:var(--red);margin:8px 0 0">${esc(A.err)}</p>` : ""}
-    ${ask ? `<div class="apbox"><p style="margin:0 0 10px;font-weight:600">${esc(tr("am_q"))} ${ch.map((f) => esc(`${tr("am_" + f.rola)}: ${num(f.teraz, f.teraz % 1 ? 1 : 0)} → ${A.val[f.rola]} A`)).join("; ")}</p>
+    ${ask ? `<div class="apbox"><p style="margin:0 0 10px;font-weight:600">${esc(tr("am_q"))} ${ch.map((f) => esc(`${ampName(f)}: ${ampN(f.teraz)} → ${ampN(Number(A.val[f.rola]))} ${f.jedn}`)).join("; ")}</p>
+      ${up ? `<p class="small" style="margin:0 0 10px;color:var(--orange)">${esc(tr("am_up"))}</p>` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ampYes">${icon("check", 16)}${esc(tr("ap_yes"))}</button><button class="btn ghost" id="ampNo">${esc(tr("ap_no"))}</button></div></div>`
-      : `<div style="margin-top:12px"><button class="btn" id="ampGo" ${ch.length && !busy ? "" : "disabled"}>${busy ? `<span class="spin" style="width:15px;height:15px"></span>${esc(tr("ap_checking"))}` : icon("bolt", 16) + esc(tr("am_go"))}</button></div>`}
-    <p class="muted small" style="margin:10px 0 0">${esc(tr("am_note"))}</p></section>`;
+      : any ? `<div style="margin-top:12px"><button class="btn" id="ampGo" ${ch.length && !busy ? "" : "disabled"}>${busy ? `<span class="spin" style="width:15px;height:15px"></span>${esc(tr("ap_checking"))}` : icon("bolt", 16) + esc(tr("am_go"))}</button></div>` : ""}
+    ${any ? `<p class="muted small" style="margin:10px 0 0">${esc(tr("am_note"))}${A.solis ? " " + esc(tr("am_note0")) : ""}</p>` : ""}</section>`;
 }
 function bindAmps() {
   const A = S.am; if (!A) return;
+  const by = (r) => A.pola.find((x) => x.rola === r);
   document.querySelectorAll("[data-amp]").forEach((el) => el.oninput = () => { A.val[el.dataset.amp] = el.value; A.err = "";
-    const k = document.querySelector(`[data-ampkw="${el.dataset.amp}"]`); if (k) k.textContent = ampKw(Number(el.value) || 0);
+    const k = document.querySelector(`[data-ampkw="${el.dataset.amp}"]`); if (k) k.textContent = ampKw(by(el.dataset.amp), el.value);
     const go = $("#ampGo"); if (go) go.disabled = !ampChanged().length;
     if (A.stage === "confirm") { A.stage = ""; render(); const i = $("#am_" + el.dataset.amp); if (i) i.focus(); } });
-  document.querySelectorAll("[data-ampmax]").forEach((b) => b.onclick = () => { const f = A.pola.find((x) => x.rola === b.dataset.ampmax); A.val[f.rola] = f.max; A.err = ""; render(); });
+  document.querySelectorAll("[data-ampmax]").forEach((b) => b.onclick = () => { const f = by(b.dataset.ampmax); A.val[f.rola] = f.max; A.err = ""; render(); });
   const go = $("#ampGo"), yes = $("#ampYes"), no = $("#ampNo");
   if (go) go.onclick = () => { const bad = ampChanged().find((f) => !(Number(A.val[f.rola]) >= f.min && Number(A.val[f.rola]) <= f.max));
-    A.err = bad ? `${tr("am_" + bad.rola)}: ${num(bad.min)}–${num(bad.max, bad.max % 1 ? 1 : 0)} A` : ""; A.stage = bad ? "" : "confirm"; render(); };
+    A.err = bad ? `${ampName(bad)}: ${ampN(bad.min)}–${ampN(bad.max)} ${bad.jedn}` : ""; A.stage = bad ? "" : "confirm"; render(); };
   if (no) no.onclick = () => { A.stage = ""; A.val = {}; render(); };
   if (yes) yes.onclick = async () => {
     const prady = Object.fromEntries(ampChanged().map((f) => [f.rola, Number(A.val[f.rola])])); A.stage = "busy"; render();
     const r = await fetch("api/prad", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({prady, potwierdzam: true})}).then((x) => x.json()).catch(() => ({ok: false}));
-    let e = r.zapis; const t0 = Date.now();
-    while (e && (e.zmiany || []).some((x) => x.stan === "wyslane") && Date.now() - t0 < 110000) { await new Promise((k) => setTimeout(k, 3000));
+    let e = r.zapis; const t0 = Date.now(), wait = () => e && (e.zmiany || []).some((x) => x.stan === "wyslane");
+    while (wait() && Date.now() - t0 < 110000) { await new Promise((k) => setTimeout(k, 3000));
       const c = await getJSON("api/sterowanie").catch(() => null); e = (c && (c.zapisy || []).find((x) => x.id === e.id)) || e; if (c) S.ctrl = c; }
     const ok = r.ok && e && (e.zmiany || []).every((x) => ["potwierdzone", "juz"].includes(x.stan));
-    A.stage = ""; A.err = ok ? "" : L(r.blad) || tr("am_bad"); if (ok) A.val = {};
-    await loadAmps(); if (S.tab === "urzadzenia") render(); if (ok) toastOk(tr("am_ok")); };
+    A.stage = ""; A.err = ok || wait() ? "" : L(r.blad) || tr("am_bad"); if (ok || wait()) A.val = {};
+    await loadAmps(); if (S.tab === "urzadzenia") render(); if (ok) toastOk(tr("am_ok")); else if (wait()) toast(tr("am_wait")); };
 }
 function propsHidden() { try { return JSON.parse(store.get("emanager-ukryte") || "[]"); } catch (e) { return []; } }
 function propsVisible() { const h = propsHidden(); return (S.dev && S.dev.propozycje || []).filter((p) => !h.includes(p.kategoria + ":" + p.marka)); }

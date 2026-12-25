@@ -1,9 +1,11 @@
 # Changelog
 
 ## 0.36.11
-**New: battery current (Solis / SolaX)**
-- **Settings → Devices → Battery current:** set the charge and discharge current from eManager. The range comes from your inverter, the approximate power is shown next to it, and nothing is written until you confirm. Every change is read back and listed on the Changes tab as *set by hand*.
-- **The plan follows the current.** With a lower TOU charge current the plan charges from the grid more slowly, while solar still charges at full power. A lower max discharge current is used too. *Inverter now* shows the grid charge power the plan uses.
+**New: battery power and current, for every inverter eManager controls**
+- **Settings → Devices → Battery power and current:** set how hard the inverter charges and discharges the battery. Solis, SolaX, Deye, Sunsynk and Fox ESS in amps, Huawei, GivEnergy and SolarEdge in watts, Sigenergy in kilowatts. Nothing is written until you confirm, every change is read back and listed on the Changes tab as *set by hand*. Tesla Powerwall can't be changed locally.
+- **Range:** Solis, SolaX, Huawei and GivEnergy use the range of your own inverter. The other integrations share one range between many models, so there is no *Maximum* button and eManager asks you to check your battery's data sheet before you raise a value.
+- **The plan follows these settings.** A lower limit makes the plan charge or discharge more slowly. The grid limit doesn't slow solar charging. For Huawei and GivEnergy the plan takes the power from the inverter when *Max battery charge / discharge power* is empty, instead of 3200 W.
+- Entity names, units and ranges were checked in each integration's source code. Only Solis runs on real hardware here, so please report how it works on yours.
 
 **Solis / SolaX: charge current**
 - **Your setting or the inverter's maximum.** A TOU charge current that is already set is left alone. After 0 A, eManager puts back the current you had set, or the maximum the inverter accepts if it doesn't know it. Before, it worked the current out from the charge power (for example 61 A instead of 62.5 A).

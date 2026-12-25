@@ -130,7 +130,7 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
-             mode: str | None = None, user_amps: dict | None = None) -> LiveResult:
+             mode: str | None = None, user_amps: dict | None = None, moc: list | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”)."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -348,9 +348,16 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # ---- 6. mózg: kandydaci × scenariusze → decyzja
     # limity BMS (0.12.1): gdy bateria pozwala TERAZ na mniej niż falownik (zimno), plan liczy z mniejszym
     lim_bat, lim_site = power_limits(cfg)                  # limity mocy z ustawień (puste = Solis RHI-3K)
+    volts = D._num((states.get((E.inverter or {}).get("napiecie_baterii") or "") or {}).get("state"))
+    from .drivers import controller as _ctl
+    from .moc import limits as _moc_limits
+    own = _ctl(getattr(cfg, "inverter_brand", None)) is not None      # GivEnergy, Deye, Huawei…: moc z ich własnych ustawień
+    m_bat, m_site = _moc_limits(moc or [], volts, getattr(cfg, "charge_w", None), getattr(cfg, "discharge_w", None)) if own else ({}, {})
+    lim_bat.update(m_bat)
+    lim_site.update(m_site)
     bms = bms_limits_w(E.inverter or {}, states, D._num(states.get(E.soc, {}).get("state")), BatterySpec(**lim_bat))
     # prądy ustawione w falowniku (karta „Prąd baterii” albo sam falownik): plan liczy z mocą, jaką naprawdę dadzą
-    a_bat, a_site = amp_limits(adapter.view, D._num((states.get((E.inverter or {}).get("napiecie_baterii") or "") or {}).get("state")))
+    a_bat, a_site = ({}, {}) if own else amp_limits(adapter.view, volts)
     lim_site.update(a_site)
     if a_bat.get("max_discharge_w", 1e9) < {**BatterySpec().__dict__, **lim_bat, **bms}["max_discharge_w"]:
         lim_bat["max_discharge_w"] = a_bat["max_discharge_w"]
@@ -488,7 +495,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
     soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
-    top_kw = float(getattr(cfg, "charge_w", None) or 3200) / 1000          # z ustawień tego domu; puste = 3,2 kW
+    top_kw = float(lim_bat.get("max_charge_w") or 3200) / 1000        # z falownika albo z ustawień tego domu; puste = 3,2 kW
     cap_kw = min(top_kw, (site.tou_charge_w or 1e9) / 1000)        # realny sufit ładowania (prąd TOU / ustawiona moc)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
@@ -521,7 +528,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost,
                      oil_now=oil_now, oil_days_n=len(oil_days),
                      capacity_found=capacity, options_how=options_how, charge_report=report, min_inverter=min_inv,
-                     inverter_view=inverter_view(cfg, E.inverter or {}, states, site, min_inv, bms),
+                     inverter_view=inverter_view(cfg, E.inverter or {}, states, site, min_inv, bms, m_bat),
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
@@ -1223,7 +1230,7 @@ class Runner:
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
             from .adapter import user_amps
-            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()),
+            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"))
             dt = _time.monotonic() - t0
@@ -1309,6 +1316,17 @@ class Runner:
             finally:
                 self.store.replay_running = False
         threading.Thread(target=work, daemon=True, name="emanager-powtorka").start()
+
+    def _moc(self) -> list:
+        """Moc ładowania i rozładowania ustawiona w falowniku z własnym sterownikiem (GivEnergy, Deye, Huawei…) – dla planu."""
+        try:
+            from . import devices as DV
+            from . import moc as MC
+            br = getattr(self.cfg, "inverter_brand", None)
+            return MC.read(self.client, br, DV.all_devices(self.cfg, self.store.devices_copy()), self.client.states()) if br in MC.POLA else []
+        except Exception as e:  # noqa: BLE001 – bez tego plan liczy z mocy z ustawień
+            self.log({"pl": f"[eManager] moc falownika – błąd: {e}", "en": f"[eManager] inverter power – error: {e}"})
+            return []
 
     def local_now(self) -> datetime:
         """Czas lokalny domu (strefa z HA) – kontener dodatku pracuje w UTC, a plan i taryfa w czasie lokalnym."""
@@ -1669,7 +1687,7 @@ WRITABLE = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop
             "prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania")
 
 
-def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms) -> dict:
+def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=()) -> dict:
     """Odczyty ustawień falownika (wartość + encja) i parametry, z którymi liczy plan – wraz ze źródłem każdej liczby."""
     def val(role):
         eid = inv.get(role)
@@ -1686,8 +1704,8 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms) -> dict:
         else:
             rows.append(val(role))
     b = site.battery
-    src_ch = "bms" if "max_charge_w" in bms else ("ustawienie" if getattr(cfg, "charge_w", None) else "domyslne")
-    src_dis = "bms" if "max_discharge_w" in bms else ("ustawienie" if getattr(cfg, "discharge_w", None) else "domyslne")
+    src_ch = "bms" if "max_charge_w" in bms else "falownik" if "max_charge_w" in from_inv else ("ustawienie" if getattr(cfg, "charge_w", None) else "domyslne")
+    src_dis = "bms" if "max_discharge_w" in bms else "falownik" if "max_discharge_w" in from_inv else ("ustawienie" if getattr(cfg, "discharge_w", None) else "domyslne")
     plan = {"pojemnosc_kwh": b.capacity_kwh, "min_proc": b.reserve_pct,
             "min_zrodlo": "falownik" if min_inv is not None else "ustawienie",
             "uzytkowa_kwh": round(b.capacity_kwh * (1 - b.reserve_pct / 100), 1),

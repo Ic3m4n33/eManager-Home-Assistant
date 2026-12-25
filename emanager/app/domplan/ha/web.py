@@ -430,15 +430,21 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 return self._json(res)
             if path == "/api/prad":                    # karta „Prąd baterii”: co ustawione i w jakim zakresie
                 from . import apply as AP
+                from . import moc as MC
                 from .drivers import can_write, controller
                 if runner is None:
                     return self._json({"pola": []})
                 cfg = runner.cfg_factory()
                 br, inv = getattr(cfg, "inverter_brand", None), dict(cfg.entities.inverter or {})
-                ok = can_write(br) and not controller(br) and store.control_copy().get("przycisk", True)
-                st = (ha_states(max_age=5) or {}) if ok else {}
+                if not can_write(br) or not store.control_copy().get("przycisk", True):
+                    return self._json({"pola": []})
+                st = ha_states(max_age=5) or {}
+                if controller(br):
+                    pola = MC.read(runner.client, br, DV.all_devices(cfg, store.devices_copy()), st)
+                else:
+                    pola = [{**f, "pewny": f["pewny"] and str(br).startswith(("solis", "solax"))} for f in AP.amp_fields(inv, st)]
                 volt = AP._num((st.get(inv.get("napiecie_baterii") or "") or {}).get("state"))
-                return self._json({"pola": AP.amp_fields(inv, st) if ok else [], "napiecie": volt, "falownik_w": getattr(cfg, "inverter_ac_w", None)})
+                return self._json({"pola": pola, "uwaga": MC.note(br, pola) if st else None, "napiecie": volt, "solis": not controller(br)})
             if path == "/api/taryfa/plan":             # strefy i ceny z integracji taryfy → wiersze formularza
                 if runner is None:
                     return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})
@@ -651,12 +657,20 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         raise AP.ApplyError("Brak potwierdzenia.", "Not confirmed.")
                     cfg = runner.cfg_factory()
                     br = getattr(cfg, "inverter_brand", None)
-                    if not can_write(br) or controller(br):
-                        raise AP.ApplyError("Prądu tego falownika eManager jeszcze nie ustawia – zmień go w aplikacji falownika.",
-                                            "eManager can't set this inverter's current yet – change it in the inverter's app.", 403)
-                    want = body.get("prady")
-                    entry = AP.set_amps(runner.client, store, dict(cfg.entities.inverter or {}), runner.client.states(),
-                                        want if isinstance(want, dict) else {}, runner.local_now())
+                    if not can_write(br):
+                        raise AP.ApplyError("Mocy tego falownika eManager nie może zmienić – zrób to w aplikacji falownika.",
+                                            "eManager can't change this inverter's power – do it in the inverter's app.", 403)
+                    if not store.control_copy().get("przycisk", True):
+                        raise AP.ApplyError("Przycisk „Zastosuj” jest wyłączony w Ustawieniach → Tryb.",
+                                            "The Apply button is switched off in Settings → Mode.", 403)
+                    want, states = body.get("prady"), runner.client.states()
+                    want = want if isinstance(want, dict) else {}
+                    if controller(br):
+                        from . import moc as MC
+                        entry = MC.set_power(runner.client, store, MC.read(runner.client, br, DV.all_devices(cfg, store.devices_copy()), states),
+                                             want, runner.local_now())
+                    else:
+                        entry = AP.set_amps(runner.client, store, dict(cfg.entities.inverter or {}), states, want, runner.local_now())
                 except (AP.ApplyError, DV.DeviceError) as e:
                     return self._json({"ok": False, "blad": e.msg}, getattr(e, "code", 400))
                 except Exception as e:  # noqa: BLE001 – HA nie odpowiada: nic nie zapisujemy
