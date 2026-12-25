@@ -444,7 +444,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 else:
                     pola = [{**f, "pewny": f["pewny"] and str(br).startswith(("solis", "solax"))} for f in AP.amp_fields(inv, st)]
                 volt = AP._num((st.get(inv.get("napiecie_baterii") or "") or {}).get("state"))
-                return self._json({"pola": pola, "uwaga": MC.note(br, pola) if st else None, "napiecie": volt, "solis": not controller(br)})
+                return self._json({"pola": pola, "uwaga": MC.note(br, pola) if st else None, "napiecie": volt, "solis": not controller(br),
+                                   "granice": MC.bounds(cfg, inv, st)})
             if path == "/api/taryfa/plan":             # strefy i ceny z integracji taryfy → wiersze formularza
                 if runner is None:
                     return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})

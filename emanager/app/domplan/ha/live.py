@@ -362,6 +362,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if a_bat.get("max_discharge_w", 1e9) < {**BatterySpec().__dict__, **lim_bat, **bms}["max_discharge_w"]:
         lim_bat["max_discharge_w"] = a_bat["max_discharge_w"]
         bms.pop("max_discharge_w", None)
+    # ładowanie z sieci idzie przez falownik: nie da więcej niż jego moc AC, choćby prąd i bateria pozwalały (tylko gdy ją podano)
+    if getattr(cfg, "inverter_ac_w", None):
+        lim_site["tou_charge_w"] = min(lim_site.get("tou_charge_w") or 1e9, float(cfg.inverter_ac_w))
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
@@ -1710,7 +1713,8 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
             "min_zrodlo": "falownik" if min_inv is not None else "ustawienie",
             "uzytkowa_kwh": round(b.capacity_kwh * (1 - b.reserve_pct / 100), 1),
             "ladowanie_w": round(b.max_charge_w), "ladowanie_zrodlo": src_ch,
-            "z_sieci_w": round(site.planned_charge_w), "z_sieci_zrodlo": "prad" if site.planned_charge_w < b.max_charge_w else src_ch,
+            "z_sieci_w": round(site.planned_charge_w), "z_sieci_zrodlo": src_ch if site.planned_charge_w >= b.max_charge_w else
+            "ac" if getattr(cfg, "inverter_ac_w", None) and site.planned_charge_w >= cfg.inverter_ac_w else "prad",
             "rozladowanie_w": round(b.max_discharge_w), "rozladowanie_zrodlo": src_dis,
             "wyjscie_ac_w": round(site.inverter_ac_w), "wyjscie_zrodlo": "ustawienie" if getattr(cfg, "inverter_ac_w", None) else "domyslne",
             "eksport_w": round(site.export_limit_w), "eksport_zrodlo": "ustawienie" if getattr(cfg, "export_limit_w", None) else "domyslne",

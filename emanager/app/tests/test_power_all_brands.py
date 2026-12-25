@@ -134,3 +134,10 @@ def test_wrong_unit_is_not_guessed():
 def test_plan_uses_inverter_power(brand, volts, own, bat, site):
     es, st = setup(brand)
     assert M.limits(M.fields(brand, es, st), volts, own, None) == (bat, site)
+
+
+def test_bounds_shown_next_to_the_set_value():
+    from types import SimpleNamespace as NS
+    inv, st = {"bms_limit_ladowania": "sensor.a", "bms_limit_rozladowania": "sensor.b"}, {"sensor.a": {"state": "80"}, "sensor.b": {"state": "0"}}
+    assert M.bounds(NS(inverter_ac_w=5000), inv, st) == {"ac_w": 5000, "ac_domyslne": False, "bms_lad_a": 80, "bms_rozl_a": None}
+    assert M.bounds(NS(inverter_ac_w=None), {}, {}) == {"ac_w": 3000, "ac_domyslne": True, "bms_lad_a": None, "bms_rozl_a": None}

@@ -181,6 +181,11 @@ the change on the Changes tab as *set by hand*. It is an upper limit – the inv
 | **Sigenergy** | ESS max charging and discharging limit (kW) | enable the two entities in Home Assistant first |
 | **Tesla Powerwall** | – | the local integration can't change it |
 
+**What you will really get.** A higher current changes nothing if something else limits more. The card takes the lowest of
+three limits – the value set in the inverter, what the battery accepts now (its BMS, if connected) and the inverter's AC
+power – and says which one it is. It updates while you type. The inverter's power comes from *Inverter AC output limit*;
+until you enter yours, 3000 W is used and the card says so.
+
 Where the range is shared by many models there is no **Maximum** button, and eManager warns you before you raise a value:
 check your battery's and inverter's data sheet first. The plan uses the new values: the grid limit slows charging from the
 grid only, the other limits slow all charging or discharging. In Control mode on Solis and SolaX, eManager can set the

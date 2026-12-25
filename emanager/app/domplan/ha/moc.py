@@ -81,6 +81,15 @@ def note(brand: str, fs: list[dict]) -> dict | None:
     return UWAGI.get(brand, BRAK)
 
 
+def bounds(cfg, inv: dict, states: dict) -> dict:
+    """Granice, których nie zmienia ustawiony prąd: moc AC falownika (W) i ile teraz przyjmie / odda bateria (BMS, A)."""
+    def amps(role):
+        a = _num((states.get(inv.get(role) or "") or {}).get("state"))
+        return a if a is not None and a >= 5 else None      # chwilowe 0 A (np. grzanie ogniw) to nie granica
+    ac = getattr(cfg, "inverter_ac_w", None)
+    return {"ac_w": float(ac or 3000), "ac_domyslne": not ac, "bms_lad_a": amps("bms_limit_ladowania"), "bms_rozl_a": amps("bms_limit_rozladowania")}
+
+
 def _watts(f: dict, volts: float | None) -> float | None:
     if not f["teraz"] or f["jedn"] == "%":
         return None                                         # 0 albo brak limitu: planu nie ograniczamy
