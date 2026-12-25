@@ -647,6 +647,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
                 return self._json({"ok": entry["wynik"] != "blad", "zapis": entry})
+            if path == "/api/moc-falownika":         # co potrafi falownik – tylko do obliczeń, bez zapisu do falownika
+                try:
+                    store.set_devices(DV.save_inverter_power(store.devices_copy(), self._body()), True)
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                store.wake.set()
+                return self._json({"ok": True})
             if path == "/api/prad":                  # prąd wpisany przez użytkownika – zapis PO potwierdzeniu
                 from . import apply as AP
                 from .drivers import can_write, controller

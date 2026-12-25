@@ -63,7 +63,7 @@ KEYS_EN = {
  "pv1_napiecie": "pv1_voltage", "pv1_prad": "pv1_current", "pv2_napiecie": "pv2_voltage", "pv2_prad": "pv2_current",
  "bms_limit_ladowania": "bms_charge_limit", "bms_limit_rozladowania": "bms_discharge_limit",
  "moc_ladowania_w": "charge_w", "moc_rozladowania_w": "discharge_w",
- "limit_falownika_w": "inverter_ac_w", "limit_eksportu_w": "export_limit_w",
+ "limit_falownika_w": "inverter_ac_w", "moc_z_sieci_w": "grid_charge_max_w", "limit_eksportu_w": "export_limit_w",
  "cena_baterii_gbp": "battery_price_gbp", "cykle_baterii": "battery_cycles",
  "osoba_1": "person_1", "osoba_2": "person_2", "dzien_roboczy": "workday", "domownicy": "household",
  "limit_pradu": "current_limit", "sterowanie": "charge_control", "wyslane": "sent", "kwh": "kwh", "pv": "solar",

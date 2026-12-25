@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.36.12
+**What your inverter can do**
+- The card has two new fields: how much the inverter **delivers to the house** and how much it **charges the battery from the grid**. They are often different (for example 3300 W out and 3050 W in). The plan and the *What you will really get* section use both. Saving them changes nothing on the inverter.
+
 **Fixes**
 - **How fast the battery charges and discharges:** after saving a new inverter power, the card kept showing the old one until you left the page and came back. It now updates straight away, and picks up changes made on the inverter or in Home Assistant by itself (every 20 seconds).
 - The card explains why **Set on the inverter** is greyed out: the inverter already has the values shown.

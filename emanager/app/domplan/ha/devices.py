@@ -10,6 +10,7 @@ Wszystko tylko do ODCZYTU – eManager niczego w urządzeniach nie przełącza.
 """
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from dataclasses import replace
@@ -304,12 +305,12 @@ CATALOG = {
 }
 
 OPTIONAL_PARAMS = {"cena_baterii_gbp", "cykle_baterii",       # mogą zostać puste
-                   "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "limit_eksportu_w", "cel_proc"}
+                   "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "moc_z_sieci_w", "limit_eksportu_w", "cel_proc"}
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 CORE_PARAMS = {"falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp": (0.3, 100), "min_bateria_proc": (0, 60),
                             "cena_baterii_gbp": (0, 100000), "cykle_baterii": (100, 50000),
                             "moc_ladowania_w": (100, 30000), "moc_rozladowania_w": (100, 30000),
-                            "limit_falownika_w": (500, 30000), "limit_eksportu_w": (0, 30000)},
+                            "limit_falownika_w": (500, 30000), "moc_z_sieci_w": (100, 30000), "limit_eksportu_w": (0, 30000)},
                "olej": {"cena_oleju_za_litr": (0, 5)},
                "ev": {"cel_proc": (0, 100)}}          # cel ładowania auta (%); 0/puste = ładuj zawsze w tanim oknie
 
@@ -584,6 +585,7 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
                        "moc_ladowania_w": getattr(cfg, "charge_w", None),
                        "moc_rozladowania_w": getattr(cfg, "discharge_w", None),
                        "limit_falownika_w": getattr(cfg, "inverter_ac_w", None),
+                       "moc_z_sieci_w": getattr(cfg, "grid_charge_max_w", None),
                        "limit_eksportu_w": getattr(cfg, "export_limit_w", None)}},
         {"id": "pogoda", "kategoria": "pogoda", "rdzen": True,
          "encje": {"pogoda": E.weather, "temperatura_zewnetrzna": E.outdoor_temp, "solcast_dzis": E.solcast_today,
@@ -656,7 +658,7 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
             kw["battery_min_pct"] = float(p["min_bateria_proc"])
         for k, f in (("cena_baterii_gbp", "battery_price_gbp"), ("cykle_baterii", "battery_cycles"),
                      ("moc_ladowania_w", "charge_w"), ("moc_rozladowania_w", "discharge_w"),
-                     ("limit_falownika_w", "inverter_ac_w"), ("limit_eksportu_w", "export_limit_w")):
+                     ("limit_falownika_w", "inverter_ac_w"), ("moc_z_sieci_w", "grid_charge_max_w"), ("limit_eksportu_w", "export_limit_w")):
             if k in p:                                # puste = wyłączone (koszt zużycia 0)
                 kw[f] = float(p[k]) if p[k] not in (None, "") else None
         if p.get("ryzyko") in ("auto", "cautious", "balanced", "bold"):   # podejście do ryzyka z interfejsu
@@ -907,6 +909,33 @@ def save_device(overrides: dict, dev: dict, known_entities: set[str] | None) -> 
         if not any(d["id"] == v["id"] for d in ov["dodatkowe"]):
             raise DeviceError("Nie znaleziono urządzenia", "Device not found")
     return ov, CATALOG[v["kategoria"]]["planned"]          # źródło prognozy → przelicz plan od razu
+
+
+def save_inverter_power(overrides: dict, params: dict) -> dict:
+    """Karta szybkości baterii: zapisz TYLKO „ile falownik oddaje” i „ile ładuje z sieci” – reszta ustawień bez zmian."""
+    new = {}
+    for k in ("limit_falownika_w", "moc_z_sieci_w"):
+        if k not in (params or {}):
+            continue
+        lo, hi = CORE_PARAMS["falownik"][k]
+        if params[k] in (None, ""):
+            new[k] = None
+            continue
+        try:
+            v = float(params[k])
+        except (TypeError, ValueError):
+            v = -1.0
+        if not lo <= v <= hi:
+            raise DeviceError(f"Podaj moc od {lo} do {hi} W.", f"Enter a power from {lo} to {hi} W.")
+        new[k] = v
+    if not new:
+        raise DeviceError("Nic do zapisania.", "Nothing to save.")
+    ov = json.loads(json.dumps(overrides or {}))
+    core = ov.setdefault("rdzen", {}).setdefault("falownik", {})
+    core.setdefault("encje", {})
+    core["parametry"] = {**(core.get("parametry") or {}), **new}
+    ov.setdefault("dodatkowe", [])
+    return ov
 
 
 # Odczyty falownika dodane w 0.12.0 / 0.12.1 – po aktualizacji eManager sam je podłącza (tylko pewne trafienia).

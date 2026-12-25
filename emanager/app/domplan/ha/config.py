@@ -59,6 +59,7 @@ class LiveConfig:
     charge_w: float | None = None
     discharge_w: float | None = None
     inverter_ac_w: float | None = None
+    grid_charge_max_w: float | None = None   # ile falownik najwyżej ładuje baterię z sieci (puste = jak moc AC); bywa mniejsze niż oddawanie
     export_limit_w: float | None = None
     battery_rt: float | None = None        # zmierzona sprawność baterii w obie strony (z Raportów) – do planu          # minimalny poziom baterii – ten sam co w falowniku (over-discharge SoC)
     allow_writes: bool = False             # ZAWSZE False w tej wersji (tryb doradcy)
