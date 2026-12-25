@@ -1313,6 +1313,8 @@ class Runner:
                 return datetime.now()
         return datetime.now(self._tz).replace(tzinfo=None)
 
+    _duzo = None             # dzień, w którym ostrzeżenie o liczbie zapisów trafiło już do logu
+
     def watch_once(self, wd, now=None) -> dict | None:
         """Jeden krok strażnika: odczyt na żywo → porównanie z planem → alarm (z opóźnieniem 3 min)."""
         from . import flow as FL
@@ -1357,6 +1359,15 @@ class Runner:
                 self.log({"pl": f"[eManager] falownik: zapisano {r['zmiany']} ustawień", "en": f"[eManager] inverter: wrote {r['zmiany']} settings"})
         except Exception as e:  # noqa: BLE001 – sterownik falownika nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] sterowanie falownikiem – błąd: {e}", "en": f"[eManager] inverter control – error: {e}"})
+        try:                                                  # licznik zapisów do pamięci falownika – tylko ostrzeżenie
+            from . import zapisy as ZP
+            if ZP.warn(self.store, now, getattr(cfg, "inverter_brand", None), self.notice) and self._duzo != now.date():
+                self._duzo = now.date()
+                z = ZP.stats(self.store, now, getattr(cfg, "inverter_brand", None))
+                self.log({"pl": f"[eManager] dużo zapisów do falownika dziś: {z['dzis']} (średnio {z['srednio']} na dobę)",
+                          "en": f"[eManager] many inverter writes today: {z['dzis']} (average {z['srednio']} a day)"})
+        except Exception as e:  # noqa: BLE001 – licznik nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] licznik zapisów – błąd: {e}", "en": f"[eManager] write counter – error: {e}"})
         problem = FL.check(plan_state, f, trend)
         try:                                                  # zegar falownika: ładowanie tuż przed oknem to nie awaria
             from . import clock as CK
@@ -1468,7 +1479,7 @@ class Runner:
         from . import notify as NT
         s = {**NT.DEFAULTS, **(self.store.notify or {})}
         name, _, val = key.partition(":")
-        once = name in ("auto_limit", "auto_pauza", "auto_petla")
+        once = name in ("auto_limit", "auto_pauza", "auto_petla", "auto_duzo")
         if not s.get("zmiany", True) or (once and self.store.notify_sent.get(name) == val):
             return 0
         msg = pl_txt if (s.get("jezyk") or self.cfg.lang) == "pl" else en_txt

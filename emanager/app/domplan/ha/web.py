@@ -401,7 +401,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 tr_ = store.trial_copy()
                 for x in tr_:
                     x.pop("sig", None)
-                return self._json({"ustawienia": store.control_copy(), "proba": list(reversed(tr_))[:100],
+                licznik = None
+                try:
+                    from . import zapisy as ZP
+                    licznik = ZP.stats(store, runner.local_now(), getattr(runner.cfg_factory(), "inverter_brand", None)) if runner else None
+                except Exception:  # noqa: BLE001 – bez licznika karta i tak działa
+                    pass
+                return self._json({"ustawienia": store.control_copy(), "licznik": licznik, "proba": list(reversed(tr_))[:100],
                                    "zapisy": list(reversed(store.writes_copy()))[:100]})
             if path == "/api/diagnostyka":
                 from datetime import datetime as _dt

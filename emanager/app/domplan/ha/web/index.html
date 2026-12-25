@@ -646,7 +646,7 @@ const T = {
   ap_s_juz:"już ustawione – bez zapisu", ap_s_wyslane:"wysłane – sprawdzam", ap_s_potwierdzone:"potwierdzone", ap_s_niepotwierdzone:"brak potwierdzenia",
   ap_s_blad:"błąd", ap_s_zewnetrzna:"zmienione poza eManager", ap_last:"Ostatnia zmiana: {t}",
   wr_title:"Zmiany w falowniku", wr_lead:"Każda zmiana ustawień falownika: z przycisku „Zastosuj” i zrobiona poza eManager (aplikacja, HA). Także w dzienniku Home Assistant i w czujniku sensor.emanager_ostatnia_zmiana_falownika.",
-  wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_src_przycisk:"Zastosuj", wr_src_zewnetrzna:"poza eManager",
+  wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_avg:"średnio {a} na dobę (ostatnie dni: {d})", wr_many:"To dużo – pamięć falownika ma ograniczoną liczbę zapisów. Sprawdź poniżej, co się tak często zmienia.", wr_src_przycisk:"Zastosuj", wr_src_zewnetrzna:"poza eManager",
   ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w} i prąd TOU (0 A w słoneczne noce), gdy plan tego potrzebuje. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
   ct_a_l:"Także prąd ładowania TOU", ct_a_d:"0 A w noce, gdy jutrzejsze słońce naładuje baterię; pełny prąd w pozostałe. Bez limitu zapisów – zmienia, gdy plan oszczędza co najmniej 10 p i chce tego dwa przebiegi z rzędu, a tej samej nastawy nie zmieniał w ostatniej godzinie. Powrót z 0 A do ładowania – zawsze od razu.",
   ct_w_l:"Także wcześniejszy koniec okna w słoneczne dni", ct_w_d:"Gdy eManager wyliczy, że taniej (z kosztem zapisów), kończy okno ładowania wcześniej – naładowana bateria zasila dom przed końcem taniej taryfy i robi miejsce na słońce. Gdy plan się zmieni, może okno znów wydłużyć; okna skróconego przez Ciebie nie cofa do końca nocy.",
@@ -982,7 +982,7 @@ const T = {
   ap_s_juz:"already set – not written", ap_s_wyslane:"sent – checking", ap_s_potwierdzone:"confirmed", ap_s_niepotwierdzone:"not confirmed",
   ap_s_blad:"error", ap_s_zewnetrzna:"changed outside eManager", ap_last:"Last change: {t}",
   wr_title:"Changes on the inverter", wr_lead:"Every change to the inverter's settings: from the Apply button and made outside eManager (inverter app, HA). Also in the Home Assistant logbook and in sensor.emanager_ostatnia_zmiana_falownika.",
-  wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_src_przycisk:"Apply", wr_src_zewnetrzna:"outside eManager",
+  wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_avg:"average {a} a day (last days: {d})", wr_many:"That's a lot – inverter memory takes a limited number of writes. Check below what changes so often.", wr_src_przycisk:"Apply", wr_src_zewnetrzna:"outside eManager",
   ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w} and the TOU current (0 A on sunny nights) by itself when the plan needs it. Every change is checked, logged on the Changes tab and sent to your phone.",
   ct_a_l:"Also the TOU charge current", ct_a_d:"0 A on nights when tomorrow's sun will fill the battery; full current otherwise. No write limit – it changes when the plan saves at least 10 p and wants it on two runs in a row, and it hasn't changed the same setting in the last hour. Back from 0 A to charging – always straight away.",
   ct_w_l:"Also end the window early on sunny days", ct_w_d:"When eManager works out it's cheaper (write cost included), it ends the charge window early – the charged battery powers the house before the cheap rate ends and makes room for the sun. If the plan changes it can lengthen the window again; a window you shortened yourself isn't undone until the night is over.",
@@ -1682,12 +1682,13 @@ function invLogCard() {
   const C = S.ctrl; if (!C) return "";
   const W = C.zapisy || [], today = new Date().toISOString().slice(0, 10);
   const sent = (r) => ["wyslane", "potwierdzone", "niepotwierdzone"].includes(r.stan);
-  const nToday = W.filter((w) => String(w.czas).slice(0, 10) === today).reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
+  const Z = C.licznik, nToday = Z ? Z.dzis : W.filter((w) => String(w.czas).slice(0, 10) === today && !["ev", "eddi"].includes(w.urzadzenie)).reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
   const rows = W.slice(0, 20).map((w) => { const t = parseT(w.czas);
     return `<div class="tl"><span class="tt">${esc(dayWord(t, new Date()))} ${hm(t)}<br><span class="chip" style="background:var(--fill2);color:var(--text2);margin-top:4px">${esc(tr("wr_src_" + w.zrodlo))}</span></span>
       <span>${(w.zmiany || []).map((r) => `${esc(L(r.co))}: <b>${esc(r.bylo ?? "?")} → ${esc(r.ustaw)}</b> <span class="small" style="color:${AP_TONE[r.stan] || "var(--text2)"}">· ${esc(tr("ap_s_" + r.stan))}</span>`).join("<br>")}</span></div>`; }).join("");
   return `<section class="card s12"><h2 class="sh">${icon("edit", 18)}${esc(tr("wr_title"))}</h2><p class="lead" style="margin-top:0">${esc(tr("wr_lead"))}</p>
-    <p class="muted small" style="margin:0 0 6px">${esc(tr("wr_today", {n: nToday}))}</p>
+    <p class="muted small" style="margin:0 0 6px">${esc(tr("wr_today", {n: nToday}))}${Z ? " · " + esc(tr("wr_avg", {a: num(Z.srednio, 1), d: Z.dni})) : ""}</p>
+    ${Z && Z.dzis > Z.prog ? `<p class="small" style="margin:0 0 8px;color:var(--orange)">${esc(tr("wr_many"))}</p>` : ""}
     <div class="tls">${rows || `<p class="muted small">${esc(tr("wr_none"))}</p>`}</div></section>`;
 }
 // status falownika pokazujemy tylko, gdy to usterka / alarm / ochrona (nie „Normalna Praca”, „Generating”, „Standby”)

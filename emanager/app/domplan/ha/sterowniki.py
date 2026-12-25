@@ -21,9 +21,11 @@ from __future__ import annotations
 import time as _time
 from datetime import datetime, timedelta
 
+from .zapisy import SOC_STEP, keep_start, settle
+
 PENDING_MIN = 5          # tyle minut czekamy na potwierdzenie zapisu (potem „niepotwierdzone”)
 FAILS_PAUSE = 2          # tyle niepotwierdzonych zapisów dziś → przerwa do jutra
-AHEAD_H = 18             # jak daleko w przód szukamy najbliższego ładowania z sieci
+AHEAD_H = 24             # jak daleko w przód szukamy ładowania z sieci. Okno w falowniku powtarza się co dobę, więc dalej nie wolno
 START_GAP = 3            # wymuszone ładowanie (Huawei, Sigenergy, SolarEdge) zaczynamy, gdy brakuje ≥ tylu % do celu
 REG_TTL = 1800           # rejestr HA odświeżamy najwyżej co 30 min (strażnik działa co minutę)
 
@@ -43,7 +45,7 @@ def charge_block(plan: list[dict], now: datetime) -> dict | None:
             continue
         if t + timedelta(minutes=30) <= now:
             continue
-        if t > now + timedelta(hours=AHEAD_H):
+        if t + timedelta(minutes=30) > now + timedelta(hours=AHEAD_H):      # dalej okno objęłoby też „teraz”
             break
         if p.get("stan") == "charge" and (p.get("import") or 0) > 1e-6:
             block.append((t, p))
@@ -347,14 +349,15 @@ def huawei(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dic
             if sw and str(_st(states, sw).get("state")).lower() == "off":
                 out.append(_w("ladowanie_z_sieci", sw, "off", "on", "Ładowanie z sieci", "Charge from grid",
                               ("switch", "turn_on", {"entity_id": sw["id"]})))
-            tgt = (_st(states, summ).get("attributes") or {}).get("target_soc")
-            if not running or _num(tgt) != want["cel"]:
+            tgt = _num((_st(states, summ).get("attributes") or {}).get("target_soc"))
+            if not running or (tgt is not None and abs(tgt - want["cel"]) >= SOC_STEP):
                 p = _num(_st(states, find(es, "storage_maximum_charging_power", ("number",))).get("state")) \
                     or getattr(cfg, "charge_w", None) or 2500
                 out.append(_w("wymuszone_ladowanie", summ, cur, f"Charging {int(p)} W → {want['cel']}%",
                               "Wymuszone ładowanie", "Forcible charge",
                               ("huawei_solar", "forcible_charge_soc", {"device_id": dev, "target_soc": want["cel"], "power": str(int(p))}),
                               "poczatek", sprawdz="Charging"))
+                out[-1]["cel"] = running               # trwa już – to tylko nowy cel, może poczekać
         elif running and store is not None and _ours(store, summ["id"], "charging"):
             out.append(_w("wymuszone_ladowanie", summ, cur, "Stopped", "Wymuszone ładowanie", "Forcible charge",
                           ("huawei_solar", "stop_forcible_charge", {"device_id": dev}), "poczatek"))
@@ -461,22 +464,61 @@ def profile(brand: str, es: list[dict]):
     return None, None
 
 
+def covered(name: str, es, states):
+    """→ funkcja(minuta doby): czy falownik przy OBECNYCH ustawieniach ładuje wtedy z sieci. None = marka „na żądanie”
+    (Huawei, Sigenergy, SolarEdge) – tam nie ma okna, jest tylko start i stop."""
+    def on(e, default=True):
+        return default if e is None else str(_st(states, e).get("state")).lower() == "on"
+
+    def mins(e):
+        return _mins(_st(states, e).get("state")) if e else None
+    per: list[tuple] = []
+    if name == "programy":
+        sun = find(es, "prog1_time") is not None
+        T = [mins(find(es, ("prog{}_time" if sun else "program_{}_time").format(i))) for i in range(1, 7)]
+        C = [_st(states, find(es, ("prog{}_charge" if sun else "program_{}_charging").format(i))).get("state") for i in range(1, 7)]
+        tou = find(es, "time_of_use", ("select",))
+        if on(find(es, "grid_charge_enabled" if sun else "battery_grid_charging", ("switch",))) \
+                and not (tou and str(_st(states, tou).get("state")).lower() == "disabled"):
+            per = [(T[i], T[(i + 1) % 6]) for i in range(6) if C[i] is not None and _flags(C[i])[0]]
+    elif name == "okno":
+        for _, k_a, k_b, k_sw, k_sel, _, _ in WINDOWS:
+            A, B = find(es, k_a, ("time",)), find(es, k_b, ("time",))
+            if not (A and B) or (k_sel and not find(es, k_sel[0], ("select",))):
+                continue
+            sel = str(_st(states, find(es, k_sel[0], ("select",))).get("state")).lower() if k_sel else "charge"
+            if on(find(es, k_sw, ("switch",)) if k_sw else None) and ("charge" in sel.replace("discharge", "") or sel == "both"):
+                per = [(mins(A), mins(B))]
+            break
+    elif name == "foxess":
+        for i in (1, 2):
+            f, g = find(es, f"time_period_{i}_enable_force_charge"), find(es, f"time_period_{i}_enable_charge_from_grid")
+            a, b = mins(find(es, f"time_period_{i}_start")), mins(find(es, f"time_period_{i}_end"))
+            if f and on(f) and on(g):
+                per.append((a, 1440 if b == 1439 else b))       # 23:59 = do północy
+    else:
+        return None
+    per = [(a, b) for a, b in per if a is not None and b is not None and a != b]
+    return lambda m: any(a <= m < b if a < b else (m >= a or m < b) for a, b in per)
+
+
 def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
     """Co trzeba teraz zapisać → {"profil", "zapisy", "problem", "decyzja"}. Bez zapisu – też do Próby i testów."""
     fn, name = profile(brand, es)
     if not fn:
         return {"profil": None, "zapisy": [], "problem": {"pl": "Tego falownika eManager nie umie jeszcze ustawiać.", "en": "eManager can't set this inverter yet."}, "decyzja": None}
-    want = charge_block((snap or {}).get("plan") or [], now)
+    cov = covered(name, es, states)
+    want = keep_start(charge_block((snap or {}).get("plan") or [], now), now, cov)
     kw = {"store": store} if name in ("huawei", "sigenergy", "solaredge", "foxess") else {}
     out, problem = fn(es, states, want, now, soc, cfg, **kw)
-    return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want}
+    return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want, "pokrycie": cov}
 
 
-def _confirm(client, store, states: dict, now: datetime) -> bool:
+def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", wait: int = PENDING_MIN) -> bool:
     """Odczyt kontrolny poprzednich zapisów tego sterownika. → True, gdy któryś jeszcze czeka (nic nowego nie wysyłamy)."""
     waiting = False
     for w in store.writes_copy()[-10:]:
-        if w.get("urzadzenie") != "falownik" or not w.get("sterownik"):
+        if w.get("urzadzenie") != dev or not w.get("sterownik"):
             continue
         rows = [r for r in w.get("zmiany") or [] if r.get("stan") == "wyslane"]
         if not rows:
@@ -492,7 +534,7 @@ def _confirm(client, store, states: dict, now: datetime) -> bool:
                         or (r.get("jak") == "fox" and r.get("ustaw") != "wyłączone" and _mins(st) == _mins(str(r["ustaw"])[:5])) \
                         or (r.get("jak") == "fox" and r.get("ustaw") == "wyłączone" and age >= 1):
                     r["stan"] = "potwierdzone"
-                elif age >= PENDING_MIN:
+                elif age >= wait:
                     r["stan"] = "niepotwierdzone"
             if any(r.get("stan") == "niepotwierdzone" for r in x["zmiany"]) and x.get("wynik") == "ok":
                 x["wynik"] = "niepotwierdzone"
@@ -522,7 +564,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
     writes = res["zapisy"]
     if not writes:
+        settle(store, [], res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
         return {"stan": "bez_zmian", "problem": res["problem"]}
+    writes = settle(store, writes, res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
+    if not writes:                                            # drobna zmiana albo za wcześnie – nie zużywamy pamięci falownika
+        return {"stan": "czeka", "problem": res["problem"]}
     day = now.strftime("%Y-%m-%d")
     from . import apply as AP
     if mode == "proba":                                       # Próba: ta sama decyzja, tylko wpis do dziennika
