@@ -240,7 +240,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             standing = float(runner.cfg_factory().standing_pence or 0) if runner is not None else 0.0
         except Exception:  # noqa: BLE001 – bez konfiguracji: koszt bez opłaty stałej
             standing = 0.0
-        return RP.history(store.days_copy(), store.halves_copy(), standing, today)
+        try:
+            cap = float(runner.cfg_factory().battery_kwh or 0) if runner is not None else 0.0
+        except Exception:  # noqa: BLE001
+            cap = 0.0
+        out = RP.history(store.days_copy(), store.halves_copy(), standing, today)
+        out["pojemnosc_kwh"] = cap or None          # do szacunku poboru i oddawania co pół godziny (zmiana % baterii → kWh)
+        return out
 
     def flow_view():
         from . import flow as FL

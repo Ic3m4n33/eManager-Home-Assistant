@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.16
+**Reports: the same chart in every view, with values under your finger**
+- **Every view shows the same lines:** solar, house use, grid import, grid export, battery and cost. In Day and Week, import and export are worked out half-hour by half-hour from house use, solar and the change in battery %, so they also show for the last 62 days. In Week, the cost of each day is a wide bar behind the lines.
+- **Values on hover or touch:** move the mouse over the chart, or touch it and slide sideways, to see every visible value at that point. Sliding up and down still scrolls the page.
+- **Month:** today, which isn't over yet, no longer makes a dip at the end of the lines; its point appears after midnight. **Year** shows the average per day in each month, so the current month doesn't look lower just because it isn't over.
+- **Fix:** the card no longer changes height when you move between weeks.
+
 ## 0.36.15
 **Reports: one chart for everything**
 - **History:** Day, Week, Month and Year now share one chart: solar, house use, battery level and, in Month and Year, grid import, grid export and cost. Use ‹ › to go back day by day, week by week, month by month or year by year. Week shows seven days half-hour by half-hour. Tap a day for its details, or a month in Year to open it.

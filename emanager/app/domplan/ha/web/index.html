@@ -316,6 +316,13 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 @media (max-width:720px){.htiles{grid-template-columns:repeat(2,1fr)}.seg2 button{padding:7px 12px}.hbars{height:170px}.hval{font-size:10px}.htile .v{font-size:19px}}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;color:var(--text2);font-size:13px}
 .hfilter{justify-content:center;gap:8px}
+.hcw{position:relative}.hcw svg{touch-action:pan-y}
+.htip{position:absolute;top:6px;z-index:5;min-width:170px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--sep);box-shadow:0 10px 28px -10px rgba(0,0,0,.45);font-size:12.5px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
+[data-theme=dark] .htip{background:rgba(16,22,40,.96)}
+.htip b{font-weight:600;margin-bottom:2px}.htip span{display:flex;align-items:center;gap:7px;color:var(--text2)}.htip i{width:9px;height:9px;border-radius:3px;flex:none}
+.htip em{font-style:normal;margin-left:auto;padding-left:12px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+.hnotes{margin:12px 0 0;min-height:4.5em}   /* stała wysokość przypisów: karta nie skacze przy zmianie tygodnia */
+@media (max-width:600px){.hnotes{min-height:6em}}
 .hser{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--sep);background:var(--fill);color:var(--text);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
 .hser i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .hser.off{opacity:.45}.hser.off i{background:transparent!important;outline:1.5px solid var(--text3)}
@@ -823,9 +830,9 @@ const T = {
   h_this_week:"Ten tydzień", h_last_week:"Poprzedni tydzień", h_this_month:"Ten miesiąc", h_last_month:"Poprzedni miesiąc",
   h_this_year:"Ten rok", h_last_year:"Poprzedni rok", h_loading:"Wczytuję historię…", h_fail:"Nie udało się wczytać historii – spróbuję przy następnym odświeżeniu.",
   h_bars_day:"Koszt prądu każdego dnia. Dotknij słupka, by zobaczyć szczegóły.", h_bars_month:"Koszt prądu w każdym miesiącu. Dotknij miesiąca, by go otworzyć.",
-  h_day_chart:"Słońce i zużycie domu (średnia moc w każdej półgodzinie) oraz poziom baterii.",
-  h_pv_kw:"Słońce (kW)", h_use_kw:"Zużycie domu (kW)", h_soc:"Bateria (%)", h_pv_kwh:"Słońce (kWh)", h_use_kwh:"Zużycie domu (kWh)", h_cost_s:"Koszt", h_imp_kwh:"Pobór z sieci (kWh)", h_exp_kwh:"Oddanie do sieci (kWh)",
-  h_week_chart:"Słońce i zużycie domu (średnia moc w każdej półgodzinie) oraz poziom baterii. Dotknij dnia, by zobaczyć szczegóły.", h_month_chart:"Słońce i zużycie domu każdego dnia (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij dnia, by zobaczyć szczegóły.", h_year_chart:"Słońce i zużycie domu w każdym miesiącu (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij miesiąca, by go otworzyć.", h_filter:"Pokaż / ukryj na wykresie", h_soc_avg:"Bateria – średnio (%)",
+  h_day_chart:"Słońce, zużycie domu, pobór i oddanie do sieci (średnia moc w każdej półgodzinie) oraz poziom baterii.",
+  h_pv_kw:"Słońce (kW)", h_use_kw:"Zużycie domu (kW)", h_soc:"Bateria (%)", h_pv_kwh:"Słońce (kWh)", h_use_kwh:"Zużycie domu (kWh)", h_cost_s:"Koszt", h_imp_kwh:"Pobór z sieci (kWh)", h_exp_kwh:"Oddanie do sieci (kWh)", h_imp_kw:"Pobór z sieci (kW)", h_exp_kw:"Oddanie do sieci (kW)", h_pv_d:"Słońce (kWh/dzień)", h_use_d:"Zużycie domu (kWh/dzień)", h_imp_d:"Pobór z sieci (kWh/dzień)", h_exp_d:"Oddanie do sieci (kWh/dzień)", h_cost_d:"Koszt na dzień", h_avg_day:"średnio na dzień",
+  h_week_chart:"Słońce, zużycie domu, pobór i oddanie do sieci (średnia moc w każdej półgodzinie), poziom baterii i koszt dnia. Dotknij dnia, by zobaczyć szczegóły.", h_month_chart:"Słońce i zużycie domu każdego dnia (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij dnia, by zobaczyć szczegóły.", h_year_chart:"Średnio na dzień w każdym miesiącu: słońce i zużycie domu (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij miesiąca, by go otworzyć.", h_filter:"Pokaż / ukryj na wykresie", h_soc_avg:"Bateria – średnio (%)",
   h_l_day:"koszt dnia", h_l_today:"dziś – do teraz", h_l_month:"koszt miesiąca", h_l_month_now:"ten miesiąc – do teraz",
   h_cost:"Koszt prądu", h_imp:"Kupione z sieci", h_exp:"Oddane do sieci", h_pv:"Ze słońca", h_use:"Zużycie domu", h_self:"Samowystarczalność",
   h_self_f:"zużycia ze słońca i baterii", h_per_day:"dziennie", h_split:"prąd {e} + opłata stała {s}",
@@ -1166,9 +1173,9 @@ const T = {
   h_this_week:"This week", h_last_week:"Last week", h_this_month:"This month", h_last_month:"Last month",
   h_this_year:"This year", h_last_year:"Last year", h_loading:"Loading history…", h_fail:"Couldn't load the history – I'll try again on the next refresh.",
   h_bars_day:"Electricity cost for each day. Tap a bar for details.", h_bars_month:"Electricity cost for each month. Tap a month to open it.",
-  h_day_chart:"Solar and house use (average power in each half hour) and battery level.",
-  h_pv_kw:"Solar (kW)", h_use_kw:"House use (kW)", h_soc:"Battery (%)", h_pv_kwh:"Solar (kWh)", h_use_kwh:"House use (kWh)", h_cost_s:"Cost", h_imp_kwh:"From the grid (kWh)", h_exp_kwh:"To the grid (kWh)",
-  h_week_chart:"Solar and house use (average power in each half hour) and battery level. Tap a day for details.", h_month_chart:"Solar and house use each day (kWh), grid import and export, average battery level and cost. Tap a day for details.", h_year_chart:"Solar and house use each month (kWh), grid import and export, average battery level and cost. Tap a month to open it.", h_filter:"Show / hide on the chart", h_soc_avg:"Battery – average (%)",
+  h_day_chart:"Solar, house use, grid import and export (average power in each half hour) and battery level.",
+  h_pv_kw:"Solar (kW)", h_use_kw:"House use (kW)", h_soc:"Battery (%)", h_pv_kwh:"Solar (kWh)", h_use_kwh:"House use (kWh)", h_cost_s:"Cost", h_imp_kwh:"From the grid (kWh)", h_exp_kwh:"To the grid (kWh)", h_imp_kw:"From the grid (kW)", h_exp_kw:"To the grid (kW)", h_pv_d:"Solar (kWh/day)", h_use_d:"House use (kWh/day)", h_imp_d:"From the grid (kWh/day)", h_exp_d:"To the grid (kWh/day)", h_cost_d:"Cost per day", h_avg_day:"average per day",
+  h_week_chart:"Solar, house use, grid import and export (average power in each half hour), battery level and the cost of each day. Tap a day for details.", h_month_chart:"Solar and house use each day (kWh), grid import and export, average battery level and cost. Tap a day for details.", h_year_chart:"Average per day in each month: solar and house use (kWh), grid import and export, average battery level and cost. Tap a month to open it.", h_filter:"Show / hide on the chart", h_soc_avg:"Battery – average (%)",
   h_l_day:"cost of the day", h_l_today:"today – so far", h_l_month:"cost of the month", h_l_month_now:"this month – so far",
   h_cost:"Electricity cost", h_imp:"Bought from grid", h_exp:"Sent to grid", h_pv:"From solar", h_use:"House use", h_self:"Self-sufficiency",
   h_self_f:"of use from solar and battery", h_per_day:"a day", h_split:"energy {e} + standing {s}",
@@ -2777,6 +2784,7 @@ function hHidden() {
   if (!S.hHide) { try { S.hHide = new Set(JSON.parse(store.get("emanager-wykres-ukryte") || "[]")); } catch (e) { S.hHide = new Set(); } }
   return S.hHide;
 }
+const HC = {}; let HC_N = 0;                                     // dane wykresów do podpowiedzi pod kursorem / palcem
 function hChart(o) {
   // o: {n, pv[], zu[], soc[], koszt[], unit: "kW" | "kWh", ticks: [[i, podpis]], seps: [i], cols: [{a, b, key, title, sel}], nowIdx, labels: {pv, zu, soc, koszt}}
   const hide = hHidden(), has = (k) => (o[k] || []).some((v) => v !== null && v !== undefined), on = (k) => !hide.has(k) && has(k);
@@ -2800,22 +2808,25 @@ function hChart(o) {
   // koszt: słupki w tle (własna skala, do 60% wysokości), bez osi – kwota jest w podpowiedzi kolumny i w kafelkach
   const kmax = Math.max(0.01, ...(o.koszt || []).map((v) => v || 0));
   const bars = on("koszt") ? o.koszt.map((v, i) => { if (v === null || v === undefined || v <= 0) return "";
-    const h = ih * .6 * v / kmax, w = Math.max(2, iw / n * .62);
-    return `<rect x="${(X(i + .5) - w / 2).toFixed(1)}" y="${(Y(0) - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="var(--blue)" opacity=".3"/>`; }).join("") : "";
+    const span = o.kosztSpan || 1, h = ih * .6 * v / kmax, w = Math.max(2, iw / n * span * (span > 1 ? .9 : .62)), cx = X(i + span / 2);
+    return `<rect x="${(cx - w / 2).toFixed(1)}" y="${(Y(0) - h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="var(--blue)" opacity="${i === o.partial ? ".12" : span > 1 ? ".18" : ".3"}"/>`; }).join("") : "";
   const cols = (o.cols || []).map((c) => `<rect class="hcolhit${c.sel ? " sel" : ""}" data-hb="${c.key}" x="${X(c.a).toFixed(1)}" y="${T}" width="${(X(c.b) - X(c.a)).toFixed(1)}" height="${ih}" rx="4"><title>${esc(c.title)}</title></rect>`).join("");
   const sep = (o.seps || []).map((i) => `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${T}" y2="${Y(0)}" stroke="var(--sep)"/>`).join("");
   const now = o.nowIdx === null || o.nowIdx === undefined ? "" : `<line x1="${X(o.nowIdx)}" x2="${X(o.nowIdx)}" y1="${T}" y2="${Y(0)}" stroke="var(--text3)" stroke-dasharray="3 4"/>
     <text x="${X(o.nowIdx)}" y="${T - 4}" text-anchor="middle" font-size="11" fill="var(--text2)">${esc(tr("h_now_l"))}</text>`;
-  const svg = `<svg class="hday" viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="${esc(o.aria || "")}">${grid}${sep}${bars}${xt}
+  const id = "hc" + (++HC_N); if (HC_N > 50) Object.keys(HC).slice(0, -20).forEach((k) => delete HC[k]);
+  HC[id] = {o, W, L, iw, n, on: H_SER.map(([k]) => k).filter(on)};
+  const svg = `<svg class="hday" data-hc="${id}" viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="${esc(o.aria || "")}">${grid}${sep}${bars}${xt}
     ${on("pv") ? `<path d="${area(pv)}" fill="var(--yellow)" opacity=".22"/><path d="${path(pv)}" fill="none" stroke="var(--yellow)" stroke-width="2.2" stroke-linejoin="round"/>` : ""}
     ${on("zu") ? `<path d="${path(zu)}" fill="none" stroke="var(--usage)" stroke-width="2.2" stroke-linejoin="round"/>` : ""}
     ${on("imp") ? `<path d="${path(imp)}" fill="none" stroke="var(--red)" stroke-width="1.8" stroke-linejoin="round"/>` : ""}
     ${on("exp") ? `<path d="${path(exp)}" fill="none" stroke="var(--purple)" stroke-width="1.8" stroke-linejoin="round"/>` : ""}
-    ${on("soc") ? `<path d="${path(soc)}" fill="none" stroke="var(--green)" stroke-width="2" stroke-dasharray="5 4"/>` : ""}${now}${cols}</svg>`;
+    ${on("soc") ? `<path d="${path(soc)}" fill="none" stroke="var(--green)" stroke-width="2" stroke-dasharray="5 4"/>` : ""}${now}${cols}
+    <line class="hguide" x1="0" x2="0" y1="${T}" y2="${Y(0)}" stroke="var(--text2)" stroke-width="1" visibility="hidden" pointer-events="none"/></svg>`;
   // legenda = filtr: każda seria to przycisk włącz / wyłącz (tylko serie, które mają dane w tym widoku)
   const leg = H_SER.filter(([k]) => has(k)).map(([k, c]) =>
     `<button class="hser${hide.has(k) ? " off" : ""}" data-ser="${k}" aria-pressed="${!hide.has(k)}"><i style="background:${c}"></i>${esc(o.labels[k])}</button>`).join("");
-  return `${svg}<div class="legend hfilter" role="group" aria-label="${esc(tr("h_filter"))}">${leg}</div>`;
+  return `<div class="hcw">${svg}<div class="htip" hidden></div></div><div class="legend hfilter" role="group" aria-label="${esc(tr("h_filter"))}">${leg}</div>`;
 }
 function historyCard() {
   const H = S.HR, view = S.rView || "tydzien";
@@ -2835,43 +2846,61 @@ function historyCard() {
   let chart = "", cap = "", selLine = "";
   const HP = H.polgodziny || {}, kw = (v) => v === null || v === undefined ? null : v * 2;
   const avgSoc = (d) => { const a = ((HP[d] || {}).soc || []).filter((v) => v !== null && v !== undefined); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null; };
-  const labK = {pv: tr("h_pv_kw"), zu: tr("h_use_kw"), soc: tr("h_soc"), koszt: tr("h_cost_s")};
+  const labK = {pv: tr("h_pv_kw"), zu: tr("h_use_kw"), imp: tr("h_imp_kw"), exp: tr("h_exp_kw"), soc: tr("h_soc"), koszt: tr("h_cost_s")};
   const labKWh = {pv: tr("h_pv_kwh"), zu: tr("h_use_kwh"), imp: tr("h_imp_kwh"), exp: tr("h_exp_kwh"), soc: tr("h_soc_avg"), koszt: tr("h_cost_s")};
+  const labDay = {pv: tr("h_pv_d"), zu: tr("h_use_d"), imp: tr("h_imp_d"), exp: tr("h_exp_d"), soc: tr("h_soc_avg"), koszt: tr("h_cost_d")};
   const dayTitle = (d, r) => cap1(pday(d).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"}))
     + (r ? ` – ${money(r.koszt_p)} · ${tr("h_pv")} ${num(r.pv_kwh, 1)} kWh · ${tr("h_use")} ${num(r.zu_kwh, 1)} kWh` : "");
+  // pobór i oddanie co pół godziny: zużycie − słońce + zmiana baterii (kWh z % i pojemności); drobne wahania (pomiar % co 1%) = 0
+  const bkwh = H.pojemnosc_kwh || 0;
+  const gridHalves = (d) => { const h = HP[d], imp = Array(48).fill(null), exp = Array(48).fill(null); if (!h || !bkwh) return {imp, exp};
+    const prevDay = HP[addD(d, -1)]; let last = prevDay && prevDay.soc ? prevDay.soc[47] : null;
+    for (let k = 0; k < 48; k++) { const zu = h.zu[k], pv = h.pv[k], so = h.soc ? h.soc[k] : null;
+      if (zu === null || zu === undefined || pv === null || pv === undefined || so === null || so === undefined || last === null || last === undefined) { last = so ?? last; continue; }
+      const db = (so - last) * bkwh / 100;
+      if (Math.abs(db) > 3) { last = so; continue; }                  // skok % (przerwa w pomiarach, nowa bateria) – nie zgadujemy
+      let g = zu - pv + db; if (Math.abs(g) < 0.06) g = 0;
+      imp[k] = Math.max(0, g) * 2; exp[k] = Math.max(0, -g) * 2; last = so; }
+    return {imp, exp}; };
   const nowD = parseT(S.data.czas), nowHalf = Math.min(48, nowD.getHours() * 2 + nowD.getMinutes() / 30);
   if (view === "dzien") {
     const h = HP[p.od], ok = h && h.zu.some((v) => v !== null);
     cap = tr("h_day_chart");
-    chart = ok ? hChart({n: 48, pv: h.pv.map(kw), zu: h.zu.map(kw), soc: h.soc || [], unit: "kW", nowIdx: p.od === today ? nowHalf : null, labels: labK, aria: cap,
+    const gh = gridHalves(p.od);
+    const hm = (k) => `${String(Math.floor(k / 2)).padStart(2, "0")}:${k % 2 ? "30" : "00"}`;
+    chart = ok ? hChart({n: 48, xlab: (k) => `${hm(k)}–${hm(k + 1).replace("24:00", "00:00")}`, pv: h.pv.map(kw), zu: h.zu.map(kw), soc: h.soc || [], imp: gh.imp, exp: gh.exp, unit: "kW", nowIdx: p.od === today ? nowHalf : null, labels: labK, aria: cap,
       ticks: ((document.documentElement.clientWidth || 900) < 640 ? [0, 12, 24, 36, 48] : [0, 6, 12, 18, 24, 30, 36, 42, 48]).map((i) => [i, String(i / 2).padStart(2, "0") + ":00"])})
       : `<div class="hempty">${esc(tr(byDay[p.od] ? "h_no_halves" : "h_no_day"))}</div>`;
   } else if (view === "tydzien") {
     // tydzień: te same półgodziny co doba, siedem dni obok siebie
-    const days = Array.from({length: 7}, (_, i) => addD(p.od, i)), pv = [], zu = [], soc = [];
-    days.forEach((d) => { const h = HP[d]; for (let k = 0; k < 48; k++) { pv.push(h ? kw(h.pv[k]) : null); zu.push(h ? kw(h.zu[k]) : null); soc.push(h && h.soc ? h.soc[k] : null); } });
+    const days = Array.from({length: 7}, (_, i) => addD(p.od, i)), pv = [], zu = [], soc = [], imp = [], exp = [], koszt = Array(336).fill(null);
+    days.forEach((d, i) => { const h = HP[d], gh = gridHalves(d); for (let k = 0; k < 48; k++) { pv.push(h ? kw(h.pv[k]) : null); zu.push(h ? kw(h.zu[k]) : null);
+      soc.push(h && h.soc ? h.soc[k] : null); imp.push(gh.imp[k]); exp.push(gh.exp[k]); } if (byDay[d]) koszt[i * 48] = byDay[d].koszt_p; });
     const ti = days.indexOf(today);
     cap = tr("h_week_chart");
-    chart = hChart({n: 336, pv, zu, soc, unit: "kW", nowIdx: ti < 0 ? null : ti * 48 + nowHalf, labels: labK, aria: cap, seps: [1, 2, 3, 4, 5, 6].map((i) => i * 48),
+    const hm = (k) => `${String(Math.floor(k / 2)).padStart(2, "0")}:${k % 2 ? "30" : "00"}`;
+    chart = hChart({n: 336, xlab: (k) => `${cap1(pday(days[Math.floor(k / 48)]).toLocaleDateString(loc(), {weekday: "short", day: "numeric", month: "short"}))} · ${hm(k % 48)}`, pv, zu, soc, imp, exp, koszt, kosztSpan: 48, partial: ti < 0 ? null : ti * 48, unit: "kW", nowIdx: ti < 0 ? null : ti * 48 + nowHalf, labels: labK, aria: cap, seps: [1, 2, 3, 4, 5, 6].map((i) => i * 48),
       ticks: days.map((d, i) => [i * 48 + 24, `${cap1(pday(d).toLocaleDateString(loc(), {weekday: "short"}).replace(".", ""))} ${pday(d).getDate()}`]),
       cols: days.map((d, i) => ({a: i * 48, b: i * 48 + 48, key: d, sel: S.hSel === d, title: dayTitle(d, byDay[d])})).filter((c) => byDay[c.key])});
   } else if (view === "miesiac") {
-    const n = Math.round((pday(p.do) - pday(p.od)) / 864e5) + 1, days = Array.from({length: n}, (_, i) => addD(p.od, i)), g = (d, k) => byDay[d] ? byDay[d][k] : null;
+    const n = Math.round((pday(p.do) - pday(p.od)) / 864e5) + 1, days = Array.from({length: n}, (_, i) => addD(p.od, i));
+    const g = (d, k) => byDay[d] && (d !== today || k === "koszt_p") ? byDay[d][k] : null;      // dziś jeszcze trwa: bez punktu na liniach
     cap = tr("h_month_chart");
-    chart = hChart({n, pv: days.map((d) => g(d, "pv_kwh")), zu: days.map((d) => g(d, "zu_kwh")), soc: days.map(avgSoc), koszt: days.map((d) => g(d, "koszt_p")), imp: days.map((d) => g(d, "import_kwh")), exp: days.map((d) => g(d, "eksport_kwh")),
-      unit: "kWh", labels: labKWh, aria: cap,
+    chart = hChart({n, xlab: (k) => cap1(pday(days[k]).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"})) + (days[k] === today ? " · " + tr("h_l_today") : ""), pv: days.map((d) => g(d, "pv_kwh")), zu: days.map((d) => g(d, "zu_kwh")), soc: days.map((d) => d === today ? null : avgSoc(d)), koszt: days.map((d) => g(d, "koszt_p")), imp: days.map((d) => g(d, "import_kwh")), exp: days.map((d) => g(d, "eksport_kwh")),
+      partial: days.indexOf(today), unit: "kWh", labels: labKWh, aria: cap,
       ticks: days.map((d, i) => [i + .5, pday(d).getDate()]).filter(([, dn]) => dn === 1 || dn % 5 === 0).map(([i, dn]) => [i, String(dn)]),
       cols: days.map((d, i) => ({a: i, b: i + 1, key: d, sel: S.hSel === d, title: dayTitle(d, byDay[d])})).filter((c) => byDay[c.key])});
   } else {
     const y = p.od.slice(0, 4), ms = Array.from({length: 12}, (_, i) => `${y}-${String(i + 1).padStart(2, "0")}`);
     const agg = ms.map((k) => { const mr = inP.filter((x) => x.data.startsWith(k)); if (!mr.length) return null; const t = hSum(mr);
       const so = mr.map((x) => avgSoc(x.data)).filter((v) => v !== null);
-      return {pv: t.pv, zu: t.zu, imp: t.imp, exp: t.exp, cost: t.cost, soc: so.length ? so.reduce((a, b) => a + b, 0) / so.length : null}; });
+      const full = mr.filter((x) => x.data < today), f = full.length ? hSum(full) : t, nd = full.length || mr.length;
+      return {pv: f.pv / nd, zu: f.zu / nd, imp: f.imp / nd, exp: f.exp / nd, cost: f.cost / nd, total: t.cost, soc: so.length ? so.reduce((a, b) => a + b, 0) / so.length : null}; });
     const mName = (i, o) => cap1(new Date(Number(y), i, 1).toLocaleDateString(loc(), o).replace(".", ""));
     cap = tr("h_year_chart");
-    chart = hChart({n: 12, pv: agg.map((a) => a && a.pv), zu: agg.map((a) => a && a.zu), soc: agg.map((a) => a && a.soc), koszt: agg.map((a) => a && a.cost), imp: agg.map((a) => a && a.imp), exp: agg.map((a) => a && a.exp),
-      unit: "kWh", labels: labKWh, aria: cap, ticks: ms.map((k, i) => [i + .5, mName(i, {month: "short"})]),
-      cols: ms.map((k, i) => ({a: i, b: i + 1, key: k, title: mName(i, {month: "long", year: "numeric"}) + (agg[i] ? ` – ${money(agg[i].cost)}` : "")})).filter((c, i) => agg[i])});
+    chart = hChart({n: 12, xlab: (k) => mName(k, {month: "long", year: "numeric"}) + " · " + tr("h_avg_day"), pv: agg.map((a) => a && a.pv), zu: agg.map((a) => a && a.zu), soc: agg.map((a) => a && a.soc), koszt: agg.map((a) => a && a.cost), imp: agg.map((a) => a && a.imp), exp: agg.map((a) => a && a.exp),
+      unit: "kWh", labels: labDay, aria: cap, ticks: ms.map((k, i) => [i + .5, mName(i, {month: "short"})]),
+      cols: ms.map((k, i) => ({a: i, b: i + 1, key: k, title: mName(i, {month: "long", year: "numeric"}) + (agg[i] ? ` – ${money(agg[i].total)} (${money(agg[i].cost)} ${tr("h_per_day")})` : "")})).filter((c, i) => agg[i])});
   }
   if ((view === "tydzien" || view === "miesiac") && S.hSel && byDay[S.hSel] && S.hSel >= p.od && S.hSel <= p.do) { const r = byDay[S.hSel];
     selLine = `<div class="hsel"><span><b>${esc(cap1(pday(r.data).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"})))}</b>
@@ -2900,7 +2929,7 @@ function historyCard() {
   const legend = "";                                             // legenda jest teraz filtrem pod wykresem
   const empty = !one && !sm.n ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("h_no_data"))}</p>` : "";
   return `<section class="card s12">${head}${nav}<p class="muted small hcap">${esc(cap)}</p>${chart}${legend}${selLine}${empty}${tiles}
-    ${notes.length ? `<p class="muted small" style="margin:12px 0 0">${esc(notes.join(" "))}</p>` : ""}</section>`;
+    <p class="muted small hnotes">${esc(notes.join(" "))}</p></section>`;
 }
 function viewReports() {
   const r = S.data.raporty;
@@ -2962,6 +2991,24 @@ function bindReports() {
     if (k.length === 7) { const t = pday(S.HR.dzis), [y, m] = k.split("-").map(Number);          // miesiąc w widoku roku → otwórz miesiąc
       S.rView = "miesiac"; S.hOff.miesiac = (y - t.getFullYear()) * 12 + (m - 1 - t.getMonth()); S.hSel = null; }
     else S.hSel = S.hSel === k ? null : k; });                                                     // dzień → szczegóły pod wykresem
+  document.querySelectorAll(".hcw").forEach((w) => {
+    const svg = w.querySelector("svg"), tip = w.querySelector(".htip"), g = svg.querySelector(".hguide"), c = HC[svg.dataset.hc]; if (!c) return;
+    const hide = () => { tip.hidden = true; g.setAttribute("visibility", "hidden"); };
+    const show = (e) => {
+      const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) * c.W / r.width, i = Math.floor((x - c.L) / c.iw * c.n);
+      if (i < 0 || i >= c.n) return hide();
+      const o = c.o, val = (k) => { const a = o[k] || []; if (k === "koszt" && o.kosztSpan) return a[Math.floor(i / o.kosztSpan) * o.kosztSpan]; return a[i]; };
+      const fmt = (k, v) => k === "soc" ? num(v, 0) + "%" : k === "koszt" ? money(v) : num(v, v < 10 ? 2 : 1) + " " + o.unit;
+      const rows = c.on.map((k) => [k, val(k)]).filter(([, v]) => v !== null && v !== undefined);
+      if (!rows.length) return hide();
+      tip.innerHTML = `<b>${esc(o.xlab ? o.xlab(i) : "")}</b>` + rows.map(([k, v]) => `<span><i style="background:${H_SER.find(([q]) => q === k)[1]}"></i>${esc(o.labels[k])}<em>${esc(fmt(k, v))}</em></span>`).join("");
+      const gx = c.L + c.iw * (i + .5) / c.n; g.setAttribute("x1", gx); g.setAttribute("x2", gx); g.setAttribute("visibility", "visible");
+      tip.hidden = false; const px = gx * r.width / c.W, tw = tip.offsetWidth;
+      tip.style.left = Math.max(0, Math.min(r.width - tw, px + (px > r.width / 2 ? -tw - 12 : 12))) + "px";
+    };
+    svg.addEventListener("pointermove", show); svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", hide); svg.addEventListener("pointercancel", hide);
+  });
   q("[data-ser]", (b) => { const h = hHidden(), k = b.dataset.ser; h.has(k) ? h.delete(k) : h.add(k); store.set("emanager-wykres-ukryte", JSON.stringify([...h])); });
   q("[data-spnav]", (b) => { S.spOff = b.dataset.spnav === "0" ? 0 : Math.min(0, (S.spOff || 0) + Number(b.dataset.spnav)); });
   q("[data-hday]", (b) => { S.rView = "dzien"; S.hOff.dzien = Math.round((pday(b.dataset.hday) - pday(S.HR.dzis)) / 864e5); S.hSel = null; });
