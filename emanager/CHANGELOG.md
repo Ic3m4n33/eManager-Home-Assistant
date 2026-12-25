@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.36.19
+**A tidier Now tab and Reports, and no more jumping**
+- **No more jumping or shaking:** a refresh now replaces only the cards that changed, so the page stays still while you read. The inverter readings under the 3D house are now one row of equal tiles, together with the load on your connection; before, that box could move sideways with new readings.
+- **Next 24 hours:** the hours card now covers 24 hours instead of 12, as one row of bars showing the battery level, with totals for solar, house use, grid import and electricity cost.
+- **Play the plan** under the 3D house is gone. The house shows only what is happening now.
+- **Each number in one place:** Now shows the present, today and the next 24 hours; Reports shows the history. "Last 7 days" is in Reports → History → Week, and "This month" is part of History → Month, with the forecast for the whole month. The four small tiles on Now and the second "Tonight" box are gone, and battery health is in Reports → Battery.
+- **Solar panels:** the chart is interactive. Point at a day to see its solar and house use, or tap it and open that day in History.
+- **Notes:** Now shows a note only when you can fix something, at the top and with a **Fix** button that opens the right field. All other notes are in Settings → Diagnostics.
+- **Heat pump:** its tile now also shows the temperature and what the pump is doing. A heat pump without a power sensor is shown too, with its temperature and mode.
+
 ## 0.36.18
 **3D house: heat pump**
 - **Heat pump:** if you have added one, it now appears as an outdoor unit on the side wall of the garage. Its fan turns while the pump is drawing power, faster at higher power.

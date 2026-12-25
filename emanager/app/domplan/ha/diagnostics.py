@@ -27,7 +27,13 @@ def _spread(eids, states) -> float | None:
 STALE_MIN = 30             # wyraźna moc (≥ MOVING_W) bez zmian tak długo – podejrzane (duża moc zawsze „pływa”)
 STALE_SOC_MIN = 60         # % baterii bez zmian, choć bateria wyraźnie ładuje / oddaje
 MOVING_W = 300
-INFO_WARNINGS = {"w.recorder_short"}       # informacja, nie problem
+INFO_WARNINGS = {"w.recorder_short", "w.cloud_hist", "w.solcast_auto"}       # informacja, nie problem
+
+
+def _missing_forecast(txt: str, devices: list[dict]) -> dict | None:
+    """„Popraw” przy brakującej prognozie słońca: urządzenie i pole, w którym wpisana jest ta encja."""
+    words = txt.split()
+    return next(({"urzadzenie": d.get("id"), "pole": r} for d in devices for r, e in (d.get("encje") or {}).items() if e and e in words), None)
 
 
 def _b(pl: str, en: str) -> dict:
@@ -341,7 +347,8 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
         info = i < len(keys) and keys[i] in INFO_WARNINGS
         k = keys[i] if i < len(keys) else ""
         act = ({"urzadzenie": wx_dev.get("id"), "pole": "temperatura_zewnetrzna"} if k == "w.no_temp" and wx_dev else
-               {"urzadzenie": inv_dev.get("id"), "pole": "bateria_procent"} if k.startswith("w.soc") and inv_dev else None)
+               {"urzadzenie": inv_dev.get("id"), "pole": "bateria_procent"} if k.startswith("w.soc") and inv_dev else
+               _missing_forecast(txt, devices) if k == "w.solcast_missing" else None)
         add("info" if info else "warn", _b("Informacja" if info else "Uwaga do planu", "Information" if info else "Plan note"),
             _b(txt, (w.get("en") or [txt])[i] if i < len(w.get("en") or []) else txt), act)
     order = {"err": 0, "warn": 1, "info": 2, "ok": 3}

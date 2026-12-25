@@ -176,6 +176,20 @@ def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, 
     return {"w": round(w), "max": round(mx) if mx > 0 else None, "proc": round(100 * w / mx) if mx > 0 else None, "szac": est}
 
 
+def _pump(d: dict, states: dict) -> dict:
+    """Pompa ciepła: temperatura zasilania (gdy jej nie ma – wody w zbiorniku) i tryb z integracji. Tylko to, co da się odczytać."""
+    out = {}
+    for role, what in (("temp_zasilania", "zasilanie"), ("temperatura", "woda")):
+        tv = _f((states.get(d["encje"].get(role)) or {}).get("state"))
+        if tv is not None and -30 < tv < 120:
+            out.update(temp=round(tv, 1), temp_co=what)
+            break
+    mode = (states.get(d["encje"].get("tryb")) or {}).get("state")
+    if mode not in (None, "", "unknown", "unavailable"):
+        out["tryb"] = str(mode)
+    return out
+
+
 def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: dict | None = None,
             now: datetime | None = None) -> dict:
     """Wszystko, czego potrzebuje schemat: węzły rdzenia + każde urządzenie z odczytem mocy.
@@ -192,15 +206,16 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
         if d.get("rdzen"):
             continue
         role = next((r for r in POWER_ROLES if d["encje"].get(r)), None)
-        if not role:
+        pump = _pump(d, states) if d["kategoria"] == "pompa_ciepla" else {}
+        if not role and not pump:                              # pompa bez czujnika mocy: sama temperatura / tryb też wystarczy
             continue
-        w = watts(states, d["encje"][role])
+        w = watts(states, d["encje"][role]) if role else None
         if d["kategoria"] == "licznik" and role == "moc_sieci":
             if grid_raw is None:
                 grid_raw = w                                  # licznik sieci zastępuje brakujący odczyt z falownika
             continue
         item = {"id": d["id"], "kategoria": d["kategoria"], "marka": d.get("marka"),
-                "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w))}
+                "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w)), **pump}
         te = d["encje"].get("temperatura")
         if d["kategoria"] == "ciepla_woda" and te:              # temperatura wody w zbiorniku (do makiety 3D)
             tv = _f((states.get(te) or {}).get("state"))
