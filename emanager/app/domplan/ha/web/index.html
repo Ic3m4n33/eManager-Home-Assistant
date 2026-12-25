@@ -319,6 +319,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .hcw{position:relative}.hcw svg{touch-action:pan-y}
 .htip{position:absolute;top:6px;z-index:5;min-width:170px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--sep);box-shadow:0 10px 28px -10px rgba(0,0,0,.45);font-size:12.5px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
 [data-theme=dark] .htip{background:rgba(16,22,40,.96)}
+.htip[hidden]{display:none}   /* bez tego display:flex wygrywał z „hidden” i pusta podpowiedź wisiała w rogu */
 .htip b{font-weight:600;margin-bottom:2px}.htip span{display:flex;align-items:center;gap:7px;color:var(--text2)}.htip i{width:9px;height:9px;border-radius:3px;flex:none}
 .htip em{font-style:normal;margin-left:auto;padding-left:12px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
 .hnotes{margin:12px 0 0;min-height:4.5em}   /* stała wysokość przypisów: karta nie skacze przy zmianie tygodnia */

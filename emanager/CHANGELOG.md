@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.17
+**Fix**
+- **Reports:** an empty box no longer shows in the top-left corner of the chart. The values box now appears only while you hover over or touch the chart.
+
 ## 0.36.16
 **Reports: the same chart in every view, with values under your finger**
 - **Every view shows the same lines:** solar, house use, grid import, grid export, battery and cost. In Day and Week, import and export are worked out half-hour by half-hour from house use, solar and the change in battery %, so they also show for the last 62 days. In Week, the cost of each day is a wide bar behind the lines.
