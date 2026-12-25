@@ -272,7 +272,7 @@ class Brain:
         """Play a candidate's states through a scenario with real physics.
         Switching away from the state the inverter is in right now also counts."""
         b = self.site.battery
-        max_ch = b.max_charge_w / 1000 * SLOT_HOURS * b.charge_eff
+        max_ch = self.site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
         max_dis = b.max_discharge_w / 1000 * SLOT_HOURS
         res, writes, prev = [], 0.0, current
         for p, s in zip(cand.plan, slots):

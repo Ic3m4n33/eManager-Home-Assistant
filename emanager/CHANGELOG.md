@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.36.11
+**New: battery current (Solis / SolaX)**
+- **Settings → Devices → Battery current:** set the charge and discharge current from eManager. The range comes from your inverter, the approximate power is shown next to it, and nothing is written until you confirm. Every change is read back and listed on the Changes tab as *set by hand*.
+- **The plan follows the current.** With a lower TOU charge current the plan charges from the grid more slowly, while solar still charges at full power. A lower max discharge current is used too. *Inverter now* shows the grid charge power the plan uses.
+
 **Solis / SolaX: charge current**
 - **Your setting or the inverter's maximum.** A TOU charge current that is already set is left alone. After 0 A, eManager puts back the current you had set, or the maximum the inverter accepts if it doesn't know it. Before, it worked the current out from the charge power (for example 61 A instead of 62.5 A).
 - **Inverters that accept less than 62.5 A** no longer get a value they refuse, which could pause Control until the next day.

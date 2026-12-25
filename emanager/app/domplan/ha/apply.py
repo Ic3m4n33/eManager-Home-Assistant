@@ -25,7 +25,9 @@ LIMITS = {
     "ladowanie_stop_minuta": (0, 59, "Koniec ładowania – minuta", "Charge end – minute"),
     "prad_ladowania_tou": (0, 100, "Prąd ładowania TOU", "TOU charge current"),
     "max_prad_rozladowania": (0, 100, "Maks. prąd rozładowania", "Max discharge current"),
+    "prad_rozladowania_tou": (0, 100, "Prąd rozładowania TOU", "TOU discharge current"),
 }
+AMP_ROLES = ("prad_ladowania_tou", "max_prad_rozladowania", "prad_rozladowania_tou")    # karta „Prąd baterii” (Urządzenia)
 SENSOR = "sensor.emanager_ostatnia_zmiana_falownika"
 TIME_ROLES = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
 SOLAX_COMMIT = "update_charge_discharge_times"   # SolaX Modbus (Solis): godziny trzyma lokalnie, do falownika wysyła ten przycisk
@@ -94,6 +96,8 @@ def targets(changes: list[dict], inv: dict) -> list[dict]:
             out.append({"rola": "prad_ladowania_tou", "ustaw": _num(want)})
         elif k in ("chg.hold", "chg.discharge_restore"):
             out.append({"rola": "max_prad_rozladowania", "ustaw": _num(want)})
+        elif k == "reczne" and c.get("rola") in AMP_ROLES:
+            out.append({"rola": c["rola"], "ustaw": _num(want)})
         else:
             raise ApplyError("Tej zmiany eManager nie zapisuje (np. eksport baterii) – ustaw ją ręcznie.",
                              "eManager doesn't write this change (e.g. battery export) – set it by hand.")
@@ -121,10 +125,10 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
           verify: bool = True, source: str = "przycisk", changes: list | None = None, on_done=None) -> dict:
     """Zapisz zmiany z karty. seen = czas przeliczenia, które użytkownik widział (inny → odmowa: plan się zmienił).
     source „auto” = tryb Sterowanie (wybrane zmiany podaje auto()); on_done(wpis) – po odczycie kontrolnym."""
-    if source == "przycisk" and not store.control.get("przycisk", True):
+    if source in ("przycisk", "reczne") and not store.control.get("przycisk", True):
         raise ApplyError("Przycisk „Zastosuj” jest wyłączony w Ustawieniach → Tryb.",
                          "The Apply button is switched off in Settings → Mode.", 403)
-    if not snap or snap.get("czas") != seen:
+    if source != "reczne" and (not snap or snap.get("czas") != seen):
         raise ApplyError("Plan właśnie się przeliczył – sprawdź kartę jeszcze raz i naciśnij ponownie.",
                          "The plan has just been recalculated – check the card again and press once more.", 409)
     changes = pending(snap) if changes is None else changes
@@ -137,8 +141,10 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
     except Exception:  # noqa: BLE001 – bez rejestru: zwykły zapis (jak dotąd)
         commit = None
     now = now or datetime.now()
-    entry = {"id": uuid.uuid4().hex[:12], "czas": now.strftime("%Y-%m-%dT%H:%M:%S"), "zrodlo": source,
+    entry = {"id": uuid.uuid4().hex[:12], "czas": now.strftime("%Y-%m-%dT%H:%M:%S"), "zrodlo": "przycisk" if source == "reczne" else source,
              "plan_czas": seen, "zmiany": [], "wynik": "ok"}
+    if source == "reczne":                              # wartość wybrał użytkownik – do niej wracamy po 0 A (adapter.user_amps)
+        entry["reczne"] = True
     for w in plan:
         lo, hi, pl, en = LIMITS[w["rola"]]
         rec = {"rola": w["rola"], "co": {"pl": pl, "en": en}, "encja": w["encja"], "ustaw": w["ustaw"]}
@@ -194,6 +200,41 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
         if on_done is not None and (entry["wynik"] == "blad" or not verify):
             on_done(entry)
     return entry
+
+
+def amp_fields(inv: dict, states: dict) -> list[dict]:
+    """Karta „Prąd baterii”: prądy, które da się ustawić w tym falowniku, z jego własnym zakresem i krokiem."""
+    out = []
+    for role in AMP_ROLES:
+        eid = inv.get(role)
+        if not eid or eid.split(".", 1)[0] not in ("number", "input_number"):
+            continue
+        st = states.get(eid) or {}
+        a, cur = st.get("attributes") or {}, _num(st.get("state"))
+        lo, hi, pl, en = LIMITS[role]
+        if cur is None:
+            continue
+        out.append({"rola": role, "encja": eid, "co": {"pl": pl, "en": en}, "teraz": cur, "min": max(lo, _num(a.get("min")) or 0),
+                    "max": min(hi, _num(a.get("max")) or hi), "krok": _num(a.get("step")) or 0.5})
+    return out
+
+
+def set_amps(client, store, inv: dict, states: dict, want: dict, now: datetime, verify: bool = True) -> dict:
+    """Prądy wpisane przez użytkownika ({rola: A}) – po potwierdzeniu, w zakresie falownika, z odczytem kontrolnym."""
+    have, ch = {f["rola"]: f for f in amp_fields(inv, states)}, []
+    for role, v in (want or {}).items():
+        f, x = have.get(role), _num(v)
+        if f is None:
+            raise ApplyError("Tego prądu nie da się ustawić w tym falowniku.", "This current can't be set on this inverter.")
+        if x is None or not f["min"] <= x <= f["max"]:
+            raise ApplyError(f"{f['co']['pl']}: podaj od {_fmt(f['min'])} do {_fmt(f['max'])} A.",
+                             f"{f['co']['en']}: enter {_fmt(f['min'])} to {_fmt(f['max'])} A.")
+        x = round(round(x / f["krok"]) * f["krok"], 2)
+        if not _same(x, f["teraz"]):
+            ch.append({"klucz": "reczne", "rola": role, "co": f["co"], "teraz": f["teraz"], "powinno": min(x, f["max"])})
+    if not ch:
+        raise ApplyError("Nic do zmiany – takie wartości są już w falowniku.", "Nothing to change – the inverter already has these values.", 409)
+    return apply(client, store, inv, None, None, now=now, verify=verify, source="reczne", changes=ch)
 
 
 def _summary(changes: list[dict], lg: str) -> str:

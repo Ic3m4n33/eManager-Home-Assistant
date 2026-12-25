@@ -428,6 +428,17 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001 – bez listy usług nie zgadujemy
                     pass
                 return self._json(res)
+            if path == "/api/prad":                    # karta „Prąd baterii”: co ustawione i w jakim zakresie
+                from . import apply as AP
+                from .drivers import can_write, controller
+                if runner is None:
+                    return self._json({"pola": []})
+                cfg = runner.cfg_factory()
+                br, inv = getattr(cfg, "inverter_brand", None), dict(cfg.entities.inverter or {})
+                ok = can_write(br) and not controller(br) and store.control_copy().get("przycisk", True)
+                st = (ha_states(max_age=5) or {}) if ok else {}
+                volt = AP._num((st.get(inv.get("napiecie_baterii") or "") or {}).get("state"))
+                return self._json({"pola": AP.amp_fields(inv, st) if ok else [], "napiecie": volt, "falownik_w": getattr(cfg, "inverter_ac_w", None)})
             if path == "/api/taryfa/plan":             # strefy i ceny z integracji taryfy → wiersze formularza
                 if runner is None:
                     return self._json({"blad": {"pl": "Brak połączenia z Home Assistant.", "en": "No Home Assistant connection."}})
@@ -628,6 +639,28 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     return self._json({"ok": False, "blad": e.msg}, e.code)
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
+                return self._json({"ok": entry["wynik"] != "blad", "zapis": entry})
+            if path == "/api/prad":                  # prąd wpisany przez użytkownika – zapis PO potwierdzeniu
+                from . import apply as AP
+                from .drivers import can_write, controller
+                try:
+                    body = self._body()
+                    if runner is None:
+                        raise AP.ApplyError("Brak połączenia z Home Assistant.", "No Home Assistant connection.", 503)
+                    if body.get("potwierdzam") is not True:
+                        raise AP.ApplyError("Brak potwierdzenia.", "Not confirmed.")
+                    cfg = runner.cfg_factory()
+                    br = getattr(cfg, "inverter_brand", None)
+                    if not can_write(br) or controller(br):
+                        raise AP.ApplyError("Prądu tego falownika eManager jeszcze nie ustawia – zmień go w aplikacji falownika.",
+                                            "eManager can't set this inverter's current yet – change it in the inverter's app.", 403)
+                    want = body.get("prady")
+                    entry = AP.set_amps(runner.client, store, dict(cfg.entities.inverter or {}), runner.client.states(),
+                                        want if isinstance(want, dict) else {}, runner.local_now())
+                except (AP.ApplyError, DV.DeviceError) as e:
+                    return self._json({"ok": False, "blad": e.msg}, getattr(e, "code", 400))
+                except Exception as e:  # noqa: BLE001 – HA nie odpowiada: nic nie zapisujemy
+                    return self._json({"ok": False, "blad": {"pl": f"Nie udało się zapisać: {e}", "en": f"Couldn't write: {e}"}}, 502)
                 return self._json({"ok": entry["wynik"] != "blad", "zapis": entry})
             if path == "/api/sterowanie":
                 try:

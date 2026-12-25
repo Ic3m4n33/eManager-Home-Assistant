@@ -32,7 +32,7 @@ from . import data as D
 from . import pvsources as PV
 from .adapter import _w, PlannedChange, ReadOnlyHAAdapter, in_window
 from .cache import SlotCache, chunks
-from .capacity import power_limits, wear_p_per_kwh
+from .capacity import amp_limits, power_limits, wear_p_per_kwh
 from .learning import correct_load, learn
 from .client import HAClient
 from .config import LiveConfig
@@ -349,6 +349,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # limity BMS (0.12.1): gdy bateria pozwala TERAZ na mniej niż falownik (zimno), plan liczy z mniejszym
     lim_bat, lim_site = power_limits(cfg)                  # limity mocy z ustawień (puste = Solis RHI-3K)
     bms = bms_limits_w(E.inverter or {}, states, D._num(states.get(E.soc, {}).get("state")), BatterySpec(**lim_bat))
+    # prądy ustawione w falowniku (karta „Prąd baterii” albo sam falownik): plan liczy z mocą, jaką naprawdę dadzą
+    a_bat, a_site = amp_limits(adapter.view, D._num((states.get((E.inverter or {}).get("napiecie_baterii") or "") or {}).get("state")))
+    lim_site.update(a_site)
+    if a_bat.get("max_discharge_w", 1e9) < {**BatterySpec().__dict__, **lim_bat, **bms}["max_discharge_w"]:
+        lim_bat["max_discharge_w"] = a_bat["max_discharge_w"]
+        bms.pop("max_discharge_w", None)
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
@@ -482,9 +488,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
     soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
-    amps = D._num((states.get((E.inverter or {}).get("prad_ladowania_tou") or "") or {}).get("state"))
     top_kw = float(getattr(cfg, "charge_w", None) or 3200) / 1000          # z ustawień tego domu; puste = 3,2 kW
-    cap_kw = min(top_kw, amps * 50 / 1000) if amps else top_kw     # realny sufit ładowania (prąd TOU / ustawiona moc)
+    cap_kw = min(top_kw, (site.tou_charge_w or 1e9) / 1000)        # realny sufit ładowania (prąd TOU / ustawiona moc)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
         night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
@@ -635,7 +640,7 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -
     # najpierw z USTAWIEŃ, a gdy puste – z realnego limitu, który apka i tak zna (prąd ładowania TOU / domyślny model).
     # Historyczny szacunek z przyrostów % jest tylko ostatecznym zapasem (bywa zawyżony: słońce DC, stare dane).
     conf = min([w for w in (getattr(cfg, "charge_w", None), getattr(cfg, "inverter_ac_w", None)) if w], default=None)
-    best = (conf / 1000) if conf else cap_kw
+    best = min(conf / 1000, cap_kw) if conf and cap_kw else (conf / 1000) if conf else cap_kw
     rate = round(best, 2) if best else (round(statistics.median(sorted(rises)[-6:]), 2) if len(rises) >= 3 else None)
     out = {"typowa_moc_kw": rate, "wymuszone": forced}
     # ostatnia noc – gdy tanie okno już się dziś skończyło
@@ -1661,7 +1666,7 @@ INV_VIEW = [("okno", ["ladowanie_start_godzina", "ladowanie_start_minuta", "lado
             ("min_soc_falownika", None), ("wymuszenie_soc_falownika", None), ("bms_limit_ladowania", None),
             ("bms_limit_rozladowania", None), ("zdrowie_baterii", None), ("temperatura_baterii", None)]
 WRITABLE = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta",
-            "prad_ladowania_tou")
+            "prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania")
 
 
 def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms) -> dict:
@@ -1687,6 +1692,7 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms) -> dict:
             "min_zrodlo": "falownik" if min_inv is not None else "ustawienie",
             "uzytkowa_kwh": round(b.capacity_kwh * (1 - b.reserve_pct / 100), 1),
             "ladowanie_w": round(b.max_charge_w), "ladowanie_zrodlo": src_ch,
+            "z_sieci_w": round(site.planned_charge_w), "z_sieci_zrodlo": "prad" if site.planned_charge_w < b.max_charge_w else src_ch,
             "rozladowanie_w": round(b.max_discharge_w), "rozladowanie_zrodlo": src_dis,
             "wyjscie_ac_w": round(site.inverter_ac_w), "wyjscie_zrodlo": "ustawienie" if getattr(cfg, "inverter_ac_w", None) else "domyslne",
             "eksport_w": round(site.export_limit_w), "eksport_zrodlo": "ustawienie" if getattr(cfg, "export_limit_w", None) else "domyslne",

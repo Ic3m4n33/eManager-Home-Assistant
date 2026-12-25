@@ -163,7 +163,15 @@ limiting right now, and whether a solar input sits at the inverter's 11 A per-in
 
 **Power limits (optional).** *Max battery charge / discharge power*, *Inverter AC output limit* and *Grid export
 limit* (W) tell the plan what your system can do. Empty = Solis RHI-3K values (3124 W; AC output 3000 W). They do
-not change the inverter – its own charge/discharge currents are set in amps on the inverter (e.g. TOU charge current).
+not change the inverter – its own charge/discharge currents are set in amps, see *Battery current* below.
+
+**Battery current (Solis, SolaX).** *Settings → Devices → Battery current* sets the inverter's charge and discharge
+current in amps. Enter a value (or press **Maximum**), press **Set on the inverter** and confirm. The range is the one
+your inverter reports, the value is read back, and the change is listed on the Changes tab as *set by hand*. The plan uses
+the new power straight away: the TOU charge current limits charging from the grid, not from solar. It is an upper limit –
+the inverter or the battery may give less. In Control mode eManager can set the charge current to 0 A on nights when no
+grid charge is needed, and then goes back to your value. A current appears only if its entity is connected and can be
+changed. Other inverters: change the current in the inverter's own app.
 
 **Battery wear (optional).** Fill in *Battery price (£)* and *Battery cycles* and the plan counts the wear of every
 kWh that goes in and out of the battery, so it never cycles the battery for less than the wear costs. Leave them

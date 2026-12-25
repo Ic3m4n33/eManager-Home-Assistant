@@ -257,7 +257,7 @@ def user_amps(writes: list[dict]) -> dict:
             if new <= 0:
                 if old > 0 and old != mine.get(role):
                     user[role] = old
-            elif w.get("zrodlo") == "zewnetrzna":
+            elif w.get("zrodlo") == "zewnetrzna" or w.get("reczne"):
                 user[role] = new
                 mine.pop(role, None)
             else:

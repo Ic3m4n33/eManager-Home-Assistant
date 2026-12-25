@@ -123,7 +123,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     lo, hi = _grid(b.min_kwh), _grid(b.capacity_kwh)
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
-    max_ch = _grid(b.max_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
+    max_ch = _grid(site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
     max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
     end_value = cfg.end_value_p_per_kwh
     if end_value is None:
