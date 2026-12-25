@@ -1541,6 +1541,9 @@ function render() {
   // stan z ekranu jest najpewniejszy (zdarzenie „toggle” przychodzi z opóźnieniem); klucz zapisany na elemencie,
   // bo przy zmianie zakładki S.tab wskazuje już nową
   document.querySelectorAll("#view details[data-k]").forEach((el) => { if (el.open) S.openDet.add(el.dataset.k); else S.openDet.delete(el.dataset.k); });
+  // przewinięte okienka w środku strony (np. tabela półgodzin) – odświeżenie co 20 s nie może ich cofać na początek
+  const sk = (el, i) => S.tab + "|" + ((el.closest("details") || {}).dataset?.k || "") + "|" + i;
+  const scr = new Map(); document.querySelectorAll("#view .scroll").forEach((el, i) => { if (el.scrollTop || el.scrollLeft) scr.set(sk(el, i), [el.scrollTop, el.scrollLeft]); });
   renderInner();
   if (inSettings(S.tab)) {
     const cur = setTab(S.tab), D = (S.diag || {}).kontrole || [], bad = D.some((x) => x.stan === "err") ? "var(--red)" : D.some((x) => x.stan === "warn") ? "var(--orange)" : "";
@@ -1550,6 +1553,7 @@ function render() {
     document.querySelectorAll("[data-sub]").forEach((el) => el.onclick = () => go(el.dataset.sub));
   }
   document.querySelectorAll("#view details").forEach((el) => { el.dataset.k = detKey(el); if (S.openDet.has(el.dataset.k)) el.open = true; });
+  if (scr.size) document.querySelectorAll("#view .scroll").forEach((el, i) => { const v = scr.get(sk(el, i)); if (v) { el.scrollTop = v[0]; el.scrollLeft = v[1]; } });
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);      // przerysowanie nie przewija strony
 }
 // „Żywe niebo”: poświata za kartami pokazuje, co dom robi teraz (słońce / bateria / tania sieć i ładowanie / droga sieć)
@@ -2117,7 +2121,7 @@ function load3d() {
 function liveState(f, edges) {
   const [rise, set] = sunTimes(), d = S.data, wx = d && d.teraz ? d.teraz.pogoda : null;
   return {pv: f.pv || 0, dom: f.dom || 0, siec: f.siec || 0, bateria: f.bateria || 0, soc: f.soc ?? 50,
-    time: new Date(), rise, set, wx: (S.wx || wx || null), edges: edges || flowEdges(f)};
+    time: new Date(), rise, set, wx: (S.wx || wx || null), pogoda: f.pogoda || null, edges: edges || flowEdges(f)};
 }
 function labels3d(N) {
   // pasek liczb pod makietą: kropka w kolorze energii, nazwa, wartość (+ stan baterii)

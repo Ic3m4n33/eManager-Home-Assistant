@@ -136,6 +136,15 @@ def estimate(pv: float, load: float, soc_trend: int):
     return 0.0, short - max(0.0, pv - load), "idle"   # stoi: dom z sieci, nadwyżka słońca do sieci
 
 
+def _weather_now(states: dict, eid: str | None) -> dict | None:
+    """Pogoda teraz dla makiety 3D: stan encji weather.* (sunny, cloudy, rainy…) i zachmurzenie w % (jeśli encja je podaje)."""
+    st = states.get(eid) if eid else None
+    if not st or st.get("state") in (None, "", "unavailable", "unknown"):
+        return None
+    a = st.get("attributes") or {}
+    return {"stan": st["state"], "chmury": _f(a.get("cloud_coverage")), "wiatr": _f(a.get("wind_speed"))}
+
+
 def _f(x):
     """Liczba ze stanu encji (None, gdy niedostępna)."""
     try:
@@ -254,6 +263,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
             "napiecie_baterii_v": _f((states.get(inv.get("napiecie_baterii")) or {}).get("state")) if inv.get("napiecie_baterii") else None,
             "temp_falownika_c": _f((states.get(inv.get("temperatura_falownika")) or {}).get("state")) if inv.get("temperatura_falownika") else None,
             "falownik": _inverter_load(states, inv, cfg, pv, batt, bk),
+            "pogoda": _weather_now(states, getattr(E, "weather", None)),
             "auto": {k: v for k, v in auto.items() if v and not inv.get(k) and (k != "moc_baterii" or batt_raw is not None)},
             "brakuje": [r for r, v in (("moc_baterii", batt_raw), ("moc_sieci_falownik", grid_raw)) if v is None]}
 

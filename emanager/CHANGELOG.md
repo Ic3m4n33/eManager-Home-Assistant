@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.14
+**Weather and a garden in the 3D model**
+- **Energy now:** the model follows your weather entity in Home Assistant. Clouds drift over the house and dim the sun, rain and snow fall, the ground gets wet or white, fog hides the garden, and a storm flashes now and then. If the entity reports cloud cover in %, eManager uses that number. With reduced motion switched on in your system, the weather is shown but doesn't move.
+- **A garden:** shrub beds with bark in front of the house, a gravel driveway with a boundary hedge, and a lawn with trees at the back. Nothing covers the cables, the charger or the places for other devices.
+
+**Fixes**
+- **Plan → Engineering detail:** the half-hour table no longer jumps back to the top when the page refreshes every 20 seconds. The same applies to every other scrolling box in the app.
+
 ## 0.36.13
 **Look**
 - **Settings → App → Currency:** the four currencies now sit in an even 2×2 grid instead of a row that needed a scroll bar.

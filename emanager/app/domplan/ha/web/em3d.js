@@ -255,12 +255,53 @@ export function mount(host) {
   const sag = P(lerp(POLE_TOP.x, EAVE.x, .5), lerp(POLE_TOP.y, EAVE.y, .5) - .8, lerp(POLE_TOP.z, EAVE.z, .5));
   scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(POLE_TOP, sag, EAVE), 40, .035, 6), mat(0x22262e)));
 
-  // ---- otoczenie minimalistyczne (jak makieta architektoniczna): betonowa płyta, jaśniejszy podjazd i ścieżka – bez roślin
+  // ---- otoczenie (jak makieta architektoniczna): betonowa płyta, jaśniejszy podjazd i ścieżka, trawniki, żywopłot i drzewa
   const slabTex = (base, seed) => canvasTex(512, 512, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
     noise(g, w, h, 18000, .05, seed); g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2;
     for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); } }, 1, 1);
-  const drive = add(new THREE.BoxGeometry(6.4, .05, 6.0), mat(0xffffff, { map: slabTex("#b9bcc1", 31), roughness: .85 }), gar.position.x, .03, gar.position.z + GD / 2 + 4.2, scene); drive.scale.z = 1.4;
+  const gravelM = mat(0xffffff, { map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#cbb98f"; g.fillRect(0, 0, w, h); noise(g, w, h, 40000, .16, 33); }, 2, 2), roughness: 1 });   // żwir
+  const drive = add(new THREE.BoxGeometry(6.4, .05, 6.0), gravelM, gar.position.x, .03, gar.position.z + GD / 2 + 4.2, scene); drive.scale.z = 1.4;
   add(new THREE.BoxGeometry(1.6, .05, 3.6), mat(0xffffff, { map: slabTex("#b9bcc1", 32), roughness: .85 }), house.position.x + DX, .03, house.position.z + half + 2.6, scene);
+  // zieleń (jak typowy ogródek przed domem na Wyspach): przed domem rabaty z korą pełne krzewów zamiast trawnika – kolumnowy iglak przy
+  // drzwiach, kuliste krzewy pstre i złote, len nowozelandzki, płożący jałowiec przy chodniku; żwirowy podjazd z żywopłotem na granicy;
+  // trawnik i drzewa za domem. Nic nie zasłania przewodów, ładowarki ani miejsc na urządzenia.
+  const grassM = mat(0xffffff, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#6f8f55"; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, .09, 57); }, 4, 4), roughness: .95 });
+  const mulchM = mat(0xffffff, { map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#4a372a"; g.fillRect(0, 0, w, h); noise(g, w, h, 12000, .14, 58); }, 4, 4), roughness: 1 });
+  const F = (c) => mat(c, { roughness: .9, flatShading: true });
+  const leafM = F(0x4f6f3e), leafM2 = F(0x66874a), pineM = F(0x34532f), varM = F(0xa3b26e), goldM = F(0xc9c454), junM = F(0x4d6a57), flaxM = F(0x8b6448);
+  const barkM = mat(0x5b4636, { roughness: .9 });
+  const flat = (m, x0, x1, z0, z1, y = .03) => { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(rounded(x1 - x0, z1 - z0, .45), { depth: .06, bevelEnabled: false }), m);
+    o.rotation.x = -Math.PI / 2; o.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); o.receiveShadow = true; scene.add(o); return o; };
+  const hp = house.position.x + DX, fz = house.position.z + half;            // oś ścieżki i linia frontu domu
+  flat(mulchM, -11.3, hp - 1.0, fz + .3, 7.9);                    // rabata z lewej ścieżki
+  flat(mulchM, hp + 1.0, gar.position.x - 3.4, fz + .3, 7.9);     // rabata z prawej (do podjazdu)
+  flat(grassM, -11.3, 3.9, -7.9, house.position.z - half - .45);  // trawnik za domem
+  const blob = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m);
+    o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+  const bush = (x, z, r, m, h = 1) => { blob(r, m, x, r * h * .95, z, 1, h, 1); blob(r * .62, m, x + r * .45, r * h * 1.35, z - r * .2, 1, h, 1); };   // kulisty krzew z czubkiem
+  const column = (x, z, r, h) => { blob(r, pineM, x, h * .5, z, 1, h / (2 * r), 1); blob(r * .7, pineM, x + .05, h * .9, z, 1, 1.5, 1); };          // kolumnowy iglak
+  const flax = (x, z, k) => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, c = new THREE.Mesh(new THREE.ConeGeometry(.06 * k, 1.3 * k, 4), flaxM);
+    c.position.set(x + Math.cos(a) * .18 * k, .6 * k, z + Math.sin(a) * .18 * k); c.rotation.set(Math.sin(a) * .5, 0, -Math.cos(a) * .5); c.castShadow = true; scene.add(c); } };
+  const juniper = (x0, x1, z) => { for (let x = x0, i = 0; x <= x1; x += .5, i++) blob(.38, junM, x, .16, z + (i % 2) * .15, 1.3, .45, 1.1); };
+  // lewa rabata: duży pstry krzew i ciemniejszy wysoki przy oknie, złoty krzew i len przy chodniku
+  bush(hp - 2.7, fz + 1.2, .85, varM, 1.45); bush(hp - 4.3, fz + .9, .7, leafM, 1.7);
+  bush(-10.3, 6.9, .5, goldM); flax(-8.7, 6.4, 1.4); bush(-6.9, 6.6, .55, leafM2); juniper(-6.0, -4.0, 7.2);
+  bush(-7.2, 4.0, .6, leafM2); bush(-5.4, 5.3, .48, goldM); bush(-11.0, 3.2, .5, leafM);   // (miejsce na urządzenie przy -9.8 / 4.6 zostaje wolne)
+  // prawa rabata: wysoki kolumnowy iglak przy drzwiach, kuliste krzewy, jałowiec przy chodniku
+  column(hp + 1.4, fz + .75, .5, 3.1); bush(hp + 2.8, fz + 1.3, .8, leafM2); bush(hp + 4.7, fz + 1.6, .62, varM, 1.1); juniper(hp + 1.6, hp + 4.4, 7.1);
+  bush(hp + 2.3, fz + 3.3, .48, varM); bush(hp + 5.2, fz + 3.8, .42, leafM);
+  // żywopłot na granicy wzdłuż podjazdu i krzew przy garażu
+  for (let z = 1.2, i = 0; z <= 7.4; z += .45, i++) blob(.42, i % 2 ? leafM : leafM2, 11.3, .45, z, 1, 1.15, 1);
+  bush(11.0, gar.position.z + GD / 2 - .6, .7, leafM, 1.6);
+  // drzewa za domem: liściaste i iglaste
+  const tree = (x, z, k) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(.13 * k, .19 * k, 1.8 * k, 8), barkM);
+    t.position.set(x, .9 * k, z); t.castShadow = true; scene.add(t);
+    [[0, 2.5, 0, 1.15], [-.6, 2.1, .25, .8], [.6, 2.2, -.2, .85], [.1, 2.0, .6, .75], [0, 3.1, 0, .75]].forEach(([dx, dy, dz, r], i) =>
+      blob(r * k, i % 2 ? leafM2 : leafM, x + dx * k, dy * k, z + dz * k)); };
+  const pine = (x, z, k) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(.1 * k, .14 * k, .8 * k, 8), barkM); t.position.set(x, .4 * k, z); scene.add(t);
+    [[1.1, 1.3, .7], [.85, 1.1, 1.5], [.6, .9, 2.2]].forEach(([r, h, y]) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r * k, h * k, 9), pineM);
+      c.position.set(x, y * k, z); c.castShadow = c.receiveShadow = true; scene.add(c); }); };
+  tree(-10.6, -6.7, 1.15); pine(3.1, -6.8, 1.2);
   const lampM = new THREE.MeshBasicMaterial({ color: 0xffd9a0, toneMapped: false });
   // kinkiety przy drzwiach – nocą rzucają ciepłe światło na fasadę
   [-1, 1].forEach((s) => add(new THREE.BoxGeometry(.18, .3, .14), lampM, house.position.x + DX + s * 1.55, 2.35, house.position.z + half + .12, scene));
@@ -272,6 +313,68 @@ export function mount(host) {
   const orb = new THREE.Mesh(new THREE.SphereGeometry(.75, 24, 16), orbM); scene.add(orb);
   const haloM = new THREE.SpriteMaterial({ map: haloTex(), color: 0xffc86a, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending });
   const halo = new THREE.Sprite(haloM); halo.scale.setScalar(5); scene.add(halo);
+
+  // ---- POGODA z encji weather.* w HA: chmury, deszcz, śnieg, mgła, burza (0.36.14) ----
+  // stan HA → rodzaj i zachmurzenie 0..1 (gdy encja podaje cloud_coverage, bierzemy liczbę)
+  const WX = { sunny: ["jasno", .05], "clear-night": ["jasno", .05], partlycloudy: ["jasno", .45], cloudy: ["jasno", .9],
+    windy: ["jasno", .4], "windy-variant": ["jasno", .6], exceptional: ["jasno", .9], fog: ["mgla", .85],
+    rainy: ["deszcz", .9], pouring: ["ulewa", 1], hail: ["ulewa", 1], lightning: ["burza", .95], "lightning-rainy": ["burza", 1],
+    snowy: ["snieg", .9], "snowy-rainy": ["deszcz_snieg", .95] };
+  function wxOf(w) {
+    if (!w || !w.stan) return { rodzaj: "jasno", c: 0, wiatr: 0 };
+    const [rodzaj, c0] = WX[w.stan] || ["jasno", .3];
+    const c = rodzaj === "jasno" && w.chmury != null ? clamp(w.chmury / 100, 0, 1) : c0;
+    return { rodzaj, c, wiatr: clamp((w.wiatr || 0) / 40, 0, 1) };
+  }
+  // chmury: kłęby z kilku spłaszczonych kul, sunące powoli nad makietą (za domem, na wysokości słońca)
+  const cloudM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, transparent: true, opacity: .95, depthWrite: false });
+  const puff = new THREE.SphereGeometry(1, 18, 12), clouds = [];
+  for (let i = 0; i < 7; i++) {
+    const g = new THREE.Group(), n = 5 + (i % 3);
+    for (let k = 0; k < n; k++) { const m = new THREE.Mesh(puff, cloudM), r = .9 + ((i * 7 + k * 3) % 5) * .22;
+      m.scale.set(r * 1.25, r * .72, r); m.position.set((k - n / 2) * 1.05, ((k * 5 + i) % 3) * .22 + (k % 2 ? .25 : 0), ((k * 3) % 2) * .5); g.add(m); }
+    g.userData.v = .25 + (i % 4) * .08; g.visible = false; scene.add(g); clouds.push(g);
+  }
+  const CL_X = 15, cloudSpot = (g, i) => g.position.set(-CL_X + (i * 4.6 + 2.3) % (2 * CL_X), 7.2 + (i % 3) * .75, -6.5 - (i % 4) * 1.6);
+  clouds.forEach(cloudSpot);
+  // opady: krople (cienkie kreski) i płatki śniegu jako InstancedMesh w prostopadłościanie nad kafelkiem
+  const PX = 12, PZ = 8.5, PY = 13, RAIN_N = 900, SNOW_N = 500;
+  const rainM = new THREE.MeshBasicMaterial({ color: 0xbfd3ee, transparent: true, opacity: .55, depthWrite: false });
+  const rain = new THREE.InstancedMesh(new THREE.BoxGeometry(.022, .55, .022), rainM, RAIN_N);
+  const snowM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false });
+  const snow = new THREE.InstancedMesh(new THREE.SphereGeometry(.07, 6, 4), snowM, SNOW_N);
+  [rain, snow].forEach((m) => { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); });
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rainP = Float32Array.from({ length: RAIN_N * 3 }, (_, i) => i % 3 === 1 ? rnd(0, PY) : rnd(-1, 1) * (i % 3 ? PZ : PX));
+  const snowP = Float32Array.from({ length: SNOW_N * 3 }, (_, i) => i % 3 === 1 ? rnd(0, PY) : rnd(-1, 1) * (i % 3 ? PZ : PX));
+  const wtmp = new THREE.Object3D(), slant = new THREE.Euler(0, 0, .12);
+  let wx = wxOf(null), flash = 0, nextFlash = 4, wxT = 0;
+  function wxPlace() {
+    const nr = wx.rodzaj === "ulewa" || wx.rodzaj === "burza" ? RAIN_N : wx.rodzaj === "deszcz" ? 560 : wx.rodzaj === "deszcz_snieg" ? 320 : 0;
+    const ns = wx.rodzaj === "snieg" ? SNOW_N : wx.rodzaj === "deszcz_snieg" ? 220 : 0;
+    for (let i = 0; i < nr; i++) { wtmp.position.set(rainP[i * 3], rainP[i * 3 + 1], rainP[i * 3 + 2]); wtmp.rotation.copy(slant); wtmp.scale.setScalar(1);
+      wtmp.updateMatrix(); rain.setMatrixAt(i, wtmp.matrix); }
+    for (let i = 0; i < ns; i++) { wtmp.position.set(snowP[i * 3] + Math.sin(wxT * .9 + i) * .25, snowP[i * 3 + 1], snowP[i * 3 + 2]); wtmp.rotation.set(0, 0, 0);
+      wtmp.scale.setScalar(.7 + (i % 5) * .12); wtmp.updateMatrix(); snow.setMatrixAt(i, wtmp.matrix); }
+    rain.count = nr; snow.count = ns; rain.instanceMatrix.needsUpdate = snow.instanceMatrix.needsUpdate = true;
+  }
+  const wxAnim = () => !REDUCED && (wx.rodzaj !== "jasno" && wx.rodzaj !== "mgla");
+  function wxTick(dt) {
+    wxT += dt;
+    clouds.forEach((g, i) => { if (!g.visible || REDUCED) return; g.position.x += dt * g.userData.v * (1 + 2.5 * wx.wiatr);
+      if (g.position.x > CL_X) g.position.x -= 2 * CL_X; });
+    if (!REDUCED && (rain.count || snow.count)) {
+      const vr = 17 * dt, vs = 1.3 * dt;
+      for (let i = 0; i < rain.count; i++) { rainP[i * 3 + 1] -= vr; rainP[i * 3] -= vr * .12; if (rainP[i * 3 + 1] < 0) { rainP[i * 3 + 1] += PY; rainP[i * 3] = rnd(-PX, PX); } }
+      for (let i = 0; i < snow.count; i++) { snowP[i * 3 + 1] -= vs * (.8 + (i % 4) * .15); if (snowP[i * 3 + 1] < 0) snowP[i * 3 + 1] += PY; }
+      wxPlace();
+    }
+    if (wx.rodzaj === "burza" && !REDUCED) {                       // błysk co kilka sekund: krótko rozjaśnia niebo i scenę
+      nextFlash -= dt; if (nextFlash < 0) { flash = 1; nextFlash = rnd(4, 9); }
+      if (flash > 0) { flash = Math.max(0, flash - dt * 4); hemi.intensity = wxHemi + flash * 2.6; }
+    }
+  }
+  let wxHemi = 1;
 
   // ---- przepływy energii: krótkie, świecące kreski płynące po krzywej ----
   const houseP = (x, y, z) => P(house.position.x + x, y, house.position.z + z);
@@ -416,6 +519,30 @@ export function mount(host) {
       ? (d.dusk > .35 ? "radial-gradient(120% 90% at 50% 0%,#e9c7ad 0%,#8d8a96 45%,#3b3c44 100%)" : "radial-gradient(120% 90% at 50% 0%,#e9edf2 0%,#c3c9d1 45%,#8e959f 100%)")
       : "radial-gradient(120% 90% at 50% 0%,#2b2d31 0%,#1c1d20 55%,#131416 100%)");
     host.dataset.day = d.up ? "1" : "0";
+    // pogoda: zachmurzenie przyciemnia słońce i cienie, szare niebo, mokra płyta przy deszczu, mgła
+    wx = wxOf(st.pogoda); const c = wx.c, wet = /deszcz|ulewa|burza/.test(wx.rodzaj), dark = wet || wx.rodzaj === "snieg";
+    const shown = c > .12 ? Math.min(clouds.length, Math.round(1 + c * 6)) : 0;
+    clouds.forEach((g, i) => { g.visible = i < shown; });
+    cloudM.color.set(d.up ? (dark ? 0x9aa1ab : c > .7 ? 0xd3d8de : 0xffffff) : (dark ? 0x3a3f48 : 0x5a6170));
+    cloudM.opacity = dark ? 1 : .92;
+    const hide = c > .72;                                            // gęste chmury zasłaniają słońce / księżyc
+    orb.visible = !hide; haloM.opacity *= 1 - c * .7;
+    key.intensity *= 1 - .62 * c; key.shadow.radius = 4 + 10 * c;
+    if (d.up) { hemi.intensity *= 1 + .25 * c; scene.environmentIntensity *= 1 - .3 * c; }
+    wxHemi = hemi.intensity;
+    tileTopM.roughness = wet ? .42 : .9; if (wet) tileTopM.color.multiplyScalar(.82);
+    grassM.color.set(wx.rodzaj === "snieg" ? 0xdfe5ea : wet ? 0xb8c4b0 : 0xffffff); grassM.roughness = wet ? .55 : .95;
+    mulchM.color.set(wx.rodzaj === "snieg" ? 0xd9dfe4 : wet ? 0xa8a8a8 : 0xffffff); gravelM.color.set(wx.rodzaj === "snieg" ? 0xe6eaee : wet ? 0xb9b2a6 : 0xffffff);
+    if (!d.up) { mulchM.color.multiplyScalar(.55); gravelM.color.multiplyScalar(.55); }   // śnieg bieli trawnik, deszcz go przyciemnia
+    if (!d.up) grassM.color.multiplyScalar(.55);
+    rainM.opacity = d.up ? .5 : .35; snowM.color.set(d.up ? 0xffffff : 0xc9d3e6);
+    scene.fog = wx.rodzaj === "mgla" ? new THREE.Fog(d.up ? 0xd6dade : 0x24262b, 34, 72) : null;
+    if (c > .55 || wx.rodzaj !== "jasno") {
+      const g = d.up ? (dark ? ["#b7bcc3", "#8f959d", "#5e646c"] : ["#d9dde2", "#b1b7bf", "#7d848d"]) : ["#24262a", "#18191c", "#101113"];
+      paintBg(g);
+      host.style.setProperty("--h3-bg", `radial-gradient(120% 90% at 50% 0%,${g[0]} 0%,${g[1]} 50%,${g[2]} 100%)`);
+    }
+    wxPlace();
     // dom: panele, okna, bateria
     const pv = Math.max(0, st.pv || 0), dom = Math.max(0, st.dom || 0);
     panelM.emissiveIntensity = pv > 40 ? .12 + Math.min(.75, pv / 4000) : 0;
@@ -465,6 +592,7 @@ export function mount(host) {
         f.mesh.count = n;
         f.mesh.instanceMatrix.needsUpdate = true;
       });
+      wxTick(dt);
       composer.render(dt); frames++;
       placeTags();
     } finally { raf = 0; }                            // błąd w jednej klatce nie może zatrzymać makiety na zawsze
@@ -479,7 +607,7 @@ export function mount(host) {
   function next() {
     if (!visible || !alive) return;
     const busy = touchAt === Infinity || performance.now() - touchAt < 1500;
-    const moving = !REDUCED && [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].some((f) => f.w);
+    const moving = wxAnim() || (!REDUCED && [...Object.values(flows), ...[...devs.values()].map((d) => d.flow)].some((f) => f.w));   // opady też się ruszają
     if (busy) raf = requestAnimationFrame(frame);
     else if (moving) raf = requestAnimationFrame(function wait(t) {         // ~30 kl./s: co druga klatka ekranu bez rysowania
       if (t - last < 30) { raf = requestAnimationFrame(wait); return; } frame(t); });
