@@ -442,7 +442,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if controller(br):
                     pola = MC.read(runner.client, br, DV.all_devices(cfg, store.devices_copy()), st)
                 else:
-                    pola = [{**f, "pewny": f["pewny"] and str(br).startswith(("solis", "solax"))} for f in AP.amp_fields(inv, st)]
+                    pola = [{**f, "pewny": f["pewny"] and (not br or str(br).startswith(("solis", "solax")))} for f in AP.amp_fields(inv, st)]
                 volt = AP._num((st.get(inv.get("napiecie_baterii") or "") or {}).get("state"))
                 return self._json({"pola": pola, "uwaga": MC.note(br, pola) if st else None, "napiecie": volt, "solis": not controller(br),
                                    "granice": MC.bounds(cfg, inv, st)})

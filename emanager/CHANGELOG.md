@@ -2,7 +2,9 @@
 
 ## 0.36.12
 **Fixes**
-- **How fast the battery charges and discharges:** after saving a new inverter power, the card kept showing the old one until you left the page and came back. It now updates straight away.
+- **How fast the battery charges and discharges:** after saving a new inverter power, the card kept showing the old one until you left the page and came back. It now updates straight away, and picks up changes made on the inverter or in Home Assistant by itself (every 20 seconds).
+- The card explains why **Set on the inverter** is greyed out: the inverter already has the values shown.
+- **Changes tab:** new changes and the write counter now appear by themselves too.
 
 ## 0.36.11
 **New: set how fast the battery charges and discharges, for every inverter eManager controls**
