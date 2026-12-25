@@ -163,9 +163,9 @@ limiting right now, and whether a solar input sits at the inverter's 11 A per-in
 
 **Power limits (optional).** *Max battery charge / discharge power*, *Inverter AC output limit* and *Grid export
 limit* (W) tell the plan what your system can do. Empty = Solis RHI-3K values (3124 W; AC output 3000 W). They do
-not change the inverter – its own charge/discharge currents are set in amps, see *Battery power and current* below.
+not change the inverter – its own charge/discharge currents are set in amps, see *How fast the battery charges and discharges* below.
 
-**Battery power and current.** *Settings → Devices → Battery power and current* sets how hard the inverter charges and
+**How fast the battery charges and discharges.** The card with this name in *Settings → Devices* sets how hard the inverter charges and
 discharges the battery. Enter a value, press **Set on the inverter** and confirm. eManager reads the value back and lists
 the change on the Changes tab as *set by hand*. It is an upper limit – the inverter or the battery may give less.
 
@@ -186,7 +186,7 @@ three limits – the value set in the inverter, what the battery accepts now (it
 power – and says which one it is. It updates while you type. The inverter's power comes from *Inverter AC output limit*;
 until you enter yours, 3000 W is used and the card says so.
 
-Where the range is shared by many models there is no **Maximum** button, and eManager warns you before you raise a value:
+Where the range is shared by many models there is no **Fastest** button, and eManager warns you before you raise a value:
 check your battery's and inverter's data sheet first. The plan uses the new values: the grid limit slows charging from the
 grid only, the other limits slow all charging or discharging. In Control mode on Solis and SolaX, eManager can set the
 charge current to 0 A on nights when no grid charge is needed, and then goes back to your value.

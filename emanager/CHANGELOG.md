@@ -1,9 +1,9 @@
 # Changelog
 
 ## 0.36.11
-**New: battery power and current, for every inverter eManager controls**
-- **Settings → Devices → Battery power and current:** set how hard the inverter charges and discharges the battery. Solis, SolaX, Deye, Sunsynk and Fox ESS in amps, Huawei, GivEnergy and SolarEdge in watts, Sigenergy in kilowatts. Nothing is written until you confirm, every change is read back and listed on the Changes tab as *set by hand*. Tesla Powerwall can't be changed locally.
-- **Range:** Solis, SolaX, Huawei and GivEnergy use the range of your own inverter. The other integrations share one range between many models, so there is no *Maximum* button and eManager asks you to check your battery's data sheet before you raise a value.
+**New: set how fast the battery charges and discharges, for every inverter eManager controls**
+- **Settings → Devices → How fast the battery charges and discharges:** set how hard the inverter charges and discharges the battery. Solis, SolaX, Deye, Sunsynk and Fox ESS in amps, Huawei, GivEnergy and SolarEdge in watts, Sigenergy in kilowatts. Nothing is written until you confirm, every change is read back and listed on the Changes tab as *set by hand*. Tesla Powerwall can't be changed locally.
+- **Range:** Solis, SolaX, Huawei and GivEnergy use the range of your own inverter. The other integrations share one range between many models, so there is no *Fastest* button and eManager asks you to check your battery's data sheet before you raise a value.
 - **What you will really get:** the card compares the set value, what the battery accepts now (BMS) and the inverter's AC power, and says which one limits. For example, 62.5 A on a 3 kW inverter gives about 56 A.
 - **The plan follows these settings.** A lower limit makes the plan charge or discharge more slowly. The grid limit doesn't slow solar charging. For Huawei and GivEnergy the plan takes the power from the inverter when *Max battery charge / discharge power* is empty, instead of 3200 W. If you entered the *Inverter AC output limit*, the plan never charges from the grid faster than that.
 - Entity names, units and ranges were checked in each integration's source code. Only Solis runs on real hardware here, so please report how it works on yours.

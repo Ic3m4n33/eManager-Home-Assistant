@@ -15,9 +15,9 @@ from datetime import datetime
 from .apply import ApplyError, _fmt, _num, _same, _trace
 from .sterowniki import find
 
-CO = {"siec": {"pl": "Ładowanie z sieci", "en": "Charging from the grid"},
-      "ladowanie": {"pl": "Ładowanie (maksimum)", "en": "Charging (maximum)"},
-      "rozladowanie": {"pl": "Rozładowanie (maksimum)", "en": "Discharging (maximum)"}}
+CO = {"siec": {"pl": "Ładowanie z sieci w tanich godzinach", "en": "Charging from the grid in cheap hours"},
+      "ladowanie": {"pl": "Ładowanie z sieci i słońca", "en": "Charging from grid and solar"},
+      "rozladowanie": {"pl": "Zasilanie domu z baterii", "en": "Powering the house from the battery"}}
 # marka → (pewny zakres, [(pole, klucze encji, jednostka)], tolerancja odczytu w jednostce pola)
 POLA = {
     "deye_solarman": (False, [
