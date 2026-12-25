@@ -161,7 +161,7 @@ When the inverter's minimum level is connected, the plan uses it instead of the 
 allows less than the inverter (cold battery), the plan charges with the lower limit; Diagnostics shows which one is
 limiting right now, and whether a solar input sits at the inverter's 11 A per-input limit.
 
-**Power limits (optional).** *Max battery charge / discharge power*, *Inverter AC output limit* and *Grid export
+**Power limits (optional).** *Max battery charge / discharge power*, *Most the inverter delivers*, *Most it charges from the grid* and *Grid export
 limit* (W) tell the plan what your system can do. Empty = Solis RHI-3K values (3124 W; AC output 3000 W). They do
 not change the inverter – its own charge/discharge currents are set in amps, see *How fast the battery charges and discharges* below.
 
@@ -183,8 +183,11 @@ the change on the Changes tab as *set by hand*. It is an upper limit – the inv
 
 **What you will really get.** A higher current changes nothing if something else limits more. The card takes the lowest of
 three limits – the value set in the inverter, what the battery accepts now (its BMS, if connected) and the inverter's AC
-power – and says which one it is. It updates while you type. The inverter's power comes from *Inverter AC output limit*;
-until you enter yours, 3000 W is used and the card says so.
+power – and says which one it is. It updates while you type. Enter your inverter's power under *What your inverter can do*
+on the same card: the most it **delivers to the house** and the most it **charges the battery from the grid**, which is
+often a little less (for example 3300 W out and 3050 W in; look at the battery charge power at night). Leave the second one
+empty to use the same value. Until you enter the output, 3000 W is used and the card says so. These two fields only
+affect the calculations, not the inverter.
 
 Where the range is shared by many models there is no **Fastest** button, and eManager warns you before you raise a value:
 check your battery's and inverter's data sheet first. The plan uses the new values: the grid limit slows charging from the
@@ -578,7 +581,7 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 #### Inverter and battery on the Now tab
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
-**inverter load** (AC power against the *Inverter AC output limit* in Devices; bar orange from 80%, red from 95%),
+**inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%),
 **inverter temperature**, **battery temperature**, **voltage**, **current** (charging / discharging / idle) and
 **health (SoH)**. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
 temperature* in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.

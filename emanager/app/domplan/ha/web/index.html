@@ -702,7 +702,7 @@ const T = {
   fn_cap:"Pojemność baterii", fn_cap_sub:"użytkowa {u} kWh (powyżej minimum)", fn_min:"Minimalny poziom",
   am_t:"Jak szybko ładować i rozładowywać baterię", am_l:"Mniejsza wartość = wolniej, większa = szybciej. Wpisz ją i potwierdź, a eManager ustawi falownik i od razu przeliczy plan.",
   am_prad_ladowania_tou:"Ładowanie z sieci w tanich godzinach", am_max_prad_rozladowania:"Zasilanie domu z baterii", am_prad_rozladowania_tou:"Rozładowanie w godzinach ustawionych w falowniku",
-  am_range:"teraz {n}, zakres {a}–{b} {u}", am_unset:"bez limitu", am_real:"Tyle naprawdę dostaniesz", am_real_l:"Decyduje najsłabsze ogniwo: ustawiona wartość, bateria albo falownik. Gdy hamuje falownik lub bateria, większa wartość nic nie zmieni.", am_r_ch:"Ładowanie z sieci", am_r_dis:"Zasilanie domu z baterii", am_by_set:"decyduje wartość, którą ustawiasz", am_by_bms:"więcej nie przyjmie bateria", am_by_bms_dis:"więcej nie odda bateria", am_by_ac:"więcej nie da falownik", am_g_set:"Twoje ustawienie", am_g_bms:"bateria", am_g_ac:"falownik", am_ac_def:"Moc falownika ({k} kW) to wartość domyślna. Wpisz moc swojego falownika, żeby plan i ta karta liczyły dobrze.", am_ac_set:"Wpisz moc falownika", am_na:"nie można teraz zmienić", am_up:"To więcej niż teraz, a zakres z integracji jest wspólny dla wielu modeli. Sprawdź najwyższą wartość w danych swojej baterii i falownika.", am_wait:"Wysłane. Falownik jeszcze nie potwierdził – wynik pojawi się w zakładce Zmiany.", am_kw:"≈ {k} kW", am_go:"Ustaw w falowniku", am_max:"Najszybciej", am_q:"Zapisać w falowniku?", am_ok:"Zapisane w falowniku.", am_bad:"Falownik nie potwierdził zmiany – sprawdź zakładkę Zmiany.",
+  am_range:"teraz {n}, zakres {a}–{b} {u}", am_unset:"bez limitu", am_inv:"Co potrafi Twój falownik", am_inv_l:"To niczego nie zmienia w falowniku. Dzięki temu eManager liczy z prawdziwą mocą.", am_inv_out:"Oddaje na dom, najwyżej (W)", am_inv_out_h:"moc z tabliczki albo najwyższa, jaką widzisz", am_inv_in:"Ładuje baterię z sieci, najwyżej (W)", am_inv_in_h:"puste = tyle, ile oddaje na dom; zwykle trochę mniej", am_inv_save:"Zapisz", am_set:"Ustawienia w falowniku", am_same:"Falownik ma już te wartości. Wpisz inną, a przycisk się włączy.", am_real:"Tyle naprawdę dostaniesz", am_real_l:"Decyduje najsłabsze ogniwo: ustawiona wartość, bateria albo falownik. Gdy hamuje falownik lub bateria, większa wartość nic nie zmieni.", am_r_ch:"Ładowanie z sieci", am_r_dis:"Zasilanie domu z baterii", am_by_set:"decyduje wartość, którą ustawiasz", am_by_bms:"więcej nie przyjmie bateria", am_by_bms_dis:"więcej nie odda bateria", am_by_ac:"więcej nie da falownik", am_g_set:"Twoje ustawienie", am_g_bms:"bateria", am_g_ac:"falownik", am_ac_def:"Moc falownika ({k} kW) to wartość domyślna. Wpisz moc swojego falownika, żeby plan i ta karta liczyły dobrze.", am_ac_set:"Wpisz moc falownika", am_na:"nie można teraz zmienić", am_up:"To więcej niż teraz, a zakres z integracji jest wspólny dla wielu modeli. Sprawdź najwyższą wartość w danych swojej baterii i falownika.", am_wait:"Wysłane. Falownik jeszcze nie potwierdził – wynik pojawi się w zakładce Zmiany.", am_kw:"≈ {k} kW", am_go:"Ustaw w falowniku", am_max:"Najszybciej", am_q:"Zapisać w falowniku?", am_ok:"Zapisane w falowniku.", am_bad:"Falownik nie potwierdził zmiany – sprawdź zakładkę Zmiany.",
   am_note:"To górna granica: falownik i bateria mogą dać mniej. Każda zmiana to zapis w pamięci falownika.", am_note0:"W trybie Sterowanie eManager może czasowo ustawić 0 A, a potem wraca do Twojej wartości.",
   fn_chg:"Ładowanie z sieci", fn_src_prad:"z prądu ustawionego w falowniku", fn_src_ac:"tyle da falownik (moc AC)",
   fn_ch:"Moc ładowania", fn_dis:"Moc rozładowania", fn_ac:"Wyjście AC falownika", fn_exp:"Limit eksportu",
@@ -876,7 +876,8 @@ const T = {
   iv_title:"Przeliczaj co", iv_d:"Pełne przeliczenie planu. Do tego od razu po zmianie ustawień, podłączeniu samochodu i gdy bateria nie trzyma się planu.",
   p_moc_ladowania_w:"Maks. moc ładowania baterii (W) – opcjonalnie", ph_moc_ladowania_w:"Puste = 3200 W. Dotyczy ładowania z paneli i z sieci. Gdy bateria (BMS) pozwala na mniej, plan i tak bierze mniejszy limit.",
   p_moc_rozladowania_w:"Maks. moc rozładowania baterii (W) – opcjonalnie", ph_moc_rozladowania_w:"Puste = 3200 W.",
-  p_limit_falownika_w:"Limit wyjścia AC falownika (W) – opcjonalnie", ph_limit_falownika_w:"Puste = 3000 W. Ile falownik może oddać na dom i do sieci razem – ponad to energia z paneli jest obcinana, gdy bateria jest pełna.",
+  p_moc_z_sieci_w:"Ile falownik ładuje baterię z sieci, najwyżej (W) – opcjonalnie", ph_moc_z_sieci_w:"Puste = tyle, ile oddaje. Bywa trochę mniejsze: zobacz moc ładowania baterii w nocy.",
+  p_limit_falownika_w:"Ile falownik oddaje na dom i do sieci, najwyżej (W) – opcjonalnie", ph_limit_falownika_w:"Puste = 3000 W. Ile falownik może oddać na dom i do sieci razem – ponad to energia z paneli jest obcinana, gdy bateria jest pełna.",
   p_limit_eksportu_w:"Limit eksportu do sieci (W) – opcjonalnie", ph_limit_eksportu_w:"Puste = 3200 W. Wpisz, jeśli operator sieci (DNO) ogranicza eksport, np. 3680 W (G98) albo mniej.",
   p_cena_baterii_gbp:"Cena baterii (£) – opcjonalnie", ph_cena_baterii_gbp:"Razem z liczbą cykli: koszt zużycia baterii w planie. eManager nie będzie jej „męczył” dla zysku mniejszego niż to zużycie. Puste = bez kosztu zużycia.",
   p_cykle_baterii:"Cykle baterii (pełne) – opcjonalnie", ph_cykle_baterii:"Deklarowana żywotność, np. 6000. Gdy bateria raczej zestarzeje się z wiekiem niż z cykli, wpisz więcej (np. 10000) – zużycie liczone będzie łagodniej.",
@@ -1043,7 +1044,7 @@ const T = {
   fn_cap:"Battery capacity", fn_cap_sub:"usable {u} kWh (above the minimum)", fn_min:"Minimum level",
   am_t:"How fast the battery charges and discharges", am_l:"A lower value is slower, a higher one is faster. Enter it and confirm: eManager sets the inverter and updates the plan straight away.",
   am_prad_ladowania_tou:"Charging from the grid in cheap hours", am_max_prad_rozladowania:"Powering the house from the battery", am_prad_rozladowania_tou:"Discharging in the hours set on the inverter",
-  am_range:"now {n}, range {a}–{b} {u}", am_unset:"no limit", am_real:"What you will really get", am_real_l:"The weakest link decides: the value you set, the battery or the inverter. If the inverter or battery holds it back, a higher value changes nothing.", am_r_ch:"Charging from the grid", am_r_dis:"Powering the house from the battery", am_by_set:"decided by the value you set", am_by_bms:"the battery won't take more", am_by_bms_dis:"the battery won't give more", am_by_ac:"the inverter can't give more", am_g_set:"your setting", am_g_bms:"battery", am_g_ac:"inverter", am_ac_def:"The inverter power ({k} kW) is a default. Enter your inverter's power so the plan and this card are right.", am_ac_set:"Enter inverter power", am_na:"can't be changed right now", am_up:"This is more than now, and the integration's range is shared by many models. Check the highest value in your battery's and inverter's data sheet.", am_wait:"Sent. The inverter hasn't confirmed it yet – the result will appear on the Changes tab.", am_kw:"≈ {k} kW", am_go:"Set on the inverter", am_max:"Fastest", am_q:"Write to the inverter?", am_ok:"Written to the inverter.", am_bad:"The inverter didn't confirm the change – check the Changes tab.",
+  am_range:"now {n}, range {a}–{b} {u}", am_unset:"no limit", am_inv:"What your inverter can do", am_inv_l:"This changes nothing on the inverter. It lets eManager calculate with the real power.", am_inv_out:"Delivers to the house, at most (W)", am_inv_out_h:"from its label, or the highest you have seen", am_inv_in:"Charges the battery from the grid, at most (W)", am_inv_in_h:"empty = same as its output; usually a little less", am_inv_save:"Save", am_set:"Settings on the inverter", am_same:"The inverter already has these values. Enter a different one and the button turns on.", am_real:"What you will really get", am_real_l:"The weakest link decides: the value you set, the battery or the inverter. If the inverter or battery holds it back, a higher value changes nothing.", am_r_ch:"Charging from the grid", am_r_dis:"Powering the house from the battery", am_by_set:"decided by the value you set", am_by_bms:"the battery won't take more", am_by_bms_dis:"the battery won't give more", am_by_ac:"the inverter can't give more", am_g_set:"your setting", am_g_bms:"battery", am_g_ac:"inverter", am_ac_def:"The inverter power ({k} kW) is a default. Enter your inverter's power so the plan and this card are right.", am_ac_set:"Enter inverter power", am_na:"can't be changed right now", am_up:"This is more than now, and the integration's range is shared by many models. Check the highest value in your battery's and inverter's data sheet.", am_wait:"Sent. The inverter hasn't confirmed it yet – the result will appear on the Changes tab.", am_kw:"≈ {k} kW", am_go:"Set on the inverter", am_max:"Fastest", am_q:"Write to the inverter?", am_ok:"Written to the inverter.", am_bad:"The inverter didn't confirm the change – check the Changes tab.",
   am_note:"This is an upper limit: the inverter and battery may give less. Every change is a write to inverter memory.", am_note0:"In Control mode eManager may set 0 A for a while, then goes back to your value.",
   fn_chg:"Charging from the grid", fn_src_prad:"from the current set in the inverter", fn_src_ac:"the most the inverter gives (AC power)",
   fn_ch:"Charge power", fn_dis:"Discharge power", fn_ac:"Inverter AC output", fn_exp:"Export limit",
@@ -1217,7 +1218,8 @@ const T = {
   iv_title:"Recalculate every", iv_d:"Full plan recalculation. Also straight away after a settings change, when the car is plugged in and when the battery isn't following the plan.",
   p_moc_ladowania_w:"Max battery charge power (W) – optional", ph_moc_ladowania_w:"Empty = 3200 W. Applies to charging from solar and from the grid. If the battery (BMS) allows less, the plan still uses the lower limit.",
   p_moc_rozladowania_w:"Max battery discharge power (W) – optional", ph_moc_rozladowania_w:"Empty = 3200 W.",
-  p_limit_falownika_w:"Inverter AC output limit (W) – optional", ph_limit_falownika_w:"Empty = 3000 W. How much the inverter can deliver to the house and grid together – above this, solar is clipped when the battery is full.",
+  p_moc_z_sieci_w:"Most the inverter charges the battery from the grid (W) – optional", ph_moc_z_sieci_w:"Empty = the same as its output. Often a little lower: check the battery charge power at night.",
+  p_limit_falownika_w:"Most the inverter delivers to the house and grid (W) – optional", ph_limit_falownika_w:"Empty = 3000 W. How much the inverter can deliver to the house and grid together – above this, solar is clipped when the battery is full.",
   p_limit_eksportu_w:"Grid export limit (W) – optional", ph_limit_eksportu_w:"Empty = 3200 W. Fill in if your network operator (DNO) limits export, e.g. 3680 W (G98) or less.",
   p_cena_baterii_gbp:"Battery price (£) – optional", ph_cena_baterii_gbp:"With the cycle count: the cost of battery wear in the plan. eManager won't cycle the battery for a gain smaller than that wear. Empty = no wear cost.",
   p_cykle_baterii:"Battery cycles (full) – optional", ph_cykle_baterii:"Rated life, e.g. 6000. If the battery is more likely to age with time than with cycles, enter more (e.g. 10000) for a gentler wear cost.",
@@ -1441,7 +1443,8 @@ async function loadState() {
   catch (e) { S.offline = true; }
   await loadHeat();
   if (S.tab === "historia") await loadHistory();
-  if (["urzadzenia", "ustawienia", "diagnostyka", "aplikacja"].includes(S.tab) && !S.sheet) await loadDevices();
+  if (["urzadzenia", "ustawienia", "diagnostyka", "aplikacja"].includes(S.tab) && !S.sheet) await Promise.all([loadDevices(), S.tab === "urzadzenia" ? loadAmps() : null]);   // karta mocy baterii też
+  if (S.tab === "zmiany") await loadCtrl();
   render();
 }
 // Ogrzewanie na żywo – tylko, gdy jest takie urządzenie i widać je na ekranie. Bez odpowiedzi zostaje stan z ostatniego planu.
@@ -3169,9 +3172,10 @@ function ampReal() {
   const v = A.v && A.v > 40 ? A.v : A.solis ? 51.2 : 0, kw = (w) => num(w / 1000, 1) + " kW";
   const watts = (f) => { const x = A.val[f.rola]; const n = Number(x === undefined || x === "" ? f.teraz : x); if (!n) return null;
     return f.jedn === "W" ? n : f.jedn === "kW" ? n * 1000 : f.jedn === "A" && v ? n * v : null; };
+  const I = ampInv(), inv = {am_r_ch: Number(I.moc_z_sieci_w) || Number(I.limit_falownika_w) || 3000, am_r_dis: Number(I.limit_falownika_w) || 3000};
   const box = (title, roles, bms) => {
     const set = A.pola.filter((f) => roles.includes(f.rola)).map(watts).filter((x) => x);
-    const L3 = [["ac", g.ac_w]]; if (bms && v) L3.unshift(["bms", bms * v]); if (set.length) L3.unshift(["set", Math.min(...set)]);
+    const L3 = [["ac", inv[title]]]; if (bms && v) L3.unshift(["bms", bms * v]); if (set.length) L3.unshift(["set", Math.min(...set)]);
     const m = L3.reduce((a, b) => b[1] <= a[1] ? b : a);
     return `<div class="field" style="border-top:1px solid var(--sep)"><div class="label">${esc(tr(title))}</div>
       <div style="font-size:20px;font-weight:600;margin:4px 0 2px">≈ ${esc(kw(m[1]))}${v ? ` <span class="muted" style="font-size:14px;font-weight:500">(${esc(num(m[1] / v, 0))} A)</span>` : ""}</div>
@@ -3180,7 +3184,18 @@ function ampReal() {
   return `<h3 class="rsec" style="margin:18px 0 2px">${esc(tr("am_real"))}</h3><p class="muted small" style="margin:0 0 6px">${esc(tr("am_real_l"))}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 22px">
       ${box("am_r_ch", ["prad_ladowania_tou", "siec", "ladowanie"], g.bms_lad_a)}${box("am_r_dis", ["max_prad_rozladowania", "rozladowanie"], g.bms_rozl_a)}</div>
-    ${g.ac_domyslne ? `<p class="small" style="margin:8px 0 0;color:var(--orange)">${esc(tr("am_ac_def", {k: num(g.ac_w / 1000, 1)}))} <button class="link" data-sedit="falownik" data-focus="p_limit_falownika_w">${esc(tr("am_ac_set"))}</button></p>` : ""}`;
+    ${g.ac_domyslne ? `<p class="small" style="margin:8px 0 0;color:var(--orange)">${esc(tr("am_ac_def", {k: num(g.ac_w / 1000, 1)}))} </p>` : ""}`;
+}
+// Co potrafi falownik (tylko do obliczeń): wpisywane wartości trzymamy w S.am.inv, żeby odświeżenie ich nie skasowało
+function ampInv() { const g = S.am.g || {}; return {limit_falownika_w: g.ac_domyslne ? "" : g.ac_w ?? "", moc_z_sieci_w: g.siec_wpisane ?? "", ...(S.am.inv || {})}; }
+function ampInvBox() {
+  if (!S.am.g) return ""; const I = ampInv(), dirty = !!S.am.inv;
+  const f = (k, l, h, ph) => `<div class="field" style="border-top:1px solid var(--sep)"><label for="ai_${k}">${esc(tr(l))}</label><div class="h">${esc(tr(h))}</div>
+    <input id="ai_${k}" data-ampinv="${k}" type="number" inputmode="numeric" min="100" max="30000" step="any" placeholder="${esc(ph)}" value="${esc(I[k])}"></div>`;
+  return `<h3 class="rsec" style="margin:18px 0 2px">${esc(tr("am_inv"))}</h3><p class="muted small" style="margin:0 0 6px">${esc(tr("am_inv_l"))}</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 22px">
+      ${f("moc_z_sieci_w", "am_inv_in", "am_inv_in_h", I.limit_falownika_w || "3000")}${f("limit_falownika_w", "am_inv_out", "am_inv_out_h", "3000")}</div>
+    <div style="margin-top:4px"><button class="btn ghost" id="ampInvSave" ${dirty ? "" : "disabled"}>${esc(tr("am_inv_save"))}</button>${S.am.ierr ? ` <span class="small" style="color:var(--red)">${esc(S.am.ierr)}</span>` : ""}</div>`;
 }
 function ampChanged() { const A = S.am; return A.pola.filter((f) => { const x = A.val[f.rola]; return f.wolne && x !== undefined && x !== "" && Number(x) !== f.teraz; }); }
 function ampCard() {
@@ -3196,22 +3211,29 @@ function ampCard() {
   const ask = A.stage === "confirm" && ch.length, up = ch.some((f) => !f.pewny && f.teraz !== null && Number(A.val[f.rola]) > f.teraz);
   return `<section class="card s12" id="ampCard"><h2 class="sh">${icon("batt", 18)}${esc(tr("am_t"))}</h2><p class="lead" style="margin-top:0">${esc(tr("am_l"))}</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 22px">${A.pola.map(row).join("")}</div>
-    <div id="ampReal">${ampReal()}</div>
     ${A.uwaga ? `<p class="small" style="margin:8px 0 0;color:var(--orange)">${esc(L(A.uwaga))}</p>` : ""}
     ${A.err ? `<p class="small" style="color:var(--red);margin:8px 0 0">${esc(A.err)}</p>` : ""}
     ${ask ? `<div class="apbox"><p style="margin:0 0 10px;font-weight:600">${esc(tr("am_q"))} ${ch.map((f) => esc(`${ampName(f)}: ${ampN(f.teraz)} → ${ampN(Number(A.val[f.rola]))} ${f.jedn}`)).join("; ")}</p>
       ${up ? `<p class="small" style="margin:0 0 10px;color:var(--orange)">${esc(tr("am_up"))}</p>` : ""}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ampYes">${icon("check", 16)}${esc(tr("ap_yes"))}</button><button class="btn ghost" id="ampNo">${esc(tr("ap_no"))}</button></div></div>`
-      : any ? `<div style="margin-top:12px"><button class="btn" id="ampGo" ${ch.length && !busy ? "" : "disabled"}>${busy ? `<span class="spin" style="width:15px;height:15px"></span>${esc(tr("ap_checking"))}` : icon("bolt", 16) + esc(tr("am_go"))}</button></div>` : ""}
-    ${any ? `<p class="muted small" style="margin:10px 0 0">${esc(tr("am_note"))}${A.solis ? " " + esc(tr("am_note0")) : ""}</p>` : ""}</section>`;
+      : any ? `<div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn" id="ampGo" ${ch.length && !busy ? "" : "disabled"}>${busy ? `<span class="spin" style="width:15px;height:15px"></span>${esc(tr("ap_checking"))}` : icon("bolt", 16) + esc(tr("am_go"))}</button><span class="muted small" id="ampSame" ${ch.length || busy ? "hidden" : ""}>${esc(tr("am_same"))}</span></div>` : ""}
+    ${any ? `<p class="muted small" style="margin:10px 0 0">${esc(tr("am_note"))}${A.solis ? " " + esc(tr("am_note0")) : ""}</p>` : ""}
+    ${ampInvBox()}<div id="ampReal">${ampReal()}</div></section>`;
 }
 function bindAmps() {
   const A = S.am; if (!A) return;
+  document.querySelectorAll("[data-ampinv]").forEach((el) => el.oninput = () => { A.inv = {...ampInv(), [el.dataset.ampinv]: el.value}; A.ierr = "";
+    const b = $("#ampInvSave"); if (b) b.disabled = false; const rl = $("#ampReal"); if (rl) rl.innerHTML = ampReal(); });
+  const is = $("#ampInvSave"); if (is) is.onclick = async () => { is.disabled = true;
+    const r = await fetch("api/moc-falownika", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(ampInv())}).then((x) => x.json()).catch(() => ({ok: false}));
+    A.ierr = r.ok ? "" : L(r.blad) || tr("nt_err"); if (r.ok) { delete A.inv; await Promise.all([loadDevices(), loadAmps()]); }
+    render(); if (r.ok) toastOk(tr("saved_recalc")); };
   const by = (r) => A.pola.find((x) => x.rola === r);
   document.querySelectorAll("[data-amp]").forEach((el) => el.oninput = () => { A.val[el.dataset.amp] = el.value; A.err = "";
     const k = document.querySelector(`[data-ampkw="${el.dataset.amp}"]`); if (k) k.textContent = ampKw(by(el.dataset.amp), el.value);
-    const rl = $("#ampReal"); if (rl) { rl.innerHTML = ampReal(); bindSettings(); }
+    const rl = $("#ampReal"); if (rl) rl.innerHTML = ampReal();
     const go = $("#ampGo"); if (go) go.disabled = !ampChanged().length;
+    const sm = $("#ampSame"); if (sm) sm.hidden = !!ampChanged().length;
     if (A.stage === "confirm") { A.stage = ""; render(); const i = $("#am_" + el.dataset.amp); if (i) i.focus(); } });
   document.querySelectorAll("[data-ampmax]").forEach((b) => b.onclick = () => { const f = by(b.dataset.ampmax); A.val[f.rola] = f.max; A.err = ""; render(); });
   const go = $("#ampGo"), yes = $("#ampYes"), no = $("#ampNo");
@@ -3839,13 +3861,13 @@ function bindSheet() {
     if (a === "bcundo") { readForm(); d.parametry.bateria_od = ""; return renderSheet(); }
     if (a === "del") { if (!sh.sure) { sh.sure = true; return renderSheet(); }
       await fetch("api/urzadzenia/usun", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: d.id})});
-      closeSheet(); await loadDevices(); render(); return toastOk(tr("removed")); }
+      closeSheet(); await Promise.all([loadDevices(), loadAmps()]); render(); return toastOk(tr("removed")); }
     if (a === "save") { readForm(); sh.busy = true; sh.err = null; renderSheet();
       let r; try { const res = await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)}); r = await res.json(); }
       catch (e) { r = {ok: false, blad: tr("offline")}; }
       sh.busy = false;
       if (!r.ok) { sh.err = r.blad; return renderSheet(); }
-      closeSheet(); await loadDevices(); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
+      closeSheet(); await Promise.all([loadDevices(), loadAmps()]); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
       render(); toastOk(r.przelicz ? tr("saved_recalc") : tr("saved"));
       if (r.id && S.tab === "urzadzenia" && d.kategoria !== "taryfa") openCheck(r.id);      // od razu: czy odczyty działają?
       if (r.przelicz) { S.status = Object.assign({}, S.status, {trwa: true}); renderHeader(); setTimeout(loadState, 4000); } }

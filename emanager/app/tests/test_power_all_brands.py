@@ -139,5 +139,26 @@ def test_plan_uses_inverter_power(brand, volts, own, bat, site):
 def test_bounds_shown_next_to_the_set_value():
     from types import SimpleNamespace as NS
     inv, st = {"bms_limit_ladowania": "sensor.a", "bms_limit_rozladowania": "sensor.b"}, {"sensor.a": {"state": "80"}, "sensor.b": {"state": "0"}}
-    assert M.bounds(NS(inverter_ac_w=5000), inv, st) == {"ac_w": 5000, "ac_domyslne": False, "bms_lad_a": 80, "bms_rozl_a": None}
-    assert M.bounds(NS(inverter_ac_w=None), {}, {}) == {"ac_w": 3000, "ac_domyslne": True, "bms_lad_a": None, "bms_rozl_a": None}
+    assert M.bounds(NS(inverter_ac_w=5000), inv, st) == {"ac_w": 5000, "ac_domyslne": False, "siec_w": 5000, "siec_wpisane": None, "bms_lad_a": 80, "bms_rozl_a": None}
+    assert M.bounds(NS(inverter_ac_w=None), {}, {}) == {"ac_w": 3000, "ac_domyslne": True, "siec_w": 3000, "siec_wpisane": None, "bms_lad_a": None, "bms_rozl_a": None}
+
+
+def test_inverter_power_is_saved_without_touching_other_settings():
+    from domplan.ha import devices as DV
+    old = {"rdzen": {"falownik": {"marka": "solis_esphome", "nazwa": "S", "encje": {"moc_pv": "sensor.pv"}, "parametry": {"pojemnosc_baterii_kwh": 20.0, "limit_falownika_w": 3000.0}}}, "dodatkowe": [{"id": "a"}], "auto": ["x"]}
+    new = DV.save_inverter_power(old, {"limit_falownika_w": "3300", "moc_z_sieci_w": 3050, "pojemnosc_baterii_kwh": 1})
+    assert new["rdzen"]["falownik"]["parametry"] == {"pojemnosc_baterii_kwh": 20.0, "limit_falownika_w": 3300.0, "moc_z_sieci_w": 3050.0}
+    assert new["rdzen"]["falownik"]["encje"] == {"moc_pv": "sensor.pv"} and new["rdzen"]["falownik"]["marka"] == "solis_esphome"
+    assert new["auto"] == ["x"] and new["dodatkowe"] == [{"id": "a"}] and old["rdzen"]["falownik"]["parametry"]["limit_falownika_w"] == 3000.0
+    assert DV.save_inverter_power(old, {"limit_falownika_w": ""})["rdzen"]["falownik"]["parametry"]["limit_falownika_w"] is None
+    for bad in ({"limit_falownika_w": 50}, {"moc_z_sieci_w": "x"}, {}):
+        with pytest.raises(DV.DeviceError):
+            DV.save_inverter_power(old, bad)
+
+
+def test_bounds_keep_output_and_grid_charging_apart():
+    from types import SimpleNamespace as NS
+    b = M.bounds(NS(inverter_ac_w=3300, grid_charge_max_w=3050), {}, {})
+    assert (b["ac_w"], b["siec_w"], b["siec_wpisane"]) == (3300, 3050, 3050)
+    b = M.bounds(NS(inverter_ac_w=3300, grid_charge_max_w=None), {}, {})
+    assert (b["siec_w"], b["siec_wpisane"]) == (3300, None)

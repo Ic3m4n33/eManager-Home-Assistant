@@ -442,7 +442,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if controller(br):
                     pola = MC.read(runner.client, br, DV.all_devices(cfg, store.devices_copy()), st)
                 else:
-                    pola = [{**f, "pewny": f["pewny"] and str(br).startswith(("solis", "solax"))} for f in AP.amp_fields(inv, st)]
+                    pola = [{**f, "pewny": f["pewny"] and (not br or str(br).startswith(("solis", "solax")))} for f in AP.amp_fields(inv, st)]
                 volt = AP._num((st.get(inv.get("napiecie_baterii") or "") or {}).get("state"))
                 return self._json({"pola": pola, "uwaga": MC.note(br, pola) if st else None, "napiecie": volt, "solis": not controller(br),
                                    "granice": MC.bounds(cfg, inv, st)})
@@ -647,6 +647,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
                 return self._json({"ok": entry["wynik"] != "blad", "zapis": entry})
+            if path == "/api/moc-falownika":         # co potrafi falownik – tylko do obliczeń, bez zapisu do falownika
+                try:
+                    store.set_devices(DV.save_inverter_power(store.devices_copy(), self._body()), True)
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                store.wake.set()
+                return self._json({"ok": True})
             if path == "/api/prad":                  # prąd wpisany przez użytkownika – zapis PO potwierdzeniu
                 from . import apply as AP
                 from .drivers import can_write, controller

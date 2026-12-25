@@ -86,8 +86,8 @@ def bounds(cfg, inv: dict, states: dict) -> dict:
     def amps(role):
         a = _num((states.get(inv.get(role) or "") or {}).get("state"))
         return a if a is not None and a >= 5 else None      # chwilowe 0 A (np. grzanie ogniw) to nie granica
-    ac = getattr(cfg, "inverter_ac_w", None)
-    return {"ac_w": float(ac or 3000), "ac_domyslne": not ac, "bms_lad_a": amps("bms_limit_ladowania"), "bms_rozl_a": amps("bms_limit_rozladowania")}
+    ac, grid = getattr(cfg, "inverter_ac_w", None), getattr(cfg, "grid_charge_max_w", None)
+    return {"ac_w": float(ac or 3000), "ac_domyslne": not ac, "siec_w": float(grid or ac or 3000), "siec_wpisane": grid, "bms_lad_a": amps("bms_limit_ladowania"), "bms_rozl_a": amps("bms_limit_rozladowania")}
 
 
 def _watts(f: dict, volts: float | None) -> float | None:
