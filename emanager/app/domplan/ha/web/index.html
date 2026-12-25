@@ -3839,13 +3839,13 @@ function bindSheet() {
     if (a === "bcundo") { readForm(); d.parametry.bateria_od = ""; return renderSheet(); }
     if (a === "del") { if (!sh.sure) { sh.sure = true; return renderSheet(); }
       await fetch("api/urzadzenia/usun", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({id: d.id})});
-      closeSheet(); await loadDevices(); render(); return toastOk(tr("removed")); }
+      closeSheet(); await Promise.all([loadDevices(), loadAmps()]); render(); return toastOk(tr("removed")); }
     if (a === "save") { readForm(); sh.busy = true; sh.err = null; renderSheet();
       let r; try { const res = await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)}); r = await res.json(); }
       catch (e) { r = {ok: false, blad: tr("offline")}; }
       sh.busy = false;
       if (!r.ok) { sh.err = r.blad; return renderSheet(); }
-      closeSheet(); await loadDevices(); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
+      closeSheet(); await Promise.all([loadDevices(), loadAmps()]); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
       render(); toastOk(r.przelicz ? tr("saved_recalc") : tr("saved"));
       if (r.id && S.tab === "urzadzenia" && d.kategoria !== "taryfa") openCheck(r.id);      // od razu: czy odczyty działają?
       if (r.przelicz) { S.status = Object.assign({}, S.status, {trwa: true}); renderHeader(); setTimeout(loadState, 4000); } }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.12
+**Fixes**
+- **How fast the battery charges and discharges:** after saving a new inverter power, the card kept showing the old one until you left the page and came back. It now updates straight away.
+
 ## 0.36.11
 **New: set how fast the battery charges and discharges, for every inverter eManager controls**
 - **Settings → Devices → How fast the battery charges and discharges:** set how hard the inverter charges and discharges the battery. Solis, SolaX, Deye, Sunsynk and Fox ESS in amps, Huawei, GivEnergy and SolarEdge in watts, Sigenergy in kilowatts. Nothing is written until you confirm, every change is read back and listed on the Changes tab as *set by hand*. Tesla Powerwall can't be changed locally.
