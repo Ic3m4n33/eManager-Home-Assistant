@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.13
+**Look**
+- **Settings → App → Currency:** the four currencies now sit in an even 2×2 grid instead of a row that needed a scroll bar.
+
 ## 0.36.12
 **What your inverter can do**
 - The card has two new fields: how much the inverter **delivers to the house** and how much it **charges the battery from the grid**. They are often different (for example 3300 W out and 3050 W in). The plan and the *What you will really get* section use both. Saving them changes nothing on the inverter.

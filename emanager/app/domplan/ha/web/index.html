@@ -65,6 +65,7 @@ h1{font-size:28px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.02em
 .seg2{display:inline-flex;gap:2px;background:var(--fill);border-radius:11px;padding:3px;max-width:100%;overflow-x:auto}
 a.btn{text-decoration:none}
 .seg2.fit{display:inline-grid;grid-template-columns:repeat(4,auto);overflow:visible}
+.seg2.cur2{display:inline-grid;grid-template-columns:repeat(2,1fr);overflow:visible;flex-shrink:0}   /* waluty: 2×2 równe pola, bez paska przewijania */
 @media (max-width:520px){.seg2.fit{display:grid;grid-template-columns:repeat(2,1fr);width:100%}}   /* telefon: 2×2 – „odważne” było poza ekranem */
 .seg2 button{border:0;background:transparent;padding:7px 16px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text);cursor:pointer;white-space:nowrap}
 .seg2 button[aria-selected=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
@@ -2653,10 +2654,10 @@ const viewNotify = () => `<div class="grid"><section class="card s12"><h2 class=
   <div id="notifyBox"><div class="spin" style="width:22px;height:22px;color:var(--blue)"></div></div></section></div>`;
 function viewApp() {
   const c = setCards(), th = store.get("emanager-motyw") || "auto";
-  const seg = (attr, opts, on) => `<div class="seg2" role="tablist">${opts.map(([v, l]) => `<button role="tab" data-${attr}="${v}" aria-selected="${v === on}">${esc(l)}</button>`).join("")}</div>`;
+  const seg = (attr, opts, on, cls = "") => `<div class="seg2${cls}" role="tablist">${opts.map(([v, l]) => `<button role="tab" data-${attr}="${v}" aria-selected="${v === on}">${esc(l)}</button>`).join("")}</div>`;
   const look = `<section class="card s6"><h2 class="sh">${icon("theme", 18)}${esc(tr("look_t"))}</h2>
     <div class="srow"><span>${esc(tr("lang"))}<span class="small muted" style="display:block">${esc(tr("lang_d"))}</span></span>${langSeg()}</div>
-    <div class="srow"><span>${esc(tr("cur_t"))}<span class="small muted" style="display:block">${esc(tr("cur_d"))}</span></span>${seg("cur", [["GBP", "£ GBP"], ["EUR", "€ EUR"], ["PLN", "zł PLN"], ["USD", "$ USD"]], cur().kod)}</div>
+    <div class="srow"><span>${esc(tr("cur_t"))}<span class="small muted" style="display:block">${esc(tr("cur_d"))}</span></span>${seg("cur", [["GBP", "£ GBP"], ["EUR", "€ EUR"], ["PLN", "zł PLN"], ["USD", "$ USD"]], cur().kod, " cur2")}</div>
     <div class="srow"><span>${esc(tr("look_th"))}<span class="small muted" style="display:block">${esc(tr("look_th_d"))}</span></span>${seg("theme", [["auto", tr("th_auto")], ["jasny", tr("th_light")], ["ciemny", tr("th_dark")]], th)}</div></section>`;
   return `<div class="grid">${look}${c.app}${c.backup}${c.exp}</div>`;
 }
