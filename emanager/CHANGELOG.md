@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.15
+**Reports: one chart for everything**
+- **History:** Day, Week, Month and Year now share one chart: solar, house use, battery level and, in Month and Year, grid import, grid export and cost. Use ‹ › to go back day by day, week by week, month by month or year by year. Week shows seven days half-hour by half-hour. Tap a day for its details, or a month in Year to open it.
+- **Filter:** the legend under the chart switches each line on and off, and the scale adjusts. Your choice is remembered on this device.
+- **Solar panels:** the card now has its own ‹ › history, month by month, and takes the full width when it has no card beside it.
+
 ## 0.36.14
 **Weather and a garden in the 3D model**
 - **Energy now:** the model follows your weather entity in Home Assistant. Clouds drift over the house and dim the sun, rain and snow fall, the ground gets wet or white, fog hides the garden, and a storm flashes now and then. If the entity reports cloud cover in %, eManager uses that number. With reduced motion switched on in your system, the weather is shown but doesn't move.

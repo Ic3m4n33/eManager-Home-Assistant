@@ -109,7 +109,8 @@ def build(days: dict, cfg, today: date, actual=None, soc_hist=None) -> dict:
     def best(window):
         vals = sorted(v for _, v in window)
         return vals[int(0.9 * (len(vals) - 1))] if len(vals) >= 5 else None
-    solar = {"dni": perf[-60:], "najlepsze_14": best(perf[-14:]), "najlepsze_wczesniej": best(perf[-44:-30]) if len(perf) >= 35 else None}
+    solar = {"dni": perf[-400:],     # ponad rok – karta paneli ma historię po miesiącach
+              "najlepsze_14": best(perf[-14:]), "najlepsze_wczesniej": best(perf[-44:-30]) if len(perf) >= 35 else None}
 
     # ---- olej kontra prąd: koszt 1 kWh CIEPŁA
     rates = sorted({r.pence for r in cfg.tariff.import_rates}) if cfg.tariff.import_rates else []
