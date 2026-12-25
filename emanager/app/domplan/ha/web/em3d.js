@@ -209,7 +209,7 @@ export function mount(host) {
   }
 
   // ---- GARAŻ: osobny, szczyt od frontu, biała brama roletowa; ładowarka auta (wallbox) na ścianie obok bramy ----
-  const gar = new THREE.Group(); gar.position.set(7.4, 0, -2.6); scene.add(gar);
+  const gar = new THREE.Group(); gar.position.set(7.8, 0, -1.4); scene.add(gar);
   const GW = 5.6, GD = 6, GH = 2.7, GR = 1.7;
   add(new THREE.BoxGeometry(GW, GH, GD), wallM, 0, GH / 2, 0, gar);
   const gg = new THREE.Shape(); gg.moveTo(-GW / 2, 0); gg.lineTo(0, GR); gg.lineTo(GW / 2, 0); gg.lineTo(-GW / 2, 0);
@@ -220,6 +220,13 @@ export function mount(host) {
   const slats = canvasTex(64, 256, (g, w, h) => { g.fillStyle = "#f4f5f6"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.09)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); });
   add(new THREE.BoxGeometry(3.6, 2.1, .06), mat(0xffffff, { map: slats, roughness: .4 }), -.3, 1.05, GD / 2 + .03, gar);
   [[-1, 1], [1, 1]].forEach(([sx]) => { for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(.42, .3, .14), stoneM, sx * (GW / 2 - .19), .3 + i * .42, GD / 2 + .02, gar); });
+  // boczne wejście do garażu: drzwi z szybką w lewej ścianie, bliżej frontu (za nimi, na tej samej ścianie, miejsce na pompę ciepła)
+  const sd = new THREE.Group(); sd.position.set(-GW / 2, 0, GD / 2 - 1.15); sd.rotation.y = -Math.PI / 2; gar.add(sd);
+  add(new THREE.BoxGeometry(1.2, 2.2, .06), trimM, 0, 1.1, .02, sd);
+  add(new THREE.BoxGeometry(.98, 2.04, .06), mat(0x1f2430, { roughness: .5 }), 0, 1.06, .05, sd);
+  add(new THREE.BoxGeometry(.58, .62, .03), mat(0x8fa3b8, { roughness: .15, metalness: .3 }), 0, 1.55, .08, sd);
+  add(new THREE.BoxGeometry(.06, .18, .06), mat(0xc9ced6, { metalness: .8, roughness: .3 }), -.36, 1.02, .1, sd);
+  add(new THREE.BoxGeometry(1.25, .08, .5), stoneM, 0, .04, .25, sd);
   // ładowarka auta (mały wallbox) – na froncie garażu, po prawej od bramy: biały zaokrąglony front, gniazdo,
   //   świecący pierścień (jasny przy ładowaniu); od dołu szara rurka z zasilaniem schodzi do ziemi
   const wbX = gar.position.x + 1.95, wbZ = gar.position.z + GD / 2 + .02;
@@ -260,7 +267,7 @@ export function mount(host) {
     noise(g, w, h, 18000, .05, seed); g.strokeStyle = "rgba(0,0,0,.18)"; g.lineWidth = 2;
     for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, i * h / 4); g.lineTo(w, i * h / 4); g.stroke(); } }, 1, 1);
   const gravelM = mat(0xffffff, { map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#cbb98f"; g.fillRect(0, 0, w, h); noise(g, w, h, 40000, .16, 33); }, 2, 2), roughness: 1 });   // żwir
-  const drive = add(new THREE.BoxGeometry(6.4, .05, 6.0), gravelM, gar.position.x, .03, gar.position.z + GD / 2 + 4.2, scene); drive.scale.z = 1.4;
+  const drive = add(new THREE.BoxGeometry(6.4, .05, 6.0), gravelM, gar.position.x, .03, gar.position.z + GD / 2 + 3.6, scene); drive.scale.z = 1.2;
   add(new THREE.BoxGeometry(1.6, .05, 3.6), mat(0xffffff, { map: slabTex("#b9bcc1", 32), roughness: .85 }), house.position.x + DX, .03, house.position.z + half + 2.6, scene);
   // zieleń (jak typowy ogródek przed domem na Wyspach): przed domem rabaty z korą pełne krzewów zamiast trawnika – kolumnowy iglak przy
   // drzwiach, kuliste krzewy pstre i złote, len nowozelandzki, płożący jałowiec przy chodniku; żwirowy podjazd z żywopłotem na granicy;
@@ -416,7 +423,8 @@ export function mount(host) {
   // ---- urządzenia (Eddi / bojler, samochód, gniazdka…) przy domu – każde z własnym przewodem od domu ----
   const DEV_COL = { ciepla_woda: 0xff8a5c, ev: 0x7c9bff, pompa_ciepla: 0xff6b7a, ogrzewanie: 0xff9f43, gniazdko: 0xb7c2d3 };
   // miejsca na urządzenia; samochód zawsze na podjeździe przed garażem, przy wallboxie
-  const SLOTS = [P(-9.8, 0, 4.6), P(7.0, 0, 6.6), P(-9.6, 0, -5.4), P(10.6, 0, -2.6)], EV_SLOT = P(6.6, 0, 3.7);
+  const SLOTS = [P(-9.8, 0, 4.6), P(9.9, 0, 5.4), P(-9.6, 0, -5.4), P(9.9, 0, 7.3)], EV_SLOT = P(7.0, 0, 4.9),
+    HP_SLOT = P(gar.position.x - GW / 2 - .4, 0, gar.position.z + .75);   // pompa ciepła: na bocznej ścianie garażu, plecami do ściany (jak baterie na ścianie domu), obok drzwi
   const devs = new Map();                                       // id → {group, flow}
   function buildDevice(kat) {
     const g = new THREE.Group();
@@ -448,6 +456,27 @@ export function mount(host) {
       const port = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .04, 20), dark); port.rotation.x = Math.PI / 2; port.position.set(-1.55, .8, -.93); g.add(port);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.1, .016, 8, 24), wbLedM); ring.position.set(-1.55, .8, -.95); g.add(ring);
       g.userData.glow = wbLedM; g.userData.wallbox = true; g.userData.top = P(0, 1.7, 0); g.userData.port = P(-1.55, .8, -.97);
+    } else if (kat === "pompa_ciepla") {                 // jednostka zewnętrzna: obudowa, wentylator za kratką, stopki, rurki do ściany domu
+      const W = 1.6, H = 1.3, D = .56, Y = .2, white = mat(0xf1f3f5, { roughness: .4 }), dark = mat(0x23272f, { roughness: .7 }), grey = mat(0x9aa2ad, { roughness: .5 });
+      add(new THREE.BoxGeometry(W + .3, .08, D + .3), stoneM, 0, .04, 0, g);                                  // betonowa płyta
+      [-.55, .55].forEach((x) => add(new THREE.BoxGeometry(.12, .14, D + .04), dark, x, .14, 0, g));          // stopki
+      const body = add(new THREE.ExtrudeGeometry(rounded(W, H, .07), { depth: D - .06, bevelEnabled: true, bevelSize: .02, bevelThickness: .03, bevelSegments: 2, curveSegments: 6 }), white, 0, 0, 0, g);
+      body.geometry.computeBoundingBox(); const bb = body.geometry.boundingBox;
+      body.position.set(-(bb.min.x + bb.max.x) / 2, Y - bb.min.y, -(bb.min.z + bb.max.z) / 2);
+      const F = D / 2, fx = -.24, fy = Y + H / 2 + .02, R0 = .5;
+      add(new THREE.CylinderGeometry(R0, R0, .02, 40), dark, fx, fy, F + .005, g, [Math.PI / 2, 0, 0]);       // otwór wentylatora
+      const fan = new THREE.Group(); fan.position.set(fx, fy, F + .035); g.add(fan);
+      const blade = new THREE.Shape(); blade.moveTo(.05, -.05); blade.quadraticCurveTo(.26, -.2, .44, -.1); blade.quadraticCurveTo(.47, .06, .4, .17); blade.quadraticCurveTo(.22, .08, .05, .05);
+      const bladeM = mat(0x9fa8b5, { roughness: .45, side: THREE.DoubleSide });
+      for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.ShapeGeometry(blade, 8), bladeM); b.rotation.z = i * Math.PI * 2 / 3; fan.add(b); }
+      add(new THREE.CylinderGeometry(.09, .09, .04, 20), grey, 0, 0, .005, fan, [Math.PI / 2, 0, 0]);
+      [.2, .35].forEach((r) => add(new THREE.TorusGeometry(r, .009, 6, 40), white, fx, fy, F + .075, g));     // kratka
+      add(new THREE.TorusGeometry(R0, .03, 8, 48), white, fx, fy, F + .05, g);
+      for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(R0 * 2, .014, .014), white, fx, fy, F + .075, g, [0, 0, i * Math.PI / 4]);
+      for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(.3, .02, .012), grey, .57, Y + .28 + i * .09, F + .006, g);   // żaluzja serwisowa
+      const led = add(new THREE.BoxGeometry(.26, .06, .02), new THREE.MeshBasicMaterial({ color: DEV_COL[kat], toneMapped: false }), .57, Y + H - .2, F + .01, g);
+      [.0, .14].forEach((o) => add(new THREE.CylinderGeometry(.035, .035, .3, 10), o ? grey : dark, W / 2 - .15 - o, Y + H - .25, -D / 2 - .05, g, [Math.PI / 2, 0, 0]));   // rurki w ścianę
+      g.userData.glow = led.material; g.userData.fan = fan; g.userData.top = P(.1, Y + H + .02, 0);
     } else {                                                     // inne urządzenie: mała skrzynka z lampką
       const box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat(0xeef1f5, { roughness: .5 })); box.position.y = .6; g.add(box);
       const led = new THREE.Mesh(new THREE.BoxGeometry(.5, .12, .02), new THREE.MeshBasicMaterial({ color: DEV_COL[kat] || 0xb7c2d3, toneMapped: false })); led.position.set(0, .9, .61); g.add(led);
@@ -465,7 +494,8 @@ export function mount(host) {
         [d.group, d.flow.mesh, d.flow.tube, d.flow.back].forEach((o) => o.traverse((x) => { x.geometry?.dispose?.(); x.material?.dispose?.(); })); });
       devs.clear();
       want.forEach((d, i) => {
-        const g = buildDevice(d.kategoria), at = d.kategoria === "ev" ? EV_SLOT : SLOTS[i]; g.position.copy(at);
+        const g = buildDevice(d.kategoria), hp1 = d.kategoria === "pompa_ciepla" && want.findIndex((x) => x.kategoria === "pompa_ciepla") === i,
+          at = d.kategoria === "ev" ? EV_SLOT : hp1 ? HP_SLOT : SLOTS[i]; g.position.copy(at);
         if (d.kategoria === "ev") g.rotation.y = -Math.PI / 2;              // auto przodem do ulicy
         else if (at.x > 0) g.rotation.y = -Math.PI / 2;
         scene.add(g); g.updateMatrixWorld(true);
@@ -485,6 +515,8 @@ export function mount(host) {
           pts = [homePt, homePt.clone().setY(.4).add(P(.6, 0, .6)), houseP(HW / 2 - .4, .3, half + 1.0), P(gar.position.x - GW / 2 - .1, .25, WB_IN.z + .5),
             P(WB_IN.x - .6, .1, WB_IN.z + .3), WB_IN, P(WB_IN.x, .9, WB_IN.z), WALLBOX, ...cable.points.slice(1)];
         }
+        // pompa: przewód po gzymsie wzdłuż frontu, za narożnik i w dół do obudowy
+        if (hp1) pts = [homePt, houseP(1.5, 2.9, half + .22), houseP(HW / 2 - .3, 2.9, half + .22), houseP(HW / 2 + .3, 2.75, half + .05), P(top.x - .1, 2.5, top.z + .1), top];
         const fl = makeFlow(C(...pts), DEV_COL[d.kategoria] || 0xb7c2d3);
         devs.set(d.id, { group: g, flow: fl });
       });
@@ -592,6 +624,8 @@ export function mount(host) {
         f.mesh.count = n;
         f.mesh.instanceMatrix.needsUpdate = true;
       });
+      // wentylator pompy: kręci się tylko, gdy pompa bierze prąd; szybciej przy większej mocy
+      if (!REDUCED) devs.forEach((d) => { if (d.group.userData.fan && d.flow.w) d.group.userData.fan.rotation.z -= dt * (3 + Math.min(6, d.flow.w / 400)); });
       wxTick(dt);
       composer.render(dt); frames++;
       placeTags();

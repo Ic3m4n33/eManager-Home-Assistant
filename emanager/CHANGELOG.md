@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.18
+**3D house: heat pump**
+- **Heat pump:** if you have added one, it now appears as an outdoor unit on the side wall of the garage. Its fan turns while the pump is drawing power, faster at higher power.
+- **Garage:** it now has a side door and stands slightly further forward, so the side wall is visible.
+- **Other devices:** two of the places for other devices have moved to the driveway, so they no longer overlap the car or hide behind the garage.
+
 ## 0.36.17
 **Fix**
 - **Reports:** an empty box no longer shows in the top-left corner of the chart. The values box now appears only while you hover over or touch the chart.
