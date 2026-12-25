@@ -26,3 +26,4 @@ include = ["domplan*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
