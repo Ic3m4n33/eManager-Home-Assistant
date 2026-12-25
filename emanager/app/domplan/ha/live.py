@@ -130,7 +130,7 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
-             mode: str | None = None) -> LiveResult:
+             mode: str | None = None, user_amps: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”)."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -330,7 +330,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     soc_pct = D._num(states.get(E.soc, {}).get("state"))
     if soc_pct is None:
         raise LiveError("e.no_soc", entity=E.soc)
-    adapter = ReadOnlyHAAdapter(E.inverter, cfg.cheap_window)
+    adapter = ReadOnlyHAAdapter(E.inverter, cfg.cheap_window, user_amps=user_amps)
     adapter.read(states)
     state_now = adapter.current_state(now)
 
@@ -1217,7 +1217,8 @@ class Runner:
             rep = self.store.replay_copy() or {}
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
-            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache,
+            from .adapter import user_amps
+            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"))
             dt = _time.monotonic() - t0

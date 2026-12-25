@@ -460,7 +460,9 @@ How eManager decides (so there are no pointless changes):
   doesn't charge; if either is wrong, the answer is always the whole cheap window (01:00–08:00);
 - the window is **never shortened** inside the cheap window: while the TOU window is on, the inverter doesn't
   discharge the battery until the window ends, so 01:00–03:00 would let the battery run the house on the cheap rate;
-- a TOU current higher than needed (e.g. 63 A instead of 61 A) is fine – the inverter limits it anyway;
+- a TOU charge current that is set (above 0 A) is left as it is. When it is 0 A and the plan needs a grid charge,
+  eManager puts back the current you had before it was set to 0 A, or, if it doesn't know it, the maximum the
+  inverter's entity accepts (e.g. 62.5 A on a Solis RHI-3K). The same goes for the max discharge current after a hold;
 - a change worth less than **5p** over the next 48 h is not suggested at all;
 - a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it).
 

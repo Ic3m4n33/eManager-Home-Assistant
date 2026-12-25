@@ -12,8 +12,8 @@ from datetime import datetime, time, timedelta
 
 from ..model import BatteryState, Intent, Slot
 
-BATTERY_V = 51.2          # napięcie nominalne baterii 48 V (Dyness A48100)
-MAX_A = 62.5              # maks. prąd ładowania RHI-3K (zakres rejestru 0–62,5 A)
+MAX_A = 62.5              # zapas, gdy encja falownika nie podaje swojego maksimum (Solis RHI-3K: 62,5 A)
+TOP_A = 100.0             # najwyższy prąd, jaki eManager w ogóle zapisuje (apply.LIMITS)
 
 
 def in_window(t: time, start: time, end: time) -> bool:
@@ -33,6 +33,24 @@ class InverterView:
     modes: str = ""
     discharge_a: float | None = None        # prąd rozładowania TOU (jeśli encja jest)
     max_discharge_a: float | None = None    # maks. prąd rozładowania (0 = bateria „wstrzymana”)
+    charge_a_max: float | None = None       # najwyższy prąd, jaki przyjmuje falownik (atrybut „max” encji)
+    discharge_a_max: float | None = None
+    charge_a_user: float | None = None      # prąd ustawiony przez użytkownika, zanim eManager dał 0 A
+    discharge_a_user: float | None = None
+
+    @staticmethod
+    def _back(user, top) -> float:
+        top = min(top if top and top > 0 else MAX_A, TOP_A)
+        return min(user, top) if user and user > 0 else top
+
+    @property
+    def back_charge_a(self) -> float:
+        """Prąd po powrocie z 0 A: to, co było ustawione w falowniku, a gdy nie wiadomo – maksimum falownika."""
+        return self._back(self.charge_a_user, self.charge_a_max)
+
+    @property
+    def back_discharge_a(self) -> float:
+        return self._back(self.discharge_a_user, self.discharge_a_max)
 
     def window(self, fallback: tuple[time, time]) -> tuple[time, time]:
         if self.charge_start is not None and self.charge_end is not None:
@@ -57,6 +75,7 @@ class ReadOnlyHAAdapter:
     entities: dict                       # role → encja (z configu „falownik”)
     cheap_window: tuple[time, time]
     view: InverterView = field(default_factory=InverterView)
+    user_amps: dict | None = None        # rola → prąd ustawiony przez użytkownika (user_amps() z dziennika zmian)
 
     # ---- odczyt ---------------------------------------------------------------
     def read(self, states: dict[str, dict]) -> InverterView:
@@ -71,6 +90,14 @@ class ReadOnlyHAAdapter:
             h, m = num(h_role), num(m_role)
             return time(int(h) % 24, int(m or 0) % 60) if h is not None else None
 
+        def top(role):
+            e = self.entities.get(role)
+            try:
+                return float(((states.get(e) or {}).get("attributes") or {}).get("max")) if e else None
+            except (TypeError, ValueError):
+                return None
+
+        user = self.user_amps or {}
         e_modes = self.entities.get("tryby")
         self.view = InverterView(
             charge_a=num("prad_ladowania_tou"),
@@ -79,6 +106,8 @@ class ReadOnlyHAAdapter:
             modes=str(states.get(e_modes, {}).get("state", "")) if e_modes else "",
             discharge_a=num("prad_rozladowania_tou"),
             max_discharge_a=num("max_prad_rozladowania"),
+            charge_a_max=top("prad_ladowania_tou"), discharge_a_max=top("max_prad_rozladowania"),
+            charge_a_user=user.get("prad_ladowania_tou"), discharge_a_user=user.get("max_prad_rozladowania"),
         )
         return self.view
 
@@ -124,15 +153,13 @@ class ReadOnlyHAAdapter:
                 ch.append(PlannedChange("chg.tou_zero", e.get("prad_ladowania_tou"), _r(v.charge_a), 0.0))
 
         if st is BatteryState.CHARGE:
-            # prąd z mocy z planu (domyślnie 3200 W / 51,2 V = 62,5 A = pełny prąd RHI-3K), zaokrąglony do kroku 0,5 A
-            amps = min(MAX_A, round((intent.power_w or 3200) / BATTERY_V * 2) / 2)
             if in_win and full:
                 self.avoided.append("skip.full")
-            elif v.charge_a is not None and v.charge_a >= amps - 1:
-                # wyższy prąd niż potrzeba nic nie zmienia – falownik i tak ogranicza ładowanie (np. 63 A → 61 A to zbędny zapis)
+            elif v.charge_a is not None and v.charge_a > 0:
+                # prąd jest ustawiony w falowniku – zostaje; eManager zmienia go tylko, gdy jest 0 A
                 self.avoided.append("skip.same")
             else:
-                ch.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a), amps))
+                ch.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a), v.back_charge_a))
             if not in_win and intent.until:
                 # koniec okna = koniec taniego okna, gdy ładowanie mieści się w nim (bez rozładowania do końca taniej ceny)
                 cw, start = self.cheap_window, now.replace(second=0, microsecond=0)
@@ -147,7 +174,7 @@ class ReadOnlyHAAdapter:
                 need_charge_zero()
             if v.max_discharge_a is not None and v.max_discharge_a <= 0 and not in_win:
                 # wcześniejsze „wstrzymanie” zostawiło 0 A – przywróć rozładowanie
-                ch.append(PlannedChange("chg.discharge_restore", e.get("max_prad_rozladowania"), 0.0, MAX_A))
+                ch.append(PlannedChange("chg.discharge_restore", e.get("max_prad_rozladowania"), 0.0, v.back_discharge_a))
         elif st is BatteryState.HOLD:
             if in_win:
                 # W oknie ładowania falownik i tak NIE rozładowuje baterii → prąd rozładowania bez zmian.
@@ -200,7 +227,7 @@ class ReadOnlyHAAdapter:
             # prąd 0 A = falownik w ogóle nie ładuje z sieci; za niski prąd zgłasza osobno karta „Dziś w nocy” (czy zdąży)
             if v.charge_a is not None and v.charge_a <= 0:
                 out.append(PlannedChange("chg.tou_current", e.get("prad_ladowania_tou"), _r(v.charge_a),
-                                         MAX_A))
+                                         v.back_charge_a))
                 when.append(a)
         elif (v.charge_a or 0) > 0:
             first = next((p for p in day if in_tou(p) and p.slot.start > now), None)
@@ -210,6 +237,33 @@ class ReadOnlyHAAdapter:
         if not out:
             return None, []
         return min(when), out
+
+
+def user_amps(writes: list[dict]) -> dict:
+    """Z dziennika zmian: prąd, jaki miał ustawiony UŻYTKOWNIK (rola → A). Wartości wpisane przez eManagera się nie
+    liczą (starsze wersje wyliczały np. 61 A) – wtedy wracamy do maksimum falownika."""
+    same = {"prad_tou": "prad_ladowania_tou", "max_rozl": "max_prad_rozladowania"}
+    user: dict[str, float] = {}
+    mine: dict[str, float] = {}
+    for w in writes or []:
+        for r in w.get("zmiany") or []:
+            role = same.get(r.get("rola"), r.get("rola"))
+            if role not in same.values() or r.get("stan") not in ("wyslane", "potwierdzone", "niepotwierdzone", "zewnetrzna"):
+                continue
+            try:
+                new, old = float(r.get("ustaw")), float(r.get("bylo") or 0)
+            except (TypeError, ValueError):
+                continue
+            if new <= 0:
+                if old > 0 and old != mine.get(role):
+                    user[role] = old
+            elif w.get("zrodlo") == "zewnetrzna":
+                user[role] = new
+                mine.pop(role, None)
+            else:
+                mine[role] = new
+    return user
+
 
 def _r(x):
     # zaokrąglenie do 0,5 A (krok rejestru prądu) – 62,5 A zostaje 62,5, a nie 62

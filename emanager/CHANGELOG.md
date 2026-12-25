@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.11
+**Solis / SolaX: charge current**
+- **Your setting or the inverter's maximum.** A TOU charge current that is already set is left alone. After 0 A, eManager puts back the current you had set, or the maximum the inverter accepts if it doesn't know it. Before, it worked the current out from the charge power (for example 61 A instead of 62.5 A).
+- **Inverters that accept less than 62.5 A** no longer get a value they refuse, which could pause Control until the next day.
+- The same applies to the max discharge current after a hold.
+
 ## 0.36.10
 **Fewer inverter writes in Control**
 - **GivEnergy:** every change is now read back, and after two changes in a day that the inverter didn't take, control pauses until tomorrow. Before, a change the inverter refused was sent again every minute.
