@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.36.10
+**Fewer inverter writes in Control**
+- **GivEnergy:** every change is now read back, and after two changes in a day that the inverter didn't take, control pauses until tomorrow. Before, a change the inverter refused was sent again every minute.
+- **GivEnergy, Deye / Sunsynk, Fox ESS and other inverters on Solarman:** the start of a charge window that is already running is no longer rewritten after every calculation.
+- **The same brands:** the end of tomorrow's window is no longer cut short in the morning and then extended hour by hour, and a night window more than 18 hours away no longer switches grid charging off for the day.
+- **All brands except Solis / SolaX:** small target changes (under 3%) are skipped, and changes that aren't urgent wait for two runs in a row and an hour since the last change. Charging that is about to start is still set straight away.
+- **Huawei:** a running forcible charge is no longer sent again when only the target moved by 1–2%, or when the target can't be read.
+- **Solis / SolaX:** Control now writes only the changes that passed its checks. Before, a window changed less than an hour earlier could be written again together with the TOU current. The "two runs in a row" rule now always applies, as documented.
+- **Write counter:** the Changes tab shows today's inverter writes and the daily average, and you get one notification on a day with unusually many. The charger and the immersion heater are not counted.
+- Documentation: the GivEnergy section no longer mentions a daily write limit, which was removed in 0.34.3.
+
 ## 0.36.9
 **Now tab**
 - **Inverter and battery, live:** under the connection load – inverter load (AC power against your inverter limit), inverter and battery temperature, battery voltage, current and health. Only connected readings are shown; tiles are equal width on every screen.

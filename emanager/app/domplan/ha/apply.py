@@ -308,15 +308,14 @@ def external_changes(prev: dict | None, cur: dict | None, writes: list[dict], no
 # ---- tryb Sterowanie: zmiany automatyczne ------------------------------------------------------------------
 # Wybór użytkownika: automatycznie TYLKO okno ładowania i TYLKO powrót do taniego okna z taryfy (np. 01:00–08:00).
 # Wszystko inne (prąd TOU, trzymanie baterii, okno poza tanim oknem) zostaje radą z przyciskiem „Zastosuj”.
-AUTO_LIMITS = (2, 4, 6)          # ile wartości dziennie wolno zapisać do pamięci falownika (EEPROM)
-AUTO_LIMIT_DEFAULT = 4           # pełna zmiana okna to najwyżej 4 wartości (godz./min. startu i końca)
+AUTO_LIMIT_DEFAULT = 4           # tylko trzymanie baterii przy aucie (ev.py): najwyżej tyle wartości dziennie
 AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automatyka wstrzymana do jutra
 
 
 def writes_today(store, day: str) -> int:
     """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu."""
     return sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == day and w.get("zrodlo") in ("przycisk", "auto")
-               and w.get("urzadzenie") != "ev"                     # ładowarka nie ma pamięci EEPROM falownika
+               and w.get("urzadzenie") not in ("ev", "eddi")         # ładowarka i grzałka to nie pamięć falownika
                for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
 
 
@@ -355,27 +354,6 @@ def _night(t: datetime) -> str:
     return (t - timedelta(hours=12)).strftime("%Y-%m-%d")
 
 
-def tou_writes_tonight(store, inv: dict, now: datetime, dry: bool = False) -> list[float]:
-    """Wartości prądu TOU zapisane tej nocy przez Sterowanie (dry=True: te, które zapisałaby Próba)."""
-    night, enc, out = _night(now), inv.get(TOU_ROLE), []
-    if dry:
-        recs = [(x.get("czas"), r.get("powinno")) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
-                for r in x.get("zmiany") or [] if enc and r.get("encja") == enc]
-    else:
-        recs = [(w.get("czas"), r.get("ustaw")) for w in store.writes_copy() if w.get("zrodlo") == "auto"
-                for r in w.get("zmiany") or []
-                if r.get("rola") == TOU_ROLE and r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone")]
-    for czas, val in recs:
-        s = str(czas or "")
-        try:
-            when = datetime.strptime(s[:19], "%Y-%m-%dT%H:%M:%S") if len(s) >= 19 else datetime.strptime(s[:16], "%Y-%m-%dT%H:%M")
-        except ValueError:
-            continue
-        if _night(when) == night:
-            out.append(_num(val) or 0.0)
-    return out
-
-
 def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = False, manual: bool = True) -> int:
     """Ile razy tej nocy Sterowanie (dry=True: Próba) SKRÓCIŁO okno ładowania – zapis końca okna innego niż koniec
     taniego okna. Powrót do taniego okna się nie liczy."""
@@ -412,7 +390,9 @@ def early_ends_tonight(store, inv: dict, now: datetime, cheap: str, dry: bool = 
 
 FLAP_GAP_MIN = 60        # ta sama nastawa najwcześniej godzinę po poprzedniej zmianie eManagera (bez przełączania w kółko)
 FLAP_MIN_P = 10.0        # zmiana tylko, gdy plan oszczędza co najmniej tyle pensów (nie przy drobnych różnicach)
-STABLE_MAX_MIN = 70      # „dwa przebiegi z rzędu”: poprzedni przebieg z tą samą zmianą najdawniej tyle minut temu
+STABLE_MAX_MIN = 260     # „dwa przebiegi z rzędu”: poprzedni przebieg najdawniej tyle minut temu (odstęp do 240 min)
+STABLE_MIN_MIN = 4       # przebiegi bliżej siebie (np. zaraz po zapisie) liczymy jako jeden
+SOON_MIN = 60            # powrót do taniego okna tuż przed jego początkiem nie czeka na drugi przebieg
 WINDOW_ROLES = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
 
 
@@ -440,31 +420,51 @@ def last_auto_write(store, inv: dict, roles, dry: bool = False) -> datetime | No
     return max(times) if times else None
 
 
-def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetime, dry: bool = False) -> list[dict]:
+def _soon(cheap: str | None, now: datetime) -> bool:
+    """Tanie okno zaczyna się w ciągu SOON_MIN minut."""
+    try:
+        h, m, _, _ = _window(cheap)
+    except (ValueError, TypeError):
+        return False
+    return 0 < (h * 60 + m - now.hour * 60 - now.minute) % 1440 <= SOON_MIN
+
+
+def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetime, dry: bool = False,
+              cheap: str | None = None) -> list[dict]:
     """Ochrona przed przełączaniem w kółko (zamiast sztywnych limitów zapisów, 18 gru):
     • powrót z 0 A do ładowania – zawsze od razu (bateria musi móc się naładować),
     • pozostałe zmiany tylko, gdy: plan oszczędza ≥ FLAP_MIN_P, poprzedni przebieg chciał tego samego,
       a tej samej nastawy eManager nie zmieniał w ostatniej godzinie."""
-    sig = ";".join(sorted(f"{w['rola']}={w['ustaw']}" for w in out))
     key = "_chce_dry" if dry else "_chce"
+    # powrót do ładowania – bez czekania, ale tylko ten jeden zapis; okno zmieniane przy okazji ma zwykłe zasady
+    now_ = [w for w in out if w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0]
+    rest = [w for w in out if w not in now_]
     prev = getattr(store, key, None)
-    setattr(store, key, (sig, now) if out else None)
-    if not out:
-        return out
-    if any(w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0 for w in out):
-        return out                                              # powrót do ładowania – bez czekania
+    if not rest:
+        setattr(store, key, None)
+        return now_
+    sig = ";".join(sorted(f"{w['rola']}={w['ustaw']}" for w in rest))
+    if prev is None or prev[0] != sig or not timedelta(0) <= now - prev[1] <= timedelta(minutes=STABLE_MAX_MIN):
+        setattr(store, key, (sig, now))
+        twice = False
+    else:
+        twice = now - prev[1] >= timedelta(minutes=STABLE_MIN_MIN)
     gain = (snap or {}).get("oszczednosc_p")
     if gain is not None and gain < FLAP_MIN_P:
-        return []
-    if prev is not None and (prev[0] != sig or not timedelta(0) <= now - prev[1] <= timedelta(minutes=STABLE_MAX_MIN)):
-        return []                                               # jeszcze raz w następnym przebiegu – czy plan dalej tego chce
+        return now_
+    back = False                                                # powrót całego okna do taniego okna, które zaraz się zacznie
+    if _soon(cheap, now) and all(w["rola"] in WINDOW_ROLES for w in rest):
+        want = dict(zip(WINDOW_ROLES, map(float, _window(cheap))))
+        back = all(_same(_num(w["ustaw"]), want[w["rola"]]) for w in rest)
+    if not (twice or back):
+        return now_                                             # jeszcze raz w następnym przebiegu – czy plan dalej tego chce
     keep = []
     for group in ((TOU_ROLE,), WINDOW_ROLES, ("max_prad_rozladowania",)):
-        ws = [w for w in out if w["rola"] in group]
+        ws = [w for w in rest if w["rola"] in group]
         last = last_auto_write(store, inv, group, dry) if ws else None
         if ws and not (last and timedelta(0) <= now - last < timedelta(minutes=FLAP_GAP_MIN)):
             keep += ws
-    return keep
+    return now_ + keep
 
 
 LOOP_H = 6               # okno obserwacji pętli (godziny)
@@ -514,23 +514,6 @@ def trip(store, now: datetime, info: dict, notice=None) -> None:
                "Check the Changes tab and switch Control back on in Settings.")
 
 
-def night_guard(store, inv: dict, out: list[dict], now: datetime, dry: bool = False) -> list[dict]:
-    """Najwyżej 1 zapis prądu TOU na noc (obietnica z ustawień). Jedyny wyjątek: jeden powrót z 0 A do ładowania –
-    bateria zawsze musi móc się naładować. Bez tego plan „przerwij / dokończ później” przełączał 0 ↔ pełny prąd
-    co przebieg (16 gru: kilkanaście zapisów EEPROM w godzinę)."""
-    prior = tou_writes_tonight(store, inv, now, dry)
-    if not prior:
-        return out
-    keep = []
-    for w in out:
-        if w["rola"] == TOU_ROLE:
-            restore = len(prior) == 1 and prior[0] <= 0 and (_num(w["ustaw"]) or 0) > 0
-            if not restore:
-                continue
-        keep.append(w)
-    return keep
-
-
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:
     """WSPÓLNA decyzja Sterowania i Próby (Próba = dokładnie to samo, tylko bez zapisu): czy teraz zapisać
     powrót okna TOU do taniego okna. Świeży odczyt każdej wartości – liczą się tylko te, które się różnią.
@@ -552,6 +535,7 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         # własne skrócenie eManager może cofnąć, gdy plan się zmieni
         ch = [x for x in ch if not (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)]
     if not ch:
+        setattr(store, "_chce_dry" if dry else "_chce", None)     # przebieg bez zmian przerywa „dwa z rzędu”
         return None
     day = now.strftime("%Y-%m-%d")
     if not dry:
@@ -571,9 +555,12 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if not _same(cur, w["ustaw"]):
             out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
-    out = anti_flap(store, inv, out, snap, now, dry)          # bez limitów liczby zapisów (18 gru)
+    out = anti_flap(store, inv, out, snap, now, dry, cheap)   # bez limitów liczby zapisów (18 gru)
     if not out:
         return None
+    # do zapisu idą TYLKO zmiany, które przeszły ochronę (apply() dostaje tę listę, nie wszystkie potrzebne)
+    ok = {w["rola"] for w in out}
+    ch = [x for x in ch if any(t["rola"] in ok for t in targets([x], inv))]
     used = (sum(x.get("ile", 0) for x in store.trial_copy() if x.get("dry") and x.get("stan") == "zapis"
                 and str(x.get("czas", ""))[:10] == day) if dry else writes_today(store, day))
     return {"stan": "zapis", "zmiany": ch, "zapisy": out, "ile": len(out), "uzyte": used, "limit": None}
@@ -600,7 +587,7 @@ def dry_run(client, store, inv: dict, snap: dict | None, cheap: str, now: dateti
 
 def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, notice=None, cap: int | None = None) -> dict | None:
     """Po każdym przeliczeniu w trybie Sterowanie: jeśli plan potrzebuje powrotu okna TOU do taniego okna –
-    zapisz to sam (tylko różniące się wartości), z limitem dziennym, odczytem kontrolnym i powiadomieniem.
+    zapisz to sam (tylko różniące się wartości), z ochroną przed zbędnymi zapisami, odczytem kontrolnym i powiadomieniem.
     notice(klucz, pl, en) – powiadomienie na telefony. Zwraca wpis zapisu albo None (nic do zrobienia / nie wolno)."""
     if store.control_copy().get("tryb") != "sterowanie":
         return None

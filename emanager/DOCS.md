@@ -382,9 +382,10 @@ from the grid during the slot until it reaches the target, then stops.
 
 eManager makes the same plan it would for any inverter and writes it the GivTCP way: charge time-slot 1
 start/end = the plan's cheap-window charge block, target SOC = the level the plan charges to, and grid charging
-on during the window / off outside it (self-use). It writes only values that differ, keeps to the daily write
-limit, logs every change and can notify. In **Monitor** mode it writes nothing; in **Trial** it only logs what
-it would do; in **Control** it writes (these are inverter register writes, so they count toward the write limit).
+on during the window / off outside it (self-use). It writes only values that differ, follows the write rules
+under *Control mode* below, reads every change back, logs it and can notify. After two changes in a day that the
+inverter didn't take, control pauses until tomorrow. In **Monitor** mode it writes nothing; in **Trial** it only
+logs what it would do; in **Control** it writes.
 
 Map these under Devices → inverter when you pick GivEnergy:
 - **Charge window start / end:** the `time` or `select` entities `…charge_start_time_slot_1` / `…charge_end_time_slot_1`.
@@ -478,9 +479,16 @@ recalculates and sends your phones *eManager changed: Charge window 09:00–10:0
 - the charge window only back to the cheap window from your tariff (never a window outside it), and – with
   *Also the TOU charge current* on – the TOU current only to 0 A or full; holding the battery happens only for the
   car during *Charge now* (see below); partial charging stays advice;
-- no limit on the number of writes; protection against flip-flopping instead: at least 10 p saving, the same change
-  wanted on two runs in a row, and at least an hour between changes of the same setting (back from 0 A to charging:
-  straight away);
+- no limit on the number of writes; protection against needless writes instead. **Solis and SolaX:** at least 10 p
+  saving, the same change wanted on two runs in a row, and at least an hour between changes of the same setting.
+  Two exceptions: back from 0 A to charging is written straight away, and putting the window back in the hour before
+  the cheap window starts doesn't wait for the second run;
+- **every other brand:** charging that starts within the hour and isn't set yet is written straight away. Anything else
+  waits until two runs in a row want it (or an hour has passed) and an hour since the last change. A target that
+  moves by less than 3% isn't written, and the start of a window that is already running is left alone. Huawei,
+  Sigenergy and SolarEdge have no window, so their start and stop are always written on time;
+- **many writes in a day** (more than 10, GivEnergy more than 100) bring one notification. It's only a warning, Control keeps
+  running. The Changes tab shows today's writes and the daily average for up to 30 days;
 - **loop protection** (every inverter, GivEnergy included): if eManager flips the same setting back and forth
   (A → B → A → B → A, three reversals within 6 hours), it switches Control off (Advisor mode), leaves the inverter on
   its last settings and tells your phones. Many changes in one direction are not a loop and are never stopped.

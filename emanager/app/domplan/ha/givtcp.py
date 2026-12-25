@@ -8,19 +8,20 @@ eManager wykonuje tę samą decyzję, co dla Solisa – tyle że zapisuje ją po
   • jest w planie nocne ładowanie z sieci → ustaw okno = spójny blok ładowania z planu, docelowy SOC = szczyt
     tego bloku, włącz ładowanie z sieci;
   • nie ma ładowania z sieci → wyłącz ładowanie z sieci (autokonsumpcja).
-Zapisujemy TYLKO to, co się różni (każdy zapis zużywa pamięć falownika), z dziennym limitem zapisów, potwierdzone,
-ze śladem w dzienniku zmian. Monitor – nic; Próba – tylko wpis do dziennika; Sterowanie – zapis.
+Zapisujemy TYLKO to, co się różni (każdy zapis zużywa pamięć falownika), z zasadami z zapisy.py, z odczytem kontrolnym
+(dwa niepotwierdzone zapisy jednego dnia → przerwa do jutra) i śladem w dzienniku zmian. Monitor – nic; Próba – tylko wpis do dziennika; Sterowanie – zapis.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from .ev import _entry
+from .zapisy import keep_start, settle
 
 ON_SELECT = ("Timed Charge", "Timed", "Charge", "Timed Export")   # tryby select „ładuj z sieci”
 OFF_SELECT = ("Eco", "Eco (Paused)", "Off", "Normal")             # tryby select „autokonsumpcja”
-AHEAD_H = 18          # jak daleko w przód szukamy najbliższego nocnego ładowania
-MARGIN_PCT = 1        # docelowy SOC podnosimy o tyle, by falownik na pewno dobił do planu
+PENDING_MIN = 10      # GivTCP odświeża encje co kilka minut – tyle czekamy na potwierdzenie
+HOW = {"gt_ladowanie_start": "czas", "gt_ladowanie_koniec": "czas", "gt_docelowy_soc": "num"}   # jak porównać odczyt
 
 
 def inverter_device(cfg, devices: list[dict]) -> dict | None:
@@ -53,28 +54,17 @@ def _norm_time(v) -> str:
     return f"{h:02d}:{m:02d}:00"
 
 
-def plan_charge(plan: list[dict], now: datetime) -> tuple[str, str, int] | None:
-    """Z planu: najbliższy spójny blok ładowania z sieci w ciągu ~18 h → (start „HH:MM:SS”, koniec, docelowy SOC %).
-    None = plan nie ładuje z sieci (autokonsumpcja)."""
-    horizon = now + timedelta(hours=AHEAD_H)
-    block = []
-    for p in plan:
-        try:
-            t = datetime.fromisoformat(p["t"])
-        except (KeyError, ValueError):
-            continue
-        if t > horizon:
-            break
-        if p.get("stan") == "charge" and p.get("import", 0) > 1e-6:   # ładowanie Z SIECI (nie samo słońce)
-            block.append((t, p))
-        elif block:
-            break                                                      # koniec pierwszego bloku
-    if not block:
-        return None
-    start = block[0][0]
-    end = block[-1][0] + timedelta(minutes=30)
-    target = min(100, int(round(max(p["bateria"] for _, p in block))) + MARGIN_PCT)
-    return _hhmm(start), _hhmm(end), target
+def covered(e: dict, states: dict):
+    """→ funkcja(minuta doby): czy GivEnergy przy obecnych ustawieniach ładuje wtedy z sieci."""
+    from .sterowniki import _mins
+
+    def val(role):
+        return (states.get(e.get(role) or "") or {}).get("state")
+    a, b = _mins(val("gt_ladowanie_start")), _mins(val("gt_ladowanie_koniec"))
+    on = str(val("gt_wlacz_ladowanie")).lower() in ("on", *(x.lower() for x in ON_SELECT))
+    if not on or a is None or b is None or a == b:
+        return lambda m: False
+    return lambda m: a <= m < b if a < b else (m >= a or m < b)
 
 
 def _pick(options: list[str], wanted: tuple[str, ...]) -> str | None:
@@ -145,15 +135,20 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if mode not in ("sterowanie", "proba") or not on or not d or not snap:
         return None
     e = d.get("encje") or {}
-    want = plan_charge(snap.get("plan") or [], now)
-    writes = desired_writes(e, states, want)
+    from . import sterowniki as SW
+    dry = mode == "proba"
+    if not dry and SW._confirm(client, store, states, now, "givtcp", PENDING_MIN):
+        return {"stan": "czeka", "zmiany": 0}                 # poprzedni zapis jeszcze w sprawdzaniu
+    cov = covered(e, states)                                  # ta sama decyzja co dla innych marek (sterowniki.charge_block)
+    block = keep_start(SW.charge_block(snap.get("plan") or [], now), now, cov)
+    want = (_hhmm(block["od"]), _hhmm(block["do"]), block["cel"]) if block else None
+    writes = settle(store, desired_writes(e, states, want), block, snap, now, cov, "givtcp", dry)
     if not writes:
         return {"stan": "laduj" if want else "autokonsumpcja", "zmiany": 0}
 
     from . import apply as AP
     day = now.strftime("%Y-%m-%d")
     used = AP.writes_today(store, day)
-    dry = mode == "proba"
 
     if dry:                                                   # Próba: wpis do dziennika, bez zapisu
         sig = "givtcp|" + ";".join(f"{w['encja']}={w['ustaw']}" for w in writes)
@@ -163,6 +158,15 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                              "ile": len(writes), "uzyte": used, "limit": None})
         return {"stan": "proba", "zmiany": len(writes)}
 
+    fails = [w for w in store.writes_copy() if w.get("sterownik") == "givtcp" and str(w.get("czas", ""))[:10] == day
+             and w.get("wynik") in ("blad", "niepotwierdzone")]
+    if len(fails) >= SW.FAILS_PAUSE:
+        if notice:
+            notice("auto_pauza:" + day,
+                   "Sterowanie GivEnergy wstrzymane do jutra: falownik dwa razy nie przyjął zmiany. Sprawdź GivTCP i ustawienia falownika.",
+                   "GivEnergy control paused until tomorrow: the inverter twice didn't take a change. Check GivTCP and the inverter's settings.")
+        return {"stan": "pauza", "zmiany": 0}
+
     # bez limitu liczby zapisów (18 gru) – zamiast niego wykrywanie pętli (ta sama nastawa tam i z powrotem)
     loop = AP.loop_detected(store, now)
     if loop:
@@ -171,7 +175,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
 
     recs = []
     for w in writes:
-        rec = {"rola": w["rola"], "co": w["co"], "encja": w["encja"], "bylo": w["bylo"], "ustaw": w["ustaw"]}
+        rec = {"rola": w["rola"], "co": w["co"], "encja": w["encja"], "bylo": w["bylo"], "ustaw": w["ustaw"],
+               "jak": HOW.get(w["rola"], "tekst"), "sprawdz": w["ustaw"]}
         try:
             client.set_givtcp(w["encja"], w["ustaw"], confirmed=True)
             rec["stan"] = "wyslane"
@@ -179,6 +184,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
             rec.update(stan="blad", blad=str(ex)[:200])
         recs.append(rec)
     entry = _entry("auto", recs, now, dev="givtcp")
+    entry["sterownik"] = "givtcp"
     entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
     if any(r["stan"] == "blad" for r in recs):
         entry["wynik"] = "blad"
