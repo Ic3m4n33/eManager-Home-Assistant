@@ -545,7 +545,7 @@ Test it once with the car: switch to **Trial** first – the Trial log shows wha
   value, plus how many writes today.
   Changes made **outside** eManager (inverter app, HA, an automation) are listed too, marked *outside eManager*;
 - the **Home Assistant logbook**, on the entity that changed (also visible in that entity's history);
-- the sensor **`sensor.emanager_ostatnia_zmiana_falownika`**: time of the last write, with what changed, the result
+- the sensor **`sensor.emanager_last_inverter_change`**: time of the last write, with what changed, the result
   and writes today as attributes – handy for a dashboard or an automation.
 
 **Recalculate every** 5, 10, 15 or 30 minutes (default 30). eManager also recalculates straight away after you save
@@ -819,17 +819,31 @@ minutes, the diagram every 5 seconds) and from different usage forecasts.
 
 ## 10. Sensors for your dashboards and automations
 
+Every sensor has the same English entity ID and attribute names for everyone, whatever the app language. The
+display name follows the app language.
+
 | Sensor | State | Useful attributes |
 |---|---|---|
-| `sensor.emanager_decyzja` | the chosen strategy | reasons, cost of each option, 24 h plan, changes that would be made, forecast methods, warnings |
-| `sensor.emanager_teraz` | what the battery should do now | target %, until when, what the inverter is doing |
-| `sensor.emanager_noc` | **tonight's charge target %** | type (full / partial / none), window, kWh from the grid, tomorrow's sun, sun % |
-| `sensor.emanager_oszczednosc` | saving in pence (48 h) | – |
-| `sensor.emanager_alarm` | `ok` or `problem` (battery watchdog) | description, since when, battery power, the planned state |
-| `sensor.emanager_historia` | number of runs kept | `przebiegi`: every run from the last 2 h (newest first) – battery %, inverter window and TOU current, chosen plan, cost of each option, planned changes and what was actually written. Use it to see afterwards why eManager did something. |
+| `sensor.emanager_decision` | the chosen strategy (a stable key) | `label`, `reasons`, `expected_cost_p`, `plan_24h`, `pending_changes`, `solar_forecast_24h_kwh`, `use_forecast_24h_kwh`, `warnings` |
+| `sensor.emanager_battery_now` | what the battery should do now | `label`, `target_pct`, `until`, `inverter_now`, `battery_pct` |
+| `sensor.emanager_night_charge` | **tonight's charge target %** | `type` (full / partial / none), `start`, `end`, `from_grid_kwh`, `solar_tomorrow_kwh`, `solar_top_up_pct` |
+| `sensor.emanager_savings_48h` | saving in pence (48 h) | – |
+| `sensor.emanager_alarm` | `ok` or `problem` (battery watchdog) | `description`, `since`, `battery_w`, `plan` |
+| `sensor.emanager_decision_history` | number of runs kept | `runs`: every run from the last 2 h (newest first) – battery %, inverter window and TOU current, chosen plan, cost of each option, planned changes and what was actually written |
+| `sensor.emanager_last_inverter_change` | time of the last write | `changes`, `result`, `writes_today`, `details` |
+| `sensor.emanager_inverter_writes_today` | writes to the inverter today (back to 0 at midnight) | `avg_7_days`, `avg_30_days`, `outside_emanager_today` |
+| `sensor.emanager_inverter_writes_total` | all writes to the inverter since counting began | `counting_since`, `outside_emanager_total` |
+
+The write counters count only the inverter, not the charger or the immersion heater. The change log on the Changes tab
+keeps the last 500 entries; older entries are kept in `zapisy_archiwum.jsonl` in the add-on data folder, and the
+counters keep every day, so nothing is lost.
+
+**Older sensor names.** Until 0.38 eManager also publishes the earlier sensors with Polish IDs
+(`sensor.emanager_decyzja`, `_teraz`, `_noc`, `_oszczednosc`, `_historia`, `_ostatnia_zmiana_falownika`). Move your
+dashboards and automations to the names above; the old ones will then be removed.
 
 eManager does not switch anything itself. If you want to act on its advice, for example by limiting the night
-charge, build an automation on `sensor.emanager_noc` yourself, so the final decision stays with you.
+charge, build an automation on `sensor.emanager_night_charge` yourself, so the final decision stays with you.
 
 ---
 

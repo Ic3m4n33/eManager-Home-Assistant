@@ -308,6 +308,32 @@ def _trace(client, store, entry: dict, logbook: bool = True) -> None:
                 "szczegoly": [{"encja": r["encja"], "bylo": r["bylo"], "ustawiono": r["ustaw"], "stan": r["stan"]} for r in entry["zmiany"]]})
     except Exception:  # noqa: BLE001
         pass
+    try:                                               # angielska encja (0.37) – takie same pola u każdego
+        from .live import fname
+        lang = getattr(store, "lang", None) or "en"
+        client.publish("sensor.emanager_last_inverter_change", entry["czas"].replace("T", " ")[:16], {
+            "friendly_name": fname("last_inverter_change", lang), "icon": "mdi:file-document-edit-outline",
+            "changes": entry["opis"]["en"], "result": entry["wynik"], "writes_today": n_today,
+            "details": [{"entity": r["encja"], "was": r["bylo"], "set": r["ustaw"], "status": r["stan"]} for r in entry["zmiany"]]})
+        publish_writes(client, store, datetime.fromisoformat(entry["czas"]), lang)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def publish_writes(client, store, now: datetime, lang: str = "en") -> None:
+    """Liczniki zapisów do falownika (bez ładowarki i grzałki): dziś i od początku – do wykresów i statystyk w HA."""
+    from .live import fname
+    try:
+        st = store.writes_stats(now.strftime("%Y-%m-%d"))
+        client.publish("sensor.emanager_inverter_writes_today", st["today"], {
+            "friendly_name": fname("inverter_writes_today", lang), "icon": "mdi:counter", "state_class": "total_increasing",
+            "unit_of_measurement": "writes", "avg_7_days": st["avg_7_days"], "avg_30_days": st["avg_30_days"],
+            "outside_emanager_today": st["outside_today"]})
+        client.publish("sensor.emanager_inverter_writes_total", st["total"], {
+            "friendly_name": fname("inverter_writes_total", lang), "icon": "mdi:counter", "state_class": "total_increasing",
+            "unit_of_measurement": "writes", "counting_since": st["since"], "outside_emanager_total": st["outside_total"]})
+    except Exception:  # noqa: BLE001 – licznik nigdy nie psuje przebiegu
+        pass
 
 
 # ---- zmiany zrobione POZA eManager (aplikacja falownika, HA, automatyzacja) – też w śladzie ----------------------

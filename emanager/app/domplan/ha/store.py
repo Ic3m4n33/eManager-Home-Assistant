@@ -51,6 +51,7 @@ class Store:
         self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
+        self.wcount: dict = {"dni": {}, "zewn": {}}   # zapisy do falownika w każdym dniu od początku (zapisy_licznik.json)
         self.trial: list = []                     # dziennik próby: kiedy i co eManager zmieniłby w urządzeniach
         self.notify: dict = {}                     # ustawienia powiadomień na telefon
         self.notify_sent: dict = {}                # co i kiedy już wysłano (żeby nie powtarzać)
@@ -129,6 +130,14 @@ class Store:
                     self.writes = list(json.loads(zp.read_text()) or [])[-WRITES_KEEP:]
             except (ValueError, OSError):
                 pass
+            try:                                       # licznik zapisów od początku (dzień → liczba) – nie znika z dziennikiem
+                lp = self._p("zapisy_licznik.json")
+                self.wcount = dict(json.loads(lp.read_text())) if lp.exists() else {}
+            except (ValueError, OSError):
+                self.wcount = {}
+            self.wcount.setdefault("dni", {}); self.wcount.setdefault("zewn", {})
+            if not self.wcount.get("od"):
+                self._recount_writes(save=bool(self.writes))
             nt = self._p("powiadomienia.json")
             if nt.exists():
                 raw = json.loads(nt.read_text())
@@ -149,7 +158,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json")
+                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -188,6 +197,7 @@ class Store:
                             "przycisk": True, "limit_dzienny": 4}
             self.verify, self.clock = {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
+            self.wcount = {}
             self._load()
             self.cfg_dirty = True
         self.wake.set()                                        # przelicz plan na przywróconych ustawieniach
@@ -247,8 +257,9 @@ class Store:
                 ext = None
             if ext:
                 self.writes.append(ext)
-                self.writes = self.writes[-WRITES_KEEP:]
+                self._trim_writes()
                 self._save("zapisy.json", self.writes)
+                self._recount_writes()
             self.latest = snapshot
             self.last_error = None
             self.history.append(entry)
@@ -360,8 +371,63 @@ class Store:
     def add_write(self, entry: dict) -> None:
         with self.lock:
             self.writes.append(entry)
-            self.writes = self.writes[-WRITES_KEEP:]
+            self._trim_writes()
             self._save("zapisy.json", self.writes)
+            self._recount_writes()
+
+    # ---- pełna historia zapisów: dziennik trzyma 500 ostatnich wpisów, ale nic nie ginie --------------------------
+    # • starsze wpisy trafiają na koniec zapisy_archiwum.jsonl (jeden wpis w linii, tylko dopisywanie),
+    # • zapisy_licznik.json: liczba zapisów do falownika i zmian poza eManagerem w każdym dniu – od pierwszego dnia.
+    def _trim_writes(self) -> None:
+        if len(self.writes) <= WRITES_KEEP:
+            return
+        old, self.writes = self.writes[:-WRITES_KEEP], self.writes[-WRITES_KEEP:]
+        if self.dir:
+            try:
+                with open(self._p("zapisy_archiwum.jsonl"), "a", encoding="utf-8") as f:
+                    for w in old:
+                        f.write(json.dumps(w, ensure_ascii=False, separators=(",", ":")) + "\n")
+            except OSError:
+                pass
+
+    def _recount_writes(self, save: bool = True) -> None:
+        """Przelicz dni, które są jeszcze w dzienniku. Najstarszy dzień dziennika mógł częściowo wypaść – tam bierzemy
+        większą z liczb (zapisanej i policzonej), żeby licznik nigdy nie malał."""
+        from collections import Counter
+        inv, ext = Counter(), Counter()
+        for w in self.writes:
+            d = str(w.get("czas", ""))[:10]
+            if not d:
+                continue
+            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi"):
+                inv[d] += sum(1 for r in w.get("zmiany") or [] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
+            elif w.get("zrodlo") == "zewnetrzna":
+                ext[d] += len(w.get("zmiany") or [])
+        days = sorted({str(w.get("czas", ""))[:10] for w in self.writes if w.get("czas")})
+        first = days[0] if days else None
+        wc = self.wcount
+        for key, cnt in (("dni", inv), ("zewn", ext)):
+            for d in days:
+                n = cnt.get(d, 0)
+                wc[key][d] = max(n, wc[key].get(d, 0)) if d == first else n
+        if not wc.get("od") and first:
+            wc["od"] = first
+        if save:
+            self._save("zapisy_licznik.json", wc)
+
+    def writes_stats(self, today: str) -> dict:
+        """Liczby do czujników w HA: dziś, od początku, średnie z 7 i 30 pełnych dni."""
+        from datetime import date as _d, timedelta as _td
+        with self.lock:
+            dni, zewn, od = dict(self.wcount.get("dni") or {}), dict(self.wcount.get("zewn") or {}), self.wcount.get("od")
+        t = _d.fromisoformat(today)
+        def avg(n):
+            ds = [(t - _td(days=k)).isoformat() for k in range(1, n + 1)]
+            ds = [d for d in ds if od and d >= od]
+            return round(sum(dni.get(d, 0) for d in ds) / len(ds), 1) if ds else None
+        return {"today": dni.get(today, 0), "total": sum(dni.values()), "since": od,
+                "avg_7_days": avg(7), "avg_30_days": avg(30),
+                "outside_today": zewn.get(today, 0), "outside_total": sum(zewn.values())}
 
     def update_write(self, wid: str, fn) -> dict | None:
         """Zmień wpis (np. po odczycie kontrolnym) – fn(wpis) modyfikuje go w miejscu."""
@@ -370,6 +436,7 @@ class Store:
                 if w.get("id") == wid:
                     fn(w)
                     self._save("zapisy.json", self.writes)
+                    self._recount_writes()
                     return json.loads(json.dumps(w))
         return None
 

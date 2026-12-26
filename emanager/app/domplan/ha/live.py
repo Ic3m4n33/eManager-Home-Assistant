@@ -1112,6 +1112,61 @@ def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None 
         **common, "friendly_name": "eManager – oszczędność 48 h", "icon": "mdi:piggy-bank-outline",
         "unit_of_measurement": "p", "opis": "Różnica oczekiwanego kosztu: obecne ustawienia − plan eManager",
     })
+    _publish_en(client, cfg, r, mode)
+
+
+# ---- encje z angielskimi identyfikatorami i atrybutami (0.37) – takie same u każdego, niezależnie od języka ----
+# Nazwy wyświetlane (friendly_name) idą za językiem aplikacji. Stare encje po polsku działają jeszcze przez okres
+# przejściowy (patrz CHANGELOG) i potem znikną.
+MODE_EN = {"doradca": "monitor", "proba": "trial", "sterowanie": "control"}
+NAMES = {"decision": ("eManager – decyzja", "eManager – decision"), "battery_now": ("eManager – bateria teraz", "eManager – battery now"),
+         "night_charge": ("eManager – ładowanie w nocy (cel %)", "eManager – night charge (target %)"),
+         "savings_48h": ("eManager – oszczędność 48 h", "eManager – savings 48 h"),
+         "decision_history": ("eManager – historia decyzji", "eManager – decision history"),
+         "last_inverter_change": ("eManager – ostatnia zmiana w falowniku", "eManager – last inverter change"),
+         "inverter_writes_today": ("eManager – zapisy do falownika dziś", "eManager – inverter writes today"),
+         "inverter_writes_total": ("eManager – zapisy do falownika łącznie", "eManager – inverter writes total")}
+
+
+def fname(key: str, lang: str) -> str:
+    pl, en = NAMES[key]
+    return pl if lang == "pl" else en
+
+
+def _publish_en(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None = None) -> None:
+    L, d = cfg.lang, r.decision
+    common = {"updated": r.now.strftime("%Y-%m-%d %H:%M"), "mode": MODE_EN.get(mode or "doradca", "monitor")}
+    client.publish("sensor.emanager_decision", d.chosen.key, {
+        **common, "friendly_name": fname("decision", L), "icon": "mdi:brain", "label": name(d.chosen.key, L)[:250],
+        "reasons": [reason_text(k, v, L) for k, v in d.reasons],
+        "expected_cost_p": {e.key: round(e.expected) for e in d.evaluations},
+        "plan_24h": [{"time": p.slot.start.strftime("%H:%M"), "state": p.state.value,
+                      "battery_pct": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in d.chosen.plan[:48]],
+        "pending_changes": [{"what": tx(c.what, "en"), "now": c.current, "wanted": c.wanted} for c in r.changes if c.needed],
+        "unneeded_writes": sum(1 for c in r.changes if not c.needed),
+        "next_change": r.next_change,
+        "solar_forecast_24h_kwh": round(r.pv_today_kwh, 1), "use_forecast_24h_kwh": round(r.load_today_kwh, 1),
+        "hot_water_kwh": {k: round(v, 1) for k, v in r.heat_plan.items()},
+        "oil_days_left": None if r.oil_days_left is None else round(r.oil_days_left, 1),
+        "warnings": r.warnings,
+    })
+    it = r.intent
+    client.publish("sensor.emanager_battery_now", it.state.value, {
+        **common, "friendly_name": fname("battery_now", L), "icon": "mdi:battery-sync", "label": name(it.state.value, L),
+        "target_pct": it.target_pct, "until": it.until.strftime("%H:%M") if it.until else None,
+        "inverter_now": r.state_now.value, "battery_pct": r.soc_pct,
+    })
+    n = r.night
+    if n:
+        client.publish("sensor.emanager_night_charge", n["cel_proc"], {
+            **common, "friendly_name": fname("night_charge", L), "icon": "mdi:weather-night", "unit_of_measurement": "%",
+            "type": n["rodzaj"], "start": n["od"][11:], "end": n["do"][11:], "from_grid_kwh": n["z_sieci_kwh"],
+            "solar_tomorrow_kwh": n["pv_jutro_kwh"], "use_tomorrow_kwh": n["zuzycie_jutro_kwh"], "solar_top_up_pct": n["slonce_proc"],
+        })
+    client.publish("sensor.emanager_savings_48h", None if r.savings_p is None else round(r.savings_p, 1), {
+        **common, "friendly_name": fname("savings_48h", L), "icon": "mdi:piggy-bank-outline", "unit_of_measurement": "p",
+        "description": "Expected cost with the current settings minus the eManager plan",
+    })
 
 
 def _method_text(n, m, u, L) -> str:
@@ -1131,6 +1186,10 @@ def publish_error(client: HAClient, msg: str, mode: str | None = None) -> None:
             "friendly_name": "eManager – decyzja", "icon": "mdi:alert-circle-outline",
             "zaktualizowano": datetime.now().strftime("%Y-%m-%d %H:%M"), "tryb": _mode_label(mode),
             "powody": [], "ostrzezenia": [msg[:500]]})
+        client.publish("sensor.emanager_decision", "error", {
+            "friendly_name": "eManager – decision", "icon": "mdi:alert-circle-outline",
+            "updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "mode": MODE_EN.get(mode or "doradca", "monitor"),
+            "reasons": [], "warnings": [msg[:500]]})
     except Exception:  # noqa: BLE001 – HA może być chwilowo niedostępny
         pass
 
@@ -1200,6 +1259,12 @@ class Runner:
                 self.client.publish(HISTORY_SENSOR, len(rows), {
                     "friendly_name": "eManager – historia decyzji", "icon": "mdi:history",
                     "godzin": HISTORY_H, "przebiegi": rows, "zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M")})
+                en = {"czas": "time", "bateria_proc": "battery_pct", "okno": "window", "prad_tou": "tou_current_a", "wybrano": "chosen",
+                      "koszty_p": "costs_p", "slonce_24h_kwh": "solar_24h_kwh", "zmiany_teraz": "changes_now",
+                      "zmiany_przed": "changes_before", "zapis": "written"}
+                self.client.publish("sensor.emanager_decision_history", len(rows), {
+                    "friendly_name": fname("decision_history", self.cfg.lang), "icon": "mdi:history", "hours": HISTORY_H,
+                    "runs": [{en.get(k, k): v for k, v in row.items()} for row in rows], "updated": r.now.strftime("%Y-%m-%d %H:%M")})
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] historia decyzji: {e}", "en": f"[eManager] decision history: {e}"})
 
@@ -1234,6 +1299,7 @@ class Runner:
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
             from .adapter import user_amps
+            self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"))
@@ -1244,6 +1310,9 @@ class Runner:
             wrote = self.auto_control(snap)
             self._transient_fails = 0
             self._remember(r, snap, wrote)
+            if self.publish:
+                from .apply import publish_writes
+                publish_writes(self.client, self.store, r.now, self.cfg.lang)
             self.log({"pl": f"[eManager] przebieg trwał {dt:.0f} s", "en": f"[eManager] run took {dt:.0f} s"})
             if self.store.control.get("debug"):
                 self.log(_debug_lines(snap))
@@ -1445,7 +1514,9 @@ class Runner:
                 self.client.publish("sensor.emanager_alarm", "problem" if alarm else "ok", {
                     "friendly_name": "eManager – alarm baterii", "icon": "mdi:battery-alert" if alarm else "mdi:battery-check",
                     "opis": tx(alarm["klucz"], cfg.lang) if alarm else None, "od": alarm["od"] if alarm else None,
-                    "bateria_w": alarm["bateria_w"] if alarm else None, "plan": alarm["plan"] if alarm else None})
+                    "bateria_w": alarm["bateria_w"] if alarm else None, "plan": alarm["plan"] if alarm else None,
+                    "description": tx(alarm["klucz"], cfg.lang) if alarm else None, "since": alarm["od"] if alarm else None,
+                    "battery_w": alarm["bateria_w"] if alarm else None})
             except Exception:  # noqa: BLE001
                 pass
         return alarm
