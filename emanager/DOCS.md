@@ -120,15 +120,15 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 | Tab | What you see |
 |---|---|
 | **Now / Teraz** | **one battery card**: what the battery should do now, **Tonight / Dziś w nocy** (window, kWh from the grid, % → %, full by…, sun tomorrow) and the inverter settings check (a change needed appears right under the headline); **Energy now / Energia teraz** – a live 3D model of your home (drag to turn it; panels, windows, battery level and energy flows follow live readings, and the sky, clouds, rain, snow and fog follow your weather entity; devices without 3D support show a 2D diagram); **Electricity cost today / Koszt prądu dziś**; the **next 24 hours** as one bar per hour (battery level), with totals for solar, house use, grid and cost; water heating and oil |
-| **Plan** | 48-hour chart (battery %, solar with its likely range, usage, price) and the plan in words |
+| **Plan** | **48-hour totals** (cost without the standing charge and with export earnings taken off, grid, solar, house use, each with its likely range where there is one), then **the plan in short steps** grouped by day: when, what happens, battery %, kWh from and to the grid, cost. Below, **hour by hour**: one chart with a price strip, the battery level coloured by what is happening, solar and use; tap or hover for the numbers. The half-hour table is folded underneath |
 | **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, and – under **More options** – how often it recalculates, and exactly what it may do in Home Assistant. The Trial log is in **Diagnostics → Change log** |
 | **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
 | **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
 | **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
-| **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
+| **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; in the year view the bars are whole months, with the cost written above each one; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
 | **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
-| **Why / Dlaczego** | **in short**: four plain sentences – what the battery does now and the price, tonight's charge and why, the expected cost for two days (and on a bad day), and how much cheaper it is than leaving the inverter as it is. Folded underneath: the detailed reasons; the **options compared**, each with **How to use this option** (battery % after the night charge and what to set on the inverter); inverter writes avoided; weather variants |
-| **Learning / Nauka** | **Your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, recent days, workday vs day-off average, busiest hour; eManager against what really happened (day-by-day folded); folded **technical details**: what it has learned, how accurate each solar forecast is, self-tuning, forecast accuracy |
+| **Why / Dlaczego** | three short answers: **tonight** (how far the battery charges and why), **what it gives you** (how much cheaper it is than leaving the inverter as it is) and **if the forecast is wrong** (how much more a bad day costs). Then **the ways compared** in one table: battery % by morning, average cost and the cost on a bad day; each row opens *How to set this*. Folded underneath: the weather variants checked and a glossary |
+| **Learning / Nauka** | **How much eManager saves** against what really happened; **forecast vs reality** for solar and house use, day by day; **your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, workday vs day-off average, busiest hour; folded **technical details**: corrections, how accurate each solar forecast is, self-tuning |
 
 Change the language in **Settings → App**. The log follows the language too.
 
@@ -494,7 +494,7 @@ How eManager decides (so there are no pointless changes):
   eManager puts back the current you had before it was set to 0 A, or, if it doesn't know it, the maximum the
   inverter's entity accepts (e.g. 62.5 A on a Solis RHI-3K). The same goes for the max discharge current after a hold;
 - a change worth less than **5p** over the next 48 h is not suggested at all;
-- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it) Until then the Now tab says what is planned and when. A setting changed *outside* eManager doesn't wait: it is noticed within about 2 minutes.
+- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it). Until then the Now tab says what is planned and when. A setting changed *outside* eManager doesn't wait: it is noticed within about 2 minutes.
 
 **Apply button.** The card has **Apply on the inverter**. Press it, then **Confirm**. eManager reads each value
 fresh from the inverter first and **writes only what is different** (e.g. for 09:00–10:00 → 01:00–08:00 it writes
@@ -692,7 +692,7 @@ eManager recognises each source by its **data**, not its name, so it works with 
 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
 eManager uses the most accurate source, or a blend if the blend was at least 3 % better. Results are on
-**Learning → Solar forecast sources**. eManager also corrects a forecast's steady bias; for example, if Solcast
+**Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
 is consistently 10 % too high, eManager scales it down.
 
 ---
@@ -749,7 +749,9 @@ is consistently 10 % too high, eManager scales it down.
 | Now → **Saving / Oszczędność** | £ over 48 h | expected cost with your current inverter settings − expected cost with eManager's plan |
 | **Tonight / Dziś w nocy** | Charging to X % | how full the cheap-rate charge should be, given tomorrow's forecast |
 | | **Tomorrow the sun alone will add +X %** | solar left over after the house's own use, half-hour by half-hour, as a % of the battery (range = worse / better day) |
-| Why → reasons | "Expected electricity cost for the next 2 days: about £5.85" | the plan's cost for 48 h with the expected weather (and with worse weather) |
+| Plan → **Electricity cost** | £ over 48 h | grid import × price − export × export price for the plan shown, with the most likely weather, without the standing charge |
+| Why → ways compared | **Average** and **Bad day** | the 48 h cost averaged over many likely versions of the weather and use, and over the 20% most expensive ones; that is why it differs from the amount in Plan |
+| | **Battery by morning** | battery % when the cheap window ends, with the most likely weather |
 | **Oil lasts / Olej wystarczy na** | days | from 3 days of data: average daily use; from 10 days: a model using the temperature forecast |
 
 The cost is an **estimate from inverter readings**. A smart meter can differ by a few percent, because of

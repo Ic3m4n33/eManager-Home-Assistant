@@ -43,3 +43,27 @@ def test_pair_only_when_certain():
 def test_second_is_suggested_never_guessed():
     r = DV.detect("falownik", "inny", [ent(T1), ent(T2)])
     assert r["encje"]["temperatura_baterii_2"] is None and {T1, T2} <= set(r["kandydaci"]["temperatura_baterii_2"])
+
+
+def test_second_battery_connects_itself_right_after_the_update():
+    """Zaraz po starcie interfejs nie wczytał jeszcze rejestru HA – parę baterii i tak trzeba rozpoznać."""
+    from domplan.ha.config import LiveConfig
+    from domplan.ha.live import Runner
+    from domplan.ha.store import Store
+
+    reg = {T1: {"platforma": "dyness", "urzadzenie": "g3"}, T2: {"platforma": "dyness", "urzadzenie": "g3"}}
+    st = {T1: {"state": "12.8", "attributes": {"unit_of_measurement": "°C"}}, T2: {"state": "12.4", "attributes": {"unit_of_measurement": "°C"}}}
+    client = SimpleNamespace(states=lambda: st, registry=lambda: reg)
+    store = Store(None)
+    store.set_devices({"rdzen": {"falownik": {"marka": "solis_esphome", "encje": {"temperatura_baterii": T1}}}, "dodatkowe": []}, False)
+    base = LiveConfig.from_dict({"home_assistant": {"url": "http://x", "token": "x"}})
+    cfg = lambda: DV.apply_overrides(base, store.devices_copy())      # noqa: E731
+    from domplan.ha import drivers as DRV
+    from domplan.ha import sterowniki as SW
+    old, old_t = DRV.REG, dict(SW._REG)
+    DRV.set_registry({}), SW._REG.update(t=-1e9, v={})
+    try:
+        Runner(cfg(), client, 30, publish=False, store=store, log=lambda m: None, cfg_factory=cfg)._autofill()
+    finally:
+        DRV.set_registry(old), SW._REG.update(old_t)
+    assert store.devices_copy()["rdzen"]["falownik"]["encje"]["temperatura_baterii_2"] == T2

@@ -468,7 +468,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                     ahead_at = min(x for x in (ahead_at, st) if x is not None)
     # Każda porównana opcja: co trzeba by ustawić w falowniku, żeby z niej skorzystać, i jak naładowana będzie
     # bateria po nocy – żeby użytkownik mógł świadomie wybrać inną opcję i zrobić to sam.
-    options_how = {}
+    options_how, typical = {}, next(sc for sc in d.scenarios if sc.key == "expected").slots
     for c in d.candidates:
         if c.key == d.chosen.key:
             ch = changes
@@ -479,7 +479,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             if c.key == "plan_early" and early_change(c).needed:
                 ch = [x for x in ch if x.what != "chg.window"] + [early_change(c)]
         options_how[c.key] = {"zmiany": [(x.what, x.current, x.wanted) for x in ch],
-                              "noc_proc": _night_target(c.plan, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win))}
+                              "noc_proc": _morning_pct(brain, c, typical, soc_kwh, state_now, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win))}
     upcoming = _first_difference(brain, d, soc_kwh, state_now, inv_open,
                                  now, cfg.battery_kwh, cfg.lang)
 
@@ -564,6 +564,12 @@ def _night_target(plan, cap, window_open) -> int | None:
     while i + 1 < len(plan) and window_open(plan[i + 1].slot):
         i += 1
     return round(100 * plan[i].soc_end_kwh / cap)
+
+
+def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> int | None:
+    """% baterii rano w porównanej opcji – z odegranego planu, bo „obecne ustawienia” i „bez ładowania z sieci”
+    mają w planie poziomy skopiowane z innej opcji."""
+    return _night_target(brain.follow(cand, slots, soc_kwh, state_now)[0], cap, window_open)
 
 
 MIN_WORTH_P = 5.0        # poniżej tej korzyści (48 h, w pensach) nie proponujemy żadnej zmiany w falowniku
@@ -1362,8 +1368,9 @@ class Runner:
         """Po aktualizacji sam podłącz nowe odczyty falownika (temperatura, napięcie, progi z falownika) –
         tylko pewne trafienia wzorca sterownika; o każdym dodanym piszemy w dzienniku."""
         from . import devices as DV
-        try:
-            ov, added = DV.autofill(self.cfg, self.store.devices_copy(), self.client.states())
+        from .sterowniki import registry
+        try:                                                  # rejestr od razu z HA: zaraz po starcie interfejs jeszcze go nie wczytał
+            ov, added = DV.autofill(self.cfg, self.store.devices_copy(), self.client.states(), registry(self.client))
         except Exception as e:  # noqa: BLE001 – to tylko udogodnienie, nie może zatrzymać planu
             self.log({"pl": f"[eManager] automatyczne podłączanie odczytów nieudane: {e}",
                       "en": f"[eManager] automatic reading setup failed: {e}"})
@@ -1801,8 +1808,8 @@ def _print(r: LiveResult, cfg: LiveConfig, log=print, both: bool = False) -> Non
     for c in need:
         emit(lambda lg, c=c: f"   – {tx(c.what, lg)}: {c.current} → {c.wanted}")
     if getattr(r, "ahead_changes", None):
-        emit(lambda lg: (f"  Zmień przed {r.ahead_at:%H:%M} (eManager tego nie robi sam):" if pl(lg)
-                         else f"  Change before {r.ahead_at:%H:%M} (eManager doesn't do it itself):"))
+        emit(lambda lg: (f"  Do zmiany przed {r.ahead_at:%H:%M}:" if pl(lg)
+                         else f"  To change before {r.ahead_at:%H:%M}:"))
         for c in r.ahead_changes:
             emit(lambda lg, c=c: f"   – {tx(c.what, lg)}: {c.current} → {c.wanted}")
     for k, v in r.warning_keys:

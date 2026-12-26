@@ -988,13 +988,14 @@ NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika",
                  "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
 
 
-def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | None, list[tuple[str, str]]]:
+def autofill(cfg: LiveConfig, overrides: dict, states: dict, registry: dict | None = None) -> tuple[dict | None, list[tuple[str, str]]]:
     """Nowe odczyty falownika uzupełniane AUTOMATYCZNIE po aktualizacji – ostrożnie:
       • tylko encje pasujące do wzorca sterownika (np. Solis ESPHome: „temperatura_baterii”) – bez zgadywania;
         gdy karta ma zwykłą markę (np. „Solis”), sprawdzamy wzorce wszystkich sterowników falowników,
       • rola wyczyszczona przez użytkownika po automatycznym podłączeniu nie wraca (lista „auto”),
       • rola pusta, której automat jeszcze nie obsłużył (np. zapisana pusta w edytorze, zanim eManager znał
         ten odczyt) – próbujemy raz; nieznaleziona – sprawdzana przy kolejnym starcie.
+    registry: rejestr encji z HA – potrzebny do pary baterii (oba czujniki z tego samego urządzenia).
     Zwraca (nowe nadpisania albo None, gdy nic do zrobienia; lista dodanych (rola, encja))."""
     if not states:
         return None, []
@@ -1020,7 +1021,7 @@ def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | Non
             if r not in found and eid and pattern_bonus(drv, r, eid) > 0 and eid not in found.values():
                 found[r] = eid
     first = have.get("temperatura_baterii") or inv["encje"].get("temperatura_baterii") or found.get("temperatura_baterii")
-    if SECOND in todo and (pair := second_battery(first, ents)) and pair not in used:
+    if SECOND in todo and (pair := second_battery(first, entity_list(states, registry) if registry else ents)) and pair not in used:
         found[SECOND] = pair
     added = []
     for r in todo:
