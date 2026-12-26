@@ -116,6 +116,7 @@ class LiveResult:
     inverter_view: dict | None = None                   # „Falownik teraz”: ustawienia z falownika + z czym liczy plan
     charge_report: dict | None = None                   # ostatnie nocne ładowanie + ładowania wymuszone (poranne sprawdzenie)
     options_how: dict = field(default_factory=dict)     # opcja → potrzebne zmiany w falowniku + % baterii po nocy
+    meter: dict = field(default_factory=dict)          # {start: (pobór, oddanie) kWh} z liczników falownika
     days_stats: list = field(default_factory=list)      # ostatnie dni: słońce, zużycie, sieć, koszt, samowystarczalność
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
@@ -517,6 +518,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
         night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
+        if night.get("zdazy"):                         # ta sama godzina co w zakładce Plan
+            night["pelna_o"] = _full_at(played, night, cfg.battery_kwh) or night["pelna_o"]
         if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
             night["falownik_okno"] = [f"{x:%H:%M}" for x in (adapter.view.charge_start, adapter.view.charge_end)]
             night["falownik_laduje"] = inv_charges
@@ -539,7 +542,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      band_hi=[float(x) for x in hi[:HORIZON_SLOTS]], actual=actual, cheap_window=win,
                      learned=learned, raw_fc=raw_fc, night=night, soc_hist=soc_hist, inv_changes=inv_changes,
                      risk_used=risk, solar_err=float(solar_err), pv_band=band,
-                     pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost,
+                     pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost, meter=meter or {},
                      oil_now=oil_now, oil_days_n=len(oil_days),
                      capacity_found=capacity, options_how=options_how, charge_report=report, min_inverter=min_inv,
                      inverter_view=inverter_view(cfg, E.inverter or {}, states, site, min_inv, bms, m_bat),
@@ -708,6 +711,27 @@ def _fill_check(night: dict, cap: float, rate_kw: float | None, default_kw: floa
     return {**base, "pelna_o": full_at.strftime("%H:%M"), "zdazy": ok, "koniec_proc": reach}
 
 
+def _full_at(played, night: dict, cap: float) -> str | None:
+    """O której plan kończy ładować baterię w najbliższym tanim oknie (koniec ostatniej półgodziny ładowania)."""
+    a, b = datetime.fromisoformat(night["od"]), datetime.fromisoformat(night["do"])
+    for p in played:
+        if a <= p.slot.start < b and 100 * p.soc_end_kwh / cap >= night["cel_proc"] - 0.5:
+            return p.slot.end.strftime("%H:%M")
+    return None
+
+
+def self_sufficiency(pv: float, imp: float, exp: float, use: float) -> int | None:
+    """Ile % prądu domu to własne słońce. Sam wzór „1 − pobór ÷ zużycie” dawał 0% w każdy dzień, w którym bateria
+    ładuje się nocą z sieci: pobór (z ładowaniem i stratami) jest wtedy większy niż zużycie. Dlatego liczymy udział
+    słońca w całej energii, którą dom dostał (słońce + sieć). Drugi wzór zostaje dla dni na baterii naładowanej
+    słońcem dzień wcześniej."""
+    if use <= 0.1:
+        return None
+    own = max(0.0, pv - exp)
+    share = own / (own + imp) if own + imp > 0.05 else 0.0
+    return round(100 * min(1.0, max(share, 1 - imp / use)))
+
+
 def _meter_at(meter: dict | None, t) -> tuple[float, float] | None:
     """Pobór i oddawanie w półgodzinie z liczników falownika (kWh) – None, gdy brak pomiaru."""
     m = (meter or {}).get(t)
@@ -791,7 +815,7 @@ def _days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now, days: int = 7, s
             continue
         out.append({"data": d0.strftime("%Y-%m-%d"), "dzis": back == 0, "pv_kwh": round(pv_s, 1), "zu_kwh": round(zu_s, 1),
                     "import_kwh": round(imp, 1), "eksport_kwh": round(exp, 1), "koszt_p": round(cost, 1),
-                    "samowystarczalnosc": round(100 * max(0.0, 1 - imp / zu_s)) if zu_s > 0.1 else None,
+                    "samowystarczalnosc": self_sufficiency(pv_s, imp, exp, zu_s),
                     "srednia_cena_p": round((cost + exp * cfg.tariff.export_pence) / imp, 1) if imp > 0.1 else None,
                     "bateria_in_kwh": round(b_in, 1), "bateria_out_kwh": round(b_out, 1),
                     "cykle": round(b_in / cap, 2) if cap else None,

@@ -34,19 +34,27 @@ def _month_summary(rows: list[dict], month: str) -> dict | None:
             "koszt_p": round(cost, 1), "na_dzien_p": round(per_day, 1), "szacunek_miesiac_p": round(per_day * n_days, 1),
             "import_kwh": _sum(rows, "import_kwh"), "eksport_kwh": _sum(rows, "eksport_kwh"),
             "pv_kwh": _sum(rows, "pv_kwh"), "zu_kwh": _sum(rows, "zu_kwh"),
-            "samowystarczalnosc": None if _avg([r.get("samowystarczalnosc") for r in rows]) is None
-            else round(_avg([r.get("samowystarczalnosc") for r in rows])),
+            "samowystarczalnosc": _self({k: sum(r.get(k) or 0 for r in rows) for k in ("zu_kwh", "import_kwh", "eksport_kwh", "pv_kwh")}),
             "cykle": round(sum(r.get("cykle") or 0 for r in rows), 1)}
 
 
 def _with_standing(v: dict, standing: float) -> dict:
     """Koszt dnia = energia (pobór − zarobek za oddawanie) + opłata stała – tak jak na rachunku."""
     c = v.get("koszt_p")
-    return dict(v, energia_p=c, koszt_p=None if c is None else round(c + standing, 1))
+    return dict(v, energia_p=c, koszt_p=None if c is None else round(c + standing, 1), samowystarczalnosc=_self(v))
 
 
-def halves(actual, soc_hist) -> dict:
-    """Pomiary co pół godziny pogrupowane po dniach: {dzień: {zu: [48], pv: [48], soc: [48]}} (kWh, kWh, %)."""
+def _self(r: dict) -> int | None:
+    """Samowystarczalność z zapisanych kWh dnia – tak samo dla dni zapisanych przez starsze wersje."""
+    from .live import self_sufficiency
+    if r.get("zu_kwh") is None or r.get("import_kwh") is None:
+        return r.get("samowystarczalnosc")
+    return self_sufficiency(r.get("pv_kwh") or 0.0, r["import_kwh"], r.get("eksport_kwh") or 0.0, r["zu_kwh"])
+
+
+def halves(actual, soc_hist, meter=None) -> dict:
+    """Pomiary co pół godziny pogrupowane po dniach: {dzień: {zu: [48], pv: [48], soc: [48]}} (kWh, kWh, %),
+    a z licznikami falownika także pobór (imp) i oddanie (exp) w kWh."""
     def ok(v, nd):
         return None if v is None or (isinstance(v, float) and math.isnan(v)) else round(float(v), nd)
     out: dict[str, dict] = {}
@@ -59,6 +67,9 @@ def halves(actual, soc_hist) -> dict:
     for t, s in soc_hist or []:
         if s is not None:
             day(t)["soc"][t.hour * 2 + t.minute // 30] = ok(s, 0)
+    for t, (imp, exp) in (meter or {}).items():
+        d, i = day(t), t.hour * 2 + t.minute // 30
+        d.setdefault("imp", [None] * 48)[i], d.setdefault("exp", [None] * 48)[i] = ok(imp, 3), ok(exp, 3)
     return out
 
 

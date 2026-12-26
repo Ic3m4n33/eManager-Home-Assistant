@@ -746,7 +746,7 @@ const T = {
   zc_roznica:"Plan chce {v}. W tym trybie eManager sam tego nie zmieni.", zc_mala:"Plan chce {v}, ale różnica w kosztach jest mała, więc eManager sam tego nie zmieni.", zc_reka:"Plan chce {v}. Tej zmiany eManager nie robi sam.",
   zc_info:"eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", zc_spor:"Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
   zl_t:"Zmiana jest już zaplanowana", zl_auto:"eManager zrobi to sam {o}. Potrzebne od: {t}.", zl_hand:"eManager przypomni o tym {o}. Potrzebne od: {t}.", zl_after:"{d} po {t}",
-  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.",
+  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.", inv_ok_now:"Na razie nic nie trzeba zmieniać", inv_ok_later:"Plan różni się od obecnych ustawień później: {n}. To {p} mniej przez 48 godzin.",
   inv_change:"Te ustawienia warto zmienić", inv_note:"eManager nie zmienia niczego sam – naciśnij „Zastosuj” albo ustaw to w falowniku.",
     oil_days:"Olej wystarczy na", oil_collect:"zbieram dane ({n}/3 dni)", oil_connect:"Połącz czujnik oleju", days:"dni", none:"—",
 
@@ -910,7 +910,7 @@ const T = {
   h_week_chart:"Słońce, zużycie domu, pobór i oddanie do sieci (średnia moc w każdej półgodzinie), poziom baterii i koszt dnia. Dotknij dnia, by zobaczyć szczegóły.", h_month_chart:"Słońce i zużycie domu każdego dnia (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij dnia, by zobaczyć szczegóły.", h_year_chart:"Słupki: koszt całego miesiąca. Linie: średnio na dzień – słońce, zużycie domu, pobór i oddanie do sieci (kWh) oraz poziom baterii. Dotknij miesiąca, by go otworzyć.", h_filter:"Pokaż / ukryj na wykresie", h_soc_avg:"Bateria – średnio (%)",
   h_l_day:"koszt dnia", h_l_today:"dziś – do teraz", h_l_month:"koszt miesiąca", h_l_month_now:"ten miesiąc – do teraz",
   h_cost:"Koszt prądu", h_imp:"Kupione z sieci", h_exp:"Oddane do sieci", h_pv:"Ze słońca", h_use:"Zużycie domu", h_self:"Samowystarczalność",
-  h_self_f:"zużycia ze słońca i baterii", h_per_day:"dziennie", h_split:"prąd {e} + opłata stała {s}",
+  h_self_f:"prądu z własnego słońca", h_per_day:"dziennie", h_split:"prąd {e} + opłata stała {s}",
   h_days:"Dni z pomiarami: {n} z {m}.", h_standing:"Koszt zawiera opłatę stałą {p} p/dzień – jak na rachunku.",
   h_no_standing:"Opłata stała nie jest ustawiona – dodaj ją w Urządzenia → Taryfa, a koszt będzie zgodny z rachunkiem.",
   h_partial:"Dzisiejszy dzień liczony do teraz.", h_no_day:"Brak pomiarów z tego dnia.",
@@ -980,7 +980,7 @@ const T = {
   dg_fix:"Popraw", dg_show:"Pokaż", dg_probs:"Ostatnie problemy", dg_none:"Brak problemów w ostatnich 7 dniach.", dg_log:"Pełny dziennik",
   bc_title:"Wymiana lub rozbudowa baterii", bc_h:"Po wymianie albo dołożeniu modułów: wpisz nową pojemność wyżej i zaznacz to tutaj. Pojemność i zdrowie baterii będą mierzone od nowa, a wcześniejsze dni zachowają swoje liczby.",
   bc_btn:"Bateria zmieniona dzisiaj", bc_set:"Nowa bateria od {d} – pomiary od tego dnia.", bc_undo:"cofnij",
-  st_set:"Ustaw", st_oil:"Cena oleju", sheet_unsaved:"Masz niezapisane zmiany – Zapisz albo Anuluj.", g_meter:"Liczniki energii – dokładny koszt", h_meter:"Pobór i oddawanie z licznika falownika.",
+  st_set:"Ustaw", st_oil:"Cena oleju", sheet_unsaved:"Masz niezapisane zmiany – Zapisz albo Anuluj.", g_meter:"Liczniki energii – dokładny koszt", h_meter:"Pobór i oddawanie z licznika falownika.", h_meter_part:"Pobór i oddawanie z licznika falownika. Dni, w których brakowało odczytów: {n} – tam kwota może być trochę za niska.", h_loss:"Kupione i słońce to razem o {v} kWh więcej niż zużycie domu i oddanie: to straty falownika i baterii oraz energia, która została w baterii. Licznik zużycia w falowniku wlicza część tych strat, więc pokazuje więcej niż eManager.",
   h_est:"Pobór i oddawanie wyliczone z zużycia, słońca i % baterii – zwykle 5–10% za mało. Dodaj liczniki falownika (Urządzenia → Falownik), by koszt był dokładny.",
   g_bms:"Stan baterii i progi z falownika", g_pv:"Wejścia paneli (PV1 / PV2)", g_read:"Odczyty do planu", g_night:"Ładowanie w tanim oknie (TOU)", g_dis:"Rozładowanie i tryby", g_ctrl:"Sterowanie (później)",
   dup_used:"Ta sama encja jest też w polu: {r}. Sprawdź, czy to nie pomyłka.", cb_more:"…i {n} więcej – wpisz kilka liter, by zawęzić.",
@@ -994,7 +994,7 @@ const T = {
   n_full_d:"Jutro mało słońca: ok. {pv} kWh przy zużyciu ok. {use} kWh – bateria naładuje się tanim prądem.",
   n_partial_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – resztę baterii naładuje słońce za darmo.",
   n_none_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – słońce naładuje baterię, prąd z sieci niepotrzebny.",
-  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Jutro ok. {pv} kWh słońca przy zużyciu ok. {use} kWh. Według planu {v}% wystarczy do następnego taniego prądu.", n_c_grid:"Z sieci", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
+  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Jutro ok. {pv} kWh słońca przy zużyciu ok. {use} kWh. Według planu {v}% wystarczy do następnego taniego prądu.", n_c_grid:"Do baterii", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
   n_risk:"W pochmurny dzień wyszłoby ok. {v} drożej niż ładowanie do pełna – świadome, małe ryzyko.",
   writes_t:"Zapisy do falownika", writes_lead:"Każda zmiana ustawień to zapis w pamięci falownika, a pamięć ma ograniczoną liczbę zapisów. eManager zapisuje tylko to, co naprawdę zmienia działanie falownika.",
   writes_need:"Potrzebne teraz", writes_skip:"Pominięte, bo nic by nie zmieniły", writes_none:"Brak – nic nie trzeba zapisywać.",
@@ -1007,7 +1007,7 @@ const T = {
   cmp_note:"Koszt = prąd z sieci − eksport, ten sam model baterii dla wszystkich; różnica stanu baterii o północy wyceniona po tańszej stawce. Rzeczywistość odtworzona z prawdziwego % baterii co pół godziny.",
   learn_t:"Poprawka zużycia", learn_use:"O ile poprawiana jest każda godzina", 
   learn_pv_wait:"Uczę się: {n} z {m} dni z porównaniem prognozy i pomiaru.", learn_use_wait:"Uczę się: {n} z {m} dni.",
-  learn_pv_over:"Prognoza zawyża słońce o {v}% – koryguję ją w dół.", learn_pv_under:"Prognoza zaniża słońce o {v}% – koryguję ją w górę.", learn_pv_ok:"Prognoza słońca jest trafna – bez korekty.",
+  learn_pv_over:"Prognoza zawyża słońce o {v}% – koryguję ją w dół.", learn_pv_under:"Prognoza zaniża słońce o {v}% – koryguję ją w górę.", learn_pv_ok:"Prognoza raz zawyża, raz zaniża, a średnio wychodzi na zero – nie ma stałego błędu do poprawienia. Pojedynczy dzień może się mocno różnić.",
   
   learn_use_err:"Średni błąd zużycia: {a} → {b} kWh na pół godziny po poprawce.", learn_days:"{n} dni danych",
   tune_t:"Autostrojenie", tune_lead:"Co noc eManager powtarza minione dni z każdym podejściem do ryzyka i wybiera to, które naprawdę wyszłoby najtaniej.",
@@ -1101,7 +1101,7 @@ const T = {
   zc_roznica:"The plan wants {v}. In this mode eManager won't change it itself.", zc_mala:"The plan wants {v}, but the cost difference is small, so eManager won't change it itself.", zc_reka:"The plan wants {v}. eManager doesn't make this change itself.",
   zc_info:"eManager doesn't correct this itself. Check that it's what you want.", zc_spor:"Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app.",
   zl_t:"A change is already planned", zl_auto:"eManager will do it itself {o}. Needed from: {t}.", zl_hand:"eManager will remind you {o}. Needed from: {t}.", zl_after:"{d} after {t}",
-  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.",
+  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.", inv_ok_now:"Nothing to change yet", inv_ok_later:"The plan differs from the current settings later: {n}. That saves {p} over 48 hours.",
   inv_change:"Worth changing", inv_note:"eManager doesn't change anything by itself – press Apply, or set it on the inverter yourself.",
     oil_days:"Oil lasts", oil_collect:"collecting data ({n}/3 days)", oil_connect:"Connect an oil sensor", days:"days", none:"—",
 
@@ -1265,7 +1265,7 @@ const T = {
   h_week_chart:"Solar, house use, grid import and export (average power in each half hour), battery level and the cost of each day. Tap a day for details.", h_month_chart:"Solar and house use each day (kWh), grid import and export, average battery level and cost. Tap a day for details.", h_year_chart:"Bars: cost of the whole month. Lines: average per day – solar, house use, grid import and export (kWh) and battery level. Tap a month to open it.", h_filter:"Show / hide on the chart", h_soc_avg:"Battery – average (%)",
   h_l_day:"cost of the day", h_l_today:"today – so far", h_l_month:"cost of the month", h_l_month_now:"this month – so far",
   h_cost:"Electricity cost", h_imp:"Bought from grid", h_exp:"Sent to grid", h_pv:"From solar", h_use:"House use", h_self:"Self-sufficiency",
-  h_self_f:"of use from solar and battery", h_per_day:"a day", h_split:"energy {e} + standing {s}",
+  h_self_f:"of your power from your own solar", h_per_day:"a day", h_split:"energy {e} + standing {s}",
   h_days:"Days with data: {n} of {m}.", h_standing:"Cost includes the standing charge of {p} p/day – as on your bill.",
   h_no_standing:"Standing charge not set – add it in Devices → Tariff so the cost matches your bill.",
   h_partial:"Today is counted up to now.", h_no_day:"No measurements for this day.",
@@ -1335,7 +1335,7 @@ const T = {
   dg_fix:"Fix", dg_show:"Show", dg_probs:"Recent problems", dg_none:"No problems in the last 7 days.", dg_log:"Full log",
   bc_title:"Battery replaced or extended", bc_h:"After replacing the battery or adding modules: enter the new capacity above and mark it here. Capacity and battery health are measured from scratch, and earlier days keep their figures.",
   bc_btn:"Battery changed today", bc_set:"New battery since {d} – measurements from that day.", bc_undo:"undo",
-  st_set:"Set", st_oil:"Oil price", sheet_unsaved:"You have unsaved changes – Save or Cancel.", g_meter:"Energy meters – exact cost", h_meter:"Import and export from the inverter's meter.",
+  st_set:"Set", st_oil:"Oil price", sheet_unsaved:"You have unsaved changes – Save or Cancel.", g_meter:"Energy meters – exact cost", h_meter:"Import and export from the inverter's meter.", h_meter_part:"Import and export from the inverter's meter. Days with some readings missing: {n} – the amounts there may be slightly low.", h_loss:"Bought and solar add up to {v} kWh more than house use and export: that is inverter and battery losses, plus energy still in the battery. The inverter's own use counter includes some of these losses, so it reads higher than eManager.",
   h_est:"Import and export worked out from house use, solar and battery % – usually 5–10% low. Add the inverter's meters (Devices → Inverter) for exact cost.",
   g_bms:"Battery condition and inverter thresholds", g_pv:"Solar inputs (PV1 / PV2)", g_read:"Readings for the plan", g_night:"Charging in the cheap window (TOU)", g_dis:"Discharge and modes", g_ctrl:"Control (later)",
   dup_used:"The same entity is also used for: {r}. Check this isn't a mistake.", cb_more:"…and {n} more – type a few letters to narrow it down.",
@@ -1349,7 +1349,7 @@ const T = {
   n_full_d:"Little sun tomorrow: about {pv} kWh against about {use} kWh of use – the battery fills on the cheap rate.",
   n_partial_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the rest of the battery for free.",
   n_none_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the battery, no grid power needed.",
-  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"Tomorrow about {pv} kWh of sun against about {use} kWh of use. According to the plan {v}% is enough until the next cheap rate.", n_c_grid:"From the grid", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
+  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"Tomorrow about {pv} kWh of sun against about {use} kWh of use. According to the plan {v}% is enough until the next cheap rate.", n_c_grid:"Into the battery", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
   n_risk:"On a dull day it would cost about {v} more than charging to full – a deliberate, small risk.",
   writes_t:"Inverter writes", writes_lead:"Every settings change is a write to inverter memory, which has a limited number of writes. eManager only writes what actually changes how the inverter behaves.",
   writes_need:"Needed now", writes_skip:"Skipped because they would change nothing", writes_none:"None – nothing needs writing.",
@@ -1362,7 +1362,7 @@ const T = {
   cmp_note:"Cost = grid import − export, the same battery model for all; the midnight battery difference is valued at the cheap rate. Reality is rebuilt from the real battery % every half-hour.",
   learn_t:"Usage correction", learn_use:"How much each hour is corrected", 
   learn_pv_wait:"Learning: {n} of {m} days with forecast vs measurement.", learn_use_wait:"Learning: {n} of {m} days.",
-  learn_pv_over:"The forecast overstates sun by {v}% – I correct it down.", learn_pv_under:"The forecast understates sun by {v}% – I correct it up.", learn_pv_ok:"The solar forecast is accurate – no correction.",
+  learn_pv_over:"The forecast overstates sun by {v}% – I correct it down.", learn_pv_under:"The forecast understates sun by {v}% – I correct it up.", learn_pv_ok:"Sometimes too high, sometimes too low, but right on average – there is no steady error to correct. A single day can be well off.",
   
   learn_use_err:"Average usage error: {a} → {b} kWh per half-hour after correction.", learn_days:"{n} days of data",
   tune_t:"Self-tuning", tune_lead:"Every night eManager replays past days with each risk attitude and picks the one that would really have been cheapest.",
@@ -1923,10 +1923,12 @@ function viewNow() {
       <div style="flex:1;min-width:0"><b>${esc(tr("zl_t"))}</b>${lt.zmiany.map(row).join("")}
       <p class="muted small" style="margin:4px 0 0">${esc(tr(modeNow() === "sterowanie" && lt.zmiany.every(autoDoes) ? "zl_auto" : "zl_hand",
         {o: tr("zl_after", {d: dayWord(parseT(lt.od), new Date()), t: hm(parseT(lt.od))}), t: dw(parseT(lt.czas))}))}</p></div></div>` : "";
+  // zakładka Dlaczego pokazuje oszczędność względem obecnych ustawień – tu mówimy, skąd się bierze (próg jak MIN_WORTH_P w live.py)
+  const laterDiff = save >= 5 && !!d.nastepna_zmiana;
   const inv = (before ? before : !ch.length && (later || zc) ? later : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
-       <span><b>${esc(tr("inv_ok"))}</b> <span class="muted small">${esc(tr("inv_ok_lead"))}</span></span></div>`
+       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b> <span class="muted small">${esc(laterDiff ? tr("inv_ok_later", {n: L(d.nastepna_zmiana), p: money(save)}) : tr("inv_ok_lead"))}</span></span></div>`
       + lastRow) + apBox;
   // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
   const invFirst = !!(before || ch.length), invBox = inv ? `<div class="bsub">${inv}</div>` : "";
@@ -2835,8 +2837,9 @@ function hTitle(view, off, p) {
 }
 function hSum(rows) {
   const s = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0), zu = s("zu_kwh"), imp = s("import_kwh");
+  const own = Math.max(0, s("pv_kwh") - s("eksport_kwh")), share = own + imp > 0.05 ? own / (own + imp) : 0;      // jak self_sufficiency() w live.py
   return {n: rows.length, cost: s("koszt_p"), energy: s("energia_p"), imp, exp: s("eksport_kwh"), pv: s("pv_kwh"), zu,
-          self: zu > 0.1 ? Math.round(100 * Math.max(0, 1 - imp / zu)) : null};
+          self: zu > 0.1 ? Math.round(100 * Math.min(1, Math.max(share, 1 - imp / zu))) : null};
 }
 // Jeden wygląd wykresu dla doby, tygodnia, miesiąca i roku (0.36.15): słońce (pole + linia), zużycie domu (linia),
 // bateria % (przerywana, prawa oś) i koszt (słupki w tle, bez osi – wartość w podpowiedzi). Serie włącza się i wyłącza w legendzie;
@@ -2922,16 +2925,23 @@ function historyCard() {
   const labDay = {pv: tr("h_pv_d"), zu: tr("h_use_d"), imp: tr("h_imp_d"), exp: tr("h_exp_d"), soc: tr("h_soc_avg"), koszt: tr("h_cost_m")};
   const dayTitle = (d, r) => cap1(pday(d).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"}))
     + (r ? ` – ${money(r.koszt_p)} · ${tr("h_pv")} ${num(r.pv_kwh, 1)} kWh · ${tr("h_use")} ${num(r.zu_kwh, 1)} kWh` : "");
-  // pobór i oddanie co pół godziny: zużycie − słońce + zmiana baterii (kWh z % i pojemności); drobne wahania (pomiar % co 1%) = 0
+  // pobór i oddanie co pół godziny: z liczników falownika, a bez nich zużycie − słońce + zmiana baterii (kWh z % i pojemności);
+  // drobne wahania (pomiar % co 1%) = 0. Szacunek nie może dać więcej niż suma dnia z licznika – inaczej wykres przeczy kafelkom.
   const bkwh = H.pojemnosc_kwh || 0;
-  const gridHalves = (d) => { const h = HP[d], imp = Array(48).fill(null), exp = Array(48).fill(null); if (!h || !bkwh) return {imp, exp};
-    const prevDay = HP[addD(d, -1)]; let last = prevDay && prevDay.soc ? prevDay.soc[47] : null;
-    for (let k = 0; k < 48; k++) { const zu = h.zu[k], pv = h.pv[k], so = h.soc ? h.soc[k] : null;
-      if (zu === null || zu === undefined || pv === null || pv === undefined || so === null || so === undefined || last === null || last === undefined) { last = so ?? last; continue; }
-      const db = (so - last) * bkwh / 100;
-      if (Math.abs(db) > 3) { last = so; continue; }                  // skok % (przerwa w pomiarach, nowa bateria) – nie zgadujemy
+  const gridHalves = (d) => { const h = HP[d], imp = Array(48).fill(null), exp = Array(48).fill(null); if (!h) return {imp, exp};
+    const ok = (v) => v !== null && v !== undefined, next = HP[addD(d, 1)], est = [];
+    for (let k = 0; k < 48; k++) {
+      if (h.imp && h.exp && ok(h.imp[k]) && ok(h.exp[k])) { imp[k] = h.imp[k] * 2; exp[k] = h.exp[k] * 2; continue; }
+      const zu = h.zu[k], pv = h.pv[k], a = h.soc ? h.soc[k] : null, b = k < 47 ? (h.soc || [])[k + 1] : next && next.soc ? next.soc[0] : null;   // % na początku i na końcu półgodziny
+      if (!bkwh || ![zu, pv, a, b].every(ok)) continue;
+      const db = (b - a) * bkwh / 100;
+      if (Math.abs(db) > 3) continue;                                 // skok % (przerwa w pomiarach, nowa bateria) – nie zgadujemy
       let g = zu - pv + db; if (Math.abs(g) < 0.06) g = 0;
-      imp[k] = Math.max(0, g) * 2; exp[k] = Math.max(0, -g) * 2; last = so; }
+      imp[k] = Math.max(0, g) * 2; exp[k] = Math.max(0, -g) * 2; est.push(k); }
+    const day = byDay[d];
+    if (est.length && day && day.z_licznika) [[imp, day.import_kwh], [exp, day.eksport_kwh]].forEach(([arr, total]) => {
+      const e = est.reduce((x, k) => x + arr[k] / 2, 0), rest = Math.max(0, (total || 0) - arr.reduce((x, v, k) => x + (est.includes(k) ? 0 : (v || 0) / 2), 0));
+      if (e > rest) est.forEach((k) => { arr[k] *= rest / e; }); });
     return {imp, exp}; };
   const nowD = parseT(S.data.czas), nowHalf = Math.min(48, nowD.getHours() * 2 + nowD.getMinutes() / 30);
   if (view === "dzien") {
@@ -2996,7 +3006,9 @@ function historyCard() {
   if (!one || r1) notes.push(H.oplata_p ? tr("h_standing", {p: num(H.oplata_p, 1)}) : tr("h_no_standing"));
   if (hasToday) notes.push(tr("h_partial"));
   const src = one ? (r1 ? [r1] : []) : inP;                     // skąd pobór i oddanie: licznik falownika czy model
-  if (src.length) notes.push(tr(src.every((x) => x.z_licznika) ? "h_meter" : "h_est"));
+  if (src.length) notes.push(src.every((x) => x.z_licznika) ? tr("h_meter") : src.some((x) => x.z_licznika) ? tr("h_meter_part", {n: src.filter((x) => !x.z_licznika).length}) : tr("h_est"));
+  const loss = sm.imp + sm.pv - sm.exp - sm.zu;
+  if (src.some((x) => x.z_licznika) && loss >= 1) notes.push(tr("h_loss", {v: num(loss, 1)}));
   // bieżący miesiąc: prognoza do końca i porównanie z poprzednim (z pełnych dni)
   const R = S.data.raporty || {}, m = view === "miesiac" && off === 0 ? R.biezacy : null, pm = R.poprzedni;
   const c = m && pm && pm.na_dzien_p ? Math.round(100 * (m.na_dzien_p - pm.na_dzien_p) / pm.na_dzien_p) : null;

@@ -75,6 +75,38 @@ def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
     return -min(stored_out, soc_kwh - b.min_kwh)
 
 
+def end_worth(site: SiteSpec, slots: list[Slot]):
+    """Ile warta jest energia zostająca w baterii na końcu horyzontu: funkcja (kWh w baterii) → pensy.
+
+    Horyzont (48 h) kończy się o dowolnej porze, np. o 17:30, w środku drogiej taryfy. To, co dom zużyje od tej
+    chwili do najbliższego taniego prądu, zastąpi DROGI prąd z sieci; reszta – najtańszy. Gdyby całość liczyć po
+    najtańszej cenie, pełna bateria wieczorem wyglądałaby na stratę, a oszczędność planu na większą, niż jest.
+    Zużycie i ceny po horyzoncie: takie jak o tej samej porze w jego ostatniej dobie."""
+    b = site.battery
+    prices = [s.import_p for s in slots]
+    cheap, top = min(prices), max(prices)
+    base = cheap * b.discharge_eff
+    wear = getattr(b, "wear_p_per_kwh", 0.0) or 0.0
+    max_dis = b.max_discharge_w / 1000 * SLOT_HOURS
+    steps: list[tuple[float, float]] = []            # (kWh z baterii, ile ponad najtańszą cenę za kWh)
+    day = slots[-48:] if len(slots) >= 48 else []
+    for s in day:
+        if s.import_p <= cheap + 0.25 * (top - cheap) or s.pv_kwh > s.load_kwh:
+            break                                    # znów tani prąd albo słońce, które samo naładuje baterię
+        steps.append((min((s.load_kwh - s.pv_kwh) / b.discharge_eff, max_dis),
+                      max(0.0, (s.import_p - cheap) * b.discharge_eff - wear)))
+
+    def worth(soc_kwh: float) -> float:
+        left, v = soc_kwh - b.min_kwh, soc_kwh * base
+        for kwh, extra in steps:
+            if left <= 0:
+                break
+            v += min(kwh, left) * extra
+            left -= kwh
+        return v
+    return worth
+
+
 def _grid(x: float) -> int:
     return int(round(x / STEP_KWH))
 
@@ -126,14 +158,13 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     max_ch = _grid(site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
     max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
     end_value = cfg.end_value_p_per_kwh
-    if end_value is None:
-        end_value = min(s.import_p for s in slots) * b.discharge_eff
+    worth = end_worth(site, slots) if end_value is None else lambda kwh: kwh * end_value
 
     ac_cap = site.inverter_ac_w / 1000 * SLOT_HOURS
     wear = getattr(b, "wear_p_per_kwh", 0.0) or 0.0   # koszt zużycia baterii za każdą przepływającą kWh
     n = len(slots)
     INF = float("inf")
-    V_next = {s: [s * STEP_KWH * -end_value] * len(states) for s in range(lo, hi + 1)}
+    V_next = {s: [-worth(s * STEP_KWH)] * len(states) for s in range(lo, hi + 1)}
     choice: list[dict] = [None] * n
 
     def normal_delta(slot: Slot, soc: float, blocked: bool) -> float:

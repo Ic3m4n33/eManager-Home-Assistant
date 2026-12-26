@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+**Screens no longer contradict each other**
+
+- **Savings are no longer overstated.** The 48-hour comparison ends in the middle of the expensive evening, and the energy left in the battery was valued at the cheap night price. It now counts at the price it will really replace. The plan for the second night therefore charges more.
+- **Now and Why agree:** when nothing needs changing yet but the plan differs later, Now says what will differ, when, and what it saves.
+- **One time for a full battery** on Now and Plan. The plan also no longer skips charging in the first half hour when the battery starts fuller than the cautious plan assumed.
+- **Tonight:** the charging tile is now called *Into the battery*, because it doesn't include house use and losses.
+- **Reports, chart:** grid import and export come from the inverter's meters when they are connected, so false export spikes are gone. Without meters, the estimate no longer uses the battery change of the previous half hour.
+- **Reports, self-sufficiency** is now the share of your power that came from your own solar. It used to show 0% whenever the battery was charged from the grid at night. Earlier days are recalculated.
+- **Reports** explains the gap between bought energy and house use (inverter and battery losses), and no longer suggests adding meters that are already connected.
+- **Learning:** the solar note no longer says *accurate* when single days are well off; it says there is no steady error to correct.
+
 ## 0.37.1
 **Weather and solar forecast only from Devices**
 

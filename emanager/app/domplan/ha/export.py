@@ -144,10 +144,11 @@ def days_csv(store, standing: float = 0.0, lang: str = "pl") -> str:
 def halves_csv(store, lang: str = "pl") -> str:
     out = io.StringIO()
     w = csv.writer(out)
-    w.writerow(["time", "house_use_kwh", "solar_kwh", "battery_pct"] if lang == "en" else ["czas", "zu_kwh", "pv_kwh", "bateria_proc"])
+    w.writerow(["time", "house_use_kwh", "solar_kwh", "battery_pct", "import_kwh", "export_kwh"] if lang == "en"
+               else ["czas", "zu_kwh", "pv_kwh", "bateria_proc", "import_kwh", "eksport_kwh"])
     for day, cols in sorted(store.halves_copy().items()):
         for i in range(48):
-            vals = [(cols.get(k) or [None] * 48)[i] for k in ("zu", "pv", "soc")]
+            vals = [(cols.get(k) or [None] * 48)[i] for k in ("zu", "pv", "soc", "imp", "exp")]
             if all(v is None for v in vals):
                 continue
             w.writerow([f"{day} {i // 2:02d}:{30 * (i % 2):02d}"] + ["" if v is None else v for v in vals])
