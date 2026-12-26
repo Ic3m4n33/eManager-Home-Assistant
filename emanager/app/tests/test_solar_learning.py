@@ -66,3 +66,11 @@ def test_old_archive_without_sources_still_works():
     now = datetime(2026, 12, 26, 12)
     arch, act = _data({d: (4, {}, 3) for d in range(1, 8)}, now)
     assert learn(arch, act, now).pv_scale() == pytest.approx(0.75)
+
+
+def test_near_tie_keeps_the_blend():
+    # źródła prawie równe: przewaga rzędu 1 % to przypadek, więc żadne nie wypada z gry
+    now = datetime(2026, 12, 26, 12)
+    arch, act = _data({d: (4, {"glowna": 5 if d % 2 else 3, "chmury": 5.02 if d % 2 else 2.98}, 4) for d in range(1, 8)}, now)
+    m = learn(arch, act, now).pv_mode
+    assert m["tryb"] == "mix" and m["wagi"]["glowna"] == pytest.approx(0.5, abs=0.02)

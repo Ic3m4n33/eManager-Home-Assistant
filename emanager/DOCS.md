@@ -691,7 +691,7 @@ eManager recognises each source by its **data**, not its name, so it works with 
 | **no integration** | no | cloud cover from the weather entity (Met Éireann, Met.no…) |
 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
-eManager uses the most accurate source, or a blend if the blend was at least 3 % better. Results are on
+eManager uses a blend of the sources, or a single source if it was at least 3 % better than the blend. Results are on
 **Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
 is consistently 10 % too high, eManager scales it down.
 

@@ -157,7 +157,7 @@ def _mae(rows, scale: float) -> float | None:
     return float(np.mean(e)) if e else None
 
 
-MIX_GAIN = 0.97        # mieszanka musi być ≥ 3 % lepsza od najlepszego źródła, inaczej bierzemy najlepsze
+BEST_GAIN = 0.97       # jedno źródło musi być ≥ 3 % lepsze od mieszanki, inaczej bierzemy mieszankę
 
 
 def score_sources(archive: dict, actual: list, today) -> tuple[dict, dict | None]:
@@ -166,7 +166,8 @@ def score_sources(archive: dict, actual: list, today) -> tuple[dict, dict | None
     Każde źródło oceniane jest po usunięciu jego stałego błędu (np. Open-Meteo stale +12 %),
     bo ten i tak koryguje nauka – liczy się, czy dobrze trafia w KSZTAŁT pogody.
     Gdy ≥ 2 źródła mają ≥ 5 pełnych dni: mieszanka ważona 1/błąd² sprawdzona na tych samych
-    dniach; wygrywa, tylko gdy jest wyraźnie lepsza od najlepszego pojedynczego źródła."""
+    dniach; pojedyncze źródło wygrywa tylko, gdy jest od niej wyraźnie lepsze. Przy kilku dniach danych różnice
+    rzędu 1 % to przypadek – wybór „najlepszego” przeskakiwał co parę dni i odrzucał połowę informacji."""
     per: dict = {}
     for t, _, a in actual:
         if a is None or t.date() >= today:
@@ -201,7 +202,7 @@ def score_sources(archive: dict, actual: list, today) -> tuple[dict, dict | None
     best_rows = {d: [(fbest, a) for _, a, fbest in r] for d, r in by_day.items()}
     m_mix = _mae([x for r in mix_rows.values() for x in r], _daily_scale(mix_rows))
     m_best = _mae([x for r in best_rows.values() for x in r], out[best]["skala"])
-    if m_mix is not None and m_best is not None and m_mix < MIX_GAIN * m_best:
+    if m_mix is not None and m_best is not None and m_best >= BEST_GAIN * m_mix:
         return out, {"tryb": "mix", "wagi": w, "blad": round(m_mix, 4), "blad_najlepszego": round(m_best, 4)}
     return out, {"tryb": "najlepsze", "id": best, "blad": out[best]["blad"],
                  "blad_mieszanki": None if m_mix is None else round(m_mix, 4)}
