@@ -214,16 +214,14 @@ def _battery_temps(states: dict, inv: dict) -> list[dict]:
     return out if any(x["c"] is not None for x in out) else []
 
 
-def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: dict | None = None,
-            now: datetime | None = None) -> dict:
+def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: datetime | None = None) -> dict:
     """Wszystko, czego potrzebuje schemat: węzły rdzenia + każde urządzenie z odczytem mocy.
-    auto: encje mocy baterii / sieci znalezione automatycznie (gdy użytkownik ich nie wskazał)."""
+    Moc baterii i sieci tylko z encji wskazanych w Urządzeniach – bez nich przepływ jest szacowany (≈)."""
     E, inv = cfg.entities, cfg.entities.inverter or {}
-    auto = dict(auto or {})
     pv = max(0.0, watts(states, E.pv_power) or 0.0)
     load = max(0.0, watts(states, E.load_power) or 0.0)
-    b_id = inv.get("moc_baterii") or auto.get("moc_baterii")
-    g_id = inv.get("moc_sieci_falownik") or auto.get("moc_sieci_falownik")
+    b_id = inv.get("moc_baterii")
+    g_id = inv.get("moc_sieci_falownik")
     batt_raw, grid_raw = watts(states, b_id), watts(states, g_id)
     extra = []
     for d in devices:
@@ -252,13 +250,6 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
                 item["stan"] = str(sv)
         extra.append(item)
     batt, grid, bk, gk = resolve(pv, load, batt_raw, grid_raw, soc_trend, key=(b_id, g_id))
-    # encje znalezione automatycznie muszą „zamknąć bilans” – inaczej to nie te czujniki
-    if auto and batt_raw is not None and grid_raw is not None:
-        err = abs(pv + grid - load - batt)
-        if err > max(200.0, 0.25 * (pv + load + abs(batt) + abs(grid))):
-            batt_raw = grid_raw = None
-            auto = {}
-            batt, grid, bk, gk = None, None, False, False
     # samosprawdzenie: słońce + pobór z sieci powinno ≈ dom + ładowanie baterii (różnica = straty falownika itp.)
     check = None
     if bk and batt_raw is not None and grid_raw is not None:
@@ -303,7 +294,6 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
             "temp_falownika_c": _f((states.get(inv.get("temperatura_falownika")) or {}).get("state")) if inv.get("temperatura_falownika") else None,
             "falownik": _inverter_load(states, inv, cfg, pv, batt, bk),
             "pogoda": _weather_now(states, getattr(E, "weather", None)),
-            "auto": {k: v for k, v in auto.items() if v and not inv.get(k) and (k != "moc_baterii" or batt_raw is not None)},
             "brakuje": [r for r, v in (("moc_baterii", batt_raw), ("moc_sieci_falownik", grid_raw)) if v is None]}
 
 

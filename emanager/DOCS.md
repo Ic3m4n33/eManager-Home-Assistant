@@ -151,14 +151,13 @@ Change the language in **Settings → App**. The log follows the language too.
 current shows on the battery tile on **Now** (e.g. *52 A · charging*), the SoH reported by the inverter/BMS in
 **Reports → Battery** and in **Diagnostics** (a warning below 80%).
 
-**Battery condition and inverter thresholds** (optional, connected automatically after updating to 0.12.0 when the
-names match your inverter's integration): **battery temperature** (shown on the **Battery** tile on **Now**;
+**Battery condition and inverter thresholds** (optional, pick them in Devices → Inverter and battery): **battery temperature** (shown on the **Battery** tile on **Now**;
 Diagnostics notes cold and warns below 0 °C or above 45 °C), **battery voltage** (Diagnostics checks the battery
 power sensor against voltage × current), **second battery temperature** (if you have two batteries: both temperatures
 are on the Battery tile, and Diagnostics looks at the one that is too cold or too hot), and the **minimum level** and **force-charge level** set in the inverter.
 When the inverter's minimum level is connected, the plan uses it instead of the value typed in the settings.
 
-**BMS current limits** and **solar inputs PV1 / PV2** (optional, connected automatically from 0.12.1): when the BMS
+**BMS current limits** and **solar inputs PV1 / PV2** (optional): when the BMS
 allows less than the inverter (cold battery), the plan charges with the lower limit; Diagnostics shows which one is
 limiting right now, and whether a solar input sits at the inverter's 11 A per-input limit.
 
@@ -688,12 +687,16 @@ eManager recognises each source by its **data**, not its name, so it works with 
 | **Open-Meteo Solar Forecast** (Marketplace) | no | hourly / 15-minute forecast |
 | **Forecast.Solar** (built into HA) | no | hourly figures via a read-only action; on older HA versions only the daily total |
 | your own template / any daily-total sensor | – | the figures, or the daily total spread over the day with eManager's sun model |
-| **no integration** | no | cloud cover from the weather entity (Met Éireann, Met.no…) |
+| **none added** | no | cloud cover from the weather entity (Met Éireann, Met.no…), only until you add a forecast |
+
+eManager uses **only the solar forecasts added in Devices**. Cloud cover is never mixed in with them. If a forecast stops
+giving data, eManager uses the earlier forecast it saved from it; after that it plans those hours without sun and shows a warning.
 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
-eManager uses the most accurate source, or a blend if the blend was at least 3 % better. Results are on
+eManager blends them if you added more than one, or uses a single one if it was at least 10 % better than the blend. Results are on
 **Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
-is consistently 10 % too high, eManager scales it down.
+is consistently 10 % too high, eManager scales it down. When the error jumps from day to day
+(typical in winter), it is mostly weather, so the correction is weaker.
 
 ---
 
@@ -875,7 +878,7 @@ Notifications are the only thing eManager sends to Home Assistant apart from its
 |---|---|
 | **Welcome / Witaj w eManager** with steps left | connect the remaining steps (section 2) |
 | "eManager is collecting usage history: X of 10 days" | wait; eManager keeps its own history, so nothing needs setting up |
-| "Solar forecast entity … not found" | pick the right one in **Weather and solar forecast** (Solcast is usually found automatically) |
+| "Solar forecast entity … not found" | pick the right one in **Weather and solar forecast** (eManager no longer looks for one by itself) |
 | Diagram shows **≈** | add Battery power and Grid power (section 4) |
 | "Readings don't add up" | check you picked **power (W)** sensors, not daily energy (kWh) |
 | An old error stays in History | **History → Clear errors and check again** |

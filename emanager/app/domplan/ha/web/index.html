@@ -754,10 +754,10 @@ const T = {
   c_batt:"Bateria", c_price:"Cena prądu",
   lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_cheap:"tani prąd",
   
-  src_t:"Źródła prognozy słońca", src_lead:"Każde źródło jest zapisywane i sprawdzane z tym, co naprawdę dały panele. eManager używa najlepszego – albo mieszanki, jeśli wyszła dokładniejsza.",
+  src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa tylko wtedy, gdy jest wyraźnie dokładniejsza.",
   src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"ocena za {n}/{m} dni", src_best:"najdokładniejsza",
-  src_share:"{v}% planu", src_off:"tylko test", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi; po 5 pełnych dniach porównania eManager wybierze sam.",
-  src_mode_best:"Plan korzysta z najdokładniejszego źródła – mieszanka nie była wyraźnie lepsza.", src_mode_mix:"Plan korzysta z mieszanki – w sprawdzianie na minionych dniach była dokładniejsza niż każde źródło osobno.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
+  src_share:"{v}% planu", src_off:"tylko test", src_mode_one:"Plan korzysta tylko z tego źródła.", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi; po 5 pełnych dniach porównania eManager wybierze sam.",
+  src_mode_best:"Plan korzysta z jednego źródła – na minionych dniach było wyraźnie dokładniejsze niż mieszanka.", src_mode_mix:"Plan korzysta z mieszanki – żadne źródło nie było od niej wyraźnie dokładniejsze.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
   dt_time:"Czas", dt_batt:"Bateria", dt_pv:"Słońce", dt_use:"Zużycie", dt_grid:"Z sieci", dt_exp:"Do sieci", dt_price:"Cena",
   p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
   p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
@@ -852,7 +852,7 @@ const T = {
   nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
   ht_title:"Ogrzewanie", ht_live:"Odczyty na żywo.", ht_old:"Odczyty z {t}.", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem.",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
-  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Nie wykryto pokoi Wiser – sprawdź, czy integracja Wiser działa.",
+  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Brak pokoi do pokazania – wybierz je w Urządzenia → Ogrzewanie i ciepła woda.",
   forecast:"prognoza", measured:"pomiar",
   runs:"Przebiegi", runs_lead:"Każde przeliczenie planu (zwykle co 30 minut).",
   r24:"Przebiegi (24 h)", e24:"Błędy (24 h)", avg_save:"Średnia oszczędność", dur:"Czas obliczeń",
@@ -882,7 +882,7 @@ const T = {
   fl_bal_ok:"Odczyty się zgadzają: słońce + sieć = dom + bateria (różnica {v} to straty falownika).",
   fl_bal_ok2:"Odczyty się zgadzają w granicach dokładności czujników (różnica {v}).",
   fl_bal_bad:"Odczyty się nie zgadzają (różnica {v}) – sprawdź czujniki mocy w karcie Falownik i bateria.",
-  fl_auto:"Czujniki mocy znalezione automatycznie: {e} – możesz je zmienić w karcie Falownik i bateria.",
+ 
   c_standing:"w tym opłata stała {v}", t_standing:"Opłata stała (p za dzień)", t_standing_h:"Z rachunku – dolicza się do kosztu dnia (nie wpływa na plan).",
   alarm:"⚠ {e} – od {t} (bateria {v}). Sprawdź falownik.",
   "a.discharge_on_charge":"Bateria się rozładowuje, choć plan zakłada ładowanie z sieci",
@@ -1109,10 +1109,10 @@ const T = {
   c_batt:"Battery", c_price:"Electricity price",
   lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_cheap:"cheap rate",
   
-  src_t:"Solar forecast sources", src_lead:"Every source is recorded and checked against what your panels really produced. eManager uses the best one – or a blend, if that proved more accurate.",
+  src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one only when it is clearly more accurate.",
   src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"rating after {n}/{m} days", src_best:"most accurate",
-  src_share:"{v}% of plan", src_off:"test only", src_mode_wait:"For now the plan uses the first source with data; after 5 full days of comparison eManager will choose by itself.",
-  src_mode_best:"The plan uses the most accurate source – a blend wasn't clearly better.", src_mode_mix:"The plan uses a blend – on past days it was more accurate than any single source.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
+  src_share:"{v}% of plan", src_off:"test only", src_mode_one:"The plan uses only this source.", src_mode_wait:"For now the plan uses the first source with data; after 5 full days of comparison eManager will choose by itself.",
+  src_mode_best:"The plan uses one source – on past days it was clearly more accurate than the blend.", src_mode_mix:"The plan uses a blend – no single source was clearly more accurate.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
   dt_time:"Time", dt_batt:"Charge", dt_pv:"Solar", dt_use:"Use", dt_grid:"From grid", dt_exp:"To grid", dt_price:"Price",
   p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
   p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
@@ -1207,7 +1207,7 @@ const T = {
   nc_wait:"The comparison appears after the first full days with measurements.",
   ht_title:"Heating", ht_live:"Live readings.", ht_old:"Readings from {t}.", ht_readonly:"Overview only – eManager doesn't control heating.",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
-  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No Wiser rooms detected – check the Wiser integration is working.",
+  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No rooms to show – pick them in Devices → Heating and hot water.",
   forecast:"forecast", measured:"measured",
   runs:"Runs", runs_lead:"Every recalculation of the plan (usually every 30 minutes).",
   r24:"Runs (24 h)", e24:"Errors (24 h)", avg_save:"Average saving", dur:"Calculation time",
@@ -1237,7 +1237,7 @@ const T = {
   fl_bal_ok:"Readings add up: solar + grid = home + battery (the {v} difference is inverter losses).",
   fl_bal_ok2:"Readings add up within the sensors' accuracy (difference {v}).",
   fl_bal_bad:"Readings don't add up (difference {v}) – check the power sensors in the Inverter and battery card.",
-  fl_auto:"Power sensors found automatically: {e} – you can change them in the Inverter and battery card.",
+ 
   c_standing:"incl. standing charge {v}", t_standing:"Standing charge (p per day)", t_standing_h:"From your bill – added to the day's cost (doesn't affect the plan).",
   alarm:"⚠ {e} – since {t} (battery {v}). Check the inverter.",
   "a.discharge_on_charge":"The battery is discharging although the plan says charge from the grid",
@@ -2159,14 +2159,12 @@ function drawFlow(f) {
       ${n.sub ? `<text id="fs_${k}" x="${n.x}" y="${n.y + r + 34}" text-anchor="middle" font-size="11.5" fill="var(--text3)">${esc(n.sub)}</text>` : ""}</g>`;
   });
   if (!scene) svg += "</svg>";
-  const autoIds = Object.values(f.auto || {});
   const hint = f.przyblizone ? `<div class="banner" style="margin:10px 0 0;background:var(--fill2)">${icon("info", 18)}<div class="small">${esc(tr("fl_approx"))}
     <button class="link" data-go="urzadzenia" style="margin-left:4px">${esc(tr("tab_urzadzenia"))} →</button></div></div>` : "";
-  const autoNote = !f.przyblizone && autoIds.length ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("fl_auto", {e: autoIds.join(", ")}))}</p>` : "";
   // samosprawdzenie czujników: czy słońce + sieć = dom + bateria (z tolerancją na straty falownika)
   const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
     ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
-  box.style.display = "block"; box.innerHTML = svg + hint + autoNote + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
+  box.style.display = "block"; box.innerHTML = svg + hint + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
   if (REDUCED) flowArrows(box, edges, N);           // animacje wyłączone w urządzeniu → kierunek strzałką
   else flowDots(box);
   box.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => { S.openAfter = "falownik"; go(el.dataset.go); });
@@ -2484,7 +2482,7 @@ function eddiCard() {
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
 function heatCard() {
   const h = (S.data || {}).ogrzewanie;
-  if (!h || !h.pokoje || !h.pokoje.length) return "";
+  if (!h || !h.pokoje || !(h.pokoje.length || h.ciepla_woda)) return "";
   const tt = (v) => v == null ? "—" : num(v, 1) + "°";
   const rooms = h.pokoje.map((r) => `<div class="row" style="align-items:center;gap:10px">
       <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
@@ -3280,7 +3278,7 @@ function viewDevices() {
         vals += cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh${m ? ` <span class="muted small" style="font-weight:400">(${esc(tr("st_measured", {v: num(m.kwh, 1)}))})</span>` : ""}`)
           + cell(tr("d_pv"), q.moc_paneli_kwp ? num(q.moc_paneli_kwp, 2) + " kWp" : "—"); }
       if (d.kategoria === "olej" && vals) vals += cell(tr("st_oil"), (d.parametry || {}).cena_oleju_za_litr ? `${num(d.parametry.cena_oleju_za_litr * 100, 1)} ${cur().minor}/L` : "—");
-      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;      // pokoje wykrywane same – nie ma czego „ustawiać”
+      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;
       if (he && he.pokoi) vals = [["rooms_l", he.pokoi], ["rooms_t", he.srednia_temp != null ? num(he.srednia_temp, 1) + " °C" : "—"], ["rooms_h", he.grzeje]]
         .map(([k, v]) => `<div><div class="label">${esc(tr(k))}</div><div class="v">${esc(v)}</div></div>`).join("");
       if (!vals) vals = `<div><div class="label">${esc(tr("not_set"))}</div><div class="v">—</div></div>`;
@@ -4205,7 +4203,7 @@ function viewLearn() {
         <span class="small muted" style="min-width:150px;text-align:right">${z.blad === null ? esc(tr("src_wait", {n: z.dni, m: 5}))
           : esc(tr("err_slot", {v: num(z.blad, 3)})) + (best && best.id === z.id && zs.filter((x) => x.blad !== null).length > 1 ? ` · <b style="color:var(--green)">${esc(tr("src_best"))}</b>` : "")}</span>
         <span class="chip" style="min-width:74px;justify-content:center;background:${z.udzial > 0 ? "color-mix(in srgb,var(--green) 16%,transparent)" : "var(--fill2)"};color:${z.udzial > 0 ? "var(--green)" : "var(--muted)"}">${z.udzial > 0 ? esc(tr("src_share", {v: Math.round(100 * z.udzial)})) : esc(tr("src_off"))}</span></div>`).join("")}
-      <p class="muted small" style="margin:10px 0 0">${esc(nk && nk.pv_mode ? (nk.pv_mode.tryb === "mix" ? tr("src_mode_mix") : tr("src_mode_best")) : tr("src_mode_wait"))}</p></section>`;
+      <p class="muted small" style="margin:10px 0 0">${esc(zs.length === 1 ? tr("src_mode_one") : nk && nk.pv_mode ? (nk.pv_mode.tryb === "mix" ? tr("src_mode_mix") : tr("src_mode_best")) : tr("src_mode_wait"))}</p></section>`;
   }
   // --- autostrojenie
   const at = rp && rp.autostrojenie;

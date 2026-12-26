@@ -47,7 +47,7 @@ VALUE_KEYS = (("pv_estimate", "kw"), ("pv_wh_estimate", "wh"), ("wh_period", "wh
 
 @dataclass
 class PVSource:
-    id: str                                    # "glowna", id urządzenia albo "chmury"
+    id: str                                    # "glowna", id urządzenia albo "chmury" (tylko bez żadnej integracji)
     kind: str                                  # klucz z KINDS
     slots: dict = field(default_factory=dict)  # {początek półgodziny: (P50, P10, P90)}
     name: dict | None = None                   # nazwa nadana przez użytkownika (oba języki)
@@ -199,18 +199,6 @@ def by_offset(found: dict[str, str], today: date) -> dict[int, str | None]:
     return {off: found.get((today + timedelta(days=off)).isoformat()) for off in (0, 1, 2)}
 
 
-def resolve_main(configured: dict[int, str | None], states: dict, today: date) -> tuple[dict[int, str | None], list[str]]:
-    """Główna prognoza słońca: gdy żadna ze skonfigurowanych encji nie istnieje w HA, a jest Solcast –
-    bierzemy Solcast automatycznie. → (encje na dzień 0/1/2, lista encji znalezionych automatycznie)."""
-    if any(e and e in states for e in configured.values()):
-        return configured, []
-    auto = discover_solcast(states)
-    out = {off: auto.get((today + timedelta(days=off)).isoformat()) for off in (0, 1, 2)}
-    if not out[0] and not out[1]:
-        return configured, []
-    return out, [e for e in out.values() if e]
-
-
 # ----------------------------------------------------------------------------------------------
 # Czytnik źródeł z jednego przebiegu
 # ----------------------------------------------------------------------------------------------
@@ -218,8 +206,9 @@ class Reader:
     """shape(dzień) → {półgodzina: kWh} – kształt dnia z modelu słońca × zachmurzenie
     (dla czujników, które podają tylko sumę dnia)."""
 
-    def __init__(self, client, states: dict, tz: ZoneInfo, shape, today: date):
+    def __init__(self, client, states: dict, tz: ZoneInfo, shape, today: date, registry: dict | None = None):
         self.client, self.states, self.tz, self.shape, self.today = client, states, tz, shape, today
+        self.registry = registry or {}           # rejestr HA: z której integracji jest encja
         self._fs: dict | None = None             # Forecast.Solar z akcji (raz na przebieg)
 
     def forecast_solar(self) -> dict:
@@ -266,7 +255,10 @@ class Reader:
                         src.slots[t] = v
                 kinds.append(kind)
                 continue
-            fs = _day(self.forecast_solar(), d)
+            # godziny z akcji Forecast.Solar tylko dla encji TEJ integracji – inaczej dodany czujnik innej prognozy
+            # dostałby po cichu dane z Forecast.Solar, którego nikt nie dodał w Urządzeniach
+            mine = (self.registry.get(eid) or {}).get("platforma") == "forecast_solar"
+            fs = _day(self.forecast_solar(), d) if mine else {}
             if fs:
                 src.slots.update(fs)
                 kinds.append("forecastsolar")
@@ -285,11 +277,38 @@ class Reader:
 # ----------------------------------------------------------------------------------------------
 # Łączenie źródeł
 # ----------------------------------------------------------------------------------------------
+def gather(reader: Reader, main: dict[int, str | None], extra, archive: dict, starts: list[datetime]) -> list[PVSource]:
+    """Źródła prognozy słońca dodane w Urządzeniach (główne + dodatkowe), także te chwilowo bez danych.
+    Dziury zapełniamy TYLKO wcześniejszą prognozą tego samego źródła, nigdy innym źródłem."""
+    out = [reader.read("glowna", None, main)] if any(main.values()) else []
+    for x in extra or ():
+        out.append(reader.read(x["id"], x.get("nazwa"), {0: x.get("dzis"), 1: x.get("jutro"), 2: x.get("dzien_3")}))
+    for s in out:
+        have = {t.date() for t in s.slots}         # dzień podany przez integrację zostaje bez zmian (brak = zero słońca)
+        for t in starts:
+            v = ((archive.get(t.strftime("%Y-%m-%dT%H:%M")) or {}).get("zrodla") or {}).get(s.id)
+            if v is not None and t.date() not in have:
+                s.slots[t] = (float(v), None, None)
+        if not have and any("solcast" in (e or "") for e in (main.values() if s.id == "glowna" else ())):
+            s.kind = "solcast"                     # nazwa źródła, gdy żyje tylko z zapisu
+        # dni 3 i 4 (poza horyzontem integracji): powtarzamy ostatni dzień z danymi tego źródła
+        for t in starts:
+            prev = s.slots.get(t - timedelta(days=1))
+            if t not in s.slots and prev is not None and t.date() >= starts[0].date() + timedelta(days=2):
+                s.slots[t] = (prev[0], None, None)
+    return out
+
+
+def uncovered(sources: list[PVSource], sun: dict) -> bool:
+    """Czy w najbliższej dobie brakuje prognozy na ponad 2 godziny dnia? sun: {półgodzina: kWh czystego nieba}."""
+    return sum(1 for t, v in sun.items() if v > 0.05 and not any(t in s.slots for s in sources)) > 4
+
+
 def combine(sources: list[PVSource], mode: dict | None, starts: list[datetime], share_slots: int = 48):
     """→ (P50, P10, P90 – listy dla każdej półgodziny; udział źródeł w energii najbliższej doby {id: część}).
 
     mode z nauki: {"tryb": "mix", "wagi": {id: w}} albo {"tryb": "najlepsze", "id": ...}.
-    Bez nauki: pierwsze źródło z danymi (kolejność: główne, dodatkowe, zachmurzenie)."""
+    Bez nauki: pierwsze źródło z danymi (kolejność: główne, dodatkowe)."""
     by_id = {s.id: s for s in sources}
     if mode and mode.get("tryb") == "mix":
         weights = {i: w for i, w in mode["wagi"].items() if i in by_id}

@@ -28,6 +28,7 @@ def R(label_pl, label_en, domains, words=(), units=(), required=False, help_pl="
             "units": list(units), "required": required, "help": {"pl": help_pl, "en": help_en}}
 
 POWER = ("W", "kW")
+HEAT_ROOMS = 12            # tyle pokoi można wybrać w „Ogrzewanie domu”
 from .drivers import DRIVERS, guess, guess_ev, missing, owned_by_other, pattern_bonus  # noqa: E402 – profile integracji falownika
 
 ROLES = {
@@ -166,6 +167,13 @@ ROLES = {
                                "wie o weekendach i świętach. Bez edycji configuration.yaml.",
                        help_en="The Workday integration (Settings → Devices & services → Add integration → Workday) – "
                                "knows weekends and bank holidays. No configuration.yaml editing."),
+    # --- ogrzewanie domu (tylko podgląd) ---
+    **{f"pokoj_{n}": R(f"Pokój {n}", f"Room {n}", ["climate"], ["wiser"], (),
+                       help_pl="Termostat pokoju (encja „climate…”)." if n == 1 else "", help_en="The room's thermostat (a “climate…” entity)." if n == 1 else "")
+       for n in range(1, HEAT_ROOMS + 1)},
+    "ciepla_woda_stan": R("Ciepła woda z kotła", "Hot water from the boiler", ["climate", "water_heater", "binary_sensor"],
+                          ["hot_water", "hotwater", "ciepla_woda"], (),
+                          help_pl="Opcjonalnie – pokazuje, czy woda się teraz grzeje.", help_en="Optional – shows whether the water is heating now."),
     # --- pogoda (rdzeń) ---
     "pogoda": R("Prognoza pogody", "Weather forecast", ["weather"], ["forecast", "met", "home"], (), True,
                 "Encja pogody z prognozą godzinową (np. Met Éireann, Met.no).", "Weather entity with hourly forecast (e.g. Met.no)."),
@@ -288,14 +296,14 @@ CATALOG = {
                       ["moc", "temperatura", "temp_zasilania", "tryb"],
                       {"daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
                        "samsung": ("Samsung", ["samsung"]), "vaillant": ("Vaillant", ["vaillant", "mypyllant"]), "inny": ({"pl": "Inna", "en": "Other"}, [])}),
-    "ogrzewanie": C("Ogrzewanie domu", "Home heating", "heat",
-                    "Podgląd ogrzewania po pokojach (Wiser): temperatury i co teraz grzeje, plus ciepła woda. "
-                    "Pokoje wykrywane są same z integracji – nic nie musisz wybierać. Tylko odczyt: eManager nie steruje "
+    "ogrzewanie": C("Ogrzewanie i ciepła woda (Wiser)", "Heating and hot water (Wiser)", "heat",
+                    "Podgląd z Wiser lub innych termostatów: czy woda się grzeje, temperatury pokoi i co teraz grzeje. "
+                    "Wybierz ciepłą wodę i pokoje, które chcesz widzieć – eManager nie dobiera ich sam. Tylko odczyt: eManager nie steruje "
                     "ogrzewaniem (przy ogrzewaniu olejowym nie oszczędza to prądu).",
-                    "Room-by-room heating overview (Wiser): temperatures and what's calling for heat, plus hot water. "
-                    "Rooms are detected automatically from the integration – nothing to pick. Read only: eManager does not "
+                    "Overview from Wiser or other thermostats: whether the water is heating, room temperatures and what's calling for heat. "
+                    "Pick the hot water and the rooms you want to see – eManager doesn't add any by itself. Read only: eManager does not "
                     "control heating (with oil it saves no electricity).",
-                    [], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
+                    ["ciepla_woda_stan"] + [f"pokoj_{n}" for n in range(1, HEAT_ROOMS + 1)], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
     "gniazdko": C("Gniazdko / urządzenie", "Smart plug / appliance", "plug", "Pralka, zmywarka, osuszacz – wszystko na inteligentnym gniazdku.",
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),
@@ -977,67 +985,31 @@ def save_inverter_power(overrides: dict, params: dict) -> dict:
     return ov
 
 
-# Odczyty falownika dodane w 0.12.0 / 0.12.1 – po aktualizacji eManager sam je podłącza (tylko pewne trafienia).
-NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika", "wymuszenie_soc_falownika",
-                 # 0.12.1 – nowe rejestry w ESPHome: wejścia PV, zdrowie baterii i limity BMS
-                 "zdrowie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
-                 "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
-                 "zegar_godzina", "zegar_minuta", "zegar",            # 0.36: kontrola zegara
-                 "temperatura_baterii_2",                             # 0.37: druga bateria
-                 "moc_backup",                                        # moc wyjścia zapasowego
-                 "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
+SOLAR_KEPT = "prognoza_slonca"      # znacznik w „auto”: przejście na prognozę tylko z Urządzeń już zrobione
 
 
-def autofill(cfg: LiveConfig, overrides: dict, states: dict, registry: dict | None = None) -> tuple[dict | None, list[tuple[str, str]]]:
-    """Nowe odczyty falownika uzupełniane AUTOMATYCZNIE po aktualizacji – ostrożnie:
-      • tylko encje pasujące do wzorca sterownika (np. Solis ESPHome: „temperatura_baterii”) – bez zgadywania;
-        gdy karta ma zwykłą markę (np. „Solis”), sprawdzamy wzorce wszystkich sterowników falowników,
-      • rola wyczyszczona przez użytkownika po automatycznym podłączeniu nie wraca (lista „auto”),
-      • rola pusta, której automat jeszcze nie obsłużył (np. zapisana pusta w edytorze, zanim eManager znał
-        ten odczyt) – próbujemy raz; nieznaleziona – sprawdzana przy kolejnym starcie.
-    registry: rejestr encji z HA – potrzebny do pary baterii (oba czujniki z tego samego urządzenia).
-    Zwraca (nowe nadpisania albo None, gdy nic do zrobienia; lista dodanych (rola, encja))."""
-    if not states:
+def keep_solar(cfg: LiveConfig, overrides: dict, client, archive: dict, today) -> tuple[dict | None, list[str]]:
+    """Starsze wersje same znajdowały Solcast w HA, gdy nie było go w Urządzeniach. Teraz liczy się tylko to, co jest
+    w Urządzeniach, więc JEDEN raz wpisujemy tam Solcast, z którego plan naprawdę korzystał (jest w zapisie prognoz).
+    Nowa instalacja nic takiego nie dostaje. → (nowe nadpisania albo None, dodane encje)."""
+    from . import pvsources as PV
+    if SOLAR_KEPT in (overrides.get("auto") or []):
         return None, []
-    done = set(overrides.get("auto") or [])
-    ov = {"rdzen": dict(overrides.get("rdzen", {})), "dodatkowe": list(overrides.get("dodatkowe", [])), "auto": sorted(done)}
-    cur = dict(ov["rdzen"].get("falownik") or {})
-    have = dict(cur.get("encje") or {})
-    todo = [r for r in NEW_INV_ROLES if not have.get(r) and r not in done]
-    if not todo:
-        return None, []
-    devs = core_devices(cfg, overrides)
-    inv = next(d for d in devs if d["id"] == "falownik")
-    brand = inv.get("marka")
-    drivers = [brand] if brand in DRIVERS else [d for d in DRIVERS if DRIVERS[d].get("kat", "falownik") == "falownik"]
-    used = {e for d in all_devices(cfg, overrides) for e in d["encje"].values() if e}
-    from . import drivers as _D
-    ents = entity_list(states, _D.REG)
-    found: dict = {}
-    for drv in drivers:
-        res = detect("falownik", drv, ents, used, used=used)["encje"]
-        for r in todo:
-            eid = res.get(r)
-            if r not in found and eid and pattern_bonus(drv, r, eid) > 0 and eid not in found.values():
-                found[r] = eid
-    first = have.get("temperatura_baterii") or inv["encje"].get("temperatura_baterii") or found.get("temperatura_baterii")
-    if SECOND in todo and (pair := second_battery(first, entity_list(states, registry) if registry else ents)) and pair not in used:
-        found[SECOND] = pair
-    added = []
-    for r in todo:
-        eid = inv["encje"].get(r) or found.get(r)
-        if eid:
-            have[r] = eid
-            done.add(r)
-            if not inv["encje"].get(r):
-                added.append((r, eid))
-    if not added:
-        return None, []
-    cur.update({"marka": cur.get("marka") or brand, "nazwa": cur.get("nazwa"), "encje": have,
-                "parametry": cur.get("parametry") or {}})
-    ov["rdzen"]["falownik"] = cur
-    ov["auto"] = sorted(done)
-    return ov, added
+    ov = {**overrides, "rdzen": dict(overrides.get("rdzen") or {}), "auto": sorted({*(overrides.get("auto") or []), SOLAR_KEPT})}
+    if not any("glowna" in (f.get("zrodla") or {}) for f in archive.values()):
+        return ov, []
+    states = client.states()
+    E = cfg.entities
+    if any(e and e in states for e in (E.solcast_today, E.solcast_tomorrow, E.solcast_day3)):
+        return ov, []
+    found = PV.by_offset(PV.discover_solcast(states), today)
+    if not found[0] and not found[1]:
+        return None, []                                  # HA jeszcze startuje? – sprawdzimy przy kolejnym przeliczeniu
+    wx = next(d for d in core_devices(cfg, overrides) if d["id"] == "pogoda")
+    cur = dict(ov["rdzen"].get("pogoda") or {})
+    enc = {**wx["encje"], **(cur.get("encje") or {}), **{r: found[i] for i, r in enumerate(("solcast_dzis", "solcast_jutro", "solcast_dzien_3"))}}
+    ov["rdzen"]["pogoda"] = {**cur, "marka": "solcast", "nazwa": cur.get("nazwa"), "encje": enc, "parametry": cur.get("parametry") or {}}
+    return ov, [e for e in found.values() if e]
 
 
 def involvement(dev: dict, control: dict) -> str:

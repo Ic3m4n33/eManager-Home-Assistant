@@ -33,7 +33,7 @@ from . import pvsources as PV
 from .adapter import _w, PlannedChange, ReadOnlyHAAdapter, in_window
 from .cache import SlotCache, chunks
 from .capacity import amp_limits, power_limits, wear_p_per_kwh
-from .learning import correct_load, learn
+from .learning import correct_load, learn, window_start
 from .client import HAClient
 from .config import LiveConfig
 
@@ -104,7 +104,6 @@ class LiveResult:
     ahead_changes: list = field(default_factory=list)  # [PlannedChange] – co zmienić przed ahead_at
     soc_hist: list = field(default_factory=list)       # [(start, % baterii na początku slotu)] – ostatnie 8 dni
     inv_changes: dict = field(default_factory=dict)    # {data: ile razy zmieniono ustawienia falownika}
-    predbat: dict | None = None                        # co planuje Predbat (jeśli działa w HA)
     risk_used: str = "balanced"
     pv_band: tuple | None = None                        # (P10, P90) Solcast dla każdej półgodziny planu
     pv_sources: list = field(default_factory=list)      # źródła prognozy słońca: nazwa, trafność, udział
@@ -121,7 +120,7 @@ class LiveResult:
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
-    heat_states: dict = field(default_factory=dict)     # stany encji ogrzewania (climate/water_heater/wiser) – do przeglądu Wiser (read-only)
+    heat_states: dict = field(default_factory=dict)     # stany encji – przegląd ogrzewania bierze z nich tylko wybrane w Urządzeniach
 
 
 # Sterowanie grzałką (Eddi): próg „optymistycznej prognozy”
@@ -201,10 +200,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         load, pv, starts = load[cut:], pv[cut:], starts[cut:]
         h_start, days = starts[0], avail
     load_raw, pv_raw = load.copy(), pv.copy()       # prawdziwe pomiary (bez uzupełnień) – do porównań w GUI
-    tail = max(0, len(starts) - 8 * D.SLOTS_PER_DAY)
+    since = window_start(now)
+    tail = next((i for i, s in enumerate(starts) if s >= since), len(starts))
     actual = [(starts[i], None if np.isnan(load_raw[i]) else float(load_raw[i]),
                None if np.isnan(pv_raw[i]) else float(pv_raw[i])) for i in range(tail, len(starts))]
-    learned = learn(archive or {}, actual, now)       # czego eManager nauczył się na własnych błędach
     gaps = int(np.isnan(load).sum())
     if gaps > len(load) * 0.3:
         warn.append(("w.gaps", {"gaps": gaps}))
@@ -273,26 +272,29 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         d0 = datetime.combine(day, datetime.min.time())
         return {d0 + i * D.SLOT: sky(d0 + i * D.SLOT) for i in range(D.SLOTS_PER_DAY)}
 
-    reader = PV.Reader(client, states, tz, shape, now.date())
-    main_ents, auto = PV.resolve_main({0: E.solcast_today, 1: E.solcast_tomorrow, 2: E.solcast_day3}, states, now.date())
-    if auto:
-        warn.append(("w.solcast_auto", {"entities": ", ".join(auto)}))
-    sources = [reader.read("glowna", None, main_ents)]
-    for x in E.pv_sources or ():                      # dodatkowe źródła z zakładki Urządzenia
-        sources.append(reader.read(x["id"], x.get("nazwa"), {0: x.get("dzis"), 1: x.get("jutro"), 2: x.get("dzien_3")}))
+    from .sterowniki import registry as _reg
+    reader = PV.Reader(client, states, tz, shape, now.date(), _reg(client))
+    main_ents = {0: E.solcast_today, 1: E.solcast_tomorrow, 2: E.solcast_day3}
+    # Słońce liczą TYLKO prognozy dodane w Urządzeniach; eManager nie szuka ich sam w HA. Zachmurzenie z pogody nie miesza się z nimi i nie zastępuje
+    # ich po cichu; zostaje wyłącznie dla domów, w których nie dodano żadnej prognozy słońca.
+    sources = PV.gather(reader, main_ents, E.pv_sources, archive or {}, fut_starts)
     for s in sources:
         warn.extend(("w.solcast_missing", {"entity": e}) for e in s.missing)
-    sources = [s for s in sources if s.slots]
-    sources.append(PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts}))
+    external = bool(sources)
+    if not external:
+        sources = [PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts})]
+    elif PV.uncovered(sources, {t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp) * k_sky for t in fut_starts[:48]}):
+        warn.append(("w.no_solar_data", {}))          # plan liczy te godziny bez słońca (bezpiecznie: więcej z taniej nocy)
+    learned = learn(archive or {}, actual, now, [s.id for s in sources])   # czego nauczył się na własnych błędach
     pv_fc, pv_p10, pv_p90, pv_used = PV.combine(sources, learned.pv_mode, fut_starts)
-    external = len(sources) > 1
     if external:      # historia zachmurzenia nie ma znaczenia, gdy słońce liczy Solcast / inna integracja
         warn[:] = [w for w in warn if w[0] != "w.cloud_hist"]
     if not external:
         warn.append(("w.no_solcast", {}))
-    elif "chmury" not in pv_used or len(pv_used) > 1:
+    else:
         # Korekta ML uczona jest na dawnych prognozach Z ZACHMURZENIA (HA nie przechowuje dawnych prognoz
-        # z integracji) – nie wolno jej stosować do Solcast i innych. Te kalibruje warstwa nauki (archiwum).
+        # z integracji) – nie wolno jej stosować do Solcast i innych. Te kalibruje warstwa nauki (archiwum),
+        # osobno dla każdego źródła.
         solar_fix_ok = False
     src_vals = [{s.id: s.slots[t][0] for s in sources if t in s.slots} for t in fut_starts[:48]]
     future = D.build_records(fut_starts, np.zeros(FUTURE_SLOTS), np.array(pv_fc), temp_fc, np.array(pv_fc))
@@ -500,7 +502,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     acc = fm.accuracy
     methods = {
         "load": ("m.load_ml" if acc["load"].name == "ml" else "m.load_avg", acc["load"].mae, acc["load"].unit),
-        "solar": (_sources_label(sources, pv_used), learned.pv_mae, "kWh") if solar_external(pv_used) else
+        "solar": (_sources_label(sources, pv_used), learned.pv_mae, "kWh") if external else
                  ("m.solar_cloud" + ("_ml" if acc["solar"].name == "ml" else ""), acc["solar"].mae, acc["solar"].unit),
         "oil": (("m.oil_dd" if acc["oil"].name == "ml" else "m.oil_avg"), acc["oil"].mae, acc["oil"].unit)
                if oil_left is not None else ("m.oil_none", 0.0, ""),
@@ -518,10 +520,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
             night["falownik_okno"] = [f"{x:%H:%M}" for x in (adapter.view.charge_start, adapter.view.charge_end)]
             night["falownik_laduje"] = inv_charges
-    if capacity is None:
-        from .capacity import from_entities
-        capacity = from_entities(states)
-    predbat = _predbat_view(states)
     today_cost = _today_cost(cfg, site, actual, soc_hist, soc_pct, slot_now, played, meter)
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).
@@ -530,8 +528,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     water_ctrl = {"gate": bool(peak_soc >= cfg.battery_kwh * WATER_NEAR_FULL and water_solar >= WATER_MIN_KWH),
                   "near_full": round(100 * peak_soc / cfg.battery_kwh), "solar_kwh": water_solar,
                   "export_p": cfg.tariff.export_pence, "oil_p": round(HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre).oil_pence_per_kwh_heat, 1)}
-    heat_states = {e: s for e, s in states.items()
-                   if e.startswith(("climate.", "water_heater.")) or "wiser" in e.lower()}
     res = LiveResult(now, soc_pct, state_now, d, intent, changes, methods,
                      float(sum(s.pv_kwh for s in fc[:48])), float(sum(s.load_kwh for s in fc[:48])),
                      oil_left, savings, heat_plan=heat, warnings=[tx(k, cfg.lang, **v) for k, v in warn],
@@ -542,7 +538,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      played=played, band_lo=[float(x) for x in lo[:HORIZON_SLOTS]],
                      band_hi=[float(x) for x in hi[:HORIZON_SLOTS]], actual=actual, cheap_window=win,
                      learned=learned, raw_fc=raw_fc, night=night, soc_hist=soc_hist, inv_changes=inv_changes,
-                     predbat=predbat, risk_used=risk, solar_err=float(solar_err), pv_band=band,
+                     risk_used=risk, solar_err=float(solar_err), pv_band=band,
                      pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost,
                      oil_now=oil_now, oil_days_n=len(oil_days),
                      capacity_found=capacity, options_how=options_how, charge_report=report, min_inverter=min_inv,
@@ -550,7 +546,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=heat_states)
+                     water_control=water_ctrl, heat_states=states)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -813,14 +809,12 @@ def _tomorrow_cost(played, slot_now, standing) -> float | None:
     return round(sum(p.cost_p for p in tm) + standing, 1) if len(tm) >= D.SLOTS_PER_DAY else None
 
 
-def solar_external(used: dict) -> bool:
-    return any(i != "chmury" for i in used)
-
-
 def _sources_label(sources, used) -> dict:
     """Nazwa metody prognozy słońca, np. „Solcast” albo „Mieszanka: Solcast 70 % · Open-Meteo 30 %”."""
     names = {s.id: s.label() for s in sources}
     act = sorted(((i, w) for i, w in used.items() if w >= 0.05), key=lambda x: -x[1])
+    if not act:                                  # dodane źródła chwilowo bez danych
+        return "m.solar_none"
     if len(act) == 1:
         return names[act[0][0]]
     return {lg: ("Mieszanka: " if lg == "pl" else "Blend: ") + " · ".join(f"{names[i][lg]} {round(100 * w)}%" for i, w in act)
@@ -1018,18 +1012,6 @@ def _counter_slots(client, cache, ent, role, tail, now, tz, unit=None):
         cache.put(key, sub, np.array(per), set(todo))
         cache.save()
     return cache.get(key, tail)
-
-
-def _predbat_view(states: dict) -> dict | None:
-    """Jeśli w HA działa Predbat – jego plan (encje predbat.*) do porównania na żywo."""
-    if "predbat.status" not in states:
-        return None
-    g = lambda e: states.get(e, {}).get("state")  # noqa: E731
-    num = lambda e: D._num(g(e))                   # noqa: E731
-    return {"status": g("predbat.status"), "cel_proc": num("predbat.best_charge_limit"),
-            "start": g("predbat.best_charge_start"), "koniec": g("predbat.best_charge_end"),
-            "koszt_plan": num("predbat.best_metric"), "koszt_bez_zmian": num("predbat.metric"),
-            "oszczednosc_wczoraj": num("predbat.savings_yesterday_predbat")}
 
 
 def _first_difference(brain, d, soc_kwh, state_now, window_open, now, cap, lang=None):
@@ -1312,9 +1294,7 @@ class Runner:
                 self.cfg = self.cfg_factory()
                 self.log({"pl": "[eManager] konfiguracja urządzeń zmieniona – przeliczam z nowymi ustawieniami",
                           "en": "[eManager] device setup changed – recalculating with the new settings"})
-            if not getattr(self, "_autofill_done", False):     # raz po starcie: nowe odczyty falownika (0.12.0)
-                self._autofill_done = True
-                self._autofill()
+            self._keep_solar()
             rep = self.store.replay_copy() or {}
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
@@ -1364,26 +1344,18 @@ class Runner:
             self._busy.release()
         return True
 
-    def _autofill(self) -> None:
-        """Po aktualizacji sam podłącz nowe odczyty falownika (temperatura, napięcie, progi z falownika) –
-        tylko pewne trafienia wzorca sterownika; o każdym dodanym piszemy w dzienniku."""
+    def _keep_solar(self) -> None:
+        """Aktualizacja z wersji, która sama znajdowała Solcast: wpisz go raz do Urządzeń, żeby plan go nie stracił."""
         from . import devices as DV
-        from .sterowniki import registry
-        try:                                                  # rejestr od razu z HA: zaraz po starcie interfejs jeszcze go nie wczytał
-            ov, added = DV.autofill(self.cfg, self.store.devices_copy(), self.client.states(), registry(self.client))
-        except Exception as e:  # noqa: BLE001 – to tylko udogodnienie, nie może zatrzymać planu
-            self.log({"pl": f"[eManager] automatyczne podłączanie odczytów nieudane: {e}",
-                      "en": f"[eManager] automatic reading setup failed: {e}"})
-            return
+        ov, added = DV.keep_solar(self.cfg, self.store.devices_copy(), self.client, self.store.forecasts_copy(), self.local_now().date())
         if ov is None:
             return
         self.store.set_devices(ov, bool(added))
         if added:
             self.cfg = self.cfg_factory()
-            names = ", ".join(f"{DV.ROLES[r]['label']['pl']} ({e})" for r, e in added)
-            names_en = ", ".join(f"{DV.ROLES[r]['label']['en']} ({e})" for r, e in added)
-            self.log({"pl": f"[eManager] podłączono nowe odczyty falownika: {names}",
-                      "en": f"[eManager] connected new inverter readings: {names_en}"})
+            names = ", ".join(added)
+            self.log({"pl": f"[eManager] Solcast, z którego plan dotąd korzystał, jest teraz wpisany w Urządzenia → Pogoda i prognoza słońca: {names}",
+                      "en": f"[eManager] Solcast, which the plan has been using, is now set in Devices → Weather and solar forecast: {names}"})
 
     def maybe_replay(self, r, force: bool = False) -> None:
         """Raz na dobę (i po zmianie urządzeń): powtórka minionych dni na prawdziwych danych

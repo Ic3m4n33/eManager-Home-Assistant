@@ -254,37 +254,12 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         st = ha_states(max_age=4) or {}
         if not st:
             return {"blad": "ha"}
-        inv = cfg.entities.inverter or {}
-        auto = {}
-        if not (inv.get("moc_baterii") and inv.get("moc_sieci_falownik")):
-            # czujniki mocy baterii i sieci nie wskazane → poszukaj ich sam (sprawdzane bilansem energii)
-            taken = {e for d in DV.all_devices(cfg, store.devices_copy()) for e in d["encje"].values() if e}
-            ents = DV.entity_list(st, ha_platforms())
-            found = DV.detect("falownik", DV.driver_for(ents), ents, taken)["encje"]
-            names = {e["id"]: (e["id"] + " " + str(e["nazwa"])).lower() for e in ents}
-            # tylko jednoznaczne nazwy (nie „power” z gniazdka pralki) – i tylko w parze, bo parę da się sprawdzić bilansem
-            must = {"moc_baterii": ("bateri", "battery"), "moc_sieci_falownik": ("grid", "sieci", "siec_", "meter")}
-            auto = {r: found.get(r) for r in must
-                    if not inv.get(r) and found.get(r) and any(w in names.get(found[r], "") for w in must[r])}
-            if len(auto) + sum(1 for r in must if inv.get(r)) < 2:
-                auto = {}
-        return FL.compute(st, cfg, DV.all_devices(cfg, store.devices_copy()), soc_trend(cfg), auto, now=runner.local_now())
+        return FL.compute(st, cfg, DV.all_devices(cfg, store.devices_copy()), soc_trend(cfg), now=runner.local_now())
 
     def devices_view():
         cfg = runner.cfg_factory()
         devs = DV.all_devices(cfg, store.devices_copy())
         states = ha_states() or {}
-        from datetime import date as _date
-        from . import pvsources as PV
-        for d in devs:
-            if d["id"] == "pogoda":
-                roles = ("solcast_dzis", "solcast_jutro", "solcast_dzien_3")
-                snap = store.snapshot() or {}
-                today = _date.fromisoformat(str(snap.get("czas", ""))[:10]) if snap.get("czas") else _date.today()
-                ents, auto = PV.resolve_main({i: d["encje"].get(r) for i, r in enumerate(roles)}, states, today)
-                if auto:
-                    d["encje"].update({r: ents[i] for i, r in enumerate(roles)})
-                    d["auto"] = auto
         ctl = store.control_copy()
         for d in devs:
             d["udzial"] = DV.involvement(d, ctl)                 # napis na karcie: steruje / może / w planie / podgląd

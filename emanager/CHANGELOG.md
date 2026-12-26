@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.37.1
+**Weather and solar forecast only from Devices**
+
+- **The solar forecast comes only from what you added in Devices**, for example Solcast. Cloud cover is no longer mixed in with it and no longer replaces it.
+- **eManager doesn't look for a solar forecast in Home Assistant by itself any more.** If your plan was using a Solcast that eManager had found on its own, this update writes it into Devices → Weather and solar forecast once, so you don't lose it.
+- **If your forecast stops giving data**, eManager uses the earlier forecast it saved from the same source. After that it plans without sun and shows a warning.
+- **No solar forecast added?** eManager still works it out from the clouds of the weather entity set in Devices, and suggests adding a free forecast such as Open-Meteo.
+- **Steadier correction of the forecast:** a few dark days no longer raise the forecast for a sunny day, days with the panels switched off don't count, and the correction no longer jumps in the middle of the night.
+- **Other readings also come only from Devices:** new inverter readings, battery and grid power on the live view, and battery capacity are no longer picked up by themselves. Everything already connected stays.
+- **Wiser: pick the hot water and rooms yourself.** Devices → Heating and hot water (Wiser) has a field for hot water and up to 12 rooms. eManager used to find them by itself, so choose them once to see them again.
+
 ## 0.37.0
 **Clearer tabs, faster correction of wrong inverter settings, English sensor names**
 
