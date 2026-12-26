@@ -210,6 +210,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                   "status_falownika": getattr(res, "inverter_status", None)},
         "decyzja": {"klucz": d.chosen.key, "nazwa": bi(lambda lg: name(d.chosen.key, lg)),
                     "powody": bi(lambda lg: [reason_text(k, v, lg) for k, v in d.reasons]),
+                    "powody_klucze": [k for k, _ in d.reasons],
                     "opcje": opcje, "warianty": warianty,
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
