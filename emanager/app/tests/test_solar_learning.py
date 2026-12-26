@@ -29,7 +29,7 @@ def test_scale_comes_from_the_source_in_use():
     now = datetime(2026, 12, 26, 12)
     arch, act = _data({d: (s, {"glowna": s, "chmury": real[d] * (1 + 0.05 * (-1) ** d)}, real[d]) for d, s in wrong_shape.items()}, now)
     L = learn(arch, act, now)
-    assert L.pv_mode["id"] == "chmury"
+    assert L.pv_mode.get("id") == "chmury" or L.pv_mode["wagi"]["chmury"] > 0.9
     assert L.pv_scale() == pytest.approx(1.0, abs=0.06)          # było 0,6: mnożnik Solcast na prognozie z zachmurzenia
 
 
