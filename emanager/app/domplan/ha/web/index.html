@@ -149,8 +149,6 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 
 /* ---------- Wykres planu ---------- */
 .chart-wrap{position:relative;touch-action:pan-y}
-.detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px 16px;padding:12px 14px;border-radius:14px;background:var(--fill2);margin:12px 0 14px}
-.detail .v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
 /* ---------- Arkusz urządzenia: duży, pola w grupach, wybór encji z wyszukiwarką ---------- */
 .sheet.wide{max-width:1040px;max-height:min(94vh,1200px)}
 .sheet.wide .body{padding:4px 24px 18px}
@@ -343,10 +341,29 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .hcolhit{fill:transparent;cursor:pointer}.hcolhit:hover{fill:var(--fill)}.hcolhit.sel{fill:var(--fill);stroke:var(--sep)}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:6px;vertical-align:-1px}
 svg text{font-family:inherit}
-.steps .step{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--sep)}
-.steps .step:first-child{border-top:0}
-.steps .bar{width:5px;border-radius:3px;flex:none}
-.steps .when{font-weight:600}
+.htiles.four{grid-template-columns:repeat(4,1fr);margin-top:4px}
+@media (max-width:720px){.htiles.four{grid-template-columns:repeat(2,1fr)}}
+/* kroki planu: na komputerze równe kolumny, na telefonie dwie linie (co i za ile / kiedy i ile) */
+.pday{font-size:15px;font-weight:600;margin:22px 0 4px}
+.pday::first-letter{text-transform:uppercase}
+.pst{display:grid;grid-template-columns:34px 124px minmax(0,1fr) 118px repeat(var(--n),82px);gap:2px 14px;align-items:center;padding:10px 0;border-top:1px solid var(--sep);font-variant-numeric:tabular-nums}
+.pst .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.pst .w{font-weight:600}
+.pst .r{text-align:right;white-space:nowrap}
+.pst .m{display:none}
+.pst.head{padding:0 0 4px;border:0;margin-top:20px;color:var(--text2);font-size:13px}
+.pst.head + .pday{margin-top:0}
+@media (max-width:720px){
+  .pst{grid-template-columns:34px minmax(0,1fr) auto;gap:2px 12px}
+  .pst.head,.pst .g{display:none}
+  .pst .ic{grid-row:1/3}
+  .pst .w{grid-column:2;grid-row:1;line-height:1.3}
+  .pst.head + .pday{margin-top:18px}
+  .pst .c{grid-column:3;grid-row:1;font-weight:600}
+  .pst .h{grid-column:2;grid-row:2;font-size:13px;color:var(--text2)}
+  .pst .b{grid-column:3;grid-row:2;font-size:13px;color:var(--text2)}
+  .pst .m{display:inline}
+}
 table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--sep);white-space:nowrap}
 th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
@@ -693,24 +710,27 @@ const T = {
   inv_change:"Te ustawienia warto zmienić", inv_note:"eManager nie zmienia niczego sam – naciśnij „Zastosuj” albo ustaw to w falowniku.",
     oil_days:"Olej wystarczy na", oil_collect:"zbieram dane ({n}/3 dni)", oil_connect:"Połącz czujnik oleju", days:"dni", none:"—",
 
-  plan_title:"Następne 48 godzin", plan_lead:"Dotknij wykresu lub najedź myszą, żeby zobaczyć szczegóły każdej półgodziny.",
-  c_batt:"Bateria", c_energy:"Słońce i zużycie", c_price:"Cena prądu",
+  plan_title:"Plan na 48 godzin", plan_lead:"Co będzie robić bateria i skąd dom weźmie prąd.", 
+  c_batt:"Bateria", c_price:"Cena prądu",
   lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_cheap:"tani prąd",
-  lg_pv:"słońce (prognoza)", lg_pvband:"możliwy zakres słońca",
+  
   src_t:"Źródła prognozy słońca", src_lead:"Każde źródło jest zapisywane i sprawdzane z tym, co naprawdę dały panele. eManager używa najlepszego – albo mieszanki, jeśli wyszła dokładniejsza.",
   src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"ocena za {n}/{m} dni", src_best:"najdokładniejsza",
   src_share:"{v}% planu", src_off:"tylko test", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi; po 5 pełnych dniach porównania eManager wybierze sam.",
-  src_mode_best:"Plan korzysta z najdokładniejszego źródła – mieszanka nie była wyraźnie lepsza.", src_mode_mix:"Plan korzysta z mieszanki – w sprawdzianie na minionych dniach była dokładniejsza niż każde źródło osobno.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_use:"zużycie (prognoza)", lg_band:"zakres zużycia (8 dni na 10)",
-  dt_time:"Czas", dt_state:"Bateria robi", dt_batt:"Bateria", dt_pv:"Słońce", dt_use:"Zużycie", dt_grid:"Z sieci", dt_exp:"Do sieci", dt_price:"Cena",
-  steps:"Plan krok po kroku", steps_lead:"Te same 48 godzin słowami: skąd dom bierze prąd, co robi bateria i ile to kosztuje.",
+  src_mode_best:"Plan korzysta z najdokładniejszego źródła – mieszanka nie była wyraźnie lepsza.", src_mode_mix:"Plan korzysta z mieszanki – w sprawdzianie na minionych dniach była dokładniejsza niż każde źródło osobno.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
+  dt_time:"Czas", dt_batt:"Bateria", dt_pv:"Słońce", dt_use:"Zużycie", dt_grid:"Z sieci", dt_exp:"Do sieci", dt_price:"Cena",
+  p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
+  p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
+  p_now:"teraz", p_what:"Co się dzieje", p_cost:"Koszt prądu", p_cost_f:"bez opłaty stałej", p_cost_s:"Koszt", p_gain:"Zysk", p_out:"do sieci {v} kWh", p_noout:"nic nie oddajemy", p_rng:"możliwe {lo}–{hi} kWh", p_slot:"kWh na pół godziny", p_pvrng:"zakres słońca",
+  steps:"Godzina po godzinie", steps_lead:"Dotknij wykresu lub najedź myszą, żeby zobaczyć liczby dla wybranej półgodziny.", 
   sk_charge:"Ładowanie z sieci", sk_battery:"Z baterii", sk_solar:"Ze słońca", sk_grid:"Z sieci", sk_hold:"Wstrzymana", sk_export:"Sprzedaż", sk_off:"Wyłączona",
-  sx_charge:"Bateria ładuje się z sieci tanim prądem ({price} p/kWh): {from}% → {to}%. Z sieci {kwh} kWh, ok. {cost}.",
-  sx_battery:"Dom korzysta z baterii (i słońca, jeśli świeci): {from}% → {to}%.", sx_battery_grid:"Z sieci tylko {kwh} kWh.",
-  sx_solar:"Słońce zasila dom i doładowuje baterię: {from}% → {to}%.",
-  sx_grid:"Bateria zostaje na zapasie ({to}%) – dom bierze prąd z sieci po {price} p/kWh: {kwh} kWh, ok. {cost}.",
-  sx_hold:"Bateria wstrzymana ({to}%) – oszczędzana na droższe godziny; dom z sieci: {kwh} kWh, ok. {cost}.",
-  sx_export:"Bateria sprzedaje prąd do sieci: {from}% → {to}%, {exp} kWh.", sx_off:"Bateria nie pracuje.",
-  sx_exp:"Do sieci {exp} kWh.", sx_total_l:"Razem 48 h", sx_total:"z sieci {kwh} kWh · ok. {cost}",
+  
+  
+  
+  
+  
+  
+  
   s_charge:"Bateria ładuje się z sieci w taniej taryfie.", s_normal:"Dom korzysta ze słońca i baterii.",
   s_hold:"Bateria czeka na droższe godziny.", s_export:"Nadwyżka idzie do sieci.", s_off:"Bateria nie pracuje.",
   cheap:"tani prąd", pricey:"drogi prąd",
@@ -1033,24 +1053,27 @@ const T = {
   inv_change:"Worth changing", inv_note:"eManager doesn't change anything by itself – press Apply, or set it on the inverter yourself.",
     oil_days:"Oil lasts", oil_collect:"collecting data ({n}/3 days)", oil_connect:"Connect an oil sensor", days:"days", none:"—",
 
-  plan_title:"Next 48 hours", plan_lead:"Tap or hover the chart to see each half-hour in detail.",
-  c_batt:"Battery", c_energy:"Solar and use", c_price:"Electricity price",
+  plan_title:"Plan for 48 hours", plan_lead:"What the battery will do and where the house gets its power.", 
+  c_batt:"Battery", c_price:"Electricity price",
   lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_cheap:"cheap rate",
-  lg_pv:"solar (forecast)", lg_pvband:"likely range of solar",
+  
   src_t:"Solar forecast sources", src_lead:"Every source is recorded and checked against what your panels really produced. eManager uses the best one – or a blend, if that proved more accurate.",
   src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"rating after {n}/{m} days", src_best:"most accurate",
   src_share:"{v}% of plan", src_off:"test only", src_mode_wait:"For now the plan uses the first source with data; after 5 full days of comparison eManager will choose by itself.",
-  src_mode_best:"The plan uses the most accurate source – a blend wasn't clearly better.", src_mode_mix:"The plan uses a blend – on past days it was more accurate than any single source.", collecting:"collecting data – first rating after a day", lg_use:"use (forecast)", lg_band:"usage range (8 days in 10)",
-  dt_time:"Time", dt_state:"Battery", dt_batt:"Charge", dt_pv:"Solar", dt_use:"Use", dt_grid:"From grid", dt_exp:"To grid", dt_price:"Price",
-  steps:"Plan step by step", steps_lead:"The same 48 hours in words: where the house gets its power, what the battery does and what it costs.",
+  src_mode_best:"The plan uses the most accurate source – a blend wasn't clearly better.", src_mode_mix:"The plan uses a blend – on past days it was more accurate than any single source.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
+  dt_time:"Time", dt_batt:"Charge", dt_pv:"Solar", dt_use:"Use", dt_grid:"From grid", dt_exp:"To grid", dt_price:"Price",
+  p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
+  p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
+  p_now:"now", p_what:"What happens", p_cost:"Electricity cost", p_cost_f:"without standing charge", p_cost_s:"Cost", p_gain:"Earnings", p_out:"to the grid {v} kWh", p_noout:"nothing exported", p_rng:"likely {lo}–{hi} kWh", p_slot:"kWh per half hour", p_pvrng:"solar range",
+  steps:"Hour by hour", steps_lead:"Tap the chart or hover over it to see the numbers for any half hour.", 
   sk_charge:"Grid charging", sk_battery:"From battery", sk_solar:"From solar", sk_grid:"From grid", sk_hold:"On hold", sk_export:"Selling", sk_off:"Off",
-  sx_charge:"The battery charges from the grid on the cheap rate ({price} p/kWh): {from}% → {to}%. {kwh} kWh from the grid, about {cost}.",
-  sx_battery:"The house runs on the battery (and solar when it shines): {from}% → {to}%.", sx_battery_grid:"Only {kwh} kWh from the grid.",
-  sx_solar:"Solar powers the house and tops up the battery: {from}% → {to}%.",
-  sx_grid:"The battery stays at its reserve ({to}%) – the house takes power from the grid at {price} p/kWh: {kwh} kWh, about {cost}.",
-  sx_hold:"The battery is on hold ({to}%) – saved for pricier hours; the house uses the grid: {kwh} kWh, about {cost}.",
-  sx_export:"The battery sells to the grid: {from}% → {to}%, {exp} kWh.", sx_off:"The battery is off.",
-  sx_exp:"{exp} kWh to the grid.", sx_total_l:"Total 48 h", sx_total:"{kwh} kWh from the grid · about {cost}",
+  
+  
+  
+  
+  
+  
+  
   s_charge:"The battery charges from the grid on the cheap rate.", s_normal:"The house runs on solar and battery.",
   s_hold:"The battery waits for pricier hours.", s_export:"Surplus goes to the grid.", s_off:"The battery is off.",
   cheap:"cheap rate", pricey:"peak rate",
@@ -2952,163 +2975,132 @@ function bindReports() {
 //  ZAKŁADKA: PLAN (wykres 48 h + kroki + tabela)
 // =====================================================================
 // Rodzaj kroku do opisu słowami: „normalnie” rozbijamy na to, skąd dom naprawdę bierze prąd
-function stepKind(p, reserve) {
+function stepKind(p) {
   if (p.stan !== "normal") return p.stan;
   if (p.pv > p.zu + 0.02) return "solar";                                   // słońce zasila dom i ładuje baterię
-  if (p.bateria <= reserve + 0.5 && p.import > 0.02) return "grid";         // bateria na zapasie → dom z sieci
+  // większość braku pokrywa sieć: bateria jest na zapasie albo stoi, bo trwa okno ładowania falownika
+  if (p.import > 0.02 && p.import > 0.5 * (p.zu - p.pv)) return "grid";
   return "battery";                                                         // dom z baterii (i słońca)
 }
 function groups(plan) {
-  const out = [], reserve = Math.min(...plan.map((p) => p.bateria));
-  plan.forEach((p, i) => { const k = stepKind(p, reserve), g = out[out.length - 1];
+  const out = [], fixed = (g) => ["charge", "export", "hold"].includes(g.stan), short = (g) => g.end - g.start < 2 && !fixed(g);
+  plan.forEach((p, i) => { const k = stepKind(p), g = out[out.length - 1];
     if (g && g.stan === k) { g.end = i; } else out.push({stan: k, start: i, end: i}); });
   // bardzo krótkie wtrącenia (≤ 1 h) dołączamy do poprzedniego kroku – opis ma być czytelny, nie poszatkowany
   for (let changed = true; changed;) {
     changed = false;
     for (let i = 1; i < out.length; i++) {
-      const g = out[i];
-      if (g.end - g.start < 2 && !["charge", "export", "hold"].includes(g.stan)) {
-        out[i - 1].end = g.end; out.splice(i, 1);
+      if (short(out[i]) && !fixed(out[i - 1])) {
+        out[i - 1].end = out[i].end; out.splice(i, 1);
         if (out[i] && out[i].stan === out[i - 1].stan) { out[i - 1].end = out[i].end; out.splice(i, 1); }
         changed = true; break;
       }
     }
   }
+  if (out.length > 1 && short(out[0]) && !fixed(out[1])) { out[1].start = 0; out.shift(); }      // krótki początek → do następnego kroku
   return out;
 }
 const KIND = {battery: {c: "var(--green)", i: "batt"}, solar: {c: "var(--yellow)", i: "sun"}, grid: {c: "var(--gray)", i: "pylon"}};
+const kindOf = (k) => KIND[k] || st(k);
+const planCost = (rows) => rows.reduce((s, p) => s + p.import * p.cena - p.eksport * (p.cena_eks || 0), 0);
 function viewPlan() {
-  const d = S.data, ref = parseT(d.czas), plan = d.plan;
-  // legenda: tylko stany, które naprawdę występują w planie
-  const lg = ["charge", "normal", "hold", "export"].filter((k) => plan.some((p) => p.stan === k))
-    .map((k) => `<span><i style="background:${st(k).c}"></i>${esc(tr("lg_" + k))}</span>`).join("")
-    + `<span><i style="background:color-mix(in srgb,var(--green) 22%,transparent)"></i>${esc(tr("lg_cheap"))}</span>`
-    + `<span><i style="background:var(--yellow)"></i>${esc(tr("lg_pv"))}</span><span><i style="background:var(--usage);height:3px;border-radius:2px;vertical-align:3px"></i>${esc(tr("lg_use"))}</span>`
-    + `<span><i style="background:color-mix(in srgb,var(--usage) 22%,transparent)"></i>${esc(tr("lg_band"))}</span>`
-    + (plan.some((p) => p.pv_hi !== null && p.pv_hi !== undefined) ? `<span><i style="background:color-mix(in srgb,var(--yellow) 30%,transparent)"></i>${esc(tr("lg_pvband"))}</span>` : "");
-  let totImp = 0, totCost = 0;
-  const steps = groups(plan).map((g, n) => {
+  const d = S.data, ref = parseT(d.czas), plan = d.plan, gs = groups(plan), sum = (rows, k) => rows.reduce((s, p) => s + (p[k] || 0), 0);
+  const anyOut = sum(plan, "eksport") > 0.05, kwh = (v) => v > 0.05 ? num(v, 1) + " kWh" : "—";
+  // sumy całego planu; zakresy prognozy są tu liczbą, więc wykres nie musi ich rysować
+  const rng = (lo, hi) => plan.some((p) => p[lo] !== null && p[lo] !== undefined) && sum(plan, hi) > 0.05 ? tr("p_rng", {lo: num(sum(plan, lo), 0), hi: num(sum(plan, hi), 0)}) : "";
+  const total = planCost(plan), tile = (l, v, f, c) => `<div class="htile"><div class="label">${esc(l)}</div><div class="v"${c ? ` style="color:${c}"` : ""}>${v}</div><div class="f">${esc(f) || "&nbsp;"}</div></div>`;
+  const tiles = `<div class="htiles four">${total < -0.5 ? tile(tr("p_gain"), "+" + esc(money(-total)), tr("p_cost_f"), "var(--green)") : tile(tr("p_cost"), esc(money(total)), tr("p_cost_f"))}
+    ${tile(tr("dt_grid"), num(sum(plan, "import"), 1) + " kWh", anyOut ? tr("p_out", {v: num(sum(plan, "eksport"), 1)}) : tr("p_noout"))}
+    ${tile(tr("dt_pv"), num(sum(plan, "pv"), 1) + " kWh", rng("pv_lo", "pv_hi"))}
+    ${tile(tr("dt_use"), num(sum(plan, "zu"), 1) + " kWh", rng("zu_lo", "zu_hi"))}</div>`;
+  let day = null;
+  const steps = gs.map((g) => {
     const sl = plan.slice(g.start, g.end + 1), a = parseT(plan[g.start].t), b = new Date(parseT(plan[g.end].t).getTime() + 30 * 6e4);
     const from = g.start === 0 ? d.teraz.bateria : plan[g.start - 1].bateria, to = plan[g.end].bateria;
-    const imp = sl.reduce((s, p) => s + (p.import || 0), 0), exp = sl.reduce((s, p) => s + (p.eksport || 0), 0);
-    const cost = sl.reduce((s, p) => s + (p.import || 0) * p.cena, 0), price = imp > 0.01 ? cost / imp : sl[0].cena;
-    totImp += imp; totCost += cost;
-    const K = KIND[g.stan] || st(g.stan), hrs = (b - a) / 36e5;
-    const txt = tr("sx_" + g.stan, {from: num(from), to: num(to), kwh: num(imp, 1), cost: money(cost), price: num(price, 1), exp: num(exp, 1)})
-      + (g.stan === "battery" && imp > 0.05 ? " " + tr("sx_battery_grid", {kwh: num(imp, 1)}) : "")
-      + (exp > 0.05 && g.stan !== "export" ? " " + tr("sx_exp", {exp: num(exp, 1)}) : "");
-    return `<div class="step"><div class="bar" style="background:${K.c}"></div><div style="flex:1;min-width:0">
-      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-        <span class="when"><span class="muted" style="font-weight:600;margin-right:6px">${n + 1}.</span>${esc(dayWord(a, ref))} ${hm(a)} – ${dayWord(b, ref) !== dayWord(a, ref) ? esc(dayWord(b, ref)) + " " : ""}${hm(b)}
-          <span class="muted small" style="font-weight:400"> · ${num(hrs, hrs % 1 ? 1 : 0)} h</span></span>
-        <span style="display:flex;gap:8px;align-items:center">${cost >= 0.5 ? `<span class="small" style="font-weight:600">${money(cost)}</span>` : ""}
-        <span class="chip" style="background:color-mix(in srgb,${K.c} 15%,transparent);color:${K.c}">${icon(K.i, 13)}${esc(tr("sk_" + g.stan))}</span></span></div>
-      <div class="small" style="margin-top:4px;color:var(--text2)">${esc(txt)}</div></div></div>`;
-  }).join("") + `<div class="row" style="margin-top:6px;border-top:2px solid var(--sep)"><b>${esc(tr("sx_total_l"))}</b>
-      <span class="small">${esc(tr("sx_total", {kwh: num(totImp, 1), cost: money(totCost)}))}</span></div>`;
+    const imp = sum(sl, "import"), exp = sum(sl, "eksport"), cost = planCost(sl), K = kindOf(g.stan), dw = dayWord(a, ref);
+    const head = dw !== day ? `<div class="pday">${esc(day = dw)}</div>` : "";
+    const when = `${g.start === 0 ? esc(tr("p_now")) : hm(a)}–${b - a >= 864e5 ? esc(dayWord(b, ref)) + " " : ""}${hm(b)}`;
+    const grid = [imp > 0.05 ? `${tr("dt_grid").toLowerCase()} ${kwh(imp)}` : "", exp > 0.05 ? tr("p_out", {v: num(exp, 1)}) : ""].filter(Boolean).map((x) => esc(x).replace(/ /g, "&nbsp;")).join("<br>"), lev = num(from) === num(to) ? num(to) + "%" : `${num(from)}% → ${num(to)}%`;
+    return `${head}<div class="pst"><span class="ic" style="background:color-mix(in srgb,${K.c} 16%,transparent);color:${K.c}">${icon(K.i, 18)}</span>
+      <span class="h">${when}<span class="m"> · ${lev.replace(/ /g, "&nbsp;")}</span></span><span class="w">${esc(tr("p_" + g.stan))}</span>
+      <span class="r g">${lev}</span><span class="r b m">${grid}</span><span class="r g">${kwh(imp)}</span>${anyOut ? `<span class="r g">${kwh(exp)}</span>` : ""}
+      <span class="r c"${cost < -0.5 ? ' style="color:var(--green)"' : ""}>${Math.abs(cost) < 0.5 ? "—" : cost < 0 ? "+" + esc(money(-cost)) : esc(money(cost))}</span></div>`;
+  }).join("");
+  const heads = `<div class="pst head"><span></span><span>${esc(tr("dt_time"))}</span><span>${esc(tr("p_what"))}</span><span class="r">${esc(tr("c_batt"))}</span>
+    <span class="r">${esc(tr("dt_grid"))}</span>${anyOut ? `<span class="r">${esc(tr("dt_exp"))}</span>` : ""}<span class="r">${esc(tr("p_cost_s"))}</span></div>`;
+  const lg = [...new Set(gs.map((g) => g.stan))].map((k) => `<span><i style="background:${kindOf(k).c}"></i>${esc(tr("sk_" + k))}</span>`).join("");
+  const z = (v) => num(Math.abs(v) < 0.005 ? 0 : v, 2), hasBand = plan.some((p) => p.pv_hi !== null && p.pv_hi !== undefined);
   const rows = plan.map((p) => { const t = parseT(p.t); return `<tr><td>${esc(dayWord(t, ref))} ${hm(t)}</td><td><span style="color:${st(p.stan).c}">●</span> ${esc(tr("st_" + p.stan))}</td>
-    <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td><td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${num(Math.abs(p.import) < 0.005 ? 0 : p.import, 2)}</td><td>${num(Math.abs(p.eksport) < 0.005 ? 0 : p.eksport, 2)}</td><td>${num(p.cena, 2)}</td></tr>`; }).join("");
-  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>
-      <div class="detail" id="detail"></div><div class="chart-wrap" id="chart"></div><div class="legend">${lg}</div>
-      <details><summary>${esc(tr("eng"))}</summary><div class="scroll"><table><thead><tr><th>${esc(tr("dt_time"))}</th><th>${esc(tr("dt_state"))}</th><th>%</th><th>PV kWh</th><th>${esc(tr("dt_use"))} kWh</th><th>${esc(tr("lg_band"))}</th><th>${esc(tr("dt_grid"))}</th><th>${esc(tr("dt_exp"))}</th><th>${esc(tr("pkwh"))}</th></tr></thead><tbody>${rows}</tbody></table></div></details></section>
-    <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p><div class="steps">${steps}</div></section></div>`;
-}
-
-function showDetail(i) {
-  const d = S.data, p = d.plan[i], ref = parseT(d.czas), t = parseT(p.t), e = new Date(t.getTime() + 30 * 6e4);
-  const cell = (l, v, c) => `<div><div class="label">${esc(l)}</div><div class="v" ${c ? `style="color:${c}"` : ""}>${v}</div></div>`;
-  $("#detail").innerHTML = cell(tr("dt_time"), `${esc(dayWord(t, ref))} ${hm(t)}–${hm(e)}`)
-    + cell(tr("dt_state"), esc(tr("st_" + p.stan)), st(p.stan).c) + cell(tr("dt_batt"), num(p.bateria) + "%")
-    + cell(tr("dt_pv"), num(p.pv, 2) + " kWh") + cell(tr("dt_use"), num(p.zu, 2) + " kWh")
-    + cell(p.eksport > 0.005 ? tr("dt_exp") : tr("dt_grid"), num(p.eksport > 0.005 ? p.eksport : p.import, 2) + " kWh")
-    + cell(tr("dt_price"), num(p.cena, 1) + " " + cur().minor + (p.tanie ? ` <span class="chip" style="background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);padding:2px 8px">${esc(tr("cheap"))}</span>` : ""));
-}
-
-// Stała wysokość opisu: etykieta „tani prąd” albo dłuższy napis nie może przesuwać wykresu pod kursorem
-function fixDetail() {
-  const el = $("#detail"), seen = new Set(); let h = 0; el.style.minHeight = "";
-  // klucz obejmuje też słowo dnia („dziś / jutro / pojutrze”) – dłuższe zawija czas do dwóch linii i to przesuwało wykres
-  S.data.plan.forEach((p, i) => { const k = [dayWord(parseT(p.t), parseT(S.data.czas)), p.stan, p.tanie, p.eksport > 0.005, String(num(p.cena, 1)).length].join("|");
-    if (seen.has(k)) return; seen.add(k); showDetail(i); h = Math.max(h, el.getBoundingClientRect().height); });
-  el.style.minHeight = Math.ceil(h) + "px"; el.style.boxSizing = "border-box";
+    <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td>${hasBand ? `<td>${num(p.pv_lo, 2)}–${num(p.pv_hi, 2)}</td>` : ""}<td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${z(p.import)}</td><td>${z(p.eksport)}</td><td>${num(p.cena, 2)}</td></tr>`; }).join("");
+  const th = [tr("dt_time"), tr("c_batt"), "%", "PV kWh", ...(hasBand ? [tr("p_pvrng")] : []), tr("dt_use") + " kWh", tr("lg_band"), tr("dt_grid"), tr("dt_exp"), tr("pkwh")];
+  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}
+      <div style="--n:${anyOut ? 3 : 2}">${heads}${steps}</div></section>
+    <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p>
+      <div class="legend" style="margin:0 0 14px">${lg}</div><div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div>
+      <details><summary>${esc(tr("eng"))}</summary><div class="scroll"><table><thead><tr>${th.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></details></section></div>`;
 }
 
 function drawPlan() {
-  const box = $("#chart"); if (!box) return;
-  fixDetail();
-  // zmiana szerokości bez zmiany okna (np. pojawia się pasek przewijania) → wysokość opisu liczona od nowa
+  const box = $("#chart"), tip = $("#ptip"); if (!box) return;
+  // zmiana szerokości bez zmiany okna (np. pojawia się pasek przewijania) → wykres rysowany od nowa
   if (window.ResizeObserver && !box._ro) { let w0 = box.clientWidth;
     box._ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w0) > 1 && box.isConnected) { w0 = box.clientWidth; drawPlan(); } }); box._ro.observe(box); }
-  const d = S.data, plan = d.plan, n = plan.length, ref = parseT(d.czas);
-  const W = Math.max(300, box.clientWidth), L = 44, R = 10, iw = W - L - R, sx = iw / n;
-  const narrow = W < 520;
-  // Trzy wykresy jeden pod drugim, wspólna oś czasu
-  const top = 18, rib = 10, hB = narrow ? 120 : 150, gap = 30, hE = narrow ? 100 : 120, hP = 56, bottom = 24;
-  const yB0 = top + rib + 26, yE0 = yB0 + hB + gap, yP0 = yE0 + hE + gap, H = yP0 + hP + bottom;
-  const X = (i) => L + i * sx;
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("plan_title"))}" style="display:block">`;
-  // tani prąd (tło)
-  let i = 0; while (i < n) { if (plan[i].tanie) { let j = i; while (j + 1 < n && plan[j + 1].tanie) j++;
-    s += `<rect x="${X(i)}" y="${top}" width="${(j - i + 1) * sx}" height="${H - top - bottom}" fill="var(--green)" opacity=".09" rx="4"/>`; i = j + 1; } else i++; }
-  // granice dni
-  plan.forEach((p, k) => { const t = parseT(p.t); if (k > 0 && t.getHours() === 0 && t.getMinutes() === 0) {
-    s += `<line x1="${X(k)}" x2="${X(k)}" y1="${top - 4}" y2="${H - bottom}" stroke="var(--sep)" stroke-width="1.5"/>`;
-    if (X(k) + 70 <= W) s += `<text x="${X(k) + 5}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(dayWord(t, ref))}</text>`; } });
-  // „dziś” tylko, gdy jest na nie miejsce przed pierwszą północą (o 23:00 nachodziło na „jutro”)
-  const mid = plan.findIndex((p, k) => { const t = parseT(p.t); return k > 0 && t.getHours() === 0 && t.getMinutes() === 0; });
-  if (mid < 0 || X(mid) - L >= 46) s += `<text x="${L}" y="${top - 6}" font-size="11.5" font-weight="600" fill="var(--text2)">${esc(tr("today"))}</text>`;
-  // pasek stanów
-  plan.forEach((p, k) => { s += `<rect x="${X(k) + .5}" y="${top}" width="${Math.max(1, sx - 1)}" height="${rib}" fill="${st(p.stan).c}" rx="2"/>`; });
+  const d = S.data, plan = d.plan, n = plan.length, ref = parseT(d.czas), gs = groups(plan);
+  const W = Math.max(300, box.clientWidth), L = 44, R = 10, iw = W - L - R, sx = iw / n, narrow = W < 520;
+  // Jedna oś czasu: pasek ceny, bateria (kolor = co się wtedy dzieje, jak w krokach), słońce i zużycie
+  const top = 22, rib = 22, gap = 38, hB = narrow ? 130 : 170, hE = narrow ? 110 : 130, bottom = 24;
+  const yB0 = top + rib + gap, yE0 = yB0 + hB + gap, H = yE0 + hE + bottom, X = (i) => L + i * sx;
+  const title = (y, l, r) => `<text x="${L}" y="${y - 12}" font-size="12.5" font-weight="600" fill="var(--text)">${l}</text>${r ? `<text x="${W - R}" y="${y - 12}" text-anchor="end" font-size="11.5" fill="var(--text3)">${esc(r)}</text>` : ""}`;
+  const axis = (y, v) => `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--sep)"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${v}</text>`;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(tr("steps"))}" style="display:block">`;
+  // granice dni; „dziś” tylko, gdy jest na nie miejsce przed pierwszą północą
+  const mids = plan.map((p, k) => [k, parseT(p.t)]).filter(([k, t]) => k > 0 && t.getHours() === 0 && t.getMinutes() === 0);
+  const dayLab = (x, t) => `<text x="${x}" y="${top - 8}" font-size="12.5" font-weight="600" fill="var(--text2)">${esc(dayWord(t, ref))}</text>`;
+  if (!mids.length || X(mids[0][0]) - L >= 46) s += dayLab(L, ref);
+  mids.forEach(([k, t]) => { s += `<line x1="${X(k)}" x2="${X(k)}" y1="${top + rib + 6}" y2="${H - bottom}" stroke="var(--sep)" stroke-width="1.5"/>`; if (X(k) + 70 <= W) s += dayLab(X(k), t); });
+  // --- Cena: jeden pasek, zielony = najtaniej, pomarańczowy = najdrożej; liczba tam, gdzie się mieści
+  const pMin = Math.min(...plan.map((p) => p.cena)), pMax = Math.max(...plan.map((p) => p.cena));
+  s += `<text x="${L - 8}" y="${top + rib / 2 + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${esc(tr("dt_price"))}</text>`;
+  for (let i = 0; i < n;) { let j = i; while (j + 1 < n && Math.abs(plan[j + 1].cena - plan[i].cena) < 0.005) j++;
+    const c = pMax - pMin < 0.01 ? "var(--gray)" : `color-mix(in srgb,var(--orange) ${Math.round(100 * (plan[i].cena - pMin) / (pMax - pMin))}%,var(--green))`, w = (j - i + 1) * sx;
+    const lab = num(plan[i].cena, plan[i].cena % 1 && w > 60 ? 1 : 0) + " " + cur().minor;
+    s += `<rect x="${X(i) + .5}" y="${top}" width="${Math.max(1, w - 1)}" height="${rib}" rx="${w > 12 ? 5 : 1}" fill="${c}" opacity=".28"/>`
+      + (w > 34 ? `<text x="${X(i) + w / 2}" y="${top + rib / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(lab)}</text>` : "");
+    i = j + 1; }
   // --- Bateria %
-  const yb = (v) => yB0 + hB - (v / 100) * hB;
-  [0, 50, 100].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${yb(v)}" y2="${yb(v)}" stroke="var(--sep)"/><text x="${L - 8}" y="${yb(v) + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${v}%</text>`; });
-  const pts = plan.map((p, k) => [X(k) + sx / 2, yb(p.bateria)]);
-  const first = [X(0), yb(d.teraz.bateria)];
-  const line = "M" + first.join(",") + " " + pts.map((q) => "L" + q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ");
-  s += `<defs><linearGradient id="gb" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".28"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>`;
-  s += `<path d="${line} L${pts[n - 1][0]},${yb(0)} L${first[0]},${yb(0)} Z" fill="url(#gb)"/><path d="${line}" fill="none" stroke="var(--blue)" stroke-width="2.4" stroke-linejoin="round"/>`;
-  s += `<text x="${W - R}" y="${yB0 - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text2)">${esc(tr("c_batt"))}</text>`;
+  const yb = (v) => yB0 + hB - (v / 100) * hB, bAt = (k) => k === 0 ? d.teraz.bateria : plan[k - 1].bateria;      // poziom na początku półgodziny k
+  s += title(yB0, esc(tr("c_batt"))) + [0, 50, 100].map((v) => axis(yb(v), v + "%")).join("");
+  gs.forEach((g) => { const c = kindOf(g.stan).c, q = [];
+    for (let k = g.start; k <= g.end + 1; k++) q.push(`${X(k).toFixed(1)},${yb(bAt(k)).toFixed(1)}`);
+    s += `<path d="M${X(g.start).toFixed(1)},${yb(0)} L${q.join(" L")} L${X(g.end + 1).toFixed(1)},${yb(0)} Z" fill="${c}" opacity=".2"/><path d="M${q.join(" L")}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`; });
   // --- Słońce i zużycie (kWh / pół godziny)
-  const eMax = Math.max(0.2, ...plan.map((p) => Math.max(p.pv_hi ?? p.pv, p.zu_hi ?? p.zu))) * 1.12;
-  const ye = (v) => yE0 + hE - (v / eMax) * hE;
-  [0, eMax / 2, eMax].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${ye(v)}" y2="${ye(v)}" stroke="var(--sep)"/><text x="${L - 8}" y="${ye(v) + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${num(v, 1)}</text>`; });
-  s += `<text x="${W - R}" y="${yE0 - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text2)">${esc(tr("c_energy"))} · kWh</text>`;
-  const band = plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.zu_hi ?? p.zu).toFixed(1)}`).join(" ") + " "
-    + plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.zu_lo ?? p.zu).toFixed(1)}`).reverse().join(" ");
-  s += `<polygon points="${band}" fill="var(--usage)" opacity=".16"/>`;
-  // zakres słońca (Solcast P10–P90 albo wyuczony): jasne pole za słupkami
-  if (plan.some((p) => p.pv_hi !== null && p.pv_hi !== undefined)) {
-    const top = plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.pv_hi ?? p.pv).toFixed(1)}`).join(" ");
-    const bot = plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.pv_lo ?? p.pv).toFixed(1)}`).reverse().join(" ");
-    s += `<polygon points="${top} ${bot}" fill="var(--yellow)" opacity=".22"/>`;
-  }
-  plan.forEach((p, k) => { if (p.pv > 0.005) s += `<rect x="${X(k) + sx * .15}" y="${ye(p.pv)}" width="${sx * .7}" height="${ye(0) - ye(p.pv)}" fill="var(--yellow)" rx="1.5"/>`; });
-  s += `<polyline points="${plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.zu).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--usage)" stroke-width="2" stroke-linejoin="round"/>`;
-  // --- Cena (schodki)
-  const pMax = Math.max(...plan.map((p) => p.cena)) * 1.1, pMin = 0;
-  const yp = (v) => yP0 + hP - ((v - pMin) / (pMax - pMin)) * hP;
-  s += `<text x="${W - R}" y="${yP0 - 6}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text2)">${esc(tr("c_price"))} · ${esc(tr("pkwh"))}</text>`;
-  [0, pMax / 1.1].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${yp(v)}" y2="${yp(v)}" stroke="var(--sep)"/><text x="${L - 8}" y="${yp(v) + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${num(v, 0)}</text>`; });
-  let ps = ""; plan.forEach((p, k) => { ps += (k ? "L" : "M") + X(k) + "," + yp(p.cena) + " L" + X(k + 1) + "," + yp(p.cena) + " "; });
-  s += `<path d="${ps}" fill="none" stroke="var(--text2)" stroke-width="2"/>`;
+  const eMax = Math.max(0.2, ...plan.map((p) => Math.max(p.pv, p.zu))) * 1.08, ye = (v) => yE0 + hE - (v / eMax) * hE;
+  s += title(yE0, `<tspan fill="var(--yellow)">■</tspan> ${esc(tr("dt_pv"))}<tspan dx="12" fill="var(--usage)">■</tspan> ${esc(tr("dt_use"))}`, tr("p_slot")) + [0, eMax / 2, eMax].map((v) => axis(ye(v), num(v, 1))).join("");
+  plan.forEach((p, k) => { if (p.pv > 0.005) s += `<rect x="${X(k) + sx * .12}" y="${ye(p.pv)}" width="${sx * .76}" height="${ye(0) - ye(p.pv)}" fill="var(--yellow)" opacity=".75" rx="1.5"/>`; });
+  s += `<polyline points="${plan.map((p, k) => `${(X(k) + sx / 2).toFixed(1)},${ye(p.zu).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--usage)" stroke-width="2.2" stroke-linejoin="round"/>`;
   // oś godzin
-  plan.forEach((p, k) => { const t = parseT(p.t); if (t.getMinutes() === 0 && t.getHours() % (narrow ? 12 : 6) === 0)
+  plan.forEach((p, k) => { const t = parseT(p.t); if (t.getMinutes() === 0 && t.getHours() % (narrow ? 12 : 6) === 0 && X(k) - L > 12 && W - X(k) > 16)
     s += `<text x="${X(k)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--text3)">${hm(t)}</text>`; });
-  // znacznik „teraz” + kursor
-  s += `<line x1="${X(0)}" x2="${X(0)}" y1="${top}" y2="${H - bottom}" stroke="var(--text)" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/>`;
   s += `<line id="cur" x1="0" x2="0" y1="${top}" y2="${H - bottom}" stroke="var(--text)" stroke-width="1.5" opacity="0"/>`;
   s += `<rect id="hit" x="${L}" y="0" width="${iw}" height="${H}" fill="transparent" style="cursor:crosshair"/></svg>`;
   box.innerHTML = s;
-  const cur = box.querySelector("#cur"), hit = box.querySelector("#hit");
-  const pick = (ev) => { const r = box.getBoundingClientRect(); const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
-    const k = Math.max(0, Math.min(n - 1, Math.floor((x - L) / sx))); S.hover = k;
-    cur.setAttribute("x1", X(k) + sx / 2); cur.setAttribute("x2", X(k) + sx / 2); cur.setAttribute("opacity", ".55"); showDetail(k); };
+  // szczegóły półgodziny w dymku przy kursorze (jak w Raportach) – nic nie zajmuje miejsca i nic nie przesuwa wykresu
+  const line = box.querySelector("#cur"), hit = box.querySelector("#hit");
+  const hide = () => { S.hover = null; tip.hidden = true; line.setAttribute("opacity", "0"); };
+  const show = (k) => { const p = plan[k], t = parseT(p.t), K = gs.find((g) => k >= g.start && k <= g.end).stan, x = X(k) + sx / 2, out = p.eksport > 0.005;
+    const r = (c, l, v) => `<span><i style="background:${c}"></i>${esc(l)}<em>${esc(v)}</em></span>`;
+    S.hover = k; line.setAttribute("x1", x); line.setAttribute("x2", x); line.setAttribute("opacity", ".55");
+    tip.innerHTML = `<b>${esc(dayWord(t, ref))} ${hm(t)}–${hm(new Date(t.getTime() + 30 * 6e4))}</b>` + r(kindOf(K).c, tr("c_batt"), num(p.bateria) + "%") + r("var(--yellow)", tr("dt_pv"), num(p.pv, 2) + " kWh")
+      + r("var(--usage)", tr("dt_use"), num(p.zu, 2) + " kWh") + r("var(--gray)", tr(out ? "dt_exp" : "dt_grid"), num(out ? p.eksport : p.import, 2) + " kWh") + r("transparent", tr("dt_price"), num(p.cena, 1) + " " + cur().minor);
+    tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, x + (x > W / 2 ? -tw - 12 : 12))) + "px"; };
+  const pick = (ev) => show(Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - box.getBoundingClientRect().left - L) / sx))));
   hit.addEventListener("pointermove", pick); hit.addEventListener("pointerdown", pick);
-  hit.addEventListener("touchstart", pick, {passive: true});
-  hit.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") { S.hover = null; cur.setAttribute("opacity", "0"); showDetail(0); } });
-  showDetail(S.hover ?? 0);
-  if (S.hover !== null) { cur.setAttribute("x1", X(S.hover) + sx / 2); cur.setAttribute("x2", X(S.hover) + sx / 2); cur.setAttribute("opacity", ".55"); }
+  hit.addEventListener("pointerleave", (ev) => { if (ev.pointerType === "mouse") hide(); });
+  box._hide = hide;
+  if (S.hover !== null && S.hover < n) show(S.hover); else hide();
 }
+// telefon: dotknięcie poza wykresem zamyka dymek
+document.addEventListener("pointerdown", (e) => { const b = $("#chart"); if (b && b._hide && S.hover !== null && !b.contains(e.target)) b._hide(); });
 let rsz; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { if (S.tab === "plan") drawPlan(); if (S.tab === "nauka") drawToday(); }, 120); });
 
 
