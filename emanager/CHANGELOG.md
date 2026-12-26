@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.37.4
+**Two small display fixes**
+
 - **Why:** the difference between plans now matches the amounts next to it (it could be 1 p off because of rounding).
-- **Diagnostics:** the battery charging check uses your inverter's real power instead of a fixed 3.2 kW.
+- **Diagnostics:** the battery charging check shows the charge current set on the inverter (for example 62.5 A), the same number as Devices. It used to work it out from a fixed 3.2 kW, and Devices rounded it.
 
 ## 0.37.3
 **The same numbers on every screen, all night long**

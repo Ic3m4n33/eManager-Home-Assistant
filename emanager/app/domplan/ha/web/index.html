@@ -3345,9 +3345,12 @@ function ampReal() {
   const box = (title, roles, bms) => {
     const set = A.pola.filter((f) => roles.includes(f.rola)).map(watts).filter((x) => x);
     const L3 = [["ac", inv[title]]]; if (bms && v) L3.unshift(["bms", bms * v]); if (set.length) L3.unshift(["set", Math.min(...set)]);
-    const m = L3.reduce((a, b) => b[1] <= a[1] ? b : a);
+    let m = L3.reduce((a, b) => b[1] <= a[1] ? b : a);
+    // ustawiony prąd wygrywa, dopóki inny limit nie jest niższy o ponad 3% (moc.charge_limit) – inaczej liczba skakałaby z napięciem
+    if (set.length && L3[0][1] * 0.97 <= m[1]) m = L3[0];
+    const setA = A.pola.filter((f) => roles.includes(f.rola) && f.jedn === "A" && watts(f) === m[1]).map((f) => Number(A.val[f.rola] === undefined || A.val[f.rola] === "" ? f.teraz : A.val[f.rola]))[0];
     return `<div class="field" style="border-top:1px solid var(--sep)"><div class="label">${esc(tr(title))}</div>
-      <div style="font-size:20px;font-weight:600;margin:4px 0 2px">≈ ${esc(kw(m[1]))}${v ? ` <span class="muted" style="font-size:14px;font-weight:500">(${esc(num(m[1] / v, 0))} A)</span>` : ""}</div>
+      <div style="font-size:20px;font-weight:600;margin:4px 0 2px">≈ ${esc(kw(m[1]))}${v ? ` <span class="muted" style="font-size:14px;font-weight:500">(${esc(m[0] === "set" && setA ? ampN(setA) : num(m[1] / v, 0))} A)</span>` : ""}</div>
       <div class="small" style="color:var(--text)">${esc(tr("am_by_" + m[0] + (m[0] === "bms" && title === "am_r_dis" ? "_dis" : "")))}</div>
       <div class="muted small" style="margin-top:4px">${L3.map(([k, w]) => esc(tr("am_g_" + k) + " " + kw(w))).join(" · ")}</div></div>`; };
   return `<h3 class="rsec" style="margin:18px 0 2px">${esc(tr("am_real"))}</h3><p class="muted small" style="margin:0 0 6px">${esc(tr("am_real_l"))}</p>

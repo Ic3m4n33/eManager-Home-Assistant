@@ -81,6 +81,9 @@ def note(brand: str, fs: list[dict]) -> dict | None:
     return UWAGI.get(brand, BRAK)
 
 
+SET_WINS = 0.97        # ustawiony prąd wygrywa, dopóki moc falownika nie jest niższa o więcej niż 3 %
+
+
 def bounds(cfg, inv: dict, states: dict) -> dict:
     """Granice, których nie zmienia ustawiony prąd: moc AC falownika (W) i ile teraz przyjmie / odda bateria (BMS, A)."""
     def amps(role):
@@ -88,6 +91,17 @@ def bounds(cfg, inv: dict, states: dict) -> dict:
         return a if a is not None and a >= 5 else None      # chwilowe 0 A (np. grzanie ogniw) to nie granica
     ac, grid = getattr(cfg, "inverter_ac_w", None), getattr(cfg, "grid_charge_max_w", None)
     return {"ac_w": float(ac or 3000), "ac_domyslne": not ac, "siec_w": float(grid or ac or 3000), "siec_wpisane": grid, "bms_lad_a": amps("bms_limit_ladowania"), "bms_rozl_a": amps("bms_limit_rozladowania")}
+
+
+def charge_limit(cfg, inv: dict, states: dict) -> tuple[float, float] | None:
+    """Ile falownik da na ładowanie z sieci: (A, W). Liczy się prąd ustawiony w falowniku (np. 62,5 A). Moc falownika tylko
+    wtedy, gdy jest wyraźnie niższa – inaczej wynik skakałby razem z napięciem baterii. Ta sama reguła co w Urządzeniach (ampReal)."""
+    def num(role):
+        return _num((states.get(inv.get(role) or "") or {}).get("state"))
+    v, a, ac = num("napiecie_baterii"), num("prad_ladowania_tou"), bounds(cfg, inv, states)["siec_w"]
+    if v is None or not 20 <= v <= 1000:
+        return None
+    return (a, a * v) if a and a * v * SET_WINS <= ac else (round(ac / v), ac)
 
 
 def _watts(f: dict, volts: float | None) -> float | None:
