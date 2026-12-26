@@ -381,10 +381,13 @@ AUTO_LIMIT_DEFAULT = 4           # tylko trzymanie baterii przy aucie (ev.py): n
 AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automatyka wstrzymana do jutra
 
 
+OTHER_DEVICES = ("ev", "eddi")    # ładowarka i grzałka: to nie falownik ani jego pamięć
+
+
 def writes_today(store, day: str) -> int:
     """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu."""
     return sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == day and w.get("zrodlo") in ("przycisk", "auto")
-               and w.get("urzadzenie") not in ("ev", "eddi")         # ładowarka i grzałka to nie pamięć falownika
+               and w.get("urzadzenie") not in OTHER_DEVICES
                for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
 
 
@@ -554,10 +557,13 @@ def loop_detected(store, now: datetime) -> dict | None:
     nastawa przestawiana TAM I Z POWROTEM: zapis, który przywraca wartość sprzed poprzedniego zapisu (A→B→A).
     ≥ LOOP_REVERSALS takich cofnięć jednej nastawy w ostatnich LOOP_H godzinach → {rola, zapisy}, inaczej None.
     Zmiany w jedną stronę (np. kolejne skrócenia okna, ładowanie → przerwa) pętlą nie są. Dotyczy falownika
-    (każdego: model Solis i GivEnergy); ładowarka samochodu ma własne zasady."""
-    since, seq = now - timedelta(hours=LOOP_H), {}
-    for w in store.writes_copy():
-        if w.get("zrodlo") != "auto" or w.get("urzadzenie") == "ev":
+    (każdego: model Solis i GivEnergy); ładowarka samochodu i grzałka mają własne zasady.
+    Liczą się tylko zapisy po ostatnim włączeniu Sterowania – inaczej włączone ponownie po pętli zaraz by zgasło."""
+    since, seq, writes = now - timedelta(hours=LOOP_H), {}, store.writes_copy()
+    mark = store.control_copy().get("od_zapisu")
+    start = next((i + 1 for i, w in enumerate(writes) if mark and w.get("id") == mark), 0)
+    for w in writes[start:]:
+        if w.get("zrodlo") != "auto" or w.get("urzadzenie") in OTHER_DEVICES:
             continue
         t = _when(w.get("czas"))
         if not t or not since <= t <= now + timedelta(minutes=1):
@@ -646,6 +652,7 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if any(r.get("stan") == "wyslane" for w in writes[-5:] for r in w.get("zmiany") or []):
             return None                                   # poprzedni zapis jeszcze w sprawdzaniu
         fails = [w for w in writes if w.get("zrodlo") == "auto" and str(w.get("czas", ""))[:10] == day
+                 and w.get("urzadzenie") not in OTHER_DEVICES                # odmowa ładowarki czy grzałki to nie odmowa falownika
                  and w.get("wynik") in ("blad", "niepotwierdzone")]
         if len(fails) >= AUTO_FAILS_PAUSE:
             return {"stan": "pauza", "zmiany": ch, "zapisy": [], "ile": 0, "uzyte": 0, "limit": 0}

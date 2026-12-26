@@ -2,7 +2,6 @@
 
 Zastępuje stare testy z czasów 0.36.9 („plan chce zmiany → zapis od razu”). Od 0.36.10 niepilna zmiana czeka na dwa
 przeliczenia z rzędu i godzinę od poprzedniej; od razu idzie tylko to, co pilne.
-Testy xfail(strict) to znane błędy eManagera: po poprawce zaczną przechodzić i wtedy trzeba zdjąć oznaczenie.
 """
 from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
@@ -13,6 +12,7 @@ from test_inverter_writes import CHEAP, FULL, INV, ZERO, Solis, Store, auto, win
 from domplan.ha import apply as A
 from domplan.ha import ev as EV
 from domplan.ha import zapisy as Z
+from domplan.ha.store import Store as RealStore
 
 NOON = datetime(2026, 12, 25, 12)
 NIGHT = datetime(2026, 12, 25, 2)
@@ -389,12 +389,7 @@ def test_battery_hold_keeps_room_for_putting_it_back():
     assert c.sent == [] and notes == ["auto_limit:2026-12-25"]
 
 
-# ---- znane błędy (poprawka czeka na decyzję) ---------------------------------------------------------------------
-def bug(why):
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=why)
-
-
-@bug("decide() liczy nieudane zapisy ładowarki i grzałki jak odmowy falownika")
+# ---- błędy z 0.36.20 ----
 @pytest.mark.parametrize("device", ["ev", "eddi"])
 def test_failed_charger_or_heater_write_does_not_pause_the_inverter(device):
     c, s = Solis(tou=0), Store()
@@ -403,24 +398,32 @@ def test_failed_charger_or_heater_write_does_not_pause_the_inverter(device):
     assert c.sent == [(TOU, 62.5)]
 
 
-@bug("loop_detected() pomija ładowarkę, ale nie grzałkę")
 def test_heater_following_the_sun_is_not_an_inverter_loop():
     s = Store()
     s.w += [wrote("woda_tryb", ("Normal", "Stopped")[i % 2], mins(-60 * i), urzadzenie="eddi") for i in range(5)]
     assert A.loop_detected(s, NOON) is None
 
 
-@bug("loop_detected() widzi zapisy sprzed ponownego włączenia, więc wyłącza Sterowanie od razu znowu")
-def test_control_switched_back_on_after_a_loop_stays_on():
-    c, s = Solis(tou=0), Store()
-    s.w += flips(5)
+def test_control_switched_back_on_after_a_loop_starts_counting_again(tmp_path):
+    c, s = Solis(tou=0), RealStore(tmp_path)
+    web = {"tryb": "sterowanie", "urzadzenia": {"falownik": True}, "przycisk": True}     # tyle przysyła zakładka Ustawienia
+    s.set_control(web)
+    for w in flips(5):
+        s.add_write(w)
     control(c, s, [FULL], NOON)
-    s.set_control({**s.control, "tryb": "sterowanie"})         # użytkownik sprawdził i włączył, jak mówi powiadomienie
+    assert s.control["tryb"] == "doradca" and c.sent == []
+    s.set_control(web)                                         # użytkownik sprawdził i włączył, jak mówi powiadomienie
+    s.set_control(web)                                         # zapis innych ustawień nic tu nie zmienia
+    s = RealStore(tmp_path)                                    # restart dodatku też nie
     control(c, s, [], mins(10))
     assert s.control["tryb"] == "sterowanie"
+    for w in flips(5, last=300):                               # coś dalej przestawia: nowa pętla znowu wyłącza
+        s.add_write(w)
+    s.set_control(web)
+    control(c, s, [], mins(300))
+    assert s.control["tryb"] == "doradca"
 
 
-@bug("_hold() zapisuje 0 A, choć nie zna poprzedniej wartości, i nie ma do czego wrócić")
 def test_battery_is_not_held_when_the_current_cannot_be_read():
     c, s = Solis(), CarStore()
     c.v[HOLD] = "unavailable"
@@ -429,7 +432,6 @@ def test_battery_is_not_held_when_the_current_cannot_be_read():
     assert c.v[HOLD] != 0
 
 
-@bug("step() w Próbie nie zwalnia baterii trzymanej jeszcze przez Sterowanie")
 def test_switching_to_trial_releases_the_held_battery(monkeypatch):
     c, s = Solis(), CarStore()
     c.v[HOLD] = 50

@@ -101,6 +101,7 @@ class Store:
                                     "debug": bool(c.get("debug")),
                                     "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
                                     "przycisk": c.get("przycisk", True) is not False,
+                                    "od_zapisu": c.get("od_zapisu"),
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
                     # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
@@ -362,8 +363,11 @@ class Store:
 
     def set_control(self, c: dict) -> None:
         with self.lock:
-            old = self.control.get("tryb")
+            prev, old = self.control, self.control.get("tryb")
             self.control = dict(c)
+            # ostatni zapis sprzed włączenia Sterowania – wykrywanie pętli (apply.loop_detected) liczy dopiero następne
+            mark = prev.get("od_zapisu") if old == "sterowanie" else self.writes[-1].get("id") if self.writes else None
+            self.control["od_zapisu"] = mark
             if c["tryb"] == "proba" and old != "proba":
                 self.trial.append({"czas": datetime.now().strftime("%Y-%m-%dT%H:%M"), "start": True, "zmiany": []})
             self._save_control()
