@@ -7,7 +7,8 @@
 // Słońce i księżyc wędrują po łuku nad makietą według pory dnia. Obracanie palcem / myszą (w granicach).
 //
 // Moduł nie zna logiki aplikacji: dostaje stan (moce, %, czas) i rysuje. Liczby pokazuje strona pod sceną.
-// Gdy WebGL nie działa – mount() rzuca wyjątek, a aplikacja zostaje przy schemacie 2D.
+// Gdy WebGL nie działa – mount() rzuca wyjątek; gdy przeglądarka zabierze grafikę – woła onLost().
+// Aplikacja próbuje wtedy od nowa, a dopiero po kilku nieudanych próbach pokazuje schemat 2D.
 // =====================================================================================================
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/controls/OrbitControls.js";
@@ -71,7 +72,7 @@ function dayPhase(now, rise, set) {
   return { p, up, dusk, high: up ? Math.sin(Math.PI * p) : 0 };
 }
 
-export function mount(host) {
+export function mount(host, onLost) {
   const canvas = document.createElement("canvas");
   canvas.className = "h3d-canvas";
   host.prepend(canvas);
@@ -692,14 +693,19 @@ export function mount(host) {
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting && !document.hidden; visible ? kick() : kick.stop(); }); io.observe(host);
   const onVis = () => { visible = !document.hidden; visible ? kick() : kick.stop(); };
   document.addEventListener("visibilitychange", onVis);
+  const onCtxLost = () => { kick.stop(); if (alive) onLost?.(); };
+  canvas.addEventListener("webglcontextlost", onCtxLost);
 
   return {
     set(next) { st = { ...st, ...next }; apply(); kick(); },
+    get lost() { return renderer.getContext().isContextLost(); },
     get frames() { return frames; },                              // licznik klatek (testy oszczędzania)
     destroy() {
       alive = false; kick.stop(); ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis);
       controls.dispose(); composer.dispose?.(); pmrem.dispose(); renderer.dispose();
       scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : [m]).forEach((x) => { x?.map?.dispose?.(); x?.dispose?.(); }); });
+      canvas.removeEventListener("webglcontextlost", onCtxLost);
+      renderer.forceContextLoss();                                 // oddaj grafikę od razu – przeglądarka ma limit scen i zabiera najstarsze
       canvas.remove();
     },
     placeLabels() { placeTags(); },

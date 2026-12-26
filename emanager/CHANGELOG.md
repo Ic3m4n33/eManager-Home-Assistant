@@ -8,6 +8,7 @@
 - **Sensors have English IDs and attributes**, the same for everyone, for example `sensor.emanager_decision` and `sensor.emanager_night_charge`. The old Polish ones keep working until 0.38, so move your dashboards and automations before then. The full list is in the documentation, section 10.
 - **Inverter write counters:** `sensor.emanager_inverter_writes_today` and `sensor.emanager_inverter_writes_total`, with changes made outside eManager counted separately.
 - **Full write history:** log entries beyond the last 500 now go to an archive instead of being deleted, and the count for every day is kept and included in the backup.
+- **The 3D house comes back by itself:** if the browser takes the graphics away, for example after you switch windows, or the 3D view fails to start, eManager rebuilds it. While it loads you see only a spinner, not the flat diagram. The flat diagram stays only where 3D doesn't work at all.
 
 ## 0.36.20
 **Control does it all, and tidier Devices**

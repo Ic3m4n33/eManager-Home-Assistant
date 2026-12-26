@@ -537,6 +537,7 @@ html{background:var(--bg)}
 /* ===== Makieta 3D (0.34.0) ===== */
 .h3d{position:relative;width:100%;height:clamp(280px,46vw,540px);border-radius:16px;overflow:hidden;touch-action:auto;
   background:var(--h3-bg,radial-gradient(120% 90% at 50% 0%,#2a3a66 0%,#141d38 55%,#0b1124 100%));transition:background 1.2s ease}
+.h3wait{display:grid;place-items:center;width:100%;height:clamp(280px,46vw,540px);color:var(--blue)}.h3wait .spin{width:26px;height:26px}
 .h3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .h3d-canvas:active{cursor:grabbing}
 .h3d-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:rgba(255,255,255,.7);pointer-events:none}
@@ -2100,14 +2101,50 @@ function liveInvTiles(f) {
 function liveInvBox(f) { const h = liveInvTiles(f); return h ? `<div class="ibox" id="invBox">${h}</div>` : ""; }
 // ===== Scena 3D (0.34.0) =====================================================================
 // Prawdziwe 3D (WebGL, Three.js dołączone do dodatku). Moduł em3d.js ładuje się dopiero przy pierwszym
-// wejściu na „Teraz”; gdy WebGL nie działa lub moduł się nie wczyta – zostaje scena 2D (sceneSvg).
-let H3D = null, H3D_MOD = null, H3D_FAIL = false, H3D_LOADING = null;
-function use3d() { return !H3D_FAIL && !!window.WebGLRenderingContext; }
+// wejściu na „Teraz”. Podczas wczytywania widać tylko kółko. Nieudany start albo grafika zabrana przez
+// przeglądarkę → kolejne próby; scena 2D (sceneSvg) dopiero po ich wyczerpaniu lub gdy WebGL 2 w ogóle nie ma.
+let H3D = null, H3D_MOD = null, H3D_FAIL = false, H3D_LOADING = null, H3D_TRY = 0, H3D_TIMER = 0;
+const H3D_WAIT = [300, 1500, 5000];                // przerwy między próbami (ms)
+function use3d() { return !H3D_FAIL && !!window.WebGL2RenderingContext; }
 function load3d() {
-  if (H3D_MOD || H3D_FAIL) return Promise.resolve(H3D_MOD);
-  return H3D_LOADING || (H3D_LOADING = import("./em3d.js").then((m) => (H3D_MOD = m))
-    .catch((e) => { H3D_FAIL = true; console.warn("eManager 3D:", e); return null; }));
+  // po nieudanym wczytaniu nowy adres – część przeglądarek zapamiętuje błąd importu pod starym
+  return H3D_LOADING || (H3D_LOADING = import("./em3d.js" + (H3D_TRY ? "?r=" + Date.now() : ""))
+    .then((m) => { H3D_MOD = m; H3D_LOADING = null; redraw3d(); }, (e) => { H3D_LOADING = null; retry3d(e); }));
 }
+function redraw3d() { if (S.flow && S.tab === "teraz") drawFlow(S.flow); }
+function drop3d() { const h = H3D; H3D = null; if (h) try { h.api.destroy(); } catch (e) {} }
+function wait3d(box) {
+  if (box.querySelector(".h3wait")) return;
+  box.style.display = "block"; box.dataset.sig = "";
+  box.innerHTML = `<div class="h3wait" role="status" aria-label="${esc(tr("loading"))}"><div class="spin"></div></div>`;
+}
+function retry3d(e) {
+  console.warn("eManager 3D:", e); drop3d(); clearTimeout(H3D_TIMER); H3D_TIMER = 0;
+  if (H3D_TRY >= H3D_WAIT.length) H3D_FAIL = true;
+  else H3D_TIMER = setTimeout(() => { H3D_TIMER = 0; redraw3d(); }, H3D_WAIT[H3D_TRY++]);
+  redraw3d();                                      // kółko albo – po ostatniej próbie – scena 2D
+}
+// przeglądarka zabrała grafikę (uśpiona karta, przełączone okno, reset sterownika) – makieta buduje się od nowa
+function lost3d(h) {
+  if (!H3D || H3D !== h) return;
+  if (Date.now() - h.born > 30000) H3D_TRY = 0;     // działała dłużej = nowe zdarzenie, a nie ciąg nieudanych prób
+  retry3d("context lost");
+}
+// powrót do okna: sprawdź, czy makieta żyje, a po wcześniejszej porażce spróbuj jeszcze raz
+function wake3d() {
+  if (document.hidden) return;
+  if (H3D) { if (H3D.api.lost) { H3D_TRY = 0; lost3d(H3D); } return; }
+  if (!H3D_FAIL && !H3D_TIMER) return;
+  if (H3D_FAIL) {                                  // bez działającego WebGL zostaje scena 2D, bez migania kółkiem
+    const gl = window.WebGL2RenderingContext && document.createElement("canvas").getContext("webgl2");
+    if (!gl) return;
+    const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext();
+  }
+  clearTimeout(H3D_TIMER); H3D_TIMER = 0; H3D_TRY = 0; H3D_FAIL = false; redraw3d();
+}
+document.addEventListener("visibilitychange", wake3d);
+window.addEventListener("focus", wake3d);
+window.addEventListener("pageshow", wake3d);
 // stan sceny z odczytu na żywo
 function liveState(f, edges) {
   const [rise, set] = sunTimes(), d = S.data, wx = d && d.teraz ? d.teraz.pogoda : null;
@@ -2126,21 +2163,18 @@ function draw3d(f, edges) {
   // inaczej animacja znikała i startowała od początku przy każdym odświeżeniu
   if (H3D && H3D.box && !H3D.host.isConnected && box && box !== H3D.box) { box.replaceWith(H3D.box); box = H3D.box; box.style.display = "block"; }
   if (!(H3D && H3D.host.isConnected && box.contains(H3D.host))) {
-    if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }
-    if (!H3D_MOD) {                                 // pierwszy raz: dopóki moduł się wczytuje – scena 2D
-      box.dataset.sig = ""; load3d().then(() => { if (S.flow && S.tab === "teraz") drawFlow(S.flow); });
-      return drawFlow2d(f);
-    }
+    drop3d();
+    if (H3D_TIMER) return wait3d(box);              // czekamy na kolejną próbę
+    if (!H3D_MOD) { wait3d(box); load3d(); return; }
     box.style.display = "block";
     box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"></div>
       <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div><div id="flowExtra"></div>`;
     const host = $("#h3d");
-    try { H3D = {host, box, api: H3D_MOD.mount(host)}; }
-    catch (e) { console.warn("eManager 3D:", e); H3D_FAIL = true; H3D = null; return drawFlow(f); }
+    try { const h = {host, box, born: Date.now()}; h.api = H3D_MOD.mount(host, () => lost3d(h)); H3D = h; }
+    catch (e) { box.innerHTML = ""; return retry3d(e); }
   }
   extra3d(f); set3d(f, edges);
 }
-function drawFlow2d(f) { const k = H3D_FAIL; H3D_FAIL = true; try { drawFlow(f); } finally { H3D_FAIL = k; } }
 // urządzenia (Eddi, samochód…) w pasku pod makietą – te same id co w schemacie (fv_d_…)
 // grzanie wody (Eddi): zamiast w makiecie – na karcie obok: moc, stan i temperatura wody w zbiorniku
 function waterSub(x) {
@@ -2576,7 +2610,7 @@ function viewApp() {
 const langSeg = () => `<div class="seg2" role="group" aria-label="Język / Language">${[["pl", "Polski"], ["en", "English"]].map(([v, l]) => `<button data-lang="${v}" lang="${v}" aria-pressed="${LANG === v}" aria-selected="${LANG === v}">${l}</button>`).join("")}</div>`;
 async function setLang(v) {
   LANG = v; store.set("emanager-jezyk", v);
-  if (H3D) { try { H3D.api.destroy(); } catch (e) {} H3D = null; }                 // makieta z napisami w nowym języku
+  drop3d();                                                                        // makieta z napisami w nowym języku
   applyTheme(); render(); if (S.sheet) renderSheet();
   try { const n = S.notif || await getJSON("api/powiadomienia"), u = {...n.ustawienia, jezyk: v};       // powiadomienia w tym samym języku
     const r = await (await fetch("api/powiadomienia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(u)})).json();
