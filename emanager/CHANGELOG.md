@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.2
 **Screens no longer contradict each other**
 
 - **Savings are no longer overstated.** The 48-hour comparison ends in the middle of the expensive evening, and the energy left in the battery was valued at the cheap night price. It now counts at the price it will really replace. The plan for the second night therefore charges more.

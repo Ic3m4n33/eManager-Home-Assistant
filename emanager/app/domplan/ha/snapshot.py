@@ -15,7 +15,7 @@ from ..model import BatteryState
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.37.1"
+VERSION = "0.37.2"
 LANGS = ("pl", "en")
 
 
