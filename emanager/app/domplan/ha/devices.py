@@ -977,69 +977,6 @@ def save_inverter_power(overrides: dict, params: dict) -> dict:
     return ov
 
 
-# Odczyty falownika dodane w 0.12.0 / 0.12.1 – po aktualizacji eManager sam je podłącza (tylko pewne trafienia).
-NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika", "wymuszenie_soc_falownika",
-                 # 0.12.1 – nowe rejestry w ESPHome: wejścia PV, zdrowie baterii i limity BMS
-                 "zdrowie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
-                 "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
-                 "zegar_godzina", "zegar_minuta", "zegar",            # 0.36: kontrola zegara
-                 "temperatura_baterii_2",                             # 0.37: druga bateria
-                 "moc_backup",                                        # moc wyjścia zapasowego
-                 "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
-
-
-def autofill(cfg: LiveConfig, overrides: dict, states: dict, registry: dict | None = None) -> tuple[dict | None, list[tuple[str, str]]]:
-    """Nowe odczyty falownika uzupełniane AUTOMATYCZNIE po aktualizacji – ostrożnie:
-      • tylko encje pasujące do wzorca sterownika (np. Solis ESPHome: „temperatura_baterii”) – bez zgadywania;
-        gdy karta ma zwykłą markę (np. „Solis”), sprawdzamy wzorce wszystkich sterowników falowników,
-      • rola wyczyszczona przez użytkownika po automatycznym podłączeniu nie wraca (lista „auto”),
-      • rola pusta, której automat jeszcze nie obsłużył (np. zapisana pusta w edytorze, zanim eManager znał
-        ten odczyt) – próbujemy raz; nieznaleziona – sprawdzana przy kolejnym starcie.
-    registry: rejestr encji z HA – potrzebny do pary baterii (oba czujniki z tego samego urządzenia).
-    Zwraca (nowe nadpisania albo None, gdy nic do zrobienia; lista dodanych (rola, encja))."""
-    if not states:
-        return None, []
-    done = set(overrides.get("auto") or [])
-    ov = {"rdzen": dict(overrides.get("rdzen", {})), "dodatkowe": list(overrides.get("dodatkowe", [])), "auto": sorted(done)}
-    cur = dict(ov["rdzen"].get("falownik") or {})
-    have = dict(cur.get("encje") or {})
-    todo = [r for r in NEW_INV_ROLES if not have.get(r) and r not in done]
-    if not todo:
-        return None, []
-    devs = core_devices(cfg, overrides)
-    inv = next(d for d in devs if d["id"] == "falownik")
-    brand = inv.get("marka")
-    drivers = [brand] if brand in DRIVERS else [d for d in DRIVERS if DRIVERS[d].get("kat", "falownik") == "falownik"]
-    used = {e for d in all_devices(cfg, overrides) for e in d["encje"].values() if e}
-    from . import drivers as _D
-    ents = entity_list(states, _D.REG)
-    found: dict = {}
-    for drv in drivers:
-        res = detect("falownik", drv, ents, used, used=used)["encje"]
-        for r in todo:
-            eid = res.get(r)
-            if r not in found and eid and pattern_bonus(drv, r, eid) > 0 and eid not in found.values():
-                found[r] = eid
-    first = have.get("temperatura_baterii") or inv["encje"].get("temperatura_baterii") or found.get("temperatura_baterii")
-    if SECOND in todo and (pair := second_battery(first, entity_list(states, registry) if registry else ents)) and pair not in used:
-        found[SECOND] = pair
-    added = []
-    for r in todo:
-        eid = inv["encje"].get(r) or found.get(r)
-        if eid:
-            have[r] = eid
-            done.add(r)
-            if not inv["encje"].get(r):
-                added.append((r, eid))
-    if not added:
-        return None, []
-    cur.update({"marka": cur.get("marka") or brand, "nazwa": cur.get("nazwa"), "encje": have,
-                "parametry": cur.get("parametry") or {}})
-    ov["rdzen"]["falownik"] = cur
-    ov["auto"] = sorted(done)
-    return ov, added
-
-
 SOLAR_KEPT = "prognoza_slonca"      # znacznik w „auto”: przejście na prognozę tylko z Urządzeń już zrobione
 
 

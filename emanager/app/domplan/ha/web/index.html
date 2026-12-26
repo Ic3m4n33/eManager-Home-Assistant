@@ -882,7 +882,7 @@ const T = {
   fl_bal_ok:"Odczyty się zgadzają: słońce + sieć = dom + bateria (różnica {v} to straty falownika).",
   fl_bal_ok2:"Odczyty się zgadzają w granicach dokładności czujników (różnica {v}).",
   fl_bal_bad:"Odczyty się nie zgadzają (różnica {v}) – sprawdź czujniki mocy w karcie Falownik i bateria.",
-  fl_auto:"Czujniki mocy znalezione automatycznie: {e} – możesz je zmienić w karcie Falownik i bateria.",
+ 
   c_standing:"w tym opłata stała {v}", t_standing:"Opłata stała (p za dzień)", t_standing_h:"Z rachunku – dolicza się do kosztu dnia (nie wpływa na plan).",
   alarm:"⚠ {e} – od {t} (bateria {v}). Sprawdź falownik.",
   "a.discharge_on_charge":"Bateria się rozładowuje, choć plan zakłada ładowanie z sieci",
@@ -1237,7 +1237,7 @@ const T = {
   fl_bal_ok:"Readings add up: solar + grid = home + battery (the {v} difference is inverter losses).",
   fl_bal_ok2:"Readings add up within the sensors' accuracy (difference {v}).",
   fl_bal_bad:"Readings don't add up (difference {v}) – check the power sensors in the Inverter and battery card.",
-  fl_auto:"Power sensors found automatically: {e} – you can change them in the Inverter and battery card.",
+ 
   c_standing:"incl. standing charge {v}", t_standing:"Standing charge (p per day)", t_standing_h:"From your bill – added to the day's cost (doesn't affect the plan).",
   alarm:"⚠ {e} – since {t} (battery {v}). Check the inverter.",
   "a.discharge_on_charge":"The battery is discharging although the plan says charge from the grid",
@@ -2159,14 +2159,12 @@ function drawFlow(f) {
       ${n.sub ? `<text id="fs_${k}" x="${n.x}" y="${n.y + r + 34}" text-anchor="middle" font-size="11.5" fill="var(--text3)">${esc(n.sub)}</text>` : ""}</g>`;
   });
   if (!scene) svg += "</svg>";
-  const autoIds = Object.values(f.auto || {});
   const hint = f.przyblizone ? `<div class="banner" style="margin:10px 0 0;background:var(--fill2)">${icon("info", 18)}<div class="small">${esc(tr("fl_approx"))}
     <button class="link" data-go="urzadzenia" style="margin-left:4px">${esc(tr("tab_urzadzenia"))} →</button></div></div>` : "";
-  const autoNote = !f.przyblizone && autoIds.length ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("fl_auto", {e: autoIds.join(", ")}))}</p>` : "";
   // samosprawdzenie czujników: czy słońce + sieć = dom + bateria (z tolerancją na straty falownika)
   const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
     ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
-  box.style.display = "block"; box.innerHTML = svg + hint + autoNote + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
+  box.style.display = "block"; box.innerHTML = svg + hint + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
   if (REDUCED) flowArrows(box, edges, N);           // animacje wyłączone w urządzeniu → kierunek strzałką
   else flowDots(box);
   box.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => { S.openAfter = "falownik"; go(el.dataset.go); });

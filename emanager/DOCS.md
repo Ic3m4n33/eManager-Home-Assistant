@@ -151,14 +151,13 @@ Change the language in **Settings → App**. The log follows the language too.
 current shows on the battery tile on **Now** (e.g. *52 A · charging*), the SoH reported by the inverter/BMS in
 **Reports → Battery** and in **Diagnostics** (a warning below 80%).
 
-**Battery condition and inverter thresholds** (optional, connected automatically after updating to 0.12.0 when the
-names match your inverter's integration): **battery temperature** (shown on the **Battery** tile on **Now**;
+**Battery condition and inverter thresholds** (optional, pick them in Devices → Inverter and battery): **battery temperature** (shown on the **Battery** tile on **Now**;
 Diagnostics notes cold and warns below 0 °C or above 45 °C), **battery voltage** (Diagnostics checks the battery
 power sensor against voltage × current), **second battery temperature** (if you have two batteries: both temperatures
 are on the Battery tile, and Diagnostics looks at the one that is too cold or too hot), and the **minimum level** and **force-charge level** set in the inverter.
 When the inverter's minimum level is connected, the plan uses it instead of the value typed in the settings.
 
-**BMS current limits** and **solar inputs PV1 / PV2** (optional, connected automatically from 0.12.1): when the BMS
+**BMS current limits** and **solar inputs PV1 / PV2** (optional): when the BMS
 allows less than the inverter (cold battery), the plan charges with the lower limit; Diagnostics shows which one is
 limiting right now, and whether a solar input sits at the inverter's 11 A per-input limit.
 

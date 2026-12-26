@@ -104,7 +104,6 @@ class LiveResult:
     ahead_changes: list = field(default_factory=list)  # [PlannedChange] – co zmienić przed ahead_at
     soc_hist: list = field(default_factory=list)       # [(start, % baterii na początku slotu)] – ostatnie 8 dni
     inv_changes: dict = field(default_factory=dict)    # {data: ile razy zmieniono ustawienia falownika}
-    predbat: dict | None = None                        # co planuje Predbat (jeśli działa w HA)
     risk_used: str = "balanced"
     pv_band: tuple | None = None                        # (P10, P90) Solcast dla każdej półgodziny planu
     pv_sources: list = field(default_factory=list)      # źródła prognozy słońca: nazwa, trafność, udział
@@ -521,10 +520,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
             night["falownik_okno"] = [f"{x:%H:%M}" for x in (adapter.view.charge_start, adapter.view.charge_end)]
             night["falownik_laduje"] = inv_charges
-    if capacity is None:
-        from .capacity import from_entities
-        capacity = from_entities(states)
-    predbat = _predbat_view(states)
     today_cost = _today_cost(cfg, site, actual, soc_hist, soc_pct, slot_now, played, meter)
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).
@@ -545,7 +540,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      played=played, band_lo=[float(x) for x in lo[:HORIZON_SLOTS]],
                      band_hi=[float(x) for x in hi[:HORIZON_SLOTS]], actual=actual, cheap_window=win,
                      learned=learned, raw_fc=raw_fc, night=night, soc_hist=soc_hist, inv_changes=inv_changes,
-                     predbat=predbat, risk_used=risk, solar_err=float(solar_err), pv_band=band,
+                     risk_used=risk, solar_err=float(solar_err), pv_band=band,
                      pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost,
                      oil_now=oil_now, oil_days_n=len(oil_days),
                      capacity_found=capacity, options_how=options_how, charge_report=report, min_inverter=min_inv,
@@ -1021,18 +1016,6 @@ def _counter_slots(client, cache, ent, role, tail, now, tz, unit=None):
     return cache.get(key, tail)
 
 
-def _predbat_view(states: dict) -> dict | None:
-    """Jeśli w HA działa Predbat – jego plan (encje predbat.*) do porównania na żywo."""
-    if "predbat.status" not in states:
-        return None
-    g = lambda e: states.get(e, {}).get("state")  # noqa: E731
-    num = lambda e: D._num(g(e))                   # noqa: E731
-    return {"status": g("predbat.status"), "cel_proc": num("predbat.best_charge_limit"),
-            "start": g("predbat.best_charge_start"), "koniec": g("predbat.best_charge_end"),
-            "koszt_plan": num("predbat.best_metric"), "koszt_bez_zmian": num("predbat.metric"),
-            "oszczednosc_wczoraj": num("predbat.savings_yesterday_predbat")}
-
-
 def _first_difference(brain, d, soc_kwh, state_now, window_open, now, cap, lang=None):
     """Kiedy plan eManager PO RAZ PIERWSZY robi coś innego niż falownik z obecnymi ustawieniami.
 
@@ -1313,9 +1296,6 @@ class Runner:
                 self.cfg = self.cfg_factory()
                 self.log({"pl": "[eManager] konfiguracja urządzeń zmieniona – przeliczam z nowymi ustawieniami",
                           "en": "[eManager] device setup changed – recalculating with the new settings"})
-            if not getattr(self, "_autofill_done", False):     # raz po starcie: nowe odczyty falownika (0.12.0)
-                self._autofill_done = True
-                self._autofill()
             self._keep_solar()
             rep = self.store.replay_copy() or {}
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
@@ -1378,27 +1358,6 @@ class Runner:
             names = ", ".join(added)
             self.log({"pl": f"[eManager] Solcast, z którego plan dotąd korzystał, jest teraz wpisany w Urządzenia → Pogoda i prognoza słońca: {names}",
                       "en": f"[eManager] Solcast, which the plan has been using, is now set in Devices → Weather and solar forecast: {names}"})
-
-    def _autofill(self) -> None:
-        """Po aktualizacji sam podłącz nowe odczyty falownika (temperatura, napięcie, progi z falownika) –
-        tylko pewne trafienia wzorca sterownika; o każdym dodanym piszemy w dzienniku."""
-        from . import devices as DV
-        from .sterowniki import registry
-        try:                                                  # rejestr od razu z HA: zaraz po starcie interfejs jeszcze go nie wczytał
-            ov, added = DV.autofill(self.cfg, self.store.devices_copy(), self.client.states(), registry(self.client))
-        except Exception as e:  # noqa: BLE001 – to tylko udogodnienie, nie może zatrzymać planu
-            self.log({"pl": f"[eManager] automatyczne podłączanie odczytów nieudane: {e}",
-                      "en": f"[eManager] automatic reading setup failed: {e}"})
-            return
-        if ov is None:
-            return
-        self.store.set_devices(ov, bool(added))
-        if added:
-            self.cfg = self.cfg_factory()
-            names = ", ".join(f"{DV.ROLES[r]['label']['pl']} ({e})" for r, e in added)
-            names_en = ", ".join(f"{DV.ROLES[r]['label']['en']} ({e})" for r, e in added)
-            self.log({"pl": f"[eManager] podłączono nowe odczyty falownika: {names}",
-                      "en": f"[eManager] connected new inverter readings: {names_en}"})
 
     def maybe_replay(self, r, force: bool = False) -> None:
         """Raz na dobę (i po zmianie urządzeń): powtórka minionych dni na prawdziwych danych

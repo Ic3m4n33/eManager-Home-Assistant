@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.37.0"
+VERSION = "0.37.1"
 LANGS = ("pl", "en")
 
 
@@ -253,7 +253,6 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "zapisy": {"potrzebne": sum(1 for c in res.changes if c.needed),
                    "pominiete": [bi(lambda lg, k=k: tx(k, lg)) for k in dict.fromkeys(res.avoided_writes)]},
         "ryzyko": {"ustawienie": cfg.risk, "uzyte": res.risk_used},
-        "predbat": res.predbat,
         "powtorka": store.replay_copy() if store is not None else None,
         "plan": plan,
         "ustawienia": {
