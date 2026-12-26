@@ -4,9 +4,10 @@ Krok strażnika co minutę, dla wszystkich marek. Zmianę bierzemy pod uwagę, g
 (ktoś ustawia godzinę, a potem minuty – to jedna zmiana, nie dwie). Zmianę, którą zrobił sam eManager, poznajemy po
 dzienniku zapisów.
 
-Co dalej (celowej zmiany nie da się odróżnić od pomyłki, więc pytamy):
-  • plan chce czegoś innego → pytanie „Zostawić Twoje ustawienie czy wrócić do planu?”. Bez odpowiedzi przez WAIT_MIN
-    minut tryb Sterowanie wraca do planu, bez czekania na 14 godzin przed terminem;
+Co dalej (celowej zmiany nie da się odróżnić od pomyłki):
+  • plan chce czegoś innego → tryb Sterowanie sam wraca do planu po WAIT_MIN minutach, gdy dwa przeliczenia z rzędu
+    dały ten sam wynik (decyzja Pawła, 26 gru), bez czekania na 14 godzin przed terminem. Do tego czasu można
+    nacisnąć „Zostaw moje”. Monitor i Próba tylko informują;
   • „Zostaw” → eManager nie rusza tego ustawienia do końca najbliższego taniego okna;
   • plan się zgadza albo tego ustawienia eManager sam nie zmienia → tylko informacja.
 Gdy coś ciągle przestawia to samo ustawienie (FIGHT razy na dobę wraca po naszej korekcie), eManager przestaje je
@@ -19,7 +20,9 @@ import threading
 import uuid
 from datetime import datetime, timedelta
 
-WAIT_MIN = 15            # tyle czekamy na odpowiedź, zanim Sterowanie wróci do planu
+WAIT_MIN = 10            # po tylu minutach Sterowanie wraca do planu…
+AGREE = 2                # …jeśli tyle przeliczeń z rzędu dało ten sam wynik
+RUN_GAP_MIN = 4          # przeliczenia bliżej siebie liczymy jako jedno (jak w apply.py i zapisy.py)
 OWN_MIN = 30             # zapis eManager tłumaczy zmianę odczytu najwyżej tyle minut (GivTCP odświeża się wolno)
 FIGHT = 3                # tyle korekt tego samego ustawienia w ciągu doby → przestajemy poprawiać
 INFO_H = 24              # zwykłą informację pokazujemy najwyżej tyle godzin
@@ -301,9 +304,10 @@ def _fights(st: dict, key: str, now: datetime) -> int:
 
 @_locked
 def note_plan(store, wants: dict, now: datetime, gain: float | None = None, calculated: datetime | None = None, only=None,
-              manual=()) -> None:
+              manual=(), run: datetime | None = None) -> None:
     """Czego chce plan ({klucz: wartość}) – po przeliczeniu. Sprawy, których plan nie dotyczy, zostają informacją.
-    manual – zmiany, których Sterowanie samo nie robi (zostają radą). calculated – kiedy zaczęło się przeliczenie: starsze niż zmiana nic o niej nie wie."""
+    manual – zmiany, których Sterowanie samo nie robi (zostają radą). calculated – kiedy zaczęło się przeliczenie: starsze niż zmiana nic o niej nie wie.
+    run – to samo dla marek z własnym sterownikiem (wołane co minutę, więc liczymy tylko nowe przeliczenia)."""
     st = store.guard_copy()
     cases, ch = st.get("sprawy") or {}, False
     for key, c in list(cases.items()):
@@ -314,6 +318,13 @@ def note_plan(store, wants: dict, now: datetime, gain: float | None = None, calc
             ch = True
             continue
         upd = {"plan": wants.get(key), "sprawdzone": True, "reka": key in manual, "mala": key in wants and gain is not None and gain < MIN_P}
+        t = calculated or run
+        if t is not None and t >= _t(c["czas"]).replace(second=0):
+            last, same = c.get("przeliczone"), c.get("plan") == wants.get(key) and key in wants
+            if last is None or not same:
+                upd |= {"zgodne": 1, "przeliczone": _iso(t)} if last is None or t > _t(last) else {}
+            elif t - _t(last) >= timedelta(minutes=RUN_GAP_MIN):
+                upd |= {"zgodne": min(AGREE, c.get("zgodne", 0) + 1), "przeliczone": _iso(t)}
         if any(c.get(k) != v for k, v in upd.items()):
             c.update(upd)
             ch = True
@@ -321,11 +332,16 @@ def note_plan(store, wants: dict, now: datetime, gain: float | None = None, calc
         store.guard_update(sprawy=cases)
 
 
+def _ready(c: dict, now: datetime) -> bool:
+    """Czy Sterowanie może już samo wrócić do planu: minął czas i dwa przeliczenia z rzędu dały to samo."""
+    return bool(c.get("wybrane")) or (now >= _t(c["termin"]) and c.get("zgodne", 0) >= AGREE)
+
+
 def blocked(store, now: datetime) -> set:
     """Ustawienia, których Sterowanie teraz NIE rusza: czekamy na odpowiedź, użytkownik je zostawił albo ktoś wciąż je przestawia."""
     st, out = store.guard_copy(), set()
     for k, c in (st.get("sprawy") or {}).items():
-        if c["stan"] == "zostaw" or (c["stan"] == "czeka" and (now < _t(c["termin"]) or _fights(st, k, now) >= FIGHT)):
+        if c["stan"] == "zostaw" or not _ready(c, now) or (c["stan"] == "czeka" and _fights(st, k, now) >= FIGHT):
             out.add(k)
     return out
 
@@ -350,7 +366,7 @@ def corrected(store, keys, now: datetime) -> None:
 
 
 @_locked
-def filter_writes(store, writes: list[dict], now: datetime, dry: bool = False) -> tuple[list[dict], bool]:
+def filter_writes(store, writes: list[dict], now: datetime, snap: dict | None = None) -> tuple[list[dict], bool]:
     """Falowniki z własnym sterownikiem (GivTCP, sterowniki.py): → (co wolno teraz zapisać, czy od razu, bez settle()).
     Ustawienia jednego okna idą razem: jedno wstrzymane wstrzymuje całość."""
     cases = store.guard_copy().get("sprawy") or {}
@@ -362,7 +378,11 @@ def filter_writes(store, writes: list[dict], now: datetime, dry: bool = False) -
     wants = {} if tiny else {of[w["encja"]]: w["ustaw"] for w in writes if w["encja"] in of}      # drobnej zmiany celu i tak nie zapisujemy
     if any(w.get("jak") == "fox" for w in writes):                 # Fox ESS: jeden zapis obejmuje wszystkie okresy
         wants.update({k: writes[0]["ustaw"] for k in cases if k.startswith("time_period_")})
-    note_plan(store, wants, now, only={k for k, c in cases.items() if c["auto"]})
+    try:
+        run = _t((snap or {}).get("czas"))
+    except ValueError:
+        run = None
+    note_plan(store, wants, now, run=run, only={k for k, c in cases.items() if c["auto"]})
     if not wants:
         return writes, False
     if set(wants) & blocked(store, now):
@@ -427,8 +447,8 @@ def view(store, now: datetime) -> list[dict]:
         elif x["stan"] == "czeka" and _fights(st, k, now) >= FIGHT:
             typ = "spor"
         else:
-            typ = "pytanie" if x["stan"] == "czeka" and now < _t(x["termin"]) else "wraca"
-        out.append({**{f: x.get(f) for f in ("id", "klucz", "co", "jedn", "bylo", "jest", "plan", "czas", "termin", "do", "cofnij")}, "typ": typ, "sterowanie": bool(ctl), "mala": bool(x.get("mala"))})
+            typ = "wraca" if _ready(x, now) else "pytanie"
+        out.append({**{f: x.get(f) for f in ("id", "klucz", "co", "jedn", "bylo", "jest", "plan", "czas", "termin", "do", "cofnij")}, "typ": typ, "sterowanie": bool(ctl), "drugie": now >= _t(x["termin"]) and not _ready(x, now), "mala": bool(x.get("mala"))})
     return out
 
 
@@ -443,8 +463,8 @@ def messages(store, now: datetime) -> list[tuple[str, str, str]]:
         u = f" {x['jedn']}" if x["jedn"] else ""
         was, cur, plan = (_v(x[f]) + u for f in ("bylo", "jest", "plan"))
         t = {lg: f"{x['co'][lg]}: {was} → {cur}." for lg in ("pl", "en")}
-        tail = {"pytanie": _b(f"Plan chce {plan}. O {x['termin'][11:16]} eManager wróci do planu, chyba że wybierzesz „Zostaw” na zakładce Teraz.",
-                              f"The plan wants {plan}. At {x['termin'][11:16]} eManager goes back to the plan unless you choose Keep on the Now tab."),
+        tail = {"pytanie": _b(f"Plan chce {plan}. eManager sam wróci do planu około {x['termin'][11:16]}, gdy potwierdzi to drugie przeliczenie. Żeby zostawić swoje, naciśnij „Zostaw moje” na zakładce Teraz.",
+                              f"The plan wants {plan}. eManager goes back to it by itself at about {x['termin'][11:16]}, once a second calculation agrees. To keep yours, press Keep mine on the Now tab."),
                 "wraca": _b(f"Plan chce {plan}, więc eManager wraca do planu.", f"The plan wants {plan}, so eManager is going back to it."),
                 "roznica": _b(f"Plan chce {plan}." + (" Różnica w kosztach jest mała, więc eManager sam tego nie zmienia." if x["mala"] else ""),
                               f"The plan wants {plan}." + (" The cost difference is small, so eManager doesn't change it itself." if x["mala"] else "")),
@@ -470,17 +490,21 @@ def _needs(store, c: dict, st: dict, now: datetime) -> str | None:
         return None
     if not c["sprawdzone"]:
         return "plan"                                              # nie wiemy jeszcze, co na to plan
+    if c["plan"] is not None and c.get("zgodne", 0) < AGREE and c["stan"] == "czeka" and c.get("przeliczone") \
+            and now - _t(c["przeliczone"]) >= timedelta(minutes=RUN_GAP_MIN + 1):
+        return "drugie"                                            # drugie przeliczenie, także gdy odstęp jest długi (30 min)
     if c["plan"] is not None and c["klucz"] in due(store, now):
-        return "powrot"                                            # minął czas na odpowiedź – zapis robi się po przeliczeniu
+        return "powrot"                                            # można wracać – zapis robi się po przeliczeniu
     return None
 
 
 def wants_run(store, now: datetime, new: bool, solis: bool) -> bool:
-    """Marki z własnym sterownikiem zapisują co minutę bez przeliczenia, więc budzimy plan tylko przy nowej zmianie."""
-    if new or not solis:
-        return new
+    """Marki z własnym sterownikiem zapisują co minutę bez przeliczenia, więc budzimy plan tylko przy nowej zmianie
+    i do drugiego, potwierdzającego przeliczenia."""
+    if new:
+        return True
     st = store.guard_copy()
-    return any((n := _needs(store, c, st, now)) and (c.get("obudzone") or {}).get(n, 0) < WAKES for c in (st.get("sprawy") or {}).values())
+    return any((n := _needs(store, c, st, now)) and (solis or n == "drugie") and (c.get("obudzone") or {}).get(n, 0) < WAKES for c in (st.get("sprawy") or {}).values())
 
 
 @_locked

@@ -564,7 +564,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
     from . import pilnuj as PI
     need = res["zapisy"]
-    writes, at_once = PI.filter_writes(store, need, now)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
+    writes, at_once = PI.filter_writes(store, need, now, snap)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
     if need and not writes:
         return {"stan": "czeka", "problem": res["problem"]}
     if not writes:
