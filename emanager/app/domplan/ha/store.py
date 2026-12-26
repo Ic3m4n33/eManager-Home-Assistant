@@ -49,6 +49,7 @@ class Store:
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
         self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
+        self.guard: dict = {}                      # ustawienia falownika zmienione poza eManager (pilnuj.json, pilnuj.py)
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
         self.wcount: dict = {"dni": {}, "zewn": {}}   # zapisy do falownika w każdym dniu od początku (zapisy_licznik.json)
@@ -117,7 +118,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -158,7 +159,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json")
+                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -195,7 +196,7 @@ class Store:
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "limit_dzienny": 4}
-            self.verify, self.clock = {}, {}
+            self.verify, self.clock, self.guard = {}, {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self.wcount = {}
             self._load()
@@ -252,7 +253,7 @@ class Store:
             try:
                 from .apply import external_changes
                 ext = external_changes((self.latest or {}).get("ustawienia_falownika"), snapshot.get("ustawienia_falownika"),
-                                       self.writes, datetime.fromisoformat(snapshot["czas"]))
+                                       self.writes, datetime.fromisoformat(snapshot["czas"]), seen=set(self.guard.get("baza") or {}))
             except (KeyError, ValueError, TypeError):
                 ext = None
             if ext:
@@ -487,6 +488,15 @@ class Store:
         with self.lock:
             self.clock.update(kw)
             self._save("zegar.json", self.clock)
+
+    def guard_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.guard))
+
+    def guard_update(self, **kw) -> None:
+        with self.lock:
+            self.guard.update(json.loads(json.dumps(kw)))
+            self._save("pilnuj.json", self.guard)
 
     def _last_write(self) -> dict | None:
         """Ostatnia zmiana w falowniku (dla karty na „Teraz”) – bez szczegółów."""

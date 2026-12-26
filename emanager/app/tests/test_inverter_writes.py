@@ -1,4 +1,5 @@
 """Zapisy do falownika w trybie Sterowanie – na udawanych falownikach (bez Home Assistant)."""
+import copy
 import threading
 from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
@@ -18,6 +19,10 @@ class Store:
         self.w, self.t, self.wake = [], [], threading.Event()
         self.control = {"tryb": mode, "przycisk": True, "urzadzenia": {"falownik": True}}
 
+    guard: dict = {}
+
+    def guard_copy(self): return copy.deepcopy(self.guard)
+    def guard_update(self, **kw): self.guard = {**self.guard, **copy.deepcopy(kw)}
     def control_copy(self): return dict(self.control)
     def set_control(self, c): self.control = c
     def writes_copy(self): return list(self.w)

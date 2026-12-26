@@ -100,6 +100,7 @@ class LiveResult:
     night: dict | None = None                          # decyzja o nocnym ładowaniu (dla ludzi)
     inv_settings: dict | None = None                   # ustawienia falownika odczytane w tym przeliczeniu (do śladu zmian)
     ahead_at: datetime | None = None                   # do kiedy zmienić ustawienia (doradca: zawczasu)
+    later: dict | None = None                          # zmiana zaplanowana, ale do terminu daleko: {od, czas, zmiany}
     ahead_changes: list = field(default_factory=list)  # [PlannedChange] – co zmienić przed ahead_at
     soc_hist: list = field(default_factory=list)       # [(start, % baterii na początku slotu)] – ostatnie 8 dni
     inv_changes: dict = field(default_factory=dict)    # {data: ile razy zmieniono ustawienia falownika}
@@ -130,9 +131,11 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
-             mode: str | None = None, user_amps: dict | None = None, moc: list | None = None) -> LiveResult:
+             mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
+             outside: frozenset = frozenset()) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
-    risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”)."""
+    risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
+    outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H."""
     ha_conf = client._req("GET", "/api/config") or {}
     tz = ZoneInfo(ha_conf.get("time_zone", "Europe/London"))
     lat, lon = float(ha_conf.get("latitude", 51.5)), float(ha_conf.get("longitude", -0.1))
@@ -415,7 +418,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if d.chosen.key == "current_settings" or small:
         changes = [c for c in changes if c.what == "chg.discharge_restore"]
     # doradca: co ustawić ZAWCZASU, przed najbliższym ładowaniem (o 01:00 użytkownik śpi)
-    ahead_at, ahead = None, []
+    ahead_at, ahead, later = None, [], None
+    from .pilnuj import CHANGE_KEY
+    theirs = lambda c: CHANGE_KEY.get(c.what) in outside      # noqa: E731 – ustawienie zmienione poza eManager
     if d.chosen.key != "current_settings" and not small:
         ahead_at, ahead = adapter.ahead(now, plans, cfg.battery_kwh)
         more, more_at = _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, state_now, oil_left, now, ahead)
@@ -425,7 +430,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         # zmiana na następną noc (np. o 01:10 – „przed jutrzejszą 01:00”) jeszcze nie teraz: na kartę trafia,
         # gdy do terminu zostaje ≤ AHEAD_SHOW_H, a wieczorne powiadomienie i tak przypomni o niej przed nocą
         if ahead_at is None or ahead_at > now + timedelta(hours=AHEAD_SHOW_H):
-            ahead = []
+            if ahead_at is not None and any(c.needed and not theirs(c) for c in ahead):
+                later = {"od": ahead_at - timedelta(hours=AHEAD_SHOW_H), "czas": ahead_at, "zmiany": [c for c in ahead if c.needed and not theirs(c)]}
+            ahead = [c for c in ahead if theirs(c)]           # zmienione poza eManager (też przez pomyłkę) – nie czekamy
         if any(c.what == "chg.window" and c.needed for c in changes):
             # okno potrzebne JUŻ TERAZ (ładowanie trwa poza oknem) – w tanim oknie to całe tanie okno,
             # więc obejmie też następną noc; rada „zawczasu” o oknie byłaby powtórzeniem
@@ -452,7 +459,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             else:
                 st = datetime.combine(now.date(), inv_win[0])
                 st = st if st > now else st + timedelta(days=1)
-                if st <= now + timedelta(hours=AHEAD_SHOW_H):
+                # okno zmienione poza eManager na inne niż tanie okno – poprawiamy bez czekania, jak wyżej
+                odd = "okno" in outside and inv_win != tuple(win)
+                if st > now + timedelta(hours=AHEAD_SHOW_H) and not odd:
+                    later = {"od": st - timedelta(hours=AHEAD_SHOW_H), "czas": st, "zmiany": [ech]}
+                else:
                     ahead = [c for c in ahead if c.what != "chg.window"] + [ech]
                     ahead_at = min(x for x in (ahead_at, st) if x is not None)
     # Każda porównana opcja: co trzeba by ustawić w falowniku, żeby z niej skorzystać, i jak naładowana będzie
@@ -525,7 +536,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      float(sum(s.pv_kwh for s in fc[:48])), float(sum(s.load_kwh for s in fc[:48])),
                      oil_left, savings, heat_plan=heat, warnings=[tx(k, cfg.lang, **v) for k, v in warn],
                      next_change=next_change_text(upcoming, cfg.lang), next_change_data=upcoming, warning_keys=warn, avoided_writes=avoided,
-                     ahead_at=ahead_at, ahead_changes=ahead,
+                     ahead_at=ahead_at, ahead_changes=ahead, later=later if not (changes or ahead) else None,
                      inv_settings={"okno": _w(adapter.view.charge_start, adapter.view.charge_end),
                                    "prad_tou": adapter.view.charge_a, "max_rozl": adapter.view.max_discharge_a},
                      played=played, band_lo=[float(x) for x in lo[:HORIZON_SLOTS]],
@@ -1305,11 +1316,12 @@ class Runner:
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
-                         mode=self.store.control_copy().get("tryb"))
+                         mode=self.store.control_copy().get("tryb"), outside=self._outside())
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))
             _print(r, self.cfg, self.log, both=True)
+            self._guard_plan(r, snap)
             wrote = self.auto_control(snap)
             self._transient_fails = 0
             self._remember(r, snap, wrote)
@@ -1432,6 +1444,10 @@ class Runner:
             pass
         f = FL.compute(states, cfg, DV.all_devices(cfg, self.store.devices_copy()), trend, now=now)
         plan_state = FL.plan_state_now(self.store.snapshot(), now)
+        try:                                                  # ustawienia falownika zmienione poza eManager (wszystkie marki)
+            self.guard_step(states, now)
+        except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
         try:                                                  # ładowarka auta (tryb Sterowanie / Próba)
             from . import ev as EV
             EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice)
@@ -1533,6 +1549,54 @@ class Runner:
         self.log({"pl": f"[eManager] przeliczam od razu: {why['pl']}", "en": f"[eManager] recalculating now: {why['en']}"})
         self.store.wake.set()
         return True
+
+    def _outside(self) -> frozenset:
+        from .pilnuj import outside
+        try:
+            return outside(self.store)
+        except Exception:  # noqa: BLE001 – bez tego plan liczy jak dotąd
+            return frozenset()
+
+    def _guard_plan(self, r, snap: dict) -> None:
+        """Po przeliczeniu: czego plan chce w ustawieniach zmienionych poza eManager. Marki z własnym sterownikiem robią to same."""
+        from . import apply as AP
+        from .adapter import _w as win_txt
+        from .drivers import can_write, controller
+        try:
+            brand, cw = getattr(self.cfg, "inverter_brand", None), self.cfg.cheap_window
+            if controller(brand) is None:
+                AP.guard_plan(self.store, snap, win_txt(*cw), r.now, self.local_now(), flat=cw[0] == cw[1] or not can_write(brand))
+            self.guard_notices(self.local_now())
+        except Exception as e:  # noqa: BLE001 – nie może zatrzymać planu
+            self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
+
+    def guard_notices(self, now) -> None:
+        from . import pilnuj as PI
+        for key, pl, en in PI.messages(self.store, now):
+            self.notice(key, pl, en)
+
+    def guard_step(self, states: dict, now: datetime) -> None:
+        """Co minutę: czy ktoś zmienił ustawienia falownika poza eManager (pilnuj.py)."""
+        from . import devices as DV
+        from . import pilnuj as PI
+        from . import sterowniki as SW
+        from .drivers import can_write, controller
+        brand, own = getattr(self.cfg, "inverter_brand", None), controller(getattr(self.cfg, "inverter_brand", None))
+        devs = DV.all_devices(self.cfg, self.store.devices_copy())
+        es = SW.inverter_entities(brand, devs, states, SW.registry(self.client)) if own else None
+        rows = PI.readings(brand, dict(self.cfg.entities.inverter or {}), states, devs, es)
+        c = self.store.control_copy()
+        ctl = c.get("tryb") in ("sterowanie", "proba") and (c.get("urzadzenia") or {}).get("falownik")
+        if own and not (ctl and can_write(brand)):             # sterownik tej marki teraz nie pracuje: tylko informacja o zmianie
+            rows = {k: {**r, "auto": False} for k, r in rows.items()}
+        new = PI.tick(self.store, rows, now, brand)
+        for x in new:
+            self.log({"pl": f"[eManager] zmiana poza eManager: {x['co']['pl']}: {x['bylo']} → {x['ustaw']}",
+                      "en": f"[eManager] changed outside eManager: {x['co']['en']}: {x['bylo']} → {x['ustaw']}"})
+        if PI.wants_run(self.store, now, bool(new), own is None) and self.event_wake(
+                {"pl": "ustawienia falownika zmienione poza eManager", "en": "inverter settings changed outside eManager"}):
+            PI.woke(self.store, now)
+        self.guard_notices(now)
 
     def auto_control(self, snap: dict) -> dict | None:
         """Tryb Sterowanie: po przeliczeniu zapisz potrzebny powrót okna TOU do taniego okna (apply.auto)."""

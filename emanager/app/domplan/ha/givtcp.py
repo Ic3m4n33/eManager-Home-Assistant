@@ -142,7 +142,13 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     cov = covered(e, states)                                  # ta sama decyzja co dla innych marek (sterowniki.charge_block)
     block = keep_start(SW.charge_block(snap.get("plan") or [], now), now, cov)
     want = (_hhmm(block["od"]), _hhmm(block["do"]), block["cel"]) if block else None
-    writes = settle(store, desired_writes(e, states, want), block, snap, now, cov, "givtcp", dry)
+    from . import pilnuj as PI
+    need = desired_writes(e, states, want)
+    writes, at_once = PI.filter_writes(store, need, now)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
+    if need and not writes:
+        return {"stan": "czeka", "zmiany": 0}
+    if not at_once:
+        writes = settle(store, writes, block, snap, now, cov, "givtcp", dry)
     if not writes:
         return {"stan": "laduj" if want else "autokonsumpcja", "zmiany": 0}
 
@@ -188,6 +194,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
     if any(r["stan"] == "blad" for r in recs):
         entry["wynik"] = "blad"
+    else:
+        PI.written(store, recs, now)
     store.add_write(entry)
     if notice:
         notice("auto:" + entry["id"],

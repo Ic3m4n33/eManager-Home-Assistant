@@ -214,6 +214,12 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .ctlask{margin-top:12px;padding:14px 16px;border-radius:14px;background:color-mix(in srgb,var(--orange) 10%,var(--fill2))}
 .apbox{margin-top:14px;padding-top:14px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .apbox .row{width:100%}
+.zc{padding:14px 16px;border-radius:14px;background:var(--fill2);margin-top:14px}
+.zc.ask{background:color-mix(in srgb,var(--orange) 12%,var(--fill2))}
+.zc .row{border-top:0;padding:6px 0 2px}
+.zc p{margin:4px 0 0}
+.zc .zb{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media (max-width:600px){.zc .zb .btn{flex:1 1 140px;justify-content:center}}
 .tl{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--sep);font-size:14px}
 .tl:first-child{border-top:0}
 .tl .tt{color:var(--text2);font-variant-numeric:tabular-nums}
@@ -689,6 +695,12 @@ const T = {
   nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
   inv_before_worth:"Oszczędzi (najbliższe 48 h)",
+  zc_t:"Zmiana w falowniku poza eManagerem", zc_seen:"zauważona {t}", zc_q:"Zostawić Twoje ustawienie czy wrócić do planu?", zc_plan:"Plan chce {v}. Bez odpowiedzi eManager wróci do planu o {t}.",
+  zc_keep:"Zostaw moje", zc_back:"Wróć do planu", zc_ok:"OK", zc_restore:"Przywróć {v}", zc_restore_q:"Zapisać {v} w falowniku?", zc_calc:"Sprawdzam, czy pasuje do planu…",
+  zc_wraca:"Wracam do planu: {v}. Zapis nastąpi zaraz po przeliczeniu.", zc_zostaje:"Zostaje Twoje ustawienie do {t}. Potem eManager wróci do planu.", zc_pasuje:"Pasuje do planu, więc zostaje.",
+  zc_roznica:"Plan chce {v}. W tym trybie eManager sam tego nie zmieni.", zc_mala:"Plan chce {v}, ale różnica w kosztach jest mała, więc eManager sam tego nie zmieni.", zc_reka:"Plan chce {v}. Tej zmiany eManager nie robi sam.",
+  zc_info:"eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", zc_spor:"Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
+  zl_t:"Zmiana jest już zaplanowana", zl_auto:"eManager zrobi to sam {o}. Potrzebne od: {t}.", zl_hand:"eManager przypomni o tym {o}. Potrzebne od: {t}.", zl_after:"{d} po {t}",
   inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.",
   inv_change:"Te ustawienia warto zmienić", inv_note:"eManager nie zmienia niczego sam – naciśnij „Zastosuj” albo ustaw to w falowniku.",
     oil_days:"Olej wystarczy na", oil_collect:"zbieram dane ({n}/3 dni)", oil_connect:"Połącz czujnik oleju", days:"dni", none:"—",
@@ -1029,6 +1041,12 @@ const T = {
   nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
   inv_before_worth:"Saves (next 48 h)",
+  zc_t:"Inverter changed outside eManager", zc_seen:"noticed {t}", zc_q:"Keep your setting or go back to the plan?", zc_plan:"The plan wants {v}. With no answer, eManager goes back to the plan at {t}.",
+  zc_keep:"Keep mine", zc_back:"Back to the plan", zc_ok:"OK", zc_restore:"Restore {v}", zc_restore_q:"Write {v} to the inverter?", zc_calc:"Checking it against the plan…",
+  zc_wraca:"Going back to the plan: {v}. It is written right after the calculation.", zc_zostaje:"Your setting stays until {t}. Then eManager goes back to the plan.", zc_pasuje:"It fits the plan, so it stays.",
+  zc_roznica:"The plan wants {v}. In this mode eManager won't change it itself.", zc_mala:"The plan wants {v}, but the cost difference is small, so eManager won't change it itself.", zc_reka:"The plan wants {v}. eManager doesn't make this change itself.",
+  zc_info:"eManager doesn't correct this itself. Check that it's what you want.", zc_spor:"Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app.",
+  zl_t:"A change is already planned", zl_auto:"eManager will do it itself {o}. Needed from: {t}.", zl_hand:"eManager will remind you {o}. Needed from: {t}.", zl_after:"{d} after {t}",
   inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.",
   inv_change:"Worth changing", inv_note:"eManager doesn't change anything by itself – press Apply, or set it on the inverter yourself.",
     oil_days:"Oil lasts", oil_collect:"collecting data ({n}/3 days)", oil_connect:"Connect an oil sensor", days:"days", none:"—",
@@ -1681,7 +1699,43 @@ function applyBox(d, can) {
   return `<div class="apbox"><button class="btn primary" id="apGo">${icon("bolt", 16)}${esc(tr("ap_go"))}</button>
     <span class="muted small">${esc(tr("ap_hint"))}</span></div>`;
 }
+// ---- ustawienia falownika zmienione poza eManager (pilnuj.py): pytanie, odliczanie i odpowiedź
+const ZC_KEY = {"chg.window": "okno", "chg.tou_zero": "prad_tou", "chg.tou_current": "prad_tou", "chg.discharge_restore": "max_rozl", "chg.hold": "max_rozl"};
+function outsideList() { return (S.status || {}).zmiany_poza || []; }
+function outsideBox() {
+  const val = (x, v) => `${v ?? "?"}${x.jedn ? " " + x.jedn : ""}`, when = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
+  return outsideList().map((x) => {
+    const ask = x.typ === "pytanie", plan = val(x, x.plan), busy = S.zc && S.zc.id === x.id && S.zc.busy, conf = S.zc && S.zc.id === x.id && S.zc.conf;
+    const why = ask ? tr("zc_plan", {v: plan, t: hm(parseT(x.termin))}) : x.typ === "licze" ? tr("zc_calc")
+      : x.typ === "zostaje" ? tr("zc_zostaje", {t: when(parseT(x.do))}) : x.typ === "wraca" ? tr("zc_wraca", {v: plan})
+      : x.typ === "roznica" ? tr(x.mala ? "zc_mala" : x.sterowanie ? "zc_reka" : "zc_roznica", {v: plan}) : tr("zc_" + x.typ);
+    const b = (w, k, main, v) => `<button class="btn ${main ? "primary" : "ghost"}" data-zc="${esc(x.id)}" data-w="${w}"${busy ? " disabled" : ""}>${esc(tr(k, v))}</button>`;
+    const undo = x.cofnij && typeof x.bylo === "number" && apOn() && ["info", "pasuje", "roznica"].includes(x.typ);
+    const btns = conf ? [b("przywroc!", "ap_yes", true), b("nie", "ap_no")]
+      : ask || x.typ === "spor" ? [b("plan", "zc_back", true), b("zostaw", "zc_keep")]
+      : x.typ === "zostaje" ? (x.sterowanie ? [b("plan", "zc_back")] : [b("ok", "zc_ok")])
+      : ["wraca", "licze"].includes(x.typ) ? (x.typ === "wraca" ? [b("zostaw", "zc_keep")] : [])
+      : [undo ? b("przywroc", "zc_restore", false, {v: val(x, x.bylo)}) : "", x.typ === "roznica" && x.mala ? b("plan", "zc_back") : "", b("ok", "zc_ok")];
+    return `<div class="zc${ask || x.typ === "spor" ? " ask" : ""}"><b>${esc(tr(ask ? "zc_q" : "zc_t"))}</b>
+      <div class="row"><span>${esc(L(x.co))}</span><span style="white-space:nowrap"><span class="muted">${esc(val(x, x.bylo))} →</span> <b>${esc(val(x, x.jest))}</b></span></div>
+      <p class="small">${esc(conf ? tr("zc_restore_q", {v: val(x, x.bylo)}) : why)}</p><p class="muted small">${esc(tr("zc_t"))}, ${esc(tr("zc_seen", {t: when(parseT(x.czas))}))}</p>
+      ${btns.join("") ? `<div class="zb">${btns.join("")}</div>` : ""}</div>`; }).join("");
+}
+function bindOutside() {
+  document.querySelectorAll("[data-zc]").forEach((el) => el.onclick = async () => {
+    const id = el.dataset.zc, w = el.dataset.w;
+    if (w === "przywroc") { S.zc = {id, conf: true}; render(); return; }
+    if (w === "nie") { S.zc = null; render(); return; }
+    S.zc = {id, busy: true}; render();
+    const r = await fetch("api/zmiana", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id, wybor: w.replace("!", ""), potwierdzam: w === "przywroc!"})}).then((x) => x.json()).catch(() => ({ok: false}));
+    S.zc = null;
+    if (!r.ok) toast(L(r.blad) || tr("nt_err"));
+    await loadState();
+  });
+}
 function bindApply() {
+  bindOutside();
   const go = $("#apGo"), yes = $("#apYes"), no = $("#apNo");
   if (go) go.onclick = () => { S.ap = {stage: "confirm", czas: S.data.czas}; render(); };
   if (no) no.onclick = () => { S.ap = null; render(); };
@@ -1771,7 +1825,10 @@ function viewNow() {
   if (save && save > 0.5) h24.push([`${tr("saving")} (48 h)`, money(save)]);
   // ładowarka i grzałka obok siebie; gdy jest tylko jedna – na całą szerokość
   const ctl = [evCard(), eddiCard()].filter(Boolean); if (ctl.length === 2) ctl.forEach((c, i) => { ctl[i] = c.replace("card s12", "card s6"); });
-  const ch = d.zmiany || [], pz = d.zmiany_przed;
+  const zc = outsideBox(), asked = new Set(outsideList().filter((x) => x.sterowanie && x.typ !== "pasuje" && x.typ !== "info").map((x) => x.klucz));
+  const free = (l) => (l || []).filter((c) => !asked.has(ZC_KEY[c.klucz]));      // o te zmiany już pytamy wyżej – nie powtarzamy rady
+  const ch = free(d.zmiany), pz = d.zmiany_przed && free(d.zmiany_przed.zmiany).length ? {...d.zmiany_przed, zmiany: free(d.zmiany_przed.zmiany)} : null;
+  const lt = d.pozniej && free(d.pozniej.zmiany).length ? {...d.pozniej, zmiany: free(d.pozniej.zmiany)} : null;
   const apList = ch.length ? ch : (pz && pz.zmiany) || [];
   // tryb Sterowanie: powrót okna do taniego okna eManager zrobi sam (inne zmiany – nadal rada + „Zastosuj”)
   const cwTxt = ((d.ustawienia || {}).tanie_okno || []).join("–");
@@ -1796,14 +1853,20 @@ function viewNow() {
     ? `<div class="row" style="margin-top:12px;border-top:1px solid var(--sep)"><span class="muted small">${esc(tr("ap_last", {t: `${dayWord(lwT, new Date())} ${hm(lwT)}`}))}</span>
        <span class="small" style="text-align:right">${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))} · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span></span></div>` : "";
   const AP_KEYS = ["chg.window", "chg.tou_current", "chg.tou_zero", "chg.hold", "chg.discharge_restore"];
-  const apBox = applyBox(d, apOn() && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
-  const inv = (before ? before : ch.length
+  const apBox = applyBox(d, apOn() && !asked.size && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
+  const dw = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
+  // zmiana zaplanowana, ale do terminu daleko: powiedz co i kiedy, zamiast „nic nie trzeba zmieniać”
+  const later = lt ? `<div style="display:flex;gap:10px"><span style="color:var(--blue);flex:none;display:grid;align-self:start;margin-top:2px">${icon("info", 18)}</span>
+      <div style="flex:1;min-width:0"><b>${esc(tr("zl_t"))}</b>${lt.zmiany.map(row).join("")}
+      <p class="muted small" style="margin:4px 0 0">${esc(tr(modeNow() === "sterowanie" && lt.zmiany.every(autoDoes) ? "zl_auto" : "zl_hand",
+        {o: tr("zl_after", {d: dayWord(parseT(lt.od), new Date()), t: hm(parseT(lt.od))}), t: dw(parseT(lt.czas))}))}</p></div></div>` : "";
+  const inv = (before ? before : !ch.length && (later || asked.size) ? later + lastRow : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
        <span><b>${esc(tr("inv_ok"))}</b> <span class="muted small">${esc(tr("inv_ok_lead"))}</span></span></div>`
       + lastRow) + apBox;
   // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
-  const invFirst = !!(before || ch.length);
+  const invFirst = !!(before || ch.length), invBox = inv ? `<div class="bsub">${inv}</div>` : "";
   // tylko uwagi, z którymi da się coś zrobić; reszta („historia: 23 z 30 dni” itp.) jest w Diagnostyce
   const keys = d.ostrzezenia_klucze || [], wl = (L(d.ostrzezenia) || []).map((t, i) => [t, keys[i]]).filter(([, k]) => k === "w.no_temp" || k === "w.solcast_missing");
   const warns = wl.length ? `<section class="card s12">${wl.map(([t, k]) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(t)}</span>
@@ -1813,7 +1876,7 @@ function viewNow() {
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
       <div class="meta">${meta.length ? `<span class="chip" style="background:color-mix(in srgb,${st(k).c} 16%,transparent);color:${st(k).c}">${esc(meta.join(" · "))}</span>` : ""}${invChip}
       <button class="chip link" data-go="dlaczego" style="background:var(--fill2)">${icon("q", 15)}${esc(tr("why"))}</button></div></div></div>
-      ${invFirst ? `<div class="bsub">${inv}</div>` : ""}${nightBody(d)}${invFirst ? "" : `<div class="bsub">${inv}</div>`}</section>
+      ${zc}${invFirst ? invBox : ""}${nightBody(d)}${invFirst ? "" : invBox}</section>
     <section class="card s12" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
@@ -2296,7 +2359,7 @@ function nightBody(d) {
   if (iw && mine && parseT(lw.czas) > ref && /^\d\d:\d\d–\d\d:\d\d$/.test(lr.ustaw)) iw = lr.ustaw.split("–");     // zmiana nowsza niż plan
   if (iw) chips.unshift([tr("n_c_inv"), n.falownik_laduje === false ? tr("n_c_inv_off") : iw.join("–")]);
   const inW = (t) => { const x = hm(t); return iw[0] <= iw[1] ? x >= iw[0] && x < iw[1] : x >= iw[0] || x < iw[1]; };
-  const kept = iw && mine && modeNow() === "sterowanie" && (d.plan || []).some((p) => { const t = parseT(p.t); return p.stan === "charge" && t >= a && t < b && !inW(t); })
+  const kept = iw && mine && !outsideList().some((x) => x.klucz === "okno") && modeNow() === "sterowanie" && (d.plan || []).some((p) => { const t = parseT(p.t); return p.stan === "charge" && t >= a && t < b && !inW(t); })
     ? `<p class="sunline" style="color:var(--orange)">${icon("info", 15)}<span>${esc(tr("n_yours", {w: cheapTxt}))}</span></p>` : "";
   if (n.z_sieci_kwh > 0.05) chips.push([tr("n_c_grid"), `${num(n.z_sieci_kwh, 1)} kWh`]);
   if (n.pv_zakres) chips.push([tr("n_c_range"), `${num(n.pv_zakres[0], 1)}–${num(n.pv_zakres[1], 1)} kWh`]);

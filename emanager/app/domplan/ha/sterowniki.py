@@ -562,11 +562,16 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "czeka"}
     res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
-    writes = res["zapisy"]
+    from . import pilnuj as PI
+    need = res["zapisy"]
+    writes, at_once = PI.filter_writes(store, need, now)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
+    if need and not writes:
+        return {"stan": "czeka", "problem": res["problem"]}
     if not writes:
         settle(store, [], res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
         return {"stan": "bez_zmian", "problem": res["problem"]}
-    writes = settle(store, writes, res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
+    if not at_once:
+        writes = settle(store, writes, res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
     if not writes:                                            # drobna zmiana albo za wcześnie – nie zużywamy pamięci falownika
         return {"stan": "czeka", "problem": res["problem"]}
     day = now.strftime("%Y-%m-%d")
@@ -605,6 +610,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
     if any(r["stan"] == "blad" for r in recs):
         entry["wynik"] = "blad"
+    else:
+        PI.written(store, recs, now)
     store.add_write(entry)
     if notice:
         notice("auto:" + entry["id"], "eManager zmienił w falowniku: " + entry["opis"]["pl"],

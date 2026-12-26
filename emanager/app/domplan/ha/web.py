@@ -376,6 +376,11 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     stt["falownik_przycisk"] = DRV.controller(getattr(runner.cfg_factory(), "inverter_brand", None)) is None if runner else True
                 except Exception:  # noqa: BLE001
                     stt["falownik_zapis"] = True
+                try:                                      # ustawienia falownika zmienione poza eManager – pytanie na zakładce Teraz
+                    from . import pilnuj as PI
+                    stt["zmiany_poza"] = PI.view(store, runner.local_now() if runner else datetime.now())
+                except Exception:  # noqa: BLE001
+                    stt["zmiany_poza"] = []
                 return self._json({"status": stt, "wynik": store.snapshot()})
             if path == "/api/historia":
                 return self._json(list(reversed(store.history_list())))
@@ -620,6 +625,40 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if clean.get("jezyk") not in ("pl", "en"):
                     clean["jezyk"] = ""                          # pusty = język z konfiguracji
                 store.set_notify(clean)
+                return self._json({"ok": True})
+            if path == "/api/zmiana":                # zmiana zrobiona poza eManager: zostaw / wróć do planu / przywróć / ok
+                from . import apply as AP
+                from . import pilnuj as PI
+                try:
+                    body = self._body()
+                    if runner is None:
+                        raise AP.ApplyError("Brak połączenia z Home Assistant.", "No Home Assistant connection.", 503)
+                    now, cfg, what = runner.local_now(), runner.cfg_factory(), body.get("wybor")
+                    x = next((v for v in PI.view(store, now) if v["id"] == body.get("id")), None)
+                    if x is None:
+                        raise AP.ApplyError("Ta zmiana jest już nieaktualna.", "This change is out of date.", 409)
+                    if what == "plan" and not x["sterowanie"]:
+                        raise AP.ApplyError("eManager sam wraca do planu tylko w trybie Sterowanie.",
+                                            "eManager goes back to the plan itself only in Control mode.", 403)
+                    if what == "przywroc":            # poprzednia wartość prądu – zapis PO potwierdzeniu, jak „Zastosuj”
+                        if body.get("potwierdzam") is not True:
+                            raise AP.ApplyError("Brak potwierdzenia.", "Not confirmed.")
+                        if not x["cofnij"] or not isinstance(x["bylo"], (int, float)):
+                            raise AP.ApplyError("Tego ustawienia eManager nie zmienia – zrób to w aplikacji falownika.",
+                                                "eManager doesn't change this setting – do it in the inverter's app.")
+                        entry = AP.apply(runner.client, store, dict(cfg.entities.inverter or {}), None, None, now=now, source="reczne",
+                                         changes=[{"klucz": "reczne", "rola": PI.ROLE[x["klucz"]], "co": x["co"], "teraz": x["jest"], "powinno": x["bylo"]}])
+                        if entry["wynik"] != "blad":
+                            PI.answer(store, x["id"], "ok", now)
+                        return self._json({"ok": entry["wynik"] != "blad", "zapis": entry})
+                    if PI.answer(store, x["id"], what, now, cfg.cheap_window) is None:
+                        raise AP.ApplyError("Nieznana odpowiedź.", "Unknown answer.")
+                except AP.ApplyError as e:
+                    return self._json({"ok": False, "blad": e.msg}, e.code)
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                if what == "plan":
+                    store.wake.set()                  # przelicz i zapisz teraz, nie za kilka minut
                 return self._json({"ok": True})
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”
                 from . import ev as EV
