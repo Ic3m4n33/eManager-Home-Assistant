@@ -879,7 +879,7 @@ Notifications are the only thing eManager sends to Home Assistant apart from its
 |---|---|
 | **Welcome / Witaj w eManager** with steps left | connect the remaining steps (section 2) |
 | "eManager is collecting usage history: X of 10 days" | wait; eManager keeps its own history, so nothing needs setting up |
-| "Solar forecast entity … not found" | pick the right one in **Weather and solar forecast** (Solcast is usually found automatically) |
+| "Solar forecast entity … not found" | pick the right one in **Weather and solar forecast** (eManager no longer looks for one by itself) |
 | Diagram shows **≈** | add Battery power and Grid power (section 4) |
 | "Readings don't add up" | check you picked **power (W)** sensors, not daily energy (kWh) |
 | An old error stays in History | **History → Clear errors and check again** |
