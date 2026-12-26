@@ -5,8 +5,7 @@ import pytest
 
 from domplan.brain import Brain, Candidate
 from domplan.ha import reports as RP
-from domplan.ha.live import _fill_check, _full_at, self_sufficiency
-from domplan.ha.snapshot import _shown_state
+from domplan.ha.live import _fill_check, _full_at, self_sufficiency, shown_state
 from domplan.model import BatterySpec, BatteryState, HotWaterSpec, SiteSpec, Slot, SlotPlan
 from domplan.planner import PlannerConfig, end_worth, plan
 
@@ -31,7 +30,7 @@ def test_charging_runs_at_full_power_even_when_the_battery_starts_fuller_than_th
     full = _full_at(played, night, 20.2)
     last = max(x.slot.end for x in played if x.soc_end_kwh > x.soc_start_kwh + 1e-6)
     assert full == last.strftime("%H:%M") == "04:30"
-    assert [_shown_state(x) for x in played] == ["charge"] * 7 + ["normal"] * 7      # Plan kończy ładowanie o tej samej godzinie
+    assert [shown_state(x) for x in played] == ["charge"] * 7 + ["normal"] * 7      # Plan kończy ładowanie o tej samej godzinie
     assert _fill_check(night, 20.2, 3.2, 3.2)["zdazy"]
 
 
@@ -39,9 +38,23 @@ def test_energy_left_in_the_evening_is_worth_the_peak_price_until_the_cheap_rate
     slots = _slots(datetime(2026, 12, 26, 17, 30))                      # horyzont kończy się o 17:30, tani prąd od 01:00
     w, need = end_worth(SITE, slots), 15 * 0.36 / 0.85
     assert w(2.02 + need) - w(2.02) == pytest.approx(need * 37.27 * 0.85)
-    assert w(20.2) - w(19.2) == pytest.approx(17.82 * 0.85)             # nadwyżka ponad wieczór – po taniej cenie
+    assert w(20.2) - w(19.2) == pytest.approx(17.82 / 0.85)             # nadwyżka ponad wieczór zmniejsza następne ładowanie
     flat = end_worth(SITE, _slots(datetime(2026, 12, 26, 17, 30), flat=True))
     assert flat(10) == pytest.approx(10 * 17.82 * 0.85)
+
+
+def test_night_charge_just_before_the_horizon_ends_is_not_a_loss():
+    slots = _slots(datetime(2026, 12, 26, 5))                           # horyzont kończy się o 05:00, w środku taniego prądu
+    w = end_worth(SITE, slots)
+    assert w(20.2) - w(10.2) == pytest.approx(10 * 17.82 / 0.85)        # dawniej 10 × 17,82 × 0,85: „strata” 58 p na niby
+
+
+def test_room_for_tomorrows_sun_is_not_worth_filling_at_night():
+    slots = [Slot(s.start, 1.2 if 10 <= s.start.hour < 14 else 0.0, s.load_kwh, s.import_p, s.export_p)
+             for s in _slots(datetime(2026, 12, 26, 5))]
+    w = end_worth(SITE, slots)
+    assert w(20.2) - w(19.2) == pytest.approx(17.82 * 0.85)
+    assert w(4) - w(3) == pytest.approx(17.82 / 0.85)
 
 
 def test_second_night_covers_the_evening_after_the_horizon():

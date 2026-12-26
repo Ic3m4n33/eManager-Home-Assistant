@@ -720,6 +720,14 @@ def _full_at(played, night: dict, cap: float) -> str | None:
     return None
 
 
+def shown_state(p) -> str:
+    """Stan w Planie i w encjach. Cel osiągnięty wcześniej niż w planie wariantu → bateria już czeka, choć ładowanie jest
+    jeszcze „włączone”. Bez tego Plan kończył ładowanie pół godziny później niż „Pełna około” w zakładce Teraz."""
+    if p.state is BatteryState.CHARGE and p.soc_end_kwh - p.soc_start_kwh < 0.01:
+        return BatteryState.NORMAL.value
+    return p.state.value
+
+
 def self_sufficiency(pv: float, imp: float, exp: float, use: float) -> int | None:
     """Ile % prądu domu to własne słońce. Sam wzór „1 − pobór ÷ zużycie” dawał 0% w każdy dzień, w którym bateria
     ładuje się nocą z sieci: pobór (z ładowaniem i stratami) jest wtedy większy niż zużycie. Dlatego liczymy udział
@@ -1099,7 +1107,7 @@ def _mode_label(mode: str | None) -> str:
 def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None = None) -> None:
     L = cfg.lang
     d = r.decision
-    plan24 = [{"czas": p.slot.start.strftime("%H:%M"), "stan": name(p.state.value, L),
+    plan24 = [{"czas": p.slot.start.strftime("%H:%M"), "stan": name(shown_state(p), L),
                "bateria_proc": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in (r.played or d.chosen.plan)[:48]]
     common = {"zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M"), "tryb": _mode_label(mode)}
     client.publish("sensor.emanager_decyzja", name(d.chosen.key, L)[:250], {
@@ -1166,7 +1174,7 @@ def _publish_en(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | No
         **common, "friendly_name": fname("decision", L), "icon": "mdi:brain", "label": name(d.chosen.key, L)[:250],
         "reasons": [reason_text(k, v, L) for k, v in d.reasons],
         "expected_cost_p": {e.key: round(e.expected) for e in d.evaluations},
-        "plan_24h": [{"time": p.slot.start.strftime("%H:%M"), "state": p.state.value,
+        "plan_24h": [{"time": p.slot.start.strftime("%H:%M"), "state": shown_state(p),
                       "battery_pct": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in (r.played or d.chosen.plan)[:48]],
         "pending_changes": [{"what": tx(c.what, "en"), "now": c.current, "wanted": c.wanted} for c in r.changes if c.needed],
         "unneeded_writes": sum(1 for c in r.changes if not c.needed),

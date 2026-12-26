@@ -11,9 +11,8 @@ from datetime import datetime, time
 from ..i18n import currency as _currency
 from ..i18n import name, reason_text
 from ..i18n import t as tx
-from ..model import BatteryState
 from .adapter import in_window
-from .live import next_change_text
+from .live import next_change_text, shown_state
 
 VERSION = "0.37.2"
 LANGS = ("pl", "en")
@@ -117,14 +116,6 @@ def _usage(act, now) -> dict | None:
             "szczyt_h": max(range(24), key=lambda h: typical[h] or 0) if typical[0] is not None else None}
 
 
-def _shown_state(p) -> str:
-    """Stan w Planie. Cel osiągnięty wcześniej niż w planie wariantu → bateria już czeka, choć ładowanie jest jeszcze
-    „włączone”. Bez tego Plan kończył ładowanie pół godziny później niż „Pełna około” w zakładce Teraz."""
-    if p.state is BatteryState.CHARGE and p.soc_end_kwh - p.soc_start_kwh < 0.01:
-        return BatteryState.NORMAL.value
-    return p.state.value
-
-
 def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
     L = cfg.lang
     d = res.decision
@@ -137,7 +128,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         s = p.slot
         plan.append({
             "t": s.start.strftime("%Y-%m-%dT%H:%M"),
-            "stan": _shown_state(p),
+            "stan": shown_state(p),
             "bateria": round(100 * p.soc_end_kwh / cap, 1),
             "import": round(p.import_kwh, 3), "eksport": round(p.export_kwh, 3),
             "pv": round(s.pv_kwh, 3), "zu": round(s.load_kwh, 3),
