@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- **Why:** the difference between plans now matches the amounts next to it (it could be 1 p off because of rounding).
+- **Diagnostics:** the battery charging check uses your inverter's real power instead of a fixed 3.2 kW.
+
 ## 0.37.3
 **The same numbers on every screen, all night long**
 

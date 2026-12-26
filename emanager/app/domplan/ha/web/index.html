@@ -4086,7 +4086,7 @@ function viewWhy() {
   const ch = opts.find((x) => x.wybrana) || opts[0], nc = d.noc, sv = d.oszczednosc_p, tariff0 = !nc;
   // trzy równe karty: co w nocy i dlaczego · co to daje · co, gdy prognoza się pomyli
   const card = (ic, col, l, t, txt) => `<section class="card s4"><div class="label" style="display:flex;align-items:center;gap:6px;color:${col}">${icon(ic, 16)}${esc(l)}</div><div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(t)}</div><div class="muted small">${esc(txt)}</div></section>`;
-  const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, ch.najgorszy_p - ch.oczekiwany_p);
+  const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, Math.round(ch.najgorszy_p) - Math.round(ch.oczekiwany_p));
   const top = (tariff0 ? card("moon", "var(--blue)", tr("y_night"), tr("y_nonight"), tr("y_nonight_d"))
       : card(nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", tr("y_night"), tr("y_" + nc.rodzaj, nv), tr("y_" + nc.rodzaj + "_d", nv)))
     + (sv && sv > 0.5 ? card("pound", "var(--green)", tr("y_gain"), tr("y_cheaper", {v: money(sv)}), tr("y_cheaper_d")) : card("check", "var(--green)", tr("y_gain"), tr("y_same"), tr("y_same_d")))
@@ -4094,7 +4094,7 @@ function viewWhy() {
   // porównanie: jeden wiersz na sposób, liczby w równych kolumnach; różnica względem wybranego
   const chip = (c, t) => `<span class="chip" style="background:color-mix(in srgb,${c} 16%,transparent);color:${c}">${t}</span>`;
   const diff = (x) => { if (x.wybrana) return chip("var(--green)", icon("check", 13) + esc(tr("chosen")));
-    const v = x.oczekiwany_p - ch.oczekiwany_p;
+    const v = Math.round(x.oczekiwany_p) - Math.round(ch.oczekiwany_p);          // z kwot, które widać obok: £4,82 − £4,81 = 1 p
     return Math.abs(v) < 0.5 ? chip("var(--gray)", esc(tr("same_cost"))) : chip(v > 0 ? "var(--orange)" : "var(--green)", `${money(Math.abs(v))} ${esc(tr(v > 0 ? "dearer" : "cheaper"))}`); };
   const cell = (l, v) => `<span class="r"><span class="m">${esc(l)}</span>${v}</span>`;
   const rows = opts.map((x) => `<div class="cmpr"><div class="n"><b>${esc((L(x.nazwa) || "").replace(/ \([^)]*\)$/, ""))}</b> ${diff(x)}<div class="muted small">${esc(tr("o_" + x.klucz))}</div></div>

@@ -179,21 +179,23 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
                       if ok else f" – {dev * 100:.0f}% apart in 3 checks in a row. Check the right battery power sensor is selected.")),
                 None if ok else ({"urzadzenie": inv_dev.get("id"), "pole": "moc_baterii"} if inv_dev else None))
     # limit BMS kontra limit falownika – kto naprawdę ogranicza ładowanie
+    from .live import BMS_NEAR_FULL
     lc = _val("bms_limit_ladowania")
     if lc is not None and lc >= 0:
         vb2 = _val("napiecie_baterii")
-        inv_a = 3200 / vb2 if vb2 and 20 <= vb2 <= 1000 else None
+        inv_w = getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "inverter_ac_w", None) or 3200      # to samo, co w Urządzeniach
+        inv_a = inv_w / vb2 if vb2 and 20 <= vb2 <= 1000 else None
         if inv_a and lc < inv_a - 1:
             add("info", _b("Ładowanie baterii", "Battery charging"),
                 _b(f"BMS pozwala teraz na {lc:.0f} A – mniej niż falownik (~{inv_a:.0f} A). Ogranicza bateria "
-                   f"(zimno albo koniec ładowania); plan bierze to pod uwagę.",
+                   f"(zimno albo koniec ładowania). Od {BMS_NEAR_FULL:.0f}% naładowania to normalne i plan na noc tego nie liczy.",
                    f"The BMS allows {lc:.0f} A right now – less than the inverter (~{inv_a:.0f} A). The battery is the limit "
-                   f"(cold or nearly full); the plan takes this into account."))
+                   f"(cold or nearly full). From {BMS_NEAR_FULL:.0f}% charge this is normal and the night plan ignores it."))
         else:
             add("ok", _b("Ładowanie baterii", "Battery charging"),
-                _b(f"BMS pozwala na {lc:.0f} A" + (f", falownik daje ~{inv_a:.0f} A (≈3 kW) – ogranicza falownik, nie bateria."
+                _b(f"BMS pozwala na {lc:.0f} A" + (f", falownik daje ~{inv_a:.0f} A (≈{inv_w / 1000:.1f} kW) – ogranicza falownik, nie bateria."
                                                      if inv_a else "."),
-                   f"The BMS allows {lc:.0f} A" + (f"; the inverter gives ~{inv_a:.0f} A (≈3 kW) – the inverter is the limit, not the battery."
+                   f"The BMS allows {lc:.0f} A" + (f"; the inverter gives ~{inv_a:.0f} A (≈{inv_w / 1000:.1f} kW) – the inverter is the limit, not the battery."
                                                      if inv_a else ".")))
     # wejścia paneli: czy któreś dochodzi do limitu prądu falownika (11 A w RHI-3K)
     pv_in = [(n, _val(f"pv{n}_prad"), _val(f"pv{n}_napiecie")) for n in (1, 2)]
