@@ -9,6 +9,7 @@
 - **Inverter write counters:** `sensor.emanager_inverter_writes_today` and `sensor.emanager_inverter_writes_total`, with changes made outside eManager counted separately.
 - **Full write history:** log entries beyond the last 500 now go to an archive instead of being deleted, and the count for every day is kept and included in the backup.
 - **The 3D house comes back by itself:** if the browser takes the graphics away, for example after you switch windows, or the 3D view fails to start, eManager rebuilds it. While it loads you see only a spinner, not the flat diagram. The flat diagram stays only where 3D doesn't work at all.
+- **Temperature of both batteries** is now on the Battery tile on Now, instead of a separate tile below. If you have two batteries, pick the other one in Devices → Inverter and battery → *Second battery temperature*; eManager connects it by itself when the two sensors are clearly a pair.
 
 ## 0.36.20
 **Control does it all, and tidier Devices**

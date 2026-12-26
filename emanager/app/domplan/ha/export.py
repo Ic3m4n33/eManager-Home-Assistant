@@ -58,7 +58,7 @@ KEYS_EN = {
  "cena_oleju_za_litr": "oil_price_per_litre", "pojemnosc_baterii_kwh": "battery_capacity_kwh", "moc_paneli_kwp": "solar_kwp",
  "bezpiecznik_a": "main_fuse_a", "oplata_stala_pensy": "standing_charge_p", "soc": "battery_pct", "temperatura_zewnetrzna": "outdoor_temperature",
  "przelacznik": "switch", "podlaczony": "car_connected", "bateria_auta": "car_battery", "energia_sesji": "session_energy",
- "temperatura_baterii": "battery_temperature", "napiecie_baterii": "battery_voltage",
+ "temperatura_baterii": "battery_temperature", "temperatura_baterii_2": "battery_2_temperature", "temp_baterii": "battery_temperatures", "napiecie_baterii": "battery_voltage",
  "min_soc_falownika": "inverter_min_soc", "wymuszenie_soc_falownika": "inverter_force_charge_soc",
  "pv1_napiecie": "pv1_voltage", "pv1_prad": "pv1_current", "pv2_napiecie": "pv2_voltage", "pv2_prad": "pv2_current",
  "bms_limit_ladowania": "bms_charge_limit", "bms_limit_rozladowania": "bms_discharge_limit",

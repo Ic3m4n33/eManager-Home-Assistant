@@ -190,6 +190,13 @@ def _pump(d: dict, states: dict) -> dict:
     return out
 
 
+def _battery_temps(states: dict, inv: dict) -> list[dict]:
+    """Temperatury podłączonych baterii: [{nr, c}]. c = None, gdy ten czujnik chwilowo nie ma odczytu; żaden nie ma → pusta lista."""
+    out = [{"nr": i, "c": _f((states.get(inv[r]) or {}).get("state"))}
+           for i, r in enumerate(("temperatura_baterii", "temperatura_baterii_2"), 1) if inv.get(r)]
+    return out if any(x["c"] is not None for x in out) else []
+
+
 def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: dict | None = None,
             now: datetime | None = None) -> dict:
     """Wszystko, czego potrzebuje schemat: węzły rdzenia + każde urządzenie z odczytem mocy.
@@ -274,7 +281,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
             "status": (states.get(inv.get("status_falownika")) or {}).get("state") if inv.get("status_falownika") else None,
             "prad_baterii_a": _f((states.get(inv.get("prad_baterii")) or {}).get("state")) if inv.get("prad_baterii") else None,
             "soh": _f((states.get(inv.get("zdrowie_baterii")) or {}).get("state")) if inv.get("zdrowie_baterii") else None,
-            "temp_baterii_c": _f((states.get(inv.get("temperatura_baterii")) or {}).get("state")) if inv.get("temperatura_baterii") else None,
+            "temp_baterii": _battery_temps(states, inv),
             "napiecie_baterii_v": _f((states.get(inv.get("napiecie_baterii")) or {}).get("state")) if inv.get("napiecie_baterii") else None,
             "temp_falownika_c": _f((states.get(inv.get("temperatura_falownika")) or {}).get("state")) if inv.get("temperatura_falownika") else None,
             "falownik": _inverter_load(states, inv, cfg, pv, batt, bk),

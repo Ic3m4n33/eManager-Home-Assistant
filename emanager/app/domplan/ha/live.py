@@ -1760,7 +1760,8 @@ def _eff(cfg) -> dict:
 INV_VIEW = [("okno", ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta"]),
             ("prad_ladowania_tou", None), ("prad_rozladowania_tou", None), ("max_prad_rozladowania", None), ("tryby", None),
             ("min_soc_falownika", None), ("wymuszenie_soc_falownika", None), ("bms_limit_ladowania", None),
-            ("bms_limit_rozladowania", None), ("zdrowie_baterii", None), ("temperatura_baterii", None)]
+            ("bms_limit_rozladowania", None), ("zdrowie_baterii", None), ("temperatura_baterii", None),
+            ("temperatura_baterii_2", None)]
 WRITABLE = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta",
             "prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania")
 
