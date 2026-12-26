@@ -27,7 +27,7 @@ def _spread(eids, states) -> float | None:
 STALE_MIN = 30             # wyraźna moc (≥ MOVING_W) bez zmian tak długo – podejrzane (duża moc zawsze „pływa”)
 STALE_SOC_MIN = 60         # % baterii bez zmian, choć bateria wyraźnie ładuje / oddaje
 MOVING_W = 300
-INFO_WARNINGS = {"w.recorder_short", "w.cloud_hist", "w.solcast_auto"}       # informacja, nie problem
+INFO_WARNINGS = {"w.recorder_short", "w.cloud_hist"}       # informacja, nie problem
 
 
 def _missing_forecast(txt: str, devices: list[dict]) -> dict | None:

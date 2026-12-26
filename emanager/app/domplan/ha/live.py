@@ -273,11 +273,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         d0 = datetime.combine(day, datetime.min.time())
         return {d0 + i * D.SLOT: sky(d0 + i * D.SLOT) for i in range(D.SLOTS_PER_DAY)}
 
-    reader = PV.Reader(client, states, tz, shape, now.date())
-    main_ents, auto = PV.resolve_main({0: E.solcast_today, 1: E.solcast_tomorrow, 2: E.solcast_day3}, states, now.date())
-    if auto:
-        warn.append(("w.solcast_auto", {"entities": ", ".join(auto)}))
-    # Słońce liczą TYLKO prognozy dodane w Urządzeniach. Zachmurzenie z pogody nie miesza się z nimi i nie zastępuje
+    from .sterowniki import registry as _reg
+    reader = PV.Reader(client, states, tz, shape, now.date(), _reg(client))
+    main_ents = {0: E.solcast_today, 1: E.solcast_tomorrow, 2: E.solcast_day3}
+    # Słońce liczą TYLKO prognozy dodane w Urządzeniach; eManager nie szuka ich sam w HA. Zachmurzenie z pogody nie miesza się z nimi i nie zastępuje
     # ich po cichu; zostaje wyłącznie dla domów, w których nie dodano żadnej prognozy słońca.
     sources = PV.gather(reader, main_ents, E.pv_sources, archive or {}, fut_starts)
     for s in sources:
@@ -1317,6 +1316,7 @@ class Runner:
             if not getattr(self, "_autofill_done", False):     # raz po starcie: nowe odczyty falownika (0.12.0)
                 self._autofill_done = True
                 self._autofill()
+            self._keep_solar()
             rep = self.store.replay_copy() or {}
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
@@ -1365,6 +1365,19 @@ class Runner:
             self.store.running = False
             self._busy.release()
         return True
+
+    def _keep_solar(self) -> None:
+        """Aktualizacja z wersji, która sama znajdowała Solcast: wpisz go raz do Urządzeń, żeby plan go nie stracił."""
+        from . import devices as DV
+        ov, added = DV.keep_solar(self.cfg, self.store.devices_copy(), self.client, self.store.forecasts_copy(), self.local_now().date())
+        if ov is None:
+            return
+        self.store.set_devices(ov, bool(added))
+        if added:
+            self.cfg = self.cfg_factory()
+            names = ", ".join(added)
+            self.log({"pl": f"[eManager] Solcast, z którego plan dotąd korzystał, jest teraz wpisany w Urządzenia → Pogoda i prognoza słońca: {names}",
+                      "en": f"[eManager] Solcast, which the plan has been using, is now set in Devices → Weather and solar forecast: {names}"})
 
     def _autofill(self) -> None:
         """Po aktualizacji sam podłącz nowe odczyty falownika (temperatura, napięcie, progi z falownika) –

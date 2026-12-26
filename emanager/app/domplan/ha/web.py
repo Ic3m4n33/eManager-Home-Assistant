@@ -274,17 +274,6 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         cfg = runner.cfg_factory()
         devs = DV.all_devices(cfg, store.devices_copy())
         states = ha_states() or {}
-        from datetime import date as _date
-        from . import pvsources as PV
-        for d in devs:
-            if d["id"] == "pogoda":
-                roles = ("solcast_dzis", "solcast_jutro", "solcast_dzien_3")
-                snap = store.snapshot() or {}
-                today = _date.fromisoformat(str(snap.get("czas", ""))[:10]) if snap.get("czas") else _date.today()
-                ents, auto = PV.resolve_main({i: d["encje"].get(r) for i, r in enumerate(roles)}, states, today)
-                if auto:
-                    d["encje"].update({r: ents[i] for i, r in enumerate(roles)})
-                    d["auto"] = auto
         ctl = store.control_copy()
         for d in devs:
             d["udzial"] = DV.involvement(d, ctl)                 # napis na karcie: steruje / może / w planie / podgląd

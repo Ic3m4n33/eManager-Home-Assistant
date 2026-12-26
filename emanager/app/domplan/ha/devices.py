@@ -1040,6 +1040,33 @@ def autofill(cfg: LiveConfig, overrides: dict, states: dict, registry: dict | No
     return ov, added
 
 
+SOLAR_KEPT = "prognoza_slonca"      # znacznik w „auto”: przejście na prognozę tylko z Urządzeń już zrobione
+
+
+def keep_solar(cfg: LiveConfig, overrides: dict, client, archive: dict, today) -> tuple[dict | None, list[str]]:
+    """Starsze wersje same znajdowały Solcast w HA, gdy nie było go w Urządzeniach. Teraz liczy się tylko to, co jest
+    w Urządzeniach, więc JEDEN raz wpisujemy tam Solcast, z którego plan naprawdę korzystał (jest w zapisie prognoz).
+    Nowa instalacja nic takiego nie dostaje. → (nowe nadpisania albo None, dodane encje)."""
+    from . import pvsources as PV
+    if SOLAR_KEPT in (overrides.get("auto") or []):
+        return None, []
+    ov = {**overrides, "rdzen": dict(overrides.get("rdzen") or {}), "auto": sorted({*(overrides.get("auto") or []), SOLAR_KEPT})}
+    if not any("glowna" in (f.get("zrodla") or {}) for f in archive.values()):
+        return ov, []
+    states = client.states()
+    E = cfg.entities
+    if any(e and e in states for e in (E.solcast_today, E.solcast_tomorrow, E.solcast_day3)):
+        return ov, []
+    found = PV.by_offset(PV.discover_solcast(states), today)
+    if not found[0] and not found[1]:
+        return None, []                                  # HA jeszcze startuje? – sprawdzimy przy kolejnym przeliczeniu
+    wx = next(d for d in core_devices(cfg, overrides) if d["id"] == "pogoda")
+    cur = dict(ov["rdzen"].get("pogoda") or {})
+    enc = {**wx["encje"], **(cur.get("encje") or {}), **{r: found[i] for i, r in enumerate(("solcast_dzis", "solcast_jutro", "solcast_dzien_3"))}}
+    ov["rdzen"]["pogoda"] = {**cur, "marka": "solcast", "nazwa": cur.get("nazwa"), "encje": enc, "parametry": cur.get("parametry") or {}}
+    return ov, [e for e in found.values() if e]
+
+
 def involvement(dev: dict, control: dict) -> str:
     """Co eManager NAPRAWDĘ robi z urządzeniem (napis na karcie):
       steruje – sterowanie włączone; proba – tylko dziennik; moze – potrafi, ale wyłączone;

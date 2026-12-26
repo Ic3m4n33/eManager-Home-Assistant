@@ -199,18 +199,6 @@ def by_offset(found: dict[str, str], today: date) -> dict[int, str | None]:
     return {off: found.get((today + timedelta(days=off)).isoformat()) for off in (0, 1, 2)}
 
 
-def resolve_main(configured: dict[int, str | None], states: dict, today: date) -> tuple[dict[int, str | None], list[str]]:
-    """Główna prognoza słońca: gdy żadna ze skonfigurowanych encji nie istnieje w HA, a jest Solcast –
-    bierzemy Solcast automatycznie. → (encje na dzień 0/1/2, lista encji znalezionych automatycznie)."""
-    if any(e and e in states for e in configured.values()):
-        return configured, []
-    auto = discover_solcast(states)
-    out = {off: auto.get((today + timedelta(days=off)).isoformat()) for off in (0, 1, 2)}
-    if not out[0] and not out[1]:
-        return configured, []
-    return out, [e for e in out.values() if e]
-
-
 # ----------------------------------------------------------------------------------------------
 # Czytnik źródeł z jednego przebiegu
 # ----------------------------------------------------------------------------------------------
@@ -218,8 +206,9 @@ class Reader:
     """shape(dzień) → {półgodzina: kWh} – kształt dnia z modelu słońca × zachmurzenie
     (dla czujników, które podają tylko sumę dnia)."""
 
-    def __init__(self, client, states: dict, tz: ZoneInfo, shape, today: date):
+    def __init__(self, client, states: dict, tz: ZoneInfo, shape, today: date, registry: dict | None = None):
         self.client, self.states, self.tz, self.shape, self.today = client, states, tz, shape, today
+        self.registry = registry or {}           # rejestr HA: z której integracji jest encja
         self._fs: dict | None = None             # Forecast.Solar z akcji (raz na przebieg)
 
     def forecast_solar(self) -> dict:
@@ -266,7 +255,10 @@ class Reader:
                         src.slots[t] = v
                 kinds.append(kind)
                 continue
-            fs = _day(self.forecast_solar(), d)
+            # godziny z akcji Forecast.Solar tylko dla encji TEJ integracji – inaczej dodany czujnik innej prognozy
+            # dostałby po cichu dane z Forecast.Solar, którego nikt nie dodał w Urządzeniach
+            mine = (self.registry.get(eid) or {}).get("platforma") == "forecast_solar"
+            fs = _day(self.forecast_solar(), d) if mine else {}
             if fs:
                 src.slots.update(fs)
                 kinds.append("forecastsolar")

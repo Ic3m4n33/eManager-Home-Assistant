@@ -23,10 +23,8 @@ TEXT: dict[str, dict[str, str]] = {
                      "en": "Cloud history: {have} of {need} days – the solar correction switches on by itself once HA has the data (solar error overstated for now)"},
     "w.solcast_missing": {"pl": "Nie ma encji prognozy słońca {entity} – wybierz właściwą w Urządzenia → Pogoda i prognoza słońca",
                           "en": "Solar forecast entity {entity} not found – pick the right one in Devices → Weather and solar forecast"},
-    "w.solcast_auto": {"pl": "Prognoza Solcast znaleziona automatycznie: {entities}",
-                       "en": "Solcast forecast found automatically: {entities}"},
-    "w.no_solcast": {"pl": "Nie dodano prognozy słońca, więc liczę ją z zachmurzenia – mniej dokładnie. Dodaj ją w Urządzenia → Pogoda i prognoza słońca",
-                     "en": "No solar forecast added, so I work it out from cloud cover – less accurate. Add one in Devices → Weather and solar forecast"},
+    "w.no_solcast": {"pl": "Nie dodano prognozy słońca, więc liczę ją z zachmurzenia – mniej dokładnie. Dodaj w Urządzeniach np. Open-Meteo Solar Forecast (za darmo, bez klucza)",
+                     "en": "No solar forecast added, so I work it out from cloud cover – less accurate. Add one in Devices, for example Open-Meteo Solar Forecast (free, no key)"},
     "w.no_solar_data": {"pl": "Prognoza słońca z Urządzeń nie podaje danych na najbliższą dobę – plan liczy te godziny bez słońca",
                         "en": "The solar forecast from Devices has no data for the next 24 hours – the plan counts those hours without sun"},
     # ---- błędy przebiegu ----
