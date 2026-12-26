@@ -78,8 +78,8 @@ function openCheck(id) { S.sheet = {step: "spr", id}; checkTick(); }
 async function checkTick() {
   const sh = S.sheet; if (!sh || sh.step !== "spr") return;
   clearTimeout(sh.t); await loadVerify();
-  if (S.sheet !== sh) return;
-  renderCheck(); sh.t = setTimeout(checkTick, 5000);
+  await settled(); if (S.sheet !== sh) return;
+  wzTicked(renderCheck); sh.t = setTimeout(checkTick, 5000);
 }
 function renderCheck() {
   const sh = S.sheet, v = ((S.ver || {}).urzadzenia || []).find((x) => x.id === sh.id), dev = S.dev.urzadzenia.find((x) => x.id === sh.id);
@@ -93,13 +93,16 @@ function renderCheck() {
   $("#vfEdit").onclick = () => { clearTimeout(sh.t); openSheet(JSON.parse(JSON.stringify(dev))); };
   document.querySelectorAll("#sheet [data-act=close]").forEach((b) => b.onclick = () => { clearTimeout(sh.t); closeSheet(); render(); });
 }
+let WZ_HTML = "", WZ_TICK = false;
+function wzTicked(fn) { WZ_TICK = true; try { fn(); } finally { WZ_TICK = false; } }
 function wzFrame(title, body, foot, cls = "") {
-  const old = $("#sheet .body"), y = old ? old.scrollTop : 0;
-  $("#sheet").innerHTML = `<div class="sheet-bg still" id="sbg"><div class="sheet wz ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  const html = `<div class="sheet-bg still" id="sbg"><div class="sheet wz ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header><h2>${esc(title)}</h2><button class="icon-btn" data-act="close" aria-label="${esc(tr("cancel"))}">${icon("x", 18)}</button></header>
     <div class="body">${body}</div><footer>${foot}</footer></div></div>`;
   document.body.style.overflow = "hidden";
-  const nb = $("#sheet .body"); if (nb) nb.scrollTop = y;
+  // samo sprawdzanie co kilka sekund, a na ekranie nic nowego: nie ruszamy arkusza, bo można go akurat przewijać
+  if (WZ_TICK && WZ_HTML === html && $("#sheet .wz")) return;
+  WZ_HTML = html; keepSheet("wz" + (S.wiz ? S.wiz.k : "spr"), () => { $("#sheet").innerHTML = html; });
 }
 
 // ---------- Kreator ----------
@@ -148,8 +151,9 @@ async function wzTick() {
     w.chk = r;
     // lepszy zestaw czujników: podmieniamy w kreatorze (nic nie jest jeszcze zapisane) i mówimy o tym wprost
     if (r.zamiana && Object.keys(r.zamiana).length && !w.noFix) { w.prev = {...w.enc}; w.fixed = r.zamiana; Object.assign(w.enc, r.zamiana); } } catch (e) {}
+  await settled(); if (S.wiz !== w || w.k !== 2) return;
   const a = document.activeElement;                          // nie przerywaj pisania ani wybierania z listy
-  if (!(a && a.closest("#sheet") && /INPUT|SELECT/.test(a.tagName))) renderWizard(); else w.late = true;
+  if (!(a && a.closest("#sheet") && /INPUT|SELECT/.test(a.tagName))) wzTicked(renderWizard); else w.late = true;
   w.t = setTimeout(wzTick, w.chk && w.chk.czajnik && w.chk.czajnik.stan === "czeka" ? 2500 : 4000);
 }
 function wzSelect(role, cur) {

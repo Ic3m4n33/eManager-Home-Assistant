@@ -34,6 +34,7 @@
 *{box-sizing:border-box}
 code,.brk{overflow-wrap:anywhere}   /* tylko długie nazwy encji (sensor.solcast_…) – łamią się zamiast wypychać stronę */
 html,body{margin:0;background:var(--bg);color:var(--text)}
+html,.sheet .body{overflow-anchor:none}   /* miejsce na ekranie trzyma keepPlace(): Safari na iPadzie nie robi tego samo */
 body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
 button{font:inherit;color:inherit}
@@ -1547,7 +1548,7 @@ async function loadState() {
   if (S.tab === "historia") await loadHistory();
   if (["urzadzenia", "ustawienia", "diagnostyka", "aplikacja"].includes(S.tab) && !S.sheet) await Promise.all([loadDevices(), S.tab === "urzadzenia" ? loadAmps() : null]);   // karta mocy baterii też
   if (S.tab === "zmiany") await loadCtrl();
-  render();
+  await settled(); render();
 }
 // Ogrzewanie na żywo – tylko, gdy jest takie urządzenie i widać je na ekranie. Bez odpowiedzi zostaje stan z ostatniego planu.
 async function loadHeat() {
@@ -1564,7 +1565,74 @@ $("#refresh").onclick = async () => {
   const poll = setInterval(async () => { n++; await loadState();
     if ((!S.status || !S.status.trwa) || n > 60) { clearInterval(poll); if (S.tab === "historia") { await loadHistory(); render(); } } }, 3000);
 };
-function toast(msg) { const b = $("#banner"); b.insertAdjacentHTML("afterbegin", `<div class="banner warn">${icon("info", 20)}<div>${esc(msg)}</div></div>`); setTimeout(render, 3500); }
+function toast(msg) { keepPlace(() => $("#banner").insertAdjacentHTML("afterbegin", `<div class="banner warn">${icon("info", 20)}<div>${esc(msg)}</div></div>`)); setTimeout(render, 3500); }
+
+// =====================================================================
+//  MIEJSCE NA EKRANIE: odświeżenie nie przesuwa tego, co użytkownik właśnie czyta
+// =====================================================================
+// Gdy coś WYŻEJ na stronie zmieni wysokość (tekst przejdzie w dwie linie, dojdzie komunikat), Safari na iPadzie przesuwa resztę.
+// Przed zmianą zapamiętujemy element w górnej części ekranu, a po niej przewijamy o tyle, o ile się przesunął.
+const kids = (e) => [...e.children].filter((c) => c.getClientRects().length && !/^(absolute|fixed)$/.test(getComputedStyle(c).position));
+const placeKey = (e) => e.id || e.dataset.rf || e.dataset.dev || ((e.querySelector("h2,h3,b,label,.label") || {}).textContent || "").trim();
+function placeOf(root, top, height) {
+  const line = top + height * .3, out = []; let e = root;
+  while (e) {
+    const k = kids(e), i = k.findIndex((c) => c.getBoundingClientRect().bottom > line); if (i < 0) break;
+    const c = k[i]; out.push({el: c, i, n: k.length, tag: c.tagName, cls: c.classList[0] || "", key: placeKey(c), y: c.getBoundingClientRect().top});
+    if (/^(svg|canvas|button|select)$/i.test(c.tagName)) break;
+    e = c;
+  }
+  return out;
+}
+// przesunięcie zapamiętanego miejsca; po przerysowaniu szukamy tego samego elementu po nazwie albo kolejności
+function placeMoved(root, path) {
+  let e = root, d = null;
+  for (const p of path) {
+    let c = p.el.isConnected && root.contains(p.el) && p.el.getClientRects().length ? p.el : null;
+    if (!c) { const k = kids(e), ok = (x) => x && x.tagName === p.tag && (x.classList[0] || "") === p.cls;
+      c = p.key ? k.find((x, i) => i === p.i && ok(x) && placeKey(x) === p.key) || k.find((x) => ok(x) && placeKey(x) === p.key) : null;
+      if (!c && k.length === p.n && ok(k[p.i])) c = k[p.i]; }
+    if (!c) break;
+    d = c.getBoundingClientRect().top - p.y; e = c;
+  }
+  return d;
+}
+let PLACING = false, TAP = 0, MOVED = 0, TOUCH = false;
+function keepPlace(fn) {
+  if (PLACING) return fn();
+  const y = window.scrollY, root = $("#view"), path = y > 0 && Date.now() - TAP > 700 ? placeOf(root, 0, window.innerHeight) : [];
+  PLACING = true;
+  try { return fn(); } finally {
+    PLACING = false;
+    const d = path.length ? placeMoved(root, path) : null;
+    if (d !== null) { if (Math.abs(d) > 1) window.scrollBy(0, d); }
+    else if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);      // po dotknięciu: strona zostaje tam, gdzie była
+  }
+}
+// to samo w otwartym arkuszu (dodawanie i edycja urządzeń), który przewija się w środku; nowy krok zaczyna się od góry
+function keepSheet(step, fn) {
+  const b = $("#sheet .body"), box = $("#sheet"), r = b && b.getBoundingClientRect(), y = b ? b.scrollTop : 0, same = b && box.dataset.krok === step;
+  const path = same && y > 0 ? placeOf(b, r.top, r.height) : [], open = new Set(same ? [...b.querySelectorAll("details[open] > summary")].map((x) => x.textContent) : []);
+  fn(); box.dataset.krok = step;
+  const nb = $("#sheet .body"); if (!nb || !same) return;
+  nb.querySelectorAll("details > summary").forEach((x) => { if (open.has(x.textContent)) x.parentElement.open = true; });
+  nb.scrollTop = y; const d = path.length ? placeMoved(nb, path) : null; if (d) nb.scrollTop += d;
+}
+// Palec na ekranie albo strona jeszcze jedzie: z podmianą treści czekamy, aż przewijanie się skończy (najwyżej 5 s)
+document.addEventListener("scroll", () => { MOVED = Date.now(); }, {capture: true, passive: true});
+document.addEventListener("touchstart", () => { TOUCH = true; }, {capture: true, passive: true});
+["touchend", "touchcancel"].forEach((k) => document.addEventListener(k, (e) => { TOUCH = e.touches.length > 0; MOVED = Date.now(); }, {capture: true, passive: true}));
+document.addEventListener("click", () => { TAP = Date.now(); }, true);
+async function settled() { const t = Date.now(); while ((TOUCH || Date.now() - MOVED < 250) && Date.now() - t < 5000) await new Promise((k) => setTimeout(k, 100)); }
+// Teksty z liczbami na żywo bywają raz w jednej, raz w dwóch liniach: pole raz powiększone już się nie kurczy (do zmiany szerokości lub zakładki)
+const HELD = new Map();
+function holdHeights() {
+  document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#costNow").forEach((el) => {
+    const w = el.clientWidth, k = (el.id || el.dataset.hold) + (el.id === "flowExtra" ? el.querySelectorAll(".ib").length : ""), o = HELD.get(k); if (!w) return;
+    el.style.minHeight = o && o.w === w ? o.h + "px" : "";
+    const h = Math.ceil(el.getBoundingClientRect().height); el.style.minHeight = h + "px"; HELD.set(k, {w, h}); });
+}
+function dropHeights() { HELD.clear(); document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#costNow").forEach((el) => { el.style.minHeight = ""; }); }
 
 // =====================================================================
 //  RYSOWANIE: nagłówek, zakładki, komunikaty
@@ -1588,14 +1656,15 @@ function renderHeader() {
 }
 function go(tab) { if (location.hash !== "#" + tab) location.hash = tab; else route(); }
 async function route() {
+  let early = false;                                // strona już pokazana od góry – po doczytaniu danych nie wracamy na górę drugi raz
   let t = (location.hash || "#teraz").slice(1); if (t === "prognozy") t = "nauka";
-  S.tab = tabsList().some(([k]) => k === t) || inSettings(t) ? t : "teraz";
-  if (["ustawienia", "powiadomienia", "diagnostyka", "aplikacja"].includes(S.tab)) { S.notif = null; render(); await loadSettings(); }
+  S.tab = tabsList().some(([k]) => k === t) || inSettings(t) ? t : "teraz"; dropHeights();
+  if (["ustawienia", "powiadomienia", "diagnostyka", "aplikacja"].includes(S.tab)) { S.notif = null; render(); window.scrollTo({top: 0}); await loadSettings(); early = true; }
   if (S.tab === "historia" && !S.hist) await loadHistory();
   if (S.tab === "zmiany") await loadCtrl();
   if (S.tab === "ogrzewanie") await loadHeat();
   if (S.tab === "urzadzenia") await Promise.all([loadDevices(), loadVerify(), loadHeat(), loadAmps()]);
-  render(); window.scrollTo({top: 0});
+  render(); if (!early) window.scrollTo({top: 0});
   if (S.tab === "urzadzenia" && S.openAfter && S.dev) {
     const d = S.dev.urzadzenia.find((x) => x.id === S.openAfter); S.openAfter = null;
     const f = S.openFocus; S.openFocus = null; if (d) openSheet(JSON.parse(JSON.stringify(d)), f);
@@ -1638,13 +1707,16 @@ document.addEventListener("toggle", (e) => {
   if (el.open) S.openDet.add(k); else S.openDet.delete(k);
 }, true);
 function render() {
-  const y = window.scrollY;
+  if (S.shown !== S.tab) { S.shown = S.tab; return redraw(); }      // nowa zakładka: nie ma czego trzymać
+  keepPlace(redraw);
+}
+function redraw() {
   // stan z ekranu jest najpewniejszy (zdarzenie „toggle” przychodzi z opóźnieniem); klucz zapisany na elemencie,
   // bo przy zmianie zakładki S.tab wskazuje już nową
   document.querySelectorAll("#view details[data-k]").forEach((el) => { if (el.open) S.openDet.add(el.dataset.k); else S.openDet.delete(el.dataset.k); });
   // przewinięte okienka w środku strony (np. tabela półgodzin) – odświeżenie co 20 s nie może ich cofać na początek
   const sk = (el, i) => S.tab + "|" + ((el.closest("details") || {}).dataset?.k || "") + "|" + i;
-  const scr = new Map(); document.querySelectorAll("#view .scroll").forEach((el, i) => { if (el.scrollTop || el.scrollLeft) scr.set(sk(el, i), [el.scrollTop, el.scrollLeft]); });
+  const IN = "#view .scroll,#view #logbox", scr = new Map(); document.querySelectorAll(IN).forEach((el, i) => { if (S.inner === S.tab) scr.set(sk(el, i), [el.scrollTop, el.scrollLeft]); }); S.inner = S.tab;
   renderInner();
   if (inSettings(S.tab)) {
     const cur = setTab(S.tab), D = (S.diag || {}).kontrole || [], bad = D.some((x) => x.stan === "err") ? "var(--red)" : D.some((x) => x.stan === "warn") ? "var(--orange)" : "";
@@ -1654,8 +1726,8 @@ function render() {
     document.querySelectorAll("[data-sub]").forEach((el) => el.onclick = () => go(el.dataset.sub));
   }
   document.querySelectorAll("#view details").forEach((el) => { el.dataset.k = detKey(el); if (S.openDet.has(el.dataset.k)) el.open = true; });
-  if (scr.size) document.querySelectorAll("#view .scroll").forEach((el, i) => { const v = scr.get(sk(el, i)); if (v) { el.scrollTop = v[0]; el.scrollLeft = v[1]; } });
-  if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);      // przerysowanie nie przewija strony
+  if (scr.size) document.querySelectorAll(IN).forEach((el, i) => { const v = scr.get(sk(el, i)); if (v) { el.scrollTop = v[0]; el.scrollLeft = v[1]; } });
+  holdHeights();
 }
 // „Żywe niebo”: poświata za kartami pokazuje, co dom robi teraz (słońce / bateria / tania sieć i ładowanie / droga sieć)
 function setSky() {
@@ -2166,7 +2238,7 @@ function drawFlow(f) {
   // samosprawdzenie czujników: czy słońce + sieć = dom + bateria (z tolerancją na straty falownika)
   const bal = f.bilans ? `<p id="flowBal" class="small" style="margin:8px 0 0;color:${f.bilans.ok ? "var(--green)" : "var(--orange)"}">${icon(f.bilans.ok ? "check" : "warn", 14)}
     ${esc(tr(!f.bilans.ok ? "fl_bal_bad" : f.bilans.straty === false ? "fl_bal_ok2" : "fl_bal_ok", {v: kw(Math.abs(f.bilans.roznica_w))}))}</p>` : "";
-  box.style.display = "block"; box.innerHTML = svg + hint + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
+  box.style.display = "block"; box.style.minHeight = "240px"; box.innerHTML = svg + hint + liveInvBox(f) + bal; box.dataset.sig = flowSig(f);
   if (REDUCED) flowArrows(box, edges, N);           // animacje wyłączone w urządzeniu → kierunek strzałką
   else flowDots(box);
   box.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => { S.openAfter = "falownik"; go(el.dataset.go); });
@@ -2244,10 +2316,12 @@ function load3d() {
   return H3D_LOADING || (H3D_LOADING = import("./em3d.js" + (H3D_TRY ? "?r=" + Date.now() : ""))
     .then((m) => { H3D_MOD = m; H3D_LOADING = null; redraw3d(); }, (e) => { H3D_LOADING = null; retry3d(e); }));
 }
-function redraw3d() { if (S.flow && S.tab === "teraz") drawFlow(S.flow); }
+function redraw3d() { if (S.flow && S.tab === "teraz") keepPlace(() => { drawFlow(S.flow); holdHeights(); }); }
 function drop3d() { const h = H3D; H3D = null; if (h) try { h.api.destroy(); } catch (e) {} }
 function wait3d(box) {
   if (box.querySelector(".h3wait")) return;
+  // makieta wraca po chwili: karta trzyma wysokość, żeby strona pod nią się nie zapadała i nie rosła
+  const h = Math.ceil(box.getBoundingClientRect().height); box.style.minHeight = Math.max(240, h) + "px";
   box.style.display = "block"; box.dataset.sig = "";
   box.innerHTML = `<div class="h3wait" role="status" aria-label="${esc(tr("loading"))}"><div class="spin"></div></div>`;
 }
@@ -2299,7 +2373,7 @@ function draw3d(f, edges) {
     drop3d();
     if (H3D_TIMER) return wait3d(box);              // czekamy na kolejną próbę
     if (!H3D_MOD) { wait3d(box); load3d(); return; }
-    box.style.display = "block";
+    box.style.display = "block"; box.style.minHeight = "240px";
     box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"></div>
       <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div><div id="flowExtra"></div>`;
     const host = $("#h3d");
@@ -2411,8 +2485,8 @@ async function pollFlow() {
   if (S.tab !== "teraz" || !S.data || document.hidden || S.sheet) return;
   try {
     if (!S.dev) await loadDevices();
-    const f = await getJSON("api/przeplyw"); if (f && !f.blad) { S.flow = f; updateFlow(f); costNow(f);
-      const sc = $("#invStatus"); if (sc && f.status) { sc.style.display = isFault(f.status) ? "" : "none"; sc.lastElementChild.textContent = f.status; } }
+    const f = await getJSON("api/przeplyw"); if (f && !f.blad) { S.flow = f; await settled(); keepPlace(() => { updateFlow(f); costNow(f); holdHeights();
+      const sc = $("#invStatus"); if (sc && f.status) { sc.style.display = isFault(f.status) ? "" : "none"; sc.lastElementChild.textContent = f.status; } }); }
   } catch (e) {}
 }
 setInterval(pollFlow, 5000);
@@ -2479,7 +2553,7 @@ function eddiCard() {
   const g = e.siec_w == null ? "—" : tr(e.siec_w > 0 ? "wd_imp" : "wd_exp", {v: w(Math.abs(e.siec_w))});
   const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)}) +
     (e.teraz_w != null || e.siec_w != null ? " · " + tr("wd_live", {d: w(e.dom_w), s: w(e.teraz_w), g, h: w(e.grzalka_w)}) : "");
-  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
+  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
 }
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
 function heatCard() {
@@ -2520,7 +2594,7 @@ function evCard() {
   const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0">${esc(tr("ev_back"))}</button>`
     : (e.stan === "czeka" || e.stan === "po_wyjezdzie") ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
   return `<section class="card s12"><div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-    <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
+    <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 function cwTxtCtl() { return (((S.data || {}).ustawienia || {}).tanie_okno || ["01:00", "08:00"]).join("–"); }
 function controlCard() {
@@ -3237,7 +3311,7 @@ function drawPlan() {
 }
 // telefon: dotknięcie poza wykresem zamyka dymek
 document.addEventListener("pointerdown", (e) => { const b = $("#chart"); if (b && b._hide && S.hover !== null && !b.contains(e.target)) b._hide(); });
-let rsz; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { if (S.tab === "plan") drawPlan(); if (S.tab === "nauka") drawToday(); }, 120); });
+let rsz, rszW = window.innerWidth; window.addEventListener("resize", () => { if (window.innerWidth !== rszW) { rszW = window.innerWidth; dropHeights(); } clearTimeout(rsz); rsz = setTimeout(() => { if (S.tab === "plan") drawPlan(); if (S.tab === "nauka") drawToday(); }, 120); });
 
 
 // =====================================================================
@@ -3571,7 +3645,7 @@ function invBox(r, brand) {
   return `<div class="invbox ${r.stan}" role="status">${icon(r.stan === "ok" ? "check" : "warn", 18)}<div style="flex:1;min-width:0"><p>${esc(txt)}</p>
     ${more ? invBtns(r.falowniki, r.jednostka) : ""}${r.stan === "brak_integracji" && r.inne.length ? `<p class="small muted">${esc(tr("inv_other"))}</p>${invBtns(r.inne, null)}` : ""}</div></div>`;
 }
-function closeSheet() { S.sheet = null; $("#sheet").innerHTML = ""; document.body.style.overflow = ""; }
+function closeSheet() { S.sheet = null; $("#sheet").innerHTML = ""; delete $("#sheet").dataset.krok; document.body.style.overflow = ""; }
 function entLabel(id) { const e = (S.ents || []).find((x) => x.id === id); return e && e.nazwa && e.nazwa !== id ? `${e.nazwa} · ${id}` : id; }
 // ----- Wybór encji: jedno pole z wyszukiwarką; lista otwiera się pod polem (pełna szerokość) -----
 function entBy() { if (!S.entIdx || S.entIdx.src !== S.ents) S.entIdx = {src: S.ents, m: Object.fromEntries((S.ents || []).map((e) => [e.id, e]))}; return S.entIdx.m; }
@@ -3636,6 +3710,8 @@ function roleSections(cat, roles) {
   return G.map(([k, rs], i) => { const list = rs.filter((r) => roles.includes(r)).concat(i === G.length - 1 ? rest : []);
     return list.length ? `<h3 class="rsec">${esc(tr(k))}</h3><div class="rgrid">${list.map(roleField).join("")}</div>` : ""; }).join("");
 }
+// zamknięcie listy wyżej nie może uciec spod palca: pole, którego dotknięto, zostaje w tym samym miejscu
+function cbHold(el, fn) { const b = $("#sheet .body"), y = el.getBoundingClientRect().top; fn(); const d = el.getBoundingClientRect().top - y; if (b && Math.abs(d) > 1) b.scrollTop += d; }
 function cbClose(except) {
   document.querySelectorAll("#sheet .cb.open").forEach((c) => { if (c === except) return;
     c.classList.remove("open"); c.closest(".rf").classList.remove("wide-row"); c.querySelector(".cb-pop").hidden = true;
@@ -3643,9 +3719,9 @@ function cbClose(except) {
 }
 function cbOpen(role) {
   const box = document.querySelector(`#sheet [data-cb="${role}"]`), pop = box.querySelector(".cb-pop");
-  cbClose(box); box.classList.add("open"); box.closest(".rf").classList.add("wide-row"); pop.hidden = false;
-  box.querySelector(".cb-btn").setAttribute("aria-expanded", "true");
-  $("#cl_" + role).innerHTML = entList(role);
+  cbHold(box, () => { cbClose(box); box.classList.add("open"); box.closest(".rf").classList.add("wide-row"); pop.hidden = false;
+    box.querySelector(".cb-btn").setAttribute("aria-expanded", "true");
+    $("#cl_" + role).innerHTML = entList(role); });
   pop.querySelector(".cb-q").focus({preventScroll: true});
   box.closest(".rf").scrollIntoView({block: "nearest", behavior: "smooth"});
 }
@@ -3656,9 +3732,9 @@ function cbPick(role, id) {
   box.querySelector("[data-role]").value = id || "";
   box.querySelector(".cb-sel").innerHTML = selHtml(id);
   $("#nw_" + role).textContent = id ? (entNow(role, id) ?? tr("no_data")) : "";
-  cbClose();
+  cbHold(box, () => { cbClose();
   document.querySelectorAll("#sheet [data-rf]").forEach((f) => { const r = f.dataset.rf, dp = $("#dp_" + r), dd = dupOf(r);
-    dp.hidden = !dd.length; if (dd.length) dp.lastElementChild.textContent = tr("dup_used", {r: dd.join(", ")}); });
+    dp.hidden = !dd.length; if (dd.length) dp.lastElementChild.textContent = tr("dup_used", {r: dd.join(", ")}); }); });
   box.querySelector(".cb-btn").focus({preventScroll: true});
 }
 function bindPickers() {
@@ -3885,15 +3961,14 @@ function renderSheet() {
       + (!d.id ? `<button class="btn ghost" data-act="back">${esc(tr("back"))}</button>` : `<button class="btn ghost" data-act="close">${esc(tr("cancel"))}</button>`)
       + `<button class="btn" data-act="save" ${sh.busy ? "disabled" : ""}>${esc(sh.busy ? tr("saving_btn") : tr("save"))}</button>`;
   }
-  const prevBody = $("#sheet .body"), keepScroll = prevBody ? prevBody.scrollTop : 0;
+  const still = $("#sheet .sheet") ? " still" : "";      // otwarty arkusz przy przerysowaniu nie wjeżdża od nowa
   const wide = sh.step === "encje" ? " wide" : "";
   S.drawing = true;                                 // pole z kursorem zgłasza „change” w trakcie podmiany – ignorujemy je
   try { const ae = document.activeElement; if (ae && $("#sheet").contains(ae)) ae.blur(); } finally { S.drawing = false; }
-  $("#sheet").innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet${wide}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+  keepSheet(sh.step + (d.kategoria || "") , () => { $("#sheet").innerHTML = `<div class="sheet-bg${still}" id="sbg"><div class="sheet${wide}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <header><h2>${esc(title)}</h2><button class="icon-btn" data-act="close" aria-label="${esc(tr("cancel"))}">${icon("x", 18)}</button></header>
-    <div class="body">${body}</div><footer>${foot}</footer></div></div>`;
+    <div class="body">${body}</div><footer>${foot}</footer></div></div>`; });
   document.body.style.overflow = "hidden";
-  const nb = $("#sheet .body"); if (nb && keepScroll) nb.scrollTop = keepScroll;
   bindSheet();
 }
 function readForm() {
@@ -4064,7 +4139,7 @@ function softClose() {
   f.insertAdjacentHTML("afterbegin", `<span id="sheetKeep" class="small" style="margin-right:auto;align-self:center;color:var(--orange)">${esc(tr("sheet_unsaved"))}</span>`);
   setTimeout(() => { const k = $("#sheetKeep"); if (k) k.remove(); }, 4000);
 }
-function toastOk(msg) { const b = $("#banner"); b.insertAdjacentHTML("afterbegin", `<div class="banner" style="background:color-mix(in srgb,var(--green) 14%,var(--card))">${icon("check", 20)}<div>${esc(msg)}</div></div>`); setTimeout(() => renderBanner(), 4000); }
+function toastOk(msg) { keepPlace(() => $("#banner").insertAdjacentHTML("afterbegin", `<div class="banner" style="background:color-mix(in srgb,var(--green) 14%,var(--card))">${icon("check", 20)}<div>${esc(msg)}</div></div>`)); setTimeout(() => keepPlace(renderBanner), 4000); }
 
 
 function riskText(d) {
@@ -4313,7 +4388,7 @@ LANG = store.get("emanager-jezyk") || LANG;
 document.addEventListener("DOMContentLoaded", () => { applyTheme(); route().then(loadState); });   // po wczytaniu kreator.js
 const typing = () => { const a = document.activeElement; return !!(a && a.closest("#view") && (a.matches("select,textarea") || (a.matches("input") && !["checkbox", "radio"].includes(a.type)))); };
 setInterval(() => { if (!S.sheet && !typing()) loadState(); }, 20000);        // odświeżanie co 20 s (nie przy otwartym arkuszu)
-setInterval(() => { if (S.data) renderHeader(); }, 30000);        // „zaktualizowano X min temu”
+setInterval(() => { if (S.data) keepPlace(renderHeader); }, 30000);        // „zaktualizowano X min temu”
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadState(); });
 </script>
 <script src="./kreator.js"></script>
