@@ -1,0 +1,36 @@
+"""Ekran nie może przeskakiwać przy odświeżaniu: telefon i tablet, wszystkie zakładki, dodawanie urządzeń i kreator.
+
+Potrzebny node z Playwright i Chromium; ścieżkę do modułu można podać w PLAYWRIGHT. Bez nich test jest POMIJANY,
+więc przed wydaniem trzeba sprawdzić, że naprawdę się wykonał: python -m pytest tests/test_screen_jumps.py -rs"""
+import os
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).parent / "screen_jumps"
+MODULE = os.environ.get("PLAYWRIGHT", "playwright")
+NODE = shutil.which("node")
+READY = bool(NODE) and subprocess.run([NODE, "-e", "require(process.argv[1])", MODULE], capture_output=True, cwd=HERE).returncode == 0
+
+
+@pytest.fixture(scope="module")
+def server():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    p = subprocess.Popen([sys.executable, str(HERE / "serve.py"), str(port)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    assert p.stdout.readline().strip() == "ready"
+    yield f"http://127.0.0.1:{port}"
+    p.kill()
+
+
+@pytest.mark.skipif(not READY, reason="brak node z Playwright (ustaw PLAYWRIGHT) – skoki ekranu NIE zostały sprawdzone")
+@pytest.mark.parametrize("size", ["telefon_maly", "telefon", "telefon_duzy", "tablet_waski", "tablet", "tablet_duzy", "tablet_poziomo"])
+def test_screen_does_not_jump(server, size):
+    r = subprocess.run([NODE, str(HERE / "check.js"), server, size], capture_output=True, text=True, timeout=280,
+                       env={**os.environ, "PLAYWRIGHT": MODULE})
+    assert r.returncode == 0, r.stdout + r.stderr

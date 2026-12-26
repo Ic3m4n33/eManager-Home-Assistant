@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "domplan"
-version = "0.37.4"
+version = "0.37.5"
 description = "Local-first home energy planner (prototype)"
 requires-python = ">=3.11"
 dependencies = ["numpy>=1.24", "scikit-learn>=1.3", "pyyaml>=6"]

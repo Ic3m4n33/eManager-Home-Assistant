@@ -1628,7 +1628,7 @@ async function settled() { const t = Date.now(); while ((TOUCH || Date.now() - M
 const HELD = new Map();
 function holdHeights() {
   document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#costNow").forEach((el) => {
-    const w = el.clientWidth, k = (el.id || el.dataset.hold) + (el.id === "flowExtra" ? el.querySelectorAll(".ib").length : ""), o = HELD.get(k); if (!w) return;
+    const w = (el.closest(".card") || el).clientWidth, k = (el.id || el.dataset.hold) + (el.id === "flowExtra" ? el.querySelectorAll(".ib").length : ""), o = HELD.get(k); if (!w) return;
     el.style.minHeight = o && o.w === w ? o.h + "px" : "";
     const h = Math.ceil(el.getBoundingClientRect().height); el.style.minHeight = h + "px"; HELD.set(k, {w, h}); });
 }

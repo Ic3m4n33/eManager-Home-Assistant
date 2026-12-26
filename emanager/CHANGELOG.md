@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.37.5
+**The screen stays where you are reading**
+
+- **No more jumping when the numbers refresh.** Live readings could change the height of something higher on the page and push the rest up or down, most visibly on Now on an iPad. The page now holds your place on every tab, in Settings and on phones and tablets.
+- **While you scroll,** a refresh waits until you finish (5 seconds at most).
+- **The 3D house** keeps its space when the tablet restarts its graphics.
+- **Adding and editing devices:** each step starts at the top, the window no longer slides in twice, and opening another list keeps the field you tapped in place.
+- **Activity log:** a refresh no longer scrolls the log back to the end while you read it.
+
 ## 0.37.4
 **Two small display fixes**
 
