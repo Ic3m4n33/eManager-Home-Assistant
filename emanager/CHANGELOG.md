@@ -1,5 +1,11 @@
 # Changelog
 
+## Next version
+**Tonight card**
+- The hours set in the inverter (*Inverter charges*) and the cheap rate hours (*Cheap rate*) are now shown separately. A change made on the inverter appears within about a minute.
+- If you changed the hours yourself and Control may put them back, the card says so.
+- A partial charge no longer says that the sun fills the rest when it won't, and shows *Ready by about* instead of *Full by about*.
+
 ## 0.36.20
 **Control does it all, and tidier Devices**
 - **Control has no extra switches:** choosing Control now always covers the charge window, including ending it early when that works out cheaper, and the TOU charge current. The plan, with your risk attitude, decides when to use them. **If you had switched one of the two off, it is on again after this update.** If you don't want eManager to change the inverter, choose Monitor or Trial.

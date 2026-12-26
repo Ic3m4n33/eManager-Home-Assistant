@@ -504,6 +504,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
         night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
+        if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
+            night["falownik_okno"] = [f"{x:%H:%M}" for x in (adapter.view.charge_start, adapter.view.charge_end)]
+            night["falownik_laduje"] = inv_charges
     if capacity is None:
         from .capacity import from_entities
         capacity = from_entities(states)
