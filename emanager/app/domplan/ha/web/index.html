@@ -695,9 +695,9 @@ const T = {
   nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
   inv_before_worth:"Oszczędzi (najbliższe 48 h)",
-  zc_t:"Zmiana w falowniku poza eManagerem", zc_seen:"zauważona {t}", zc_q:"Zostawić Twoje ustawienie czy wrócić do planu?", zc_plan:"Plan chce {v}. Bez odpowiedzi eManager wróci do planu o {t}.",
+  zc_t:"Zmiana w falowniku poza eManagerem", zc_seen:"Zauważona {t}", zc_q:"Zostawić Twoje ustawienie czy wrócić do planu?", zc_plan:"Plan chce {v}. Bez odpowiedzi eManager wróci do planu o {t}.",
   zc_keep:"Zostaw moje", zc_back:"Wróć do planu", zc_ok:"OK", zc_restore:"Przywróć {v}", zc_restore_q:"Zapisać {v} w falowniku?", zc_calc:"Sprawdzam, czy pasuje do planu…",
-  zc_wraca:"Wracam do planu: {v}. Zapis nastąpi zaraz po przeliczeniu.", zc_zostaje:"Zostaje Twoje ustawienie do {t}. Potem eManager wróci do planu.", zc_pasuje:"Pasuje do planu, więc zostaje.",
+  zc_wraca:"Wracam do planu: {v}. Zapis nastąpi zaraz po przeliczeniu.", zc_zostaje:"Twoje ustawienie zostaje. eManager wróci do planu: {t}.", zc_pasuje:"Pasuje do planu, więc zostaje.", zc_liczy:"Plan liczy już z nową wartością. Jeśli to pomyłka, przywróć poprzednią.",
   zc_roznica:"Plan chce {v}. W tym trybie eManager sam tego nie zmieni.", zc_mala:"Plan chce {v}, ale różnica w kosztach jest mała, więc eManager sam tego nie zmieni.", zc_reka:"Plan chce {v}. Tej zmiany eManager nie robi sam.",
   zc_info:"eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", zc_spor:"Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
   zl_t:"Zmiana jest już zaplanowana", zl_auto:"eManager zrobi to sam {o}. Potrzebne od: {t}.", zl_hand:"eManager przypomni o tym {o}. Potrzebne od: {t}.", zl_after:"{d} po {t}",
@@ -1041,9 +1041,9 @@ const T = {
   nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
   inv_before_worth:"Saves (next 48 h)",
-  zc_t:"Inverter changed outside eManager", zc_seen:"noticed {t}", zc_q:"Keep your setting or go back to the plan?", zc_plan:"The plan wants {v}. With no answer, eManager goes back to the plan at {t}.",
+  zc_t:"Inverter changed outside eManager", zc_seen:"Noticed {t}", zc_q:"Keep your setting or go back to the plan?", zc_plan:"The plan wants {v}. With no answer, eManager goes back to the plan at {t}.",
   zc_keep:"Keep mine", zc_back:"Back to the plan", zc_ok:"OK", zc_restore:"Restore {v}", zc_restore_q:"Write {v} to the inverter?", zc_calc:"Checking it against the plan…",
-  zc_wraca:"Going back to the plan: {v}. It is written right after the calculation.", zc_zostaje:"Your setting stays until {t}. Then eManager goes back to the plan.", zc_pasuje:"It fits the plan, so it stays.",
+  zc_wraca:"Going back to the plan: {v}. It is written right after the calculation.", zc_zostaje:"Your setting stays. eManager goes back to the plan: {t}.", zc_pasuje:"It fits the plan, so it stays.", zc_liczy:"The plan already uses the new value. If it was a mistake, restore the old one.",
   zc_roznica:"The plan wants {v}. In this mode eManager won't change it itself.", zc_mala:"The plan wants {v}, but the cost difference is small, so eManager won't change it itself.", zc_reka:"The plan wants {v}. eManager doesn't make this change itself.",
   zc_info:"eManager doesn't correct this itself. Check that it's what you want.", zc_spor:"Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app.",
   zl_t:"A change is already planned", zl_auto:"eManager will do it itself {o}. Needed from: {t}.", zl_hand:"eManager will remind you {o}. Needed from: {t}.", zl_after:"{d} after {t}",
@@ -1703,22 +1703,22 @@ function applyBox(d, can) {
 const ZC_KEY = {"chg.window": "okno", "chg.tou_zero": "prad_tou", "chg.tou_current": "prad_tou", "chg.discharge_restore": "max_rozl", "chg.hold": "max_rozl"};
 function outsideList() { return (S.status || {}).zmiany_poza || []; }
 function outsideBox() {
-  const val = (x, v) => `${v ?? "?"}${x.jedn ? " " + x.jedn : ""}`, when = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
+  const val = (x, v) => `${typeof v === "number" ? num(v, Number.isInteger(v) ? 0 : 1) : v ?? "?"}${x.jedn ? "\u00a0" + x.jedn : ""}`, when = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
   return outsideList().map((x) => {
     const ask = x.typ === "pytanie", plan = val(x, x.plan), busy = S.zc && S.zc.id === x.id && S.zc.busy, conf = S.zc && S.zc.id === x.id && S.zc.conf;
     const why = ask ? tr("zc_plan", {v: plan, t: hm(parseT(x.termin))}) : x.typ === "licze" ? tr("zc_calc")
       : x.typ === "zostaje" ? tr("zc_zostaje", {t: when(parseT(x.do))}) : x.typ === "wraca" ? tr("zc_wraca", {v: plan})
       : x.typ === "roznica" ? tr(x.mala ? "zc_mala" : x.sterowanie ? "zc_reka" : "zc_roznica", {v: plan}) : tr("zc_" + x.typ);
     const b = (w, k, main, v) => `<button class="btn ${main ? "primary" : "ghost"}" data-zc="${esc(x.id)}" data-w="${w}"${busy ? " disabled" : ""}>${esc(tr(k, v))}</button>`;
-    const undo = x.cofnij && typeof x.bylo === "number" && apOn() && ["info", "pasuje", "roznica"].includes(x.typ);
+    const undo = x.cofnij && typeof x.bylo === "number" && apOn() && ["info", "liczy", "roznica"].includes(x.typ);
     const btns = conf ? [b("przywroc!", "ap_yes", true), b("nie", "ap_no")]
       : ask || x.typ === "spor" ? [b("plan", "zc_back", true), b("zostaw", "zc_keep")]
       : x.typ === "zostaje" ? (x.sterowanie ? [b("plan", "zc_back")] : [b("ok", "zc_ok")])
       : ["wraca", "licze"].includes(x.typ) ? (x.typ === "wraca" ? [b("zostaw", "zc_keep")] : [])
       : [undo ? b("przywroc", "zc_restore", false, {v: val(x, x.bylo)}) : "", x.typ === "roznica" && x.mala ? b("plan", "zc_back") : "", b("ok", "zc_ok")];
     return `<div class="zc${ask || x.typ === "spor" ? " ask" : ""}"><b>${esc(tr(ask ? "zc_q" : "zc_t"))}</b>
-      <div class="row"><span>${esc(L(x.co))}</span><span style="white-space:nowrap"><span class="muted">${esc(val(x, x.bylo))} →</span> <b>${esc(val(x, x.jest))}</b></span></div>
-      <p class="small">${esc(conf ? tr("zc_restore_q", {v: val(x, x.bylo)}) : why)}</p><p class="muted small">${esc(tr("zc_t"))}, ${esc(tr("zc_seen", {t: when(parseT(x.czas))}))}</p>
+      <div class="row"><span>${esc(L(x.co))}</span><span style="text-align:right"><span class="muted" style="white-space:nowrap">${esc(val(x, x.bylo))} →</span> <b style="white-space:nowrap">${esc(val(x, x.jest))}</b></span></div>
+      <p class="small">${esc(conf ? tr("zc_restore_q", {v: val(x, x.bylo)}) : why)}</p><p class="muted small">${ask ? esc(tr("zc_t")) + ". " : ""}${esc(tr("zc_seen", {t: when(parseT(x.czas))}))}</p>
       ${btns.join("") ? `<div class="zb">${btns.join("")}</div>` : ""}</div>`; }).join("");
 }
 function bindOutside() {
@@ -1825,7 +1825,7 @@ function viewNow() {
   if (save && save > 0.5) h24.push([`${tr("saving")} (48 h)`, money(save)]);
   // ładowarka i grzałka obok siebie; gdy jest tylko jedna – na całą szerokość
   const ctl = [evCard(), eddiCard()].filter(Boolean); if (ctl.length === 2) ctl.forEach((c, i) => { ctl[i] = c.replace("card s12", "card s6"); });
-  const zc = outsideBox(), asked = new Set(outsideList().filter((x) => x.sterowanie && x.typ !== "pasuje" && x.typ !== "info").map((x) => x.klucz));
+  const zc = outsideBox(), asked = new Set(outsideList().filter((x) => x.sterowanie && !["pasuje", "liczy", "info"].includes(x.typ)).map((x) => x.klucz));
   const free = (l) => (l || []).filter((c) => !asked.has(ZC_KEY[c.klucz]));      // o te zmiany już pytamy wyżej – nie powtarzamy rady
   const ch = free(d.zmiany), pz = d.zmiany_przed && free(d.zmiany_przed.zmiany).length ? {...d.zmiany_przed, zmiany: free(d.zmiany_przed.zmiany)} : null;
   const lt = d.pozniej && free(d.pozniej.zmiany).length ? {...d.pozniej, zmiany: free(d.pozniej.zmiany)} : null;
@@ -1860,7 +1860,7 @@ function viewNow() {
       <div style="flex:1;min-width:0"><b>${esc(tr("zl_t"))}</b>${lt.zmiany.map(row).join("")}
       <p class="muted small" style="margin:4px 0 0">${esc(tr(modeNow() === "sterowanie" && lt.zmiany.every(autoDoes) ? "zl_auto" : "zl_hand",
         {o: tr("zl_after", {d: dayWord(parseT(lt.od), new Date()), t: hm(parseT(lt.od))}), t: dw(parseT(lt.czas))}))}</p></div></div>` : "";
-  const inv = (before ? before : !ch.length && (later || asked.size) ? later + lastRow : ch.length
+  const inv = (before ? before : !ch.length && (later || zc) ? later : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
        <span><b>${esc(tr("inv_ok"))}</b> <span class="muted small">${esc(tr("inv_ok_lead"))}</span></span></div>`

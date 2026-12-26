@@ -408,7 +408,8 @@ def answer(store, cid: str, choice: str, now: datetime, cheap=None) -> dict | No
 
 
 def view(store, now: datetime) -> list[dict]:
-    """Karta na „Teraz”. typ: licze | pytanie | wraca | zostaje | spor | roznica (tryb bez zapisu albo mała oszczędność) | pasuje | info."""
+    """Karta na „Teraz”. typ: licze | pytanie | wraca | zostaje | spor | roznica (tryb bez zapisu albo mała oszczędność)
+    | pasuje | liczy (prąd: plan przyjął nową wartość) | info."""
     st, c = store.guard_copy(), store.control_copy()
     ctl = c.get("tryb") == "sterowanie" and (c.get("urzadzenia") or {}).get("falownik")
     out = []
@@ -420,7 +421,7 @@ def view(store, now: datetime) -> list[dict]:
         elif not x["sprawdzone"]:
             typ = "licze"
         elif not x["plan"] and x["plan"] != 0:
-            typ = "pasuje"
+            typ = "liczy" if x["jedn"] == "A" else "pasuje"        # prąd: plan dostosował się do nowej wartości – mógł to być błąd
         elif not ctl or x.get("reka") or (x.get("mala") and not x.get("wybrane")):
             typ = "roznica"
         elif x["stan"] == "czeka" and _fights(st, k, now) >= FIGHT:
@@ -449,6 +450,8 @@ def messages(store, now: datetime) -> list[tuple[str, str, str]]:
                               f"The plan wants {plan}." + (" The cost difference is small, so eManager doesn't change it itself." if x["mala"] else "")),
                 "spor": _b("Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
                            "Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app."),
+                "liczy": _b("Plan liczy już z nową wartością. Jeśli to pomyłka, przywróć poprzednią na zakładce Teraz.",
+                            "The plan already uses the new value. If it was a mistake, restore the old one on the Now tab."),
                 "info": _b("eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", "eManager doesn't correct this itself. Check that it's what you want.")}[x["typ"]]
         out.append(("zewn:" + x["id"], f"Zmiana w falowniku poza eManager. {t['pl']} {tail['pl']}", f"Inverter changed outside eManager. {t['en']} {tail['en']}"))
     if out:

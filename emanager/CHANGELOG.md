@@ -8,6 +8,10 @@
 - **Sensors have English IDs and attributes**, the same for everyone, for example `sensor.emanager_decision` and `sensor.emanager_night_charge`. The old Polish ones keep working until 0.38, so move your dashboards and automations before then. The full list is in the documentation, section 10.
 - **Inverter write counters:** `sensor.emanager_inverter_writes_today` and `sensor.emanager_inverter_writes_total`, with changes made outside eManager counted separately.
 - **Full write history:** log entries beyond the last 500 now go to an archive instead of being deleted, and the count for every day is kept and included in the backup.
+- **Settings changed outside eManager are noticed within about 2 minutes**, for every inverter setting eManager uses, not only the charge window. If the plan wants something else, the Now tab and your phone ask *Keep your setting or go back to the plan?* With no answer, Control goes back to the plan after 15 minutes, instead of only 14 hours before the change matters. *Keep mine* leaves your setting until the end of the next cheap window.
+- Settings eManager doesn't correct itself, such as the working mode or the minimum battery level, get a notice. A changed battery current can be restored with one button.
+- If something keeps changing the same setting back, eManager stops correcting it after 3 times in 24 hours and tells you.
+- **A planned change is shown:** when a change is planned but not due yet, the Now tab says what will change and when, instead of *Nothing needs changing*.
 - **The 3D house comes back by itself:** if the browser takes the graphics away, for example after you switch windows, or the 3D view fails to start, eManager rebuilds it. While it loads you see only a spinner, not the flat diagram. The flat diagram stays only where 3D doesn't work at all.
 
 ## 0.36.20
