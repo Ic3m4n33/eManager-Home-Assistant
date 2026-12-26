@@ -1,10 +1,13 @@
 # Changelog
 
-## Next version
-**Tonight card**
+## 0.37.0
+**Tonight card, English sensor names and a full write history**
 - The hours set in the inverter (*Inverter charges*) and the cheap rate hours (*Cheap rate*) are now shown separately. A change made on the inverter appears within about a minute.
 - If you changed the hours yourself and Control may put them back, the card says so.
 - A partial charge no longer says that the sun fills the rest when it won't, and shows *Ready by about* instead of *Full by about*.
+- **Sensors have English IDs and attributes**, the same for everyone, for example `sensor.emanager_decision` and `sensor.emanager_night_charge`. The old Polish ones keep working until 0.38, so move your dashboards and automations before then. The full list is in the documentation, section 10.
+- **Inverter write counters:** `sensor.emanager_inverter_writes_today` and `sensor.emanager_inverter_writes_total`, with changes made outside eManager counted separately.
+- **Full write history:** log entries beyond the last 500 now go to an archive instead of being deleted, and the count for every day is kept and included in the backup.
 
 ## 0.36.20
 **Control does it all, and tidier Devices**
