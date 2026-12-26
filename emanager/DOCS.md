@@ -152,9 +152,10 @@ current shows on the battery tile on **Now** (e.g. *52 A · charging*), the SoH 
 **Reports → Battery** and in **Diagnostics** (a warning below 80%).
 
 **Battery condition and inverter thresholds** (optional, connected automatically after updating to 0.12.0 when the
-names match your inverter's integration): **battery temperature** (shown next to the battery current on **Now**;
+names match your inverter's integration): **battery temperature** (shown on the **Battery** tile on **Now**;
 Diagnostics notes cold and warns below 0 °C or above 45 °C), **battery voltage** (Diagnostics checks the battery
-power sensor against voltage × current), and the **minimum level** and **force-charge level** set in the inverter.
+power sensor against voltage × current), **second battery temperature** (if you have two batteries: both temperatures
+are on the Battery tile, and Diagnostics looks at the one that is too cold or too hot), and the **minimum level** and **force-charge level** set in the inverter.
 When the inverter's minimum level is connected, the plan uses it instead of the value typed in the settings.
 
 **BMS current limits** and **solar inputs PV1 / PV2** (optional, connected automatically from 0.12.1): when the BMS
@@ -582,8 +583,8 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
 **inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%),
-**inverter temperature**, **battery temperature**, **voltage**, **current** (charging / discharging / idle) and
-**health (SoH)**. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
+**inverter temperature**, **voltage**, **current** (charging / discharging / idle) and
+**health (SoH)**. The temperature of one or two batteries is on the **Battery** tile. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
 temperature* in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
 Without an inverter limit the tile shows the power only.
 

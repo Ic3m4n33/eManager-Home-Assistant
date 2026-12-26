@@ -558,11 +558,14 @@ html{background:var(--bg)}
 @media (max-width:520px){.h3d{height:min(72vw,360px)}.h3tags{display:none}.h3tag{font-size:12.5px;padding:3px 9px 3px 3px;gap:5px}.h3tag i{width:20px;height:20px}.h3tag small{display:none}}
 .h3dev{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .h3side{display:none}
-.h3g{display:flex;gap:16px;align-items:stretch;padding:14px 16px;border-radius:14px;background:var(--fill2)}
-.h3g-bar{width:34px;min-height:120px;border-radius:12px;background:rgba(255,255,255,.06);position:relative;overflow:hidden;flex:none}
+.h3g{display:flex;gap:14px;align-items:stretch;padding:14px;border-radius:14px;background:var(--fill2)}
+.h3g-bar{width:28px;min-height:125px;border-radius:10px;background:rgba(255,255,255,.06);position:relative;overflow:hidden;flex:none}
 .h3g-bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--green),color-mix(in srgb,var(--green) 40%,transparent));box-shadow:0 0 18px var(--green);transition:height .6s ease}
-.h3g span{display:block;font-size:12.5px;color:var(--text3)} .h3g b{display:block;font-size:44px;font-weight:250;line-height:1.05;font-variant-numeric:tabular-nums}
-.h3g small{display:block;font-size:12.5px;color:var(--text2);margin-top:4px}
+.h3g span{display:block;font-size:12.5px;color:var(--text3)} .h3g>div:nth-child(2){align-self:center}
+.h3g b{display:block;font-size:40px;font-weight:250;line-height:1.1;font-variant-numeric:tabular-nums}
+.h3g small{display:block;font-size:12.5px;color:var(--text2);margin-top:2px}
+.h3g .h3g-t{margin-left:auto;align-self:center;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:baseline;font-variant-numeric:tabular-nums} .h3g-t div{display:contents}
+.h3g .h3g-t b{font-size:15px;font-weight:500;line-height:1.3} .h3g .h3g-t .warn b,.h3l-t.warn{color:var(--orange)}
 .h3say{margin:2px 0 12px;font-size:clamp(17px,2.1vw,24px);font-weight:300;line-height:1.3;color:var(--text);text-wrap:balance}
 .h3say b{font-weight:600}
 #flowBox #flowExtra{width:100%}   /* stała szerokość: dopasowana do tekstu drżała przy każdej zmianie liczby watów */
@@ -571,9 +574,13 @@ html{background:var(--bg)}
 #flowCard{container-type:inline-size}
 @container (min-width: 960px) {
   #flowBox:has(.h3d){display:grid !important;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"y y" "m s" "m d" "m e" "x x";
-    grid-template-rows:auto auto auto minmax(0,1fr) auto;column-gap:16px;align-content:start;align-items:start}
+    grid-template-rows:auto 3fr 2fr auto auto;column-gap:16px;align-content:start;align-items:start}
+  #flowBox:has(.h3dev[hidden]){grid-template-areas:"y y" "m s" "m s" "m e" "x x"}
+  /* kafelek „Bateria” jest niski; wolną wysokość obok makiety biorą pola z liczbami, więc kolumna kończy się równo z makietą */
+  #flowBox .h3s{align-self:stretch} #flowBox .h3l{padding-top:18px}
   #flowBox .h3dev{margin-top:10px}
-  #flowBox .h3side{display:flex;grid-area:e;flex-direction:column;margin-top:10px;align-self:stretch;width:100%} #flowBox .h3g{flex:1} #flowBox .h3g>div:last-child{align-self:center}
+  #flowBox .h3side{display:flex;grid-area:e;flex-direction:column;margin-top:10px;width:100%}
+  #flowBox .h3l-t{display:none}   /* obok stoi duży kafelek „Bateria” z temperaturami */
   #flowBox .h3say{grid-area:y} #flowBox .h3d{grid-area:m;height:100%;min-height:485px} #flowBox .h3s:not(.h3dev){grid-area:s;margin-top:0;grid-template-columns:1fr 1fr}
   #flowBox .h3dev{grid-area:d;grid-template-columns:1fr 1fr} #flowBox .h3dev .h3l:last-child:nth-child(odd){grid-column:1/-1} #flowBox #flowExtra{grid-area:x}
 }.h3dev[hidden]{display:none}
@@ -732,7 +739,7 @@ const T = {
   fn_okno_ladowania:"Okno ładowania z sieci", fn_prad_ladowania_tou:"Prąd ładowania (TOU)", fn_prad_rozladowania_tou:"Prąd rozładowania (TOU)",
   fn_max_prad_rozladowania:"Maks. prąd rozładowania", fn_tryby:"Tryby pracy", fn_min_soc_falownika:"Minimalny poziom baterii",
   fn_wymuszenie_soc_falownika:"Wymuszone ładowanie poniżej", fn_bms_limit_ladowania:"BMS – limit ładowania", fn_bms_limit_rozladowania:"BMS – limit rozładowania",
-  fn_zdrowie_baterii:"Zdrowie baterii (SoH)", fn_temperatura_baterii:"Temperatura baterii",
+  fn_zdrowie_baterii:"Zdrowie baterii (SoH)", fn_temperatura_baterii:"Temperatura baterii", fn_temperatura_baterii_2:"Temperatura drugiej baterii",
   fn_none:"nie podłączono", fn_unavail:"brak odczytu",
   fn_cap:"Pojemność baterii", fn_cap_sub:"użytkowa {u} kWh (powyżej minimum)", fn_min:"Minimalny poziom",
   am_t:"Jak szybko ładować i rozładowywać baterię", am_l:"Mniejsza wartość = wolniej, większa = szybciej. Wpisz ją i potwierdź, a eManager ustawi falownik i od razu przeliczy plan.",
@@ -1078,7 +1085,7 @@ const T = {
   fn_okno_ladowania:"Grid charge window", fn_prad_ladowania_tou:"Charge current (TOU)", fn_prad_rozladowania_tou:"Discharge current (TOU)",
   fn_max_prad_rozladowania:"Max discharge current", fn_tryby:"Working modes", fn_min_soc_falownika:"Battery minimum level",
   fn_wymuszenie_soc_falownika:"Force charge below", fn_bms_limit_ladowania:"BMS – charge limit", fn_bms_limit_rozladowania:"BMS – discharge limit",
-  fn_zdrowie_baterii:"Battery health (SoH)", fn_temperatura_baterii:"Battery temperature",
+  fn_zdrowie_baterii:"Battery health (SoH)", fn_temperatura_baterii:"Battery temperature", fn_temperatura_baterii_2:"Second battery temperature",
   fn_none:"not connected", fn_unavail:"no reading",
   fn_cap:"Battery capacity", fn_cap_sub:"usable {u} kWh (above the minimum)", fn_min:"Minimum level",
   am_t:"How fast the battery charges and discharges", am_l:"A lower value is slower, a higher one is faster. Enter it and confirm: eManager sets the inverter and updates the plan straight away.",
@@ -2154,13 +2161,17 @@ function liveInvTiles(f) {
   }
   const tile = (lab, val, sub, warn) => `<div class="ib"><div class="ib-l">${esc(lab)}</div><div class="ib-v"${warn ? ` style="color:var(--orange)"` : ""}>${esc(val)}</div>${sub ? `<div class="ib-s">${esc(sub)}</div>` : ""}</div>`;
   if (f.temp_falownika_c != null) t.push(tile(tr("ib_tinv"), num(f.temp_falownika_c, 1) + " °C", "", f.temp_falownika_c >= 60));
-  if (f.temp_baterii_c != null) t.push(tile(tr("ib_tbat"), num(f.temp_baterii_c, 1) + " °C", "", f.temp_baterii_c <= 5 || f.temp_baterii_c >= 45));
+  // przy makiecie 3D temperatura jest na kafelku „Bateria”; tu tylko, gdy zamiast niej jest płaski schemat
+  if (!H3D && (f.temp_baterii || []).length) t.push(tile(tr("ib_tbat"), battTempTxt(f), "", f.temp_baterii.some(battTempWarn)));
   if (f.napiecie_baterii_v != null) t.push(tile(tr("ib_vbat"), num(f.napiecie_baterii_v, 1) + " V", ""));
   if (f.prad_baterii_a != null) { const b = f.bateria || 0;
     t.push(tile(tr("ib_abat"), num(Math.abs(f.prad_baterii_a), 1) + " A", tr(b > 30 ? "ib_chg" : b < -30 ? "ib_dis" : "ib_idle"))); }
 
   return t.join("");
 }
+// temperatury baterii: jedna → „12,8 °C”, dwie → „12,8 / 12,4 °C”; pomarańczowo, gdy za zimno albo za gorąco
+function battTempWarn(x) { return x.c != null && (x.c <= 5 || x.c >= 45); }
+function battTempTxt(f) { const n = (f.temp_baterii || []).map((x) => x.c == null ? "—" : num(x.c, 1)); return n.length ? n.join(" / ") + " °C" : ""; }
 function liveInvBox(f) { const h = liveInvTiles(f); return h ? `<div class="ibox" id="invBox">${h}</div>` : ""; }
 // ===== Scena 3D (0.34.0) =====================================================================
 // Prawdziwe 3D (WebGL, Three.js dołączone do dodatku). Moduł em3d.js ładuje się dopiero przy pierwszym
@@ -2217,7 +2228,7 @@ function liveState(f, edges) {
 function labels3d(N) {
   // pasek liczb pod makietą: kropka w kolorze energii, nazwa, wartość (+ stan baterii)
   const one = (k, n) => `<div class="h3l" data-a="${k}" style="--c:${n.col}"><span class="h3l-l"><i></i><span id="fl_${k}">${esc(n.lab)}</span></span>
-    <b class="h3l-v" id="fv_${k}">${esc(n.val)}</b>${k === "batt" ? `<span class="h3l-s" id="fs_${k}">${esc(n.sub || "")}</span>` : ""}</div>`;
+    <b class="h3l-v" id="fv_${k}">${esc(n.val)}</b>${k === "batt" ? `<span class="h3l-s" id="fs_${k}">${esc(n.sub || "")}</span><span class="h3l-s h3l-t" id="fs_btemp" hidden></span>` : ""}</div>`;
   return ["sun", "home", "batt", "grid"].map((k) => one(k, N[k])).join("");
 }
 function draw3d(f, edges) {
@@ -2270,6 +2281,8 @@ function set3d(f, edges) {
   const {N} = flowNodes(f);
   ["sun", "grid", "home", "batt"].forEach((k) => { const n = N[k], v = $("#fv_" + k), l = $("#fl_" + k), sb = $("#fs_" + k), el = v && v.parentElement;
     if (v) v.textContent = n.val; if (l) l.textContent = n.lab; if (sb) sb.textContent = n.sub || ""; if (el) el.style.setProperty("--c", n.col); });
+  const bt = $("#fs_btemp"); if (bt) { bt.textContent = battTempTxt(f); bt.hidden = !bt.textContent;
+    bt.classList.toggle("warn", (f.temp_baterii || []).some(battTempWarn)); }
   const dv = $("#h3dev"), sig = f.urzadzenia.map((x) => x.id).join(",");
   if (dv && dv.dataset.sig !== sig) { dv.dataset.sig = sig; dv.innerHTML = devCells(f, N); dv.hidden = !f.urzadzenia.length; }
   f.urzadzenia.forEach((x) => { const v = $("#fv_d_" + x.id); if (v) v.textContent = N["d_" + x.id].val;
@@ -2299,7 +2312,9 @@ function tags3d(N, f, edges) {
 function side3d(f) {
   const soc = Math.max(0, Math.min(100, f.soc ?? 0)), b = f.bateria || 0;
   const st = b > 50 ? tr("h3_charges") + " " + kw(b) : b < -50 ? tr("h3_gives") + " " + kw(-b) : tr("fl_idle");
-  return `<div class="h3g"><div class="h3g-bar"><i style="height:${soc}%"></i></div><div><span>${esc(tr("fl_batt"))}</span><b>${num(soc)}%</b><small>${esc(st)}</small></div></div>`;
+  const T = f.temp_baterii || [];
+  const temps = T.length ? `<div class="h3g-t">${T.map((x) => `<div class="${battTempWarn(x) ? "warn" : ""}">${T.length > 1 ? `<span>${esc(tr("fl_batt"))} ${x.nr}</span>` : ""}<b>${x.c == null ? "—" : num(x.c, 1) + " °C"}</b></div>`).join("")}</div>` : "";
+  return `<div class="h3g"><div class="h3g-bar"><i style="height:${soc}%"></i></div><div><span>${esc(tr("fl_batt"))}</span><b>${num(soc)}%</b><small>${esc(st)}</small></div>${temps}</div>`;
 }
 // jedno zdanie nad makietą: co się teraz dzieje (szkic 7)
 function say3d(f) {
@@ -3553,7 +3568,7 @@ function roleField(role) {
 // Pola falownika w czytelnych grupach (pary godzina/minuta obok siebie); inne urządzenia – jedna siatka
 const ROLE_GROUPS = {
   falownik: [["g_read", ["bateria_procent", "moc_pv", "zuzycie_domu", "moc_baterii", "moc_sieci_falownik", "status_falownika", "prad_baterii", "zdrowie_baterii"]],
-             ["g_bms", ["temperatura_baterii", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
+             ["g_bms", ["temperatura_baterii", "temperatura_baterii_2", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
                         "min_soc_falownika", "wymuszenie_soc_falownika"]],
              ["g_pv", ["pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"]],
              ["g_meter", ["energia_import_dzis", "energia_eksport_dzis"]],

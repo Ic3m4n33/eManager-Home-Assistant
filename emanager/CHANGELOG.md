@@ -13,6 +13,7 @@
 - If something keeps changing the same setting back, eManager stops correcting it after 3 times in 24 hours and tells you.
 - **A planned change is shown:** when a change is planned but not due yet, the Now tab says what will change and when, instead of *Nothing needs changing*.
 - **The 3D house comes back by itself:** if the browser takes the graphics away, for example after you switch windows, or the 3D view fails to start, eManager rebuilds it. While it loads you see only a spinner, not the flat diagram. The flat diagram stays only where 3D doesn't work at all.
+- **Temperature of both batteries** is now on the Battery tile on Now, instead of a separate tile below. If you have two batteries, pick the other one in Devices → Inverter and battery → *Second battery temperature*; eManager connects it by itself when the two sensors are clearly a pair.
 
 ## 0.36.20
 **Control does it all, and tidier Devices**

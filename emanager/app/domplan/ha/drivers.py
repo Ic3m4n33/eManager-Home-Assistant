@@ -531,6 +531,7 @@ def missing(brand: str, role: str) -> bool:
     # Role sterujące GivTCP istnieją tylko dla GivEnergy (inaczej zaśmiecałyby listę ról Solisa i reszty)
     if role in _GIVTCP_CONTROL and controller(brand) != "givtcp":
         return True
+    role = "temperatura_baterii" if role == "temperatura_baterii_2" else role
     return role in ((DRIVERS.get(brand) or {}).get("brak") or [])
 
 

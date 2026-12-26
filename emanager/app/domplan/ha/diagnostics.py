@@ -140,8 +140,10 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
                f"Read from the inverter: {mn:.0f}%{fen}. The plan uses this value"
                + (f" (settings say {typed:.0f}% – the inverter's value wins)." if diff else ".")))
     # temperatura baterii – w zimne noce BMS zwalnia ładowanie
-    tb = _val("temperatura_baterii")
-    if tb is not None and -40 <= tb <= 80:
+    # dwie baterie: liczy się ta, która jest bliżej kłopotu – zimniejsza, a przy upale cieplejsza
+    tbs = [t for r in ("temperatura_baterii", "temperatura_baterii_2") if (t := _val(r)) is not None and -40 <= t <= 80]
+    if tbs:
+        tb = max(tbs) if min(tbs) >= 5 and max(tbs) > 45 else min(tbs)
         if tb < 0:
             st, pl, en = "warn", f"{tb:.1f} °C – poniżej zera. Bateria najpierw się ogrzewa (jeśli ma grzanie), ładowanie może być wolniejsze i nie zdążyć do końca taniego okna.", \
                 f"{tb:.1f} °C – below freezing. The battery warms itself first (if it has heating); charging may be slower and not finish in the cheap window."
