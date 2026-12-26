@@ -308,6 +308,32 @@ def _trace(client, store, entry: dict, logbook: bool = True) -> None:
                 "szczegoly": [{"encja": r["encja"], "bylo": r["bylo"], "ustawiono": r["ustaw"], "stan": r["stan"]} for r in entry["zmiany"]]})
     except Exception:  # noqa: BLE001
         pass
+    try:                                               # angielska encja (0.37) – takie same pola u każdego
+        from .live import fname
+        lang = getattr(store, "lang", None) or "en"
+        client.publish("sensor.emanager_last_inverter_change", entry["czas"].replace("T", " ")[:16], {
+            "friendly_name": fname("last_inverter_change", lang), "icon": "mdi:file-document-edit-outline",
+            "changes": entry["opis"]["en"], "result": entry["wynik"], "writes_today": n_today,
+            "details": [{"entity": r["encja"], "was": r["bylo"], "set": r["ustaw"], "status": r["stan"]} for r in entry["zmiany"]]})
+        publish_writes(client, store, datetime.fromisoformat(entry["czas"]), lang)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def publish_writes(client, store, now: datetime, lang: str = "en") -> None:
+    """Liczniki zapisów do falownika (bez ładowarki i grzałki): dziś i od początku – do wykresów i statystyk w HA."""
+    from .live import fname
+    try:
+        st = store.writes_stats(now.strftime("%Y-%m-%d"))
+        client.publish("sensor.emanager_inverter_writes_today", st["today"], {
+            "friendly_name": fname("inverter_writes_today", lang), "icon": "mdi:counter", "state_class": "total_increasing",
+            "unit_of_measurement": "writes", "avg_7_days": st["avg_7_days"], "avg_30_days": st["avg_30_days"],
+            "outside_emanager_today": st["outside_today"]})
+        client.publish("sensor.emanager_inverter_writes_total", st["total"], {
+            "friendly_name": fname("inverter_writes_total", lang), "icon": "mdi:counter", "state_class": "total_increasing",
+            "unit_of_measurement": "writes", "counting_since": st["since"], "outside_emanager_total": st["outside_total"]})
+    except Exception:  # noqa: BLE001 – licznik nigdy nie psuje przebiegu
+        pass
 
 
 # ---- zmiany zrobione POZA eManager (aplikacja falownika, HA, automatyzacja) – też w śladzie ----------------------
@@ -315,18 +341,19 @@ WATCH = (("okno", "Okno ładowania", "Charge window"), ("prad_tou", "Prąd łado
          ("max_rozl", "Maks. prąd rozładowania", "Max discharge current"))
 
 
-def external_changes(prev: dict | None, cur: dict | None, writes: list[dict], now: datetime) -> dict | None:
+def external_changes(prev: dict | None, cur: dict | None, writes: list[dict], now: datetime, seen=()) -> dict | None:
     """Porównaj ustawienia falownika z poprzednim przeliczeniem. Zmiana, której nie wyjaśnia niedawny zapis
     eManager (≤ 15 min, ta sama wartość docelowa) → wpis „zmienione poza eManager”."""
     if not prev or not cur:
         return None
+    seen = seen or ()                                   # te ustawienia sprawdza co minutę pilnuj.tick() – bez drugiego wpisu
     recent = [w for w in writes if w.get("zrodlo") in ("przycisk", "auto")
               and (now - datetime.fromisoformat(w["czas"])).total_seconds() <= 900]
     mine = {r["rola"]: r["ustaw"] for w in recent for r in w["zmiany"]}
     out = []
     for key, pl, en in WATCH:
         a, b = prev.get(key), cur.get(key)
-        if a is None or b is None or a == b:
+        if a is None or b is None or a == b or key in seen:
             continue
         if key == "okno" and b and all(r in mine for r in LIMITS if r.startswith("ladowanie_")):
             try:
@@ -354,10 +381,13 @@ AUTO_LIMIT_DEFAULT = 4           # tylko trzymanie baterii przy aucie (ev.py): n
 AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automatyka wstrzymana do jutra
 
 
+OTHER_DEVICES = ("ev", "eddi")    # ładowarka i grzałka: to nie falownik ani jego pamięć
+
+
 def writes_today(store, day: str) -> int:
     """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu."""
     return sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == day and w.get("zrodlo") in ("przycisk", "auto")
-               and w.get("urzadzenie") not in ("ev", "eddi")         # ładowarka i grzałka to nie pamięć falownika
+               and w.get("urzadzenie") not in OTHER_DEVICES
                for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
 
 
@@ -472,14 +502,23 @@ def _soon(cheap: str | None, now: datetime) -> bool:
 
 
 def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetime, dry: bool = False,
-              cheap: str | None = None) -> list[dict]:
+              cheap: str | None = None, force: dict | None = None) -> list[dict]:
     """Ochrona przed przełączaniem w kółko (zamiast sztywnych limitów zapisów, 18 gru):
     • powrót z 0 A do ładowania – zawsze od razu (bateria musi móc się naładować),
     • pozostałe zmiany tylko, gdy: plan oszczędza ≥ FLAP_MIN_P, poprzedni przebieg chciał tego samego,
-      a tej samej nastawy eManager nie zmieniał w ostatniej godzinie."""
+      a tej samej nastawy eManager nie zmieniał w ostatniej godzinie,
+    • force (pilnuj.due): zmiana zrobiona poza eManager, na którą minął czas odpowiedzi – od razu; gdy użytkownik sam
+      wybrał „Wróć do planu”, także przy małej oszczędności."""
     key = "_chce_dry" if dry else "_chce"
     # powrót do ładowania – bez czekania, ale tylko ten jeden zapis; okno zmieniane przy okazji ma zwykłe zasady
     now_ = [w for w in out if w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0]
+    if force:
+        from .pilnuj import KEY_OF
+        g = (snap or {}).get("oszczednosc_p")
+        for w in out:
+            k = KEY_OF.get(w["rola"])
+            if w not in now_ and k in force and (force[k] or k == "max_rozl" or g is None or g >= FLAP_MIN_P):
+                now_.append(w)
     rest = [w for w in out if w not in now_]
     prev = getattr(store, key, None)
     if not rest:
@@ -518,10 +557,13 @@ def loop_detected(store, now: datetime) -> dict | None:
     nastawa przestawiana TAM I Z POWROTEM: zapis, który przywraca wartość sprzed poprzedniego zapisu (A→B→A).
     ≥ LOOP_REVERSALS takich cofnięć jednej nastawy w ostatnich LOOP_H godzinach → {rola, zapisy}, inaczej None.
     Zmiany w jedną stronę (np. kolejne skrócenia okna, ładowanie → przerwa) pętlą nie są. Dotyczy falownika
-    (każdego: model Solis i GivEnergy); ładowarka samochodu ma własne zasady."""
-    since, seq = now - timedelta(hours=LOOP_H), {}
-    for w in store.writes_copy():
-        if w.get("zrodlo") != "auto" or w.get("urzadzenie") == "ev":
+    (każdego: model Solis i GivEnergy); ładowarka samochodu i grzałka mają własne zasady.
+    Liczą się tylko zapisy po ostatnim włączeniu Sterowania – inaczej włączone ponownie po pętli zaraz by zgasło."""
+    since, seq, writes = now - timedelta(hours=LOOP_H), {}, store.writes_copy()
+    mark = store.control_copy().get("od_zapisu")
+    start = next((i + 1 for i, w in enumerate(writes) if mark and w.get("id") == mark), 0)
+    for w in writes[start:]:
+        if w.get("zrodlo") != "auto" or w.get("urzadzenie") in OTHER_DEVICES:
             continue
         t = _when(w.get("czas"))
         if not t or not since <= t <= now + timedelta(minutes=1):
@@ -556,6 +598,26 @@ def trip(store, now: datetime, info: dict, notice=None) -> None:
                "Check the Changes tab and switch Control back on in Settings.")
 
 
+def does_alone(x: dict, cheap: str) -> bool:
+    """Zmiany, które Sterowanie robi samo: powrót do taniego okna, wcześniejszy koniec okna i prąd TOU (0 A albo pełny prąd)."""
+    return (x.get("klucz") == "chg.window" and x.get("powinno") == cheap) or x.get("klucz") in ("chg.tou_zero", "chg.tou_current") \
+        or is_early_end(x, cheap)
+
+
+def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: datetime, flat: bool = False) -> None:
+    """Po przeliczeniu: czego plan chce w ustawieniach zmienionych poza eManager (pilnuj.py)."""
+    from . import pilnuj as PI
+    snap = snap or {}
+    wants, manual = {}, set()
+    for x in list(snap.get("zmiany") or []) + list((snap.get("zmiany_przed") or {}).get("zmiany") or []):
+        k = PI.CHANGE_KEY.get(x.get("klucz"))
+        if k and k not in wants:
+            wants[k] = x.get("powinno")
+            if flat or not (does_alone(x, cheap) or x.get("klucz") == "chg.discharge_restore"):
+                manual.add(k)
+    PI.note_plan(store, wants, now, snap.get("oszczednosc_p"), calculated, manual=manual)
+
+
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:
     """WSPÓLNA decyzja Sterowania i Próby (Próba = dokładnie to samo, tylko bez zapisu): czy teraz zapisać
     powrót okna TOU do taniego okna. Świeży odczyt każdej wartości – liczą się tylko te, które się różnią.
@@ -566,11 +628,17 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         return None
     # Sterowanie obejmuje wszystko, bez osobnych przełączników: powrót do taniego okna, wcześniejszy koniec okna
     # i prąd TOU (0 A albo pełny prąd z planu). Kiedy czego użyć, decyduje plan (z podejściem do ryzyka).
-    ch = [x for x in pending(snap) if (x.get("klucz") == "chg.window" and x.get("powinno") == cheap)
-          or x.get("klucz") in ("chg.tou_zero", "chg.tou_current")
-          or is_early_end(x, cheap)]
+    # Ustawienia zmienione poza eManager (pilnuj.py): czekające na odpowiedź i zostawione przez użytkownika – nie ruszamy;
+    # po czasie na odpowiedź – wracamy do planu od razu, także gdy termin jest dopiero jutro.
+    from . import pilnuj as PI
+    stop, force = PI.blocked(store, now), PI.due(store, now)
+    cand = pending(snap)
+    cand += [x for x in (snap.get("zmiany_przed") or {}).get("zmiany") or [] if x not in cand and PI.CHANGE_KEY.get(x.get("klucz")) in force
+             and not any(PI.CHANGE_KEY.get(y.get("klucz")) == PI.CHANGE_KEY.get(x.get("klucz")) for y in cand)]
+    ch = [x for x in cand if PI.CHANGE_KEY.get(x.get("klucz")) not in stop
+          and (does_alone(x, cheap) or (x.get("klucz") == "chg.discharge_restore" and "max_rozl" in force))]
     # bez limitu „raz na noc” (18 gru); przed przełączaniem w kółko chroni anti_flap()
-    if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and _in_cheap(now, cheap) \
+    if any(x.get("klucz") == "chg.window" and x.get("powinno") == cheap for x in ch) and "okno" not in force and _in_cheap(now, cheap) \
             and early_ends_tonight(store, inv, now, cheap, dry) > early_ends_tonight(store, inv, now, cheap, dry, manual=False):
         # okna skróconego RĘCZNIE nie cofamy w trakcie tej samej nocy – dopiero po końcu taniego okna;
         # własne skrócenie eManager może cofnąć, gdy plan się zmieni
@@ -584,6 +652,7 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if any(r.get("stan") == "wyslane" for w in writes[-5:] for r in w.get("zmiany") or []):
             return None                                   # poprzedni zapis jeszcze w sprawdzaniu
         fails = [w for w in writes if w.get("zrodlo") == "auto" and str(w.get("czas", ""))[:10] == day
+                 and w.get("urzadzenie") not in OTHER_DEVICES                # odmowa ładowarki czy grzałki to nie odmowa falownika
                  and w.get("wynik") in ("blad", "niepotwierdzone")]
         if len(fails) >= AUTO_FAILS_PAUSE:
             return {"stan": "pauza", "zmiany": ch, "zapisy": [], "ile": 0, "uzyte": 0, "limit": 0}
@@ -596,7 +665,7 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
         if not _same(cur, w["ustaw"]):
             out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})
-    out = anti_flap(store, inv, out, snap, now, dry, cheap)   # bez limitów liczby zapisów (18 gru)
+    out = anti_flap(store, inv, out, snap, now, dry, cheap, force)   # bez limitów liczby zapisów (18 gru)
     if not out:
         return None
     # do zapisu idą TYLKO zmiany, które przeszły ochronę (apply() dostaje tę listę, nie wszystkie potrzebne)
@@ -662,4 +731,8 @@ def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime,
         notice(("auto:" if ok else "auto_blad:") + e["id"],                 # niepotwierdzone = problem → zawsze od razu
                f"eManager zmienił: {e['opis']['pl']}" + (" – potwierdzone." if ok else " – falownik NIE potwierdził, sprawdź ustawienia."),
                f"eManager changed: {e['opis']['en']}" + (" – confirmed." if ok else " – the inverter did NOT confirm it; check the settings."))
-    return apply(client, store, inv, snap, snap.get("czas"), now=now, source="auto", changes=ch, on_done=done)
+    e = apply(client, store, inv, snap, snap.get("czas"), now=now, source="auto", changes=ch, on_done=done)
+    if e.get("wynik") != "blad":
+        from . import pilnuj as PI
+        PI.corrected(store, {PI.KEY_OF.get(r["rola"]) for r in e["zmiany"]}, now)
+    return e

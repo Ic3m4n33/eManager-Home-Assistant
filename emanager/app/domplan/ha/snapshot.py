@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text
 
-VERSION = "0.36.20"
+VERSION = "0.37.0"
 LANGS = ("pl", "en")
 
 
@@ -210,6 +210,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                   "status_falownika": getattr(res, "inverter_status", None)},
         "decyzja": {"klucz": d.chosen.key, "nazwa": bi(lambda lg: name(d.chosen.key, lg)),
                     "powody": bi(lambda lg: [reason_text(k, v, lg) for k, v in d.reasons]),
+                    "powody_klucze": [k for k, _ in d.reasons],
                     "opcje": opcje, "warianty": warianty,
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
@@ -221,6 +222,10 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "zmiany_przed": {"czas": res.ahead_at.strftime("%Y-%m-%dT%H:%M"),
                          "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                                     for c in res.ahead_changes]} if getattr(res, "ahead_at", None) else None,
+        # to samo, ale do terminu jest jeszcze daleko: kiedy eManager się tym zajmie („od”) i na kiedy to potrzebne („czas”)
+        "pozniej": {"od": res.later["od"].strftime("%Y-%m-%dT%H:%M"), "czas": res.later["czas"].strftime("%Y-%m-%dT%H:%M"),
+                    "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
+                               for c in res.later["zmiany"]]} if getattr(res, "later", None) else None,
         "dzis": {"pv_kwh": round(res.pv_today_kwh, 1), "zu_kwh": round(res.load_today_kwh, 1)},
         "ciepla_woda": [{"zrodlo": k, "nazwa": bi(lambda lg, k=k: tx("heat." + k, lg)), "kwh": round(v, 1)}
                         for k, v in res.heat_plan.items()],

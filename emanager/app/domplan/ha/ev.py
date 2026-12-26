@@ -110,10 +110,12 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         why = "bezpiecznik"
     store.ev_update(stan=why, prad=target, cel=target_pct or None, soc=soc)
     # trzymanie baterii: tylko „Ładuj teraz” poza tanim oknem, gdy auto naprawdę ładuje
-    if override and not cheap and car_w > 500:
-        _hold(client, store, cfg, ev, now, notice, dry)
+    if dry:                                                          # Próba nie trzyma; to, co trzymało Sterowanie, zwalniamy
+        _release_hold(client, store, cfg, ev, now, notice)
+    elif override and not cheap and car_w > 500:
+        _hold(client, store, cfg, ev, now, notice)
     else:
-        _release_hold(client, store, cfg, ev, now, notice, dry)
+        _release_hold(client, store, cfg, ev, now, notice)
     if cur is not None and (_same(cur, target) or (target > 0 and cur > 0 and abs(target - cur) < STEP_A)):
         return {"stan": why, "prad": cur}
     if cur is not None and target > cur > 0:                        # podnoszenie – nie częściej niż co 2 min
@@ -156,12 +158,12 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     return {"stan": why, "prad": target}
 
 
-def _hold(client, store, cfg, ev, now, notice, dry=False) -> None:
+def _hold(client, store, cfg, ev, now, notice) -> None:
     """Bateria domu nie zasila auta: maks. prąd rozładowania 0 A (zapamiętaj poprzednią wartość)."""
     if ev.get("trzyma"):
         return
     e = (cfg.entities.inverter or {}).get("max_prad_rozladowania")
-    if not e or dry:
+    if not e:
         return
     limit = store.control_copy().get("limit_dzienny") or AUTO_LIMIT_DEFAULT
     if writes_today(store, now.strftime("%Y-%m-%d")) + 2 > limit:   # trzymanie + przywrócenie
@@ -171,6 +173,8 @@ def _hold(client, store, cfg, ev, now, notice, dry=False) -> None:
         return
     try:
         was = _num((client.state(e) or {}).get("state"))
+        if was is None:                                              # nie wiemy, do czego wrócić – spróbujemy za minutę
+            return
         client.set_number(e, 0, confirmed=True)
         store.ev_update(trzyma=True, trzyma_bylo=was)
         store.add_write(_entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
@@ -179,9 +183,9 @@ def _hold(client, store, cfg, ev, now, notice, dry=False) -> None:
         pass
 
 
-def _release_hold(client, store, cfg, ev, now, notice, dry=False) -> None:
+def _release_hold(client, store, cfg, ev, now, notice) -> None:
     """Przywróć maks. prąd rozładowania sprzed trzymania (zawsze, gdy powód minął)."""
-    if not ev.get("trzyma") or dry:
+    if not ev.get("trzyma"):
         return
     e = (cfg.entities.inverter or {}).get("max_prad_rozladowania")
     was = ev.get("trzyma_bylo")

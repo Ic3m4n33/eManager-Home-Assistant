@@ -154,12 +154,27 @@ def _f(x):
     return round(v, 1)
 
 
+DIR_MIN_W = 20            # poniżej tylu watów kierunek nic nie znaczy (szum pomiaru)
+DIR_SURE_W = 300          # od tylu watów słońce i bateria pewnie mówią, w którą stronę płynie moc
+
+
+def _inverter_dir(w: float, through: float | None) -> str | None:
+    """Kierunek mocy AC falownika: „oddaje” (na dom i do sieci) albo „pobiera” (z sieci). w – odczyt ze znakiem (plus = oddaje),
+    through – słońce − bateria (plus = falownik ma co oddać). Niektóre integracje mają odwrotny znak albo nie mają go wcale,
+    a odczyty bywają z różnych chwil – dlatego przy dużej mocy decyduje bilans, a znak czujnika tylko przy małej."""
+    if abs(w) < DIR_MIN_W:
+        return None
+    sure = through is not None and abs(through) >= DIR_SURE_W
+    return "oddaje" if (through if sure else w) > 0 else "pobiera"
+
+
 def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, batt_known: bool) -> dict | None:
     """Obciążenie falownika: moc po stronie AC ÷ limit falownika (Urządzenia → Falownik i bateria).
     Z czujnika „Moc wyjścia AC falownika”, a bez niego – w przybliżeniu |słońce − bateria| (to, co przechodzi przez falownik;
     bateria dodatnia = ładowanie). Bez limitu falownika – sama moc, bez procentów (nie ma do czego porównać)."""
     mx = float(getattr(cfg, "inverter_ac_w", 0) or 0)
     w, est = None, False
+    through = pv - batt if batt_known and batt is not None else None
     e = inv.get("moc_ac_falownika")
     if e and e in states:
         try:
@@ -168,12 +183,14 @@ def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, 
             v = None
         if v is not None:
             unit = (states[e].get("attributes") or {}).get("unit_of_measurement")
-            w = abs(v * 1000 if unit == "kW" else v)
-    if w is None and batt_known and batt is not None:
-        w, est = abs(pv - batt), True
+            w = v * 1000 if unit == "kW" else v
+    if w is None and through is not None:
+        w, est = through, True
     if w is None:
         return None
-    return {"w": round(w), "max": round(mx) if mx > 0 else None, "proc": round(100 * w / mx) if mx > 0 else None, "szac": est}
+    kier, w = _inverter_dir(w, through), abs(w)
+    backup = watts(states, inv.get("moc_backup"))          # część domu na wyjściu zapasowym (EPS); 0 W = nic do pokazania
+    return {"w": round(w), "kierunek": kier, "backup": round(backup) if backup and backup >= 1 else None, "max": round(mx) if mx > 0 else None, "proc": round(100 * w / mx) if mx > 0 else None, "szac": est}
 
 
 def _pump(d: dict, states: dict) -> dict:
@@ -188,6 +205,13 @@ def _pump(d: dict, states: dict) -> dict:
     if mode not in (None, "", "unknown", "unavailable"):
         out["tryb"] = str(mode)
     return out
+
+
+def _battery_temps(states: dict, inv: dict) -> list[dict]:
+    """Temperatury podłączonych baterii: [{nr, c}]. c = None, gdy ten czujnik chwilowo nie ma odczytu; żaden nie ma → pusta lista."""
+    out = [{"nr": i, "c": _f((states.get(inv[r]) or {}).get("state"))}
+           for i, r in enumerate(("temperatura_baterii", "temperatura_baterii_2"), 1) if inv.get(r)]
+    return out if any(x["c"] is not None for x in out) else []
 
 
 def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: dict | None = None,
@@ -274,7 +298,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, auto: di
             "status": (states.get(inv.get("status_falownika")) or {}).get("state") if inv.get("status_falownika") else None,
             "prad_baterii_a": _f((states.get(inv.get("prad_baterii")) or {}).get("state")) if inv.get("prad_baterii") else None,
             "soh": _f((states.get(inv.get("zdrowie_baterii")) or {}).get("state")) if inv.get("zdrowie_baterii") else None,
-            "temp_baterii_c": _f((states.get(inv.get("temperatura_baterii")) or {}).get("state")) if inv.get("temperatura_baterii") else None,
+            "temp_baterii": _battery_temps(states, inv),
             "napiecie_baterii_v": _f((states.get(inv.get("napiecie_baterii")) or {}).get("state")) if inv.get("napiecie_baterii") else None,
             "temp_falownika_c": _f((states.get(inv.get("temperatura_falownika")) or {}).get("state")) if inv.get("temperatura_falownika") else None,
             "falownik": _inverter_load(states, inv, cfg, pv, batt, bk),

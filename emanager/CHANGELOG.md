@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.37.0
+**Clearer tabs, faster correction of wrong inverter settings, English sensor names**
+
+*New on the screens*
+- **Plan** now starts with four totals for 48 hours, then short steps grouped by day with the battery level, kWh and cost of each step, and one chart with a price strip. The cost now also counts what you earn from export.
+- **Why** gives three short answers (tonight, what it gives you, if the forecast is wrong) and one table comparing the ways, with the battery level by morning, the average cost and a bad day.
+- **Learning** starts with how much eManager saves, then solar and use, forecast against measured, then your usage. Charts that repeated the same numbers are gone.
+- **Tonight card:** the hours set in the inverter (*Inverter charges*) and the cheap rate hours (*Cheap rate*) are shown separately. A change made on the inverter appears within about a minute. A partial charge no longer says that the sun fills the rest when it won't, and shows *Ready by about* instead of *Full by about*.
+- **Temperature of both batteries** is on a smaller Battery tile on Now, instead of a separate tile below. If you have two batteries, pick the other one in Devices → Inverter and battery → *Second battery temperature*; eManager connects it by itself when the two sensors are clearly a pair.
+- **Inverter load shows the direction:** *supplies 2.10 kW* or *takes from the grid 90 W*, with the backup output when something is running on it.
+- **Reports, Year:** the cost of the whole month is written above each bar, and the bars show the month's total instead of a daily average.
+- **The 3D house comes back by itself:** if the browser takes the graphics away, for example after you switch windows, or the 3D view fails to start, eManager rebuilds it. The flat diagram stays only where 3D doesn't work at all.
+
+*Inverter and Control*
+- **Settings changed outside eManager are noticed within about 2 minutes**, for every inverter setting eManager uses, not only the charge window. If the plan wants something else, Control goes back to the plan by itself after 10 minutes, once two calculations in a row give the same result, instead of only 14 hours before the change matters. The Now tab and your phone say so first. Monitor and Trial only tell you. *Keep mine* leaves your setting until the end of the next cheap window.
+- Settings eManager doesn't correct itself, such as the working mode or the minimum battery level, get a notice. A changed battery current can be restored with one button.
+- If something keeps changing the same setting back, eManager stops correcting it after 3 times in 24 hours and tells you.
+- **A planned change is shown:** when a change is planned but not due yet, the Now tab says what will change and when, instead of *Nothing needs changing*.
+
+*Fixed*
+- Two failed writes to the car charger or the Eddi no longer pause inverter control until the next day.
+- The Eddi switching with the sun no longer counts as a loop that switches Control off.
+- After a loop, Control stays on when you switch it back on.
+- Holding the battery while the car charges no longer starts when the current setting can't be read, so there is always a value to go back to.
+- Switching from Control to Trial while the battery is held for the car now releases it straight away.
+
+*Sensors and history*
+- **Sensors have English IDs and attributes**, the same for everyone, for example `sensor.emanager_decision` and `sensor.emanager_night_charge`. The old Polish ones keep working until 0.38, so move your dashboards and automations before then. The full list is in the documentation, section 10.
+- **Inverter write counters:** `sensor.emanager_inverter_writes_today` and `sensor.emanager_inverter_writes_total`, with changes made outside eManager counted separately.
+- **Full write history:** log entries beyond the last 500 now go to an archive instead of being deleted, and the count for every day is kept and included in the backup.
+
 ## 0.36.20
 **Control does it all, and tidier Devices**
 - **Control has no extra switches:** choosing Control now always covers the charge window, including ending it early when that works out cheaper, and the TOU charge current. The plan, with your risk attitude, decides when to use them. **If you had switched one of the two off, it is on again after this update.** If you don't want eManager to change the inverter, choose Monitor or Trial.

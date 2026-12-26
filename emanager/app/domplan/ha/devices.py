@@ -91,6 +91,10 @@ ROLES = {
                                      "gdy jest tak zimno, że nocne ładowanie może nie zdążyć.",
                              help_en="Optional – on cold nights the BMS slows charging. eManager shows the temperature and warns "
                                      "when it is cold enough that the night charge may not finish."),
+    "temperatura_baterii_2": R("Temperatura drugiej baterii", "Second battery temperature", ["sensor"],
+                               ["battery_temp", "temperatura_baterii", "bateri", "battery", "temp"], ["°C"],
+                               help_pl="Tylko gdy masz dwie baterie – obie temperatury są wtedy na kafelku Bateria na zakładce Teraz.",
+                               help_en="Only if you have two batteries – both temperatures are then on the Battery tile on the Now tab."),
     "napiecie_baterii": R("Napięcie baterii", "Battery voltage", ["sensor"],
                           ["battery_voltage", "napiecie_baterii", "bateri", "battery", "volt", "napiec"], ["V"],
                           help_pl="Opcjonalnie – razem z prądem baterii eManager sprawdza czujnik mocy baterii (V × A).",
@@ -105,6 +109,12 @@ ROLES = {
                                   "eManager pokazuje obciążenie falownika na zakładce Teraz.",
                           help_en="Optional – the inverter's AC-side power. With the inverter limit in Devices, eManager shows "
                                   "how loaded the inverter is on the Now tab."),
+    "moc_backup": R("Moc wyjścia zapasowego (backup)", "Backup output power", ["sensor"],
+                    ["backup", "eps"], POWER,
+                    help_pl="Opcjonalnie – moc urządzeń podłączonych do wyjścia backup (EPS) falownika. Widać ją przy obciążeniu "
+                            "falownika na zakładce Teraz.",
+                    help_en="Optional – power of whatever is wired to the inverter's backup (EPS) output. Shown with the inverter "
+                            "load on the Now tab."),
     "min_soc_falownika": R("Minimalny poziom (falownik)", "Minimum level (inverter)", ["sensor", "number"],
                            ["min_rozladowanie", "overdischarge", "over_discharge", "min_soc", "discharge_soc"], ["%"],
                            help_pl="Opcjonalnie – minimalny poziom baterii ustawiony W FALOWNIKU. Gdy jest podłączony, eManager planuje "
@@ -226,7 +236,7 @@ INV_ROLES = ["bateria_procent", "moc_pv", "zuzycie_domu", "prad_ladowania_tou", 
              "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "tryby",
              "prad_rozladowania_tou", "max_prad_rozladowania", "moc_baterii", "moc_sieci_falownik", "status_falownika",
              "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii",
-             "temperatura_baterii", "napiecie_baterii", "temperatura_falownika", "moc_ac_falownika",
+             "temperatura_baterii", "temperatura_baterii_2", "napiecie_baterii", "temperatura_falownika", "moc_ac_falownika", "moc_backup",
              "min_soc_falownika", "wymuszenie_soc_falownika",
              "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
              "zegar_godzina", "zegar_minuta", "zegar",                     # 0.36: kontrola zegara falownika
@@ -361,12 +371,35 @@ def implausible(e: dict, role_key: str) -> bool:
     return False
 
 
+# Druga bateria: te same nazwy co pierwsza, więc nigdy nie wybieramy jej po nazwach – tylko propozycje albo pewna para (second_battery).
+SECOND = "temperatura_baterii_2"
+BATT_TEMP = ("temperatura_baterii", SECOND)
+
+
+def second_battery(first: str | None, entities: list[dict]) -> str | None:
+    """Czujnik drugiej baterii do pary z pierwszym: „…_temperature_max” → „…_temperature_max_2” na tym samym urządzeniu
+    albo „battery_1_…” → „battery_2_…”. Bez takiej pary: nic."""
+    by = {e["id"]: e for e in entities}
+    a = by.get(first or "")
+    if not a:
+        return None
+    b = by.get(a["id"] + "_2")
+    if not (b and a.get("urzadzenie") and a.get("urzadzenie") == b.get("urzadzenie")):
+        b = by.get(re.sub(r"((?:^|[._])(?:b|battery_?|bateria_?|pack_?))1(?=_)", r"\g<1>2", a["id"], count=1))
+    return b["id"] if b and b["id"] != a["id"] and b.get("jednostka") == a.get("jednostka") else None
+
+
 def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_key: str = "") -> float:
     if e["domena"] not in role["domains"] or implausible(e, role_key):
         return -1
+    if role_key == SECOND:
+        role_key = "temperatura_baterii"
     text = _text(e)
     # „temperatura” jest w domu wiele – baterii tylko wtedy, gdy nazwa albo klucz naprawdę mówi o baterii
     if role_key == "temperatura_baterii" and not any(w in text for w in ("bat", "bms", "akku", "accu", "pylon", "dyness")):
+        return -1
+    # wyjście zapasowe – tylko gdy nazwa naprawdę tak mówi (sama jednostka W to za mało)
+    if role_key == "moc_backup" and not re.search(r"backup|(?<![a-z])eps(?![a-z])", text):
         return -1
     # temperatura falownika – nie baterii, nie wody, nie pokoju
     if role_key == "temperatura_falownika" and (any(w in text for w in ("bat", "bms", "akku", "tank", "water", "wod", "room", "pokoj"))
@@ -445,7 +478,7 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
         rows.sort(reverse=True)
         cands[role] = [x[3] for x in rows if x[0]][:40] + [x[3] for x in rows if not x[0]][:12]
         # samo słowo w nazwie to za mało, także przy integracji, której nie znamy: podpowiadamy, wybiera użytkownik
-        free = [x for x in rows if x[3] not in taken and x[0] >= 2]
+        free = [x for x in rows if x[3] not in taken and x[0] >= 2 and role != SECOND]
         best[role] = None
         if free:
             top = [x for x in free if x[:2] == free[0][:2]]
@@ -473,6 +506,12 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
             for role, es in _D.ENERGY.items():
                 if sc["jednostka"] and role in res["kandydaci"]:
                     res["kandydaci"][role] = (c := res["kandydaci"][role])[:1 if res["encje"].get(role) else 0] + [x for x in es if x in have and x not in ids] + c[1 if res["encje"].get(role) else 0:]
+            # bateria bywa osobnym urządzeniem (np. Dyness przez własną integrację) – jej temperatury też proponujemy
+            for role in BATT_TEMP:
+                if role in res["kandydaci"]:
+                    more = sorted(((s, e["id"]) for e in entities if e["id"] not in ids and e.get("jednostka") in ROLES[role]["units"]
+                                   and (s := _score(e, ROLES[role], [], brand, role)) >= 0), key=lambda x: (-x[0], x[1]))
+                    res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"][role] + [i for _, i in more]))[:40]
             return sc | res
     words = cat["brands"].get(brand, ("", []))[1]
     # Nazwy encji często nie zawierają marki (np. własne polskie nazwy) – wtedy szukamy jak dla „Inny”
@@ -488,7 +527,7 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
         scored = sorted(((s + (4 if dev and devof.get(e["id"]) == dev else 0), e["id"]) for e in entities
                          if e["id"] not in never and (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
         cands[role] = [i for _, i in scored[:40]]
-        pick = None if only_hint else next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
+        pick = None if only_hint or role == SECOND else next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
         best[role] = pick
         if pick:
             taken = set(taken) | {pick}
@@ -944,16 +983,19 @@ NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika",
                  "zdrowie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania",
                  "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
                  "zegar_godzina", "zegar_minuta", "zegar",            # 0.36: kontrola zegara
+                 "temperatura_baterii_2",                             # 0.37: druga bateria
+                 "moc_backup",                                        # moc wyjścia zapasowego
                  "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
 
 
-def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | None, list[tuple[str, str]]]:
+def autofill(cfg: LiveConfig, overrides: dict, states: dict, registry: dict | None = None) -> tuple[dict | None, list[tuple[str, str]]]:
     """Nowe odczyty falownika uzupełniane AUTOMATYCZNIE po aktualizacji – ostrożnie:
       • tylko encje pasujące do wzorca sterownika (np. Solis ESPHome: „temperatura_baterii”) – bez zgadywania;
         gdy karta ma zwykłą markę (np. „Solis”), sprawdzamy wzorce wszystkich sterowników falowników,
       • rola wyczyszczona przez użytkownika po automatycznym podłączeniu nie wraca (lista „auto”),
       • rola pusta, której automat jeszcze nie obsłużył (np. zapisana pusta w edytorze, zanim eManager znał
         ten odczyt) – próbujemy raz; nieznaleziona – sprawdzana przy kolejnym starcie.
+    registry: rejestr encji z HA – potrzebny do pary baterii (oba czujniki z tego samego urządzenia).
     Zwraca (nowe nadpisania albo None, gdy nic do zrobienia; lista dodanych (rola, encja))."""
     if not states:
         return None, []
@@ -978,6 +1020,9 @@ def autofill(cfg: LiveConfig, overrides: dict, states: dict) -> tuple[dict | Non
             eid = res.get(r)
             if r not in found and eid and pattern_bonus(drv, r, eid) > 0 and eid not in found.values():
                 found[r] = eid
+    first = have.get("temperatura_baterii") or inv["encje"].get("temperatura_baterii") or found.get("temperatura_baterii")
+    if SECOND in todo and (pair := second_battery(first, entity_list(states, registry) if registry else ents)) and pair not in used:
+        found[SECOND] = pair
     added = []
     for r in todo:
         eid = inv["encje"].get(r) or found.get(r)

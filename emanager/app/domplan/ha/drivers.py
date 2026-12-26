@@ -47,6 +47,7 @@ _SOLAX_MODBUS = {
     "wymuszenie_soc_falownika": ["force_charge_soc", "battery_force_charge_soc"],
     "temperatura_falownika": ["inverter_temperature"],
     "moc_ac_falownika": ["active_power"],
+    "moc_backup": ["backup_load_power"],
     "max_prad_rozladowania": ["battery_discharge_current"],        # Solis 43118 (osobno od limitu BMS „…_current_limit”)
     "pv1_napiecie": ["pv_voltage_1", "pv1_voltage", "dc_voltage_1"],
     "pv1_prad": ["pv_current_1", "pv1_current", "dc_current_1"],
@@ -61,6 +62,7 @@ _SOLIS_MODBUS = {
     "moc_pv": ["total_dc_output", "pv_total", "total_pv_power"],
     "zuzycie_domu": ["house_load", "household_load", "load_power"],
     "moc_baterii": ["battery_power"],
+    "moc_backup": ["backup_load_power"],
     "moc_sieci_falownik": ["ac_grid_port_power", "meter_total_active_power", "grid_power"],
     "prad_ladowania_tou": ["time_charging_charge_current", "timed_charge_current"],
     "prad_rozladowania_tou": ["time_charging_discharge_current", "timed_discharge_current"],
@@ -90,6 +92,7 @@ _ESPHOME = {   # typowe nazwy z konfiguracji ESPHome (polskie i angielskie)
     "zegar_minuta": ["zegar_minuta", "clock_minute", "rtc_minute"],
     "zegar": ["inverter_clock", "inverter_time", "inverter_datetime"],
     "temperatura_falownika": ["temperatura_falownika", "inverter_temperature"],
+    "moc_backup": ["moc_wyjscia_backup", "backup_power", "backup_load_power"],
     "moc_ac_falownika": ["moc_wyjscia_ac_falownika", "inverter_active_power", "active_power"],
     "bateria_procent": ["poziom_naladowania_baterii", "battery_soc", "battery_level", "bateria_soc"],
     "moc_pv": ["aktualna_moc_pv", "moc_pv", "pv_power", "solar_power"],
@@ -531,6 +534,7 @@ def missing(brand: str, role: str) -> bool:
     # Role sterujące GivTCP istnieją tylko dla GivEnergy (inaczej zaśmiecałyby listę ról Solisa i reszty)
     if role in _GIVTCP_CONTROL and controller(brand) != "givtcp":
         return True
+    role = "temperatura_baterii" if role == "temperatura_baterii_2" else role
     return role in ((DRIVERS.get(brand) or {}).get("brak") or [])
 
 

@@ -120,15 +120,15 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 | Tab | What you see |
 |---|---|
 | **Now / Teraz** | **one battery card**: what the battery should do now, **Tonight / Dziś w nocy** (window, kWh from the grid, % → %, full by…, sun tomorrow) and the inverter settings check (a change needed appears right under the headline); **Energy now / Energia teraz** – a live 3D model of your home (drag to turn it; panels, windows, battery level and energy flows follow live readings, and the sky, clouds, rain, snow and fog follow your weather entity; devices without 3D support show a 2D diagram); **Electricity cost today / Koszt prądu dziś**; the **next 24 hours** as one bar per hour (battery level), with totals for solar, house use, grid and cost; water heating and oil |
-| **Plan** | 48-hour chart (battery %, solar with its likely range, usage, price) and the plan in words |
+| **Plan** | **48-hour totals** (cost without the standing charge and with export earnings taken off, grid, solar, house use, each with its likely range where there is one), then **the plan in short steps** grouped by day: when, what happens, battery %, kWh from and to the grid, cost. Below, **hour by hour**: one chart with a price strip, the battery level coloured by what is happening, solar and use; tap or hover for the numbers. The half-hour table is folded underneath |
 | **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, and – under **More options** – how often it recalculates, and exactly what it may do in Home Assistant. The Trial log is in **Diagnostics → Change log** |
 | **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
 | **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
 | **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
-| **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
+| **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; in the year view the bars are whole months, with the cost written above each one; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
 | **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
-| **Why / Dlaczego** | **in short**: four plain sentences – what the battery does now and the price, tonight's charge and why, the expected cost for two days (and on a bad day), and how much cheaper it is than leaving the inverter as it is. Folded underneath: the detailed reasons; the **options compared**, each with **How to use this option** (battery % after the night charge and what to set on the inverter); inverter writes avoided; weather variants |
-| **Learning / Nauka** | **Your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, recent days, workday vs day-off average, busiest hour; eManager against what really happened (day-by-day folded); folded **technical details**: what it has learned, how accurate each solar forecast is, self-tuning, forecast accuracy |
+| **Why / Dlaczego** | three short answers: **tonight** (how far the battery charges and why), **what it gives you** (how much cheaper it is than leaving the inverter as it is) and **if the forecast is wrong** (how much more a bad day costs). Then **the ways compared** in one table: battery % by morning, average cost and the cost on a bad day; each row opens *How to set this*. Folded underneath: the weather variants checked and a glossary |
+| **Learning / Nauka** | **How much eManager saves** against what really happened; **forecast vs reality** for solar and house use, day by day; **your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, workday vs day-off average, busiest hour; folded **technical details**: corrections, how accurate each solar forecast is, self-tuning |
 
 Change the language in **Settings → App**. The log follows the language too.
 
@@ -152,9 +152,10 @@ current shows on the battery tile on **Now** (e.g. *52 A · charging*), the SoH 
 **Reports → Battery** and in **Diagnostics** (a warning below 80%).
 
 **Battery condition and inverter thresholds** (optional, connected automatically after updating to 0.12.0 when the
-names match your inverter's integration): **battery temperature** (shown next to the battery current on **Now**;
+names match your inverter's integration): **battery temperature** (shown on the **Battery** tile on **Now**;
 Diagnostics notes cold and warns below 0 °C or above 45 °C), **battery voltage** (Diagnostics checks the battery
-power sensor against voltage × current), and the **minimum level** and **force-charge level** set in the inverter.
+power sensor against voltage × current), **second battery temperature** (if you have two batteries: both temperatures
+are on the Battery tile, and Diagnostics looks at the one that is too cold or too hot), and the **minimum level** and **force-charge level** set in the inverter.
 When the inverter's minimum level is connected, the plan uses it instead of the value typed in the settings.
 
 **BMS current limits** and **solar inputs PV1 / PV2** (optional, connected automatically from 0.12.1): when the BMS
@@ -467,7 +468,7 @@ of every page.
 |---|---|
 | **Monitor** | Works out the plan, shows it and gives advice. On Solis and SolaX it changes inverter settings only when you press **Apply** and confirm; other inverters are only advised. |
 | **Trial** | A **dry run of Control**: exactly the same decisions (same timing, only the values that differ, same protection against flip-flopping), but instead of writing it logs *Control would now write: Charge start – hour 9 → 1 … (2 today)*. One entry per situation, not per calculation. Changes nothing by itself. Run it for a few nights before switching Control on. |
-| **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise). It can also end the charge window early when that works out cheaper, write cost included, so the charged battery powers the house before the cheap rate ends; if the plan changes later it can lengthen the window again. There is no limit on the number of changes; instead a change is made only when the plan saves at least 10 p, wants it on two runs in a row, and the same setting wasn't changed by eManager in the last hour (going back from 0 A to charging always happens straight away). Settings for the next night are written as soon as they show on the card (up to 14 h ahead), so the inverter is ready even if Home Assistant is down at 01:00. A window you shorten yourself during the night is never put back before the cheap window is over. With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). All of this belongs to Control – there are no separate switches. Switching Control on needs a confirmation. |
+| **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise). It can also end the charge window early when that works out cheaper, write cost included, so the charged battery powers the house before the cheap rate ends; if the plan changes later it can lengthen the window again. There is no limit on the number of changes; instead a change is made only when the plan saves at least 10 p, wants it on two runs in a row, and the same setting wasn't changed by eManager in the last hour (going back from 0 A to charging always happens straight away). Settings for the next night are written as soon as they show on the card (up to 14 h ahead), so the inverter is ready even if Home Assistant is down at 01:00. If you change a setting outside eManager and the plan wants something else, it says so and goes back to the plan by itself after 10 minutes, once two calculations in a row give the same result; *Keep mine* leaves your setting until the end of the next cheap window. With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). All of this belongs to Control – there are no separate switches. Switching Control on needs a confirmation. |
 
 Below the modes: a switch per device (inverter, EV charger over OCPP, and hot water / Eddi) and **Detailed log**, which adds
 what eManager saw, what it would change and why it skipped writes to the log after every calculation.
@@ -493,7 +494,7 @@ How eManager decides (so there are no pointless changes):
   eManager puts back the current you had before it was set to 0 A, or, if it doesn't know it, the maximum the
   inverter's entity accepts (e.g. 62.5 A on a Solis RHI-3K). The same goes for the max discharge current after a hold;
 - a change worth less than **5p** over the next 48 h is not suggested at all;
-- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it).
+- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it). Until then the Now tab says what is planned and when. A setting changed *outside* eManager doesn't wait: it is noticed within about 2 minutes.
 
 **Apply button.** The card has **Apply on the inverter**. Press it, then **Confirm**. eManager reads each value
 fresh from the inverter first and **writes only what is different** (e.g. for 09:00–10:00 → 01:00–08:00 it writes
@@ -545,7 +546,7 @@ Test it once with the car: switch to **Trial** first – the Trial log shows wha
   value, plus how many writes today.
   Changes made **outside** eManager (inverter app, HA, an automation) are listed too, marked *outside eManager*;
 - the **Home Assistant logbook**, on the entity that changed (also visible in that entity's history);
-- the sensor **`sensor.emanager_ostatnia_zmiana_falownika`**: time of the last write, with what changed, the result
+- the sensor **`sensor.emanager_last_inverter_change`**: time of the last write, with what changed, the result
   and writes today as attributes – handy for a dashboard or an automation.
 
 **Recalculate every** 5, 10, 15 or 30 minutes (default 30). eManager also recalculates straight away after you save
@@ -581,10 +582,11 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 #### Inverter and battery on the Now tab
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
-**inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%),
-**inverter temperature**, **battery temperature**, **voltage**, **current** (charging / discharging / idle) and
-**health (SoH)**. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
-temperature* in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
+**inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%), with the direction below it: *supplies 2.10 kW* when it feeds the house
+and the grid, *takes from the grid 90 W* when it draws power, and the backup output in brackets when something is running on it,
+**inverter temperature**, **voltage**, **current** (charging / discharging / idle) and
+**health (SoH)**. The temperature of one or two batteries is on the **Battery** tile. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
+temperature* (and *Backup output power*, if you use that output) in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
 Without an inverter limit the tile shows the power only.
 
 #### EV charger over OCPP (local, no cloud)
@@ -690,7 +692,7 @@ eManager recognises each source by its **data**, not its name, so it works with 
 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
 eManager uses the most accurate source, or a blend if the blend was at least 3 % better. Results are on
-**Learning → Solar forecast sources**. eManager also corrects a forecast's steady bias; for example, if Solcast
+**Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
 is consistently 10 % too high, eManager scales it down.
 
 ---
@@ -747,7 +749,9 @@ is consistently 10 % too high, eManager scales it down.
 | Now → **Saving / Oszczędność** | £ over 48 h | expected cost with your current inverter settings − expected cost with eManager's plan |
 | **Tonight / Dziś w nocy** | Charging to X % | how full the cheap-rate charge should be, given tomorrow's forecast |
 | | **Tomorrow the sun alone will add +X %** | solar left over after the house's own use, half-hour by half-hour, as a % of the battery (range = worse / better day) |
-| Why → reasons | "Expected electricity cost for the next 2 days: about £5.85" | the plan's cost for 48 h with the expected weather (and with worse weather) |
+| Plan → **Electricity cost** | £ over 48 h | grid import × price − export × export price for the plan shown, with the most likely weather, without the standing charge |
+| Why → ways compared | **Average** and **Bad day** | the 48 h cost averaged over many likely versions of the weather and use, and over the 20% most expensive ones; that is why it differs from the amount in Plan |
+| | **Battery by morning** | battery % when the cheap window ends, with the most likely weather |
 | **Oil lasts / Olej wystarczy na** | days | from 3 days of data: average daily use; from 10 days: a model using the temperature forecast |
 
 The cost is an **estimate from inverter readings**. A smart meter can differ by a few percent, because of
@@ -819,17 +823,31 @@ minutes, the diagram every 5 seconds) and from different usage forecasts.
 
 ## 10. Sensors for your dashboards and automations
 
+Every sensor has the same English entity ID and attribute names for everyone, whatever the app language. The
+display name follows the app language.
+
 | Sensor | State | Useful attributes |
 |---|---|---|
-| `sensor.emanager_decyzja` | the chosen strategy | reasons, cost of each option, 24 h plan, changes that would be made, forecast methods, warnings |
-| `sensor.emanager_teraz` | what the battery should do now | target %, until when, what the inverter is doing |
-| `sensor.emanager_noc` | **tonight's charge target %** | type (full / partial / none), window, kWh from the grid, tomorrow's sun, sun % |
-| `sensor.emanager_oszczednosc` | saving in pence (48 h) | – |
-| `sensor.emanager_alarm` | `ok` or `problem` (battery watchdog) | description, since when, battery power, the planned state |
-| `sensor.emanager_historia` | number of runs kept | `przebiegi`: every run from the last 2 h (newest first) – battery %, inverter window and TOU current, chosen plan, cost of each option, planned changes and what was actually written. Use it to see afterwards why eManager did something. |
+| `sensor.emanager_decision` | the chosen strategy (a stable key) | `label`, `reasons`, `expected_cost_p`, `plan_24h`, `pending_changes`, `solar_forecast_24h_kwh`, `use_forecast_24h_kwh`, `warnings` |
+| `sensor.emanager_battery_now` | what the battery should do now | `label`, `target_pct`, `until`, `inverter_now`, `battery_pct` |
+| `sensor.emanager_night_charge` | **tonight's charge target %** | `type` (full / partial / none), `start`, `end`, `from_grid_kwh`, `solar_tomorrow_kwh`, `solar_top_up_pct` |
+| `sensor.emanager_savings_48h` | saving in pence (48 h) | – |
+| `sensor.emanager_alarm` | `ok` or `problem` (battery watchdog) | `description`, `since`, `battery_w`, `plan` |
+| `sensor.emanager_decision_history` | number of runs kept | `runs`: every run from the last 2 h (newest first) – battery %, inverter window and TOU current, chosen plan, cost of each option, planned changes and what was actually written |
+| `sensor.emanager_last_inverter_change` | time of the last write | `changes`, `result`, `writes_today`, `details` |
+| `sensor.emanager_inverter_writes_today` | writes to the inverter today (back to 0 at midnight) | `avg_7_days`, `avg_30_days`, `outside_emanager_today` |
+| `sensor.emanager_inverter_writes_total` | all writes to the inverter since counting began | `counting_since`, `outside_emanager_total` |
+
+The write counters count only the inverter, not the charger or the immersion heater. The change log on the Changes tab
+keeps the last 500 entries; older entries are kept in `zapisy_archiwum.jsonl` in the add-on data folder, and the
+counters keep every day, so nothing is lost.
+
+**Older sensor names.** Until 0.38 eManager also publishes the earlier sensors with Polish IDs
+(`sensor.emanager_decyzja`, `_teraz`, `_noc`, `_oszczednosc`, `_historia`, `_ostatnia_zmiana_falownika`). Move your
+dashboards and automations to the names above; the old ones will then be removed.
 
 eManager does not switch anything itself. If you want to act on its advice, for example by limiting the night
-charge, build an automation on `sensor.emanager_noc` yourself, so the final decision stays with you.
+charge, build an automation on `sensor.emanager_night_charge` yourself, so the final decision stays with you.
 
 ---
 
