@@ -73,7 +73,7 @@ a.btn{text-decoration:none}
 @media (max-width:720px){
   .wrap{padding:16px 14px 100px}
   h1{font-size:24px}
-  .seg{display:none}
+  .seg{display:none} .top{margin-bottom:14px}
   .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:10;justify-content:space-around;
     padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 88%,transparent);
     backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--sep)}
@@ -720,7 +720,7 @@ const T = {
   ap_yes:"Potwierdź zapis", ap_no:"Anuluj", ap_busy:"Zapisuję…", ap_done:"Zmiany w falowniku", ap_checking:"Sprawdzam, czy falownik je przyjął…",
   ap_s_juz:"już ustawione – bez zapisu", ap_s_wyslane:"wysłane – sprawdzam", ap_s_potwierdzone:"potwierdzone", ap_s_niepotwierdzone:"brak potwierdzenia",
   ap_s_blad:"błąd", ap_s_zewnetrzna:"zmienione poza eManager", ap_last:"Ostatnia zmiana: {t}",
-  wr_title:"Zmiany w falowniku", wr_lead:"Każda zmiana ustawień falownika: z przycisku „Zastosuj” i zrobiona poza eManager (aplikacja, HA). Także w dzienniku Home Assistant i w czujniku sensor.emanager_ostatnia_zmiana_falownika.",
+  wr_title:"Zmiany w falowniku", wr_lead:"Każda zmiana ustawień falownika: z przycisku „Zastosuj” i zrobiona poza eManager (aplikacja, HA). Także w dzienniku Home Assistant i w czujniku sensor.emanager_last_inverter_change.",
   wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_avg:"średnio {a} na dobę (ostatnie dni: {d})", wr_many:"To dużo – pamięć falownika ma ograniczoną liczbę zapisów. Sprawdź poniżej, co się tak często zmienia.", wr_src_przycisk:"Zastosuj", wr_src_reczne:"ustawione ręcznie", wr_src_zewnetrzna:"poza eManager",
   ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w}, skończy je wcześniej, gdy wyjdzie taniej, i dobierze prąd TOU (0 A w słoneczne noce) – zawsze według planu. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
@@ -1075,7 +1075,7 @@ const T = {
   ap_yes:"Confirm", ap_no:"Cancel", ap_busy:"Writing…", ap_done:"Changes on the inverter", ap_checking:"Checking that the inverter took them…",
   ap_s_juz:"already set – not written", ap_s_wyslane:"sent – checking", ap_s_potwierdzone:"confirmed", ap_s_niepotwierdzone:"not confirmed",
   ap_s_blad:"error", ap_s_zewnetrzna:"changed outside eManager", ap_last:"Last change: {t}",
-  wr_title:"Changes on the inverter", wr_lead:"Every change to the inverter's settings: from the Apply button and made outside eManager (inverter app, HA). Also in the Home Assistant logbook and in sensor.emanager_ostatnia_zmiana_falownika.",
+  wr_title:"Changes on the inverter", wr_lead:"Every change to the inverter's settings: from the Apply button and made outside eManager (inverter app, HA). Also in the Home Assistant logbook and in sensor.emanager_last_inverter_change.",
   wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_avg:"average {a} a day (last days: {d})", wr_many:"That's a lot – inverter memory takes a limited number of writes. Check below what changes so often.", wr_src_przycisk:"Apply", wr_src_reczne:"set by hand", wr_src_zewnetrzna:"outside eManager",
   ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w}, end it early when that is cheaper, and set the TOU current (0 A on sunny nights) by itself, always following the plan. Every change is checked, logged on the Changes tab and sent to your phone.",
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
@@ -1852,7 +1852,7 @@ function invLogCard() {
   const Z = C.licznik, nToday = Z ? Z.dzis : W.filter((w) => String(w.czas).slice(0, 10) === today && !["ev", "eddi"].includes(w.urzadzenie)).reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
   const rows = W.slice(0, 20).map((w) => { const t = parseT(w.czas);
     return `<div class="tl"><span class="tt">${esc(dayWord(t, new Date()))} ${hm(t)}<br><span class="chip" style="background:var(--fill2);color:var(--text2);margin-top:4px">${esc(tr("wr_src_" + (w.reczne ? "reczne" : w.zrodlo)))}</span></span>
-      <span>${(w.zmiany || []).map((r) => `${esc(L(r.co))}: <b>${esc(r.bylo ?? "?")} → ${esc(r.ustaw)}</b> <span class="small" style="color:${AP_TONE[r.stan] || "var(--text2)"}">· ${esc(tr("ap_s_" + r.stan))}</span>`).join("<br>")}</span></div>`; }).join("");
+      <span>${(w.zmiany || []).map((r) => `${esc(L(r.co))}: <b>${esc(r.bylo ?? "?")} → ${esc(r.ustaw)}</b>${r.stan === "zewnetrzna" ? "" : ` <span class="small" style="color:${AP_TONE[r.stan] || "var(--text2)"}">· ${esc(tr("ap_s_" + r.stan))}</span>`}`).join("<br>")}</span></div>`; }).join("");
   return `<section class="card s12"><h2 class="sh">${icon("edit", 18)}${esc(tr("wr_title"))}</h2><p class="lead" style="margin-top:0">${esc(tr("wr_lead"))}</p>
     <p class="muted small" style="margin:0 0 6px">${esc(tr("wr_today", {n: nToday}))}${Z ? " · " + esc(tr("wr_avg", {a: num(Z.srednio, 1), d: Z.dni})) : ""}</p>
     ${Z && Z.dzis > Z.prog ? `<p class="small" style="margin:0 0 8px;color:var(--orange)">${esc(tr("wr_many"))}</p>` : ""}
@@ -1913,7 +1913,7 @@ function viewNow() {
   const lw = (S.status || {}).ostatni_zapis, lwT = lw && parseT(lw.czas);
   const lastRow = lw && lwT && Date.now() - lwT.getTime() < 86400000
     ? `<div class="row" style="margin-top:12px;border-top:1px solid var(--sep)"><span class="muted small">${esc(tr("ap_last", {t: `${dayWord(lwT, new Date())} ${hm(lwT)}`}))}</span>
-       <span class="small" style="text-align:right">${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))} · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span></span></div>` : "";
+       <span class="small" style="text-align:right">${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))}${lw.wynik === "zewnetrzna" ? "" : ` · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span>`}</span></div>` : "";
   const AP_KEYS = ["chg.window", "chg.tou_current", "chg.tou_zero", "chg.hold", "chg.discharge_restore"];
   const apBox = applyBox(d, apOn() && !asked.size && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
   const dw = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
