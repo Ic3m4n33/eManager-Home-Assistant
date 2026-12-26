@@ -6,6 +6,7 @@ import pytest
 from domplan.ha.learning import learn, window_start
 
 SLOT = timedelta(minutes=30)
+IDS = ["glowna", "drugie"]                            # dwie prognozy dodane w Urządzeniach
 SUN = range(20, 28)                                    # 10:00–14:00
 
 
@@ -23,21 +24,21 @@ def _data(days, now, first=None):
 
 
 def test_scale_comes_from_the_source_in_use():
-    # Solcast zawyża 2×, zachmurzenie trafia; do wczoraj plan (pole „pv”) szedł z Solcast
+    # Solcast zawyża 2×, drugie źródło trafia; do wczoraj plan (pole „pv”) szedł z Solcast
     real = {1: 1, 2: 5, 3: 2, 4: 6, 5: 1, 6: 4, 7: 3}
     wrong_shape = {1: 6, 2: 6, 3: 8, 4: 7, 5: 5, 6: 5, 7: 6}
     now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (s, {"glowna": s, "chmury": real[d] * (1 + 0.05 * (-1) ** d)}, real[d]) for d, s in wrong_shape.items()}, now)
-    L = learn(arch, act, now)
-    assert L.pv_mode.get("id") == "chmury" or L.pv_mode["wagi"]["chmury"] > 0.9
-    assert L.pv_scale() == pytest.approx(1.0, abs=0.06)          # było 0,6: mnożnik Solcast na prognozie z zachmurzenia
+    arch, act = _data({d: (s, {"glowna": s, "drugie": real[d] * (1 + 0.05 * (-1) ** d)}, real[d]) for d, s in wrong_shape.items()}, now)
+    L = learn(arch, act, now, IDS)
+    assert L.pv_mode.get("id") == "drugie" or L.pv_mode["wagi"]["drugie"] > 0.9
+    assert L.pv_scale() == pytest.approx(1.0, abs=0.06)          # było 0,6: mnożnik Solcast na prognozie drugiego źródła
 
 
 def test_scale_of_a_blend_uses_the_blend():
     # błędy obu źródeł się znoszą → mieszanka; jej mnożnik to 1, choć „pv” w archiwum było 2× za duże
     now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (8, {"glowna": 4 + (-1) ** d, "chmury": 4 - (-1) ** d}, 4) for d in range(1, 8)}, now)
-    L = learn(arch, act, now)
+    arch, act = _data({d: (8, {"glowna": 4 + (-1) ** d, "drugie": 4 - (-1) ** d}, 4) for d in range(1, 8)}, now)
+    L = learn(arch, act, now, IDS)
     assert L.pv_mode["tryb"] == "mix"
     assert L.pv_scale() == pytest.approx(1.0, abs=0.15)      # stare: 0,6
 
@@ -48,7 +49,7 @@ def test_scale_does_not_change_during_the_night():
     for hm in ((1, 0), (4, 0), (4, 30), (7, 30)):
         now = datetime(2026, 12, 26, *hm)
         arch, act = _data({d: (4, {"glowna": 4}, 4 * r) for d, r in ratio.items()}, now)
-        L = learn(arch, act, now)
+        L = learn(arch, act, now, IDS)
         seen.add((L.pv_days, L.pv_scale(), L.pv_spread()))
     assert len(seen) == 1 and next(iter(seen))[0] == 7
 
@@ -58,19 +59,53 @@ def test_days_with_panels_off_are_ignored():
     days = {d: (4, {"glowna": 4}, 4) for d in range(1, 8)}
     days[2] = days[3] = (4, {"glowna": 4}, 0)          # falownik wyłączony: 0 kWh przez całą dobę
     arch, act = _data(days, now)
-    L = learn(arch, act, now)
+    L = learn(arch, act, now, IDS)
     assert L.pv_days == 5 and L.pv_scale() == pytest.approx(1.0) and L.pv_spread()[0] == pytest.approx(1.0)
 
 
 def test_old_archive_without_sources_still_works():
     now = datetime(2026, 12, 26, 12)
     arch, act = _data({d: (4, {}, 3) for d in range(1, 8)}, now)
-    assert learn(arch, act, now).pv_scale() == pytest.approx(0.75)
+    assert learn(arch, act, now, IDS).pv_scale() == pytest.approx(0.75)
 
 
 def test_near_tie_keeps_the_blend():
     # źródła prawie równe: przewaga rzędu 1 % to przypadek, więc żadne nie wypada z gry
     now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (4, {"glowna": 5 if d % 2 else 3, "chmury": 5.02 if d % 2 else 2.98}, 4) for d in range(1, 8)}, now)
-    m = learn(arch, act, now).pv_mode
+    arch, act = _data({d: (4, {"glowna": 5 if d % 2 else 3, "drugie": 5.02 if d % 2 else 2.98}, 4) for d in range(1, 8)}, now)
+    m = learn(arch, act, now, IDS).pv_mode
     assert m["tryb"] == "mix" and m["wagi"]["glowna"] == pytest.approx(0.5, abs=0.02)
+
+
+def test_steady_error_is_corrected_fully_but_weather_noise_is_not():
+    now = datetime(2026, 12, 26, 12)
+    steady = {d: (4, {"glowna": 4}, 4 * r) for d, r in enumerate((.78, .8, .82, .8, .79, .81, .8), 1)}
+    noisy = {d: (4, {"glowna": 4}, 4 * r) for d, r in enumerate((.35, 1.6, .7, .4, 1.5, .8, .5), 1)}
+    k = lambda days: learn(*_data(days, now), now, IDS)
+    assert k(steady).pv_scale() == pytest.approx(0.8, abs=0.01)
+    L = k(noisy)
+    assert (1 - L.pv_scale()) < 0.5 * (1 - L.pv_p50)      # z odchylenia mediany zostaje mniej niż połowa
+    lo, hi = L.pv_spread()                                 # pasmo dalej obejmuje dni, które naprawdę były
+    assert lo * L.pv_scale() == pytest.approx(L.pv_p10, abs=0.01) and hi * L.pv_scale() == pytest.approx(L.pv_p90, abs=0.01)
+
+
+def test_blend_weights_stay_close_to_equal():
+    now = datetime(2026, 12, 26, 12)
+    arch, act = _data({d: (4, {"glowna": 4 + 1.5 * (-1) ** d, "drugie": 4 - (-1) ** d}, 4) for d in range(1, 8)}, now)
+    m = learn(arch, act, now, IDS).pv_mode
+    assert m["tryb"] == "mix" and 0.5 < m["wagi"]["drugie"] <= 0.75      # samo 1/błąd² dałoby ok. 0,9
+
+
+def test_dark_days_do_not_inflate_a_sunny_day():
+    # w pochmurne dni 0,6 → 1,1 kWh (×1,8), w słoneczne trafia: jutrzejsze słońce ma zostać bez podbicia
+    now = datetime(2026, 12, 26, 12)
+    days = {d: (0.6, {"glowna": 0.6}, 1.1) for d in (1, 2, 4, 6)} | {d: (8, {"glowna": 8}, 7.8) for d in (3, 5, 7)}
+    assert learn(*_data(days, now), now).pv_scale() == pytest.approx(1.0, abs=0.05)
+
+
+def test_source_that_was_not_added_is_not_learned_from():
+    now = datetime(2026, 12, 26, 12)
+    arch, act = _data({d: (4, {"glowna": 8, "drugie": 4}, 4) for d in range(1, 8)}, now)
+    L = learn(arch, act, now, ["glowna"])
+    assert L.pv_mode is None and list(L.sources) == ["glowna"] and L.pv_scale() == pytest.approx(0.6)
+    assert learn(arch, act, now, ["nowe"]).pv_days == 0

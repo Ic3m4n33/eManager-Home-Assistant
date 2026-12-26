@@ -47,7 +47,7 @@ VALUE_KEYS = (("pv_estimate", "kw"), ("pv_wh_estimate", "wh"), ("wh_period", "wh
 
 @dataclass
 class PVSource:
-    id: str                                    # "glowna", id urządzenia albo "chmury"
+    id: str                                    # "glowna", id urządzenia albo "chmury" (tylko bez żadnej integracji)
     kind: str                                  # klucz z KINDS
     slots: dict = field(default_factory=dict)  # {początek półgodziny: (P50, P10, P90)}
     name: dict | None = None                   # nazwa nadana przez użytkownika (oba języki)
@@ -285,11 +285,38 @@ class Reader:
 # ----------------------------------------------------------------------------------------------
 # Łączenie źródeł
 # ----------------------------------------------------------------------------------------------
+def gather(reader: Reader, main: dict[int, str | None], extra, archive: dict, starts: list[datetime]) -> list[PVSource]:
+    """Źródła prognozy słońca dodane w Urządzeniach (główne + dodatkowe), także te chwilowo bez danych.
+    Dziury zapełniamy TYLKO wcześniejszą prognozą tego samego źródła, nigdy innym źródłem."""
+    out = [reader.read("glowna", None, main)] if any(main.values()) else []
+    for x in extra or ():
+        out.append(reader.read(x["id"], x.get("nazwa"), {0: x.get("dzis"), 1: x.get("jutro"), 2: x.get("dzien_3")}))
+    for s in out:
+        have = {t.date() for t in s.slots}         # dzień podany przez integrację zostaje bez zmian (brak = zero słońca)
+        for t in starts:
+            v = ((archive.get(t.strftime("%Y-%m-%dT%H:%M")) or {}).get("zrodla") or {}).get(s.id)
+            if v is not None and t.date() not in have:
+                s.slots[t] = (float(v), None, None)
+        if not have and any("solcast" in (e or "") for e in (main.values() if s.id == "glowna" else ())):
+            s.kind = "solcast"                     # nazwa źródła, gdy żyje tylko z zapisu
+        # dni 3 i 4 (poza horyzontem integracji): powtarzamy ostatni dzień z danymi tego źródła
+        for t in starts:
+            prev = s.slots.get(t - timedelta(days=1))
+            if t not in s.slots and prev is not None and t.date() >= starts[0].date() + timedelta(days=2):
+                s.slots[t] = (prev[0], None, None)
+    return out
+
+
+def uncovered(sources: list[PVSource], sun: dict) -> bool:
+    """Czy w najbliższej dobie brakuje prognozy na ponad 2 godziny dnia? sun: {półgodzina: kWh czystego nieba}."""
+    return sum(1 for t, v in sun.items() if v > 0.05 and not any(t in s.slots for s in sources)) > 4
+
+
 def combine(sources: list[PVSource], mode: dict | None, starts: list[datetime], share_slots: int = 48):
     """→ (P50, P10, P90 – listy dla każdej półgodziny; udział źródeł w energii najbliższej doby {id: część}).
 
     mode z nauki: {"tryb": "mix", "wagi": {id: w}} albo {"tryb": "najlepsze", "id": ...}.
-    Bez nauki: pierwsze źródło z danymi (kolejność: główne, dodatkowe, zachmurzenie)."""
+    Bez nauki: pierwsze źródło z danymi (kolejność: główne, dodatkowe)."""
     by_id = {s.id: s for s in sources}
     if mode and mode.get("tryb") == "mix":
         weights = {i: w for i, w in mode["wagi"].items() if i in by_id}

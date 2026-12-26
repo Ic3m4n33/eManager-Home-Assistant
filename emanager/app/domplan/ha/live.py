@@ -205,7 +205,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     tail = next((i for i, s in enumerate(starts) if s >= since), len(starts))
     actual = [(starts[i], None if np.isnan(load_raw[i]) else float(load_raw[i]),
                None if np.isnan(pv_raw[i]) else float(pv_raw[i])) for i in range(tail, len(starts))]
-    learned = learn(archive or {}, actual, now)       # czego eManager nauczył się na własnych błędach
     gaps = int(np.isnan(load).sum())
     if gaps > len(load) * 0.3:
         warn.append(("w.gaps", {"gaps": gaps}))
@@ -278,15 +277,18 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     main_ents, auto = PV.resolve_main({0: E.solcast_today, 1: E.solcast_tomorrow, 2: E.solcast_day3}, states, now.date())
     if auto:
         warn.append(("w.solcast_auto", {"entities": ", ".join(auto)}))
-    sources = [reader.read("glowna", None, main_ents)]
-    for x in E.pv_sources or ():                      # dodatkowe źródła z zakładki Urządzenia
-        sources.append(reader.read(x["id"], x.get("nazwa"), {0: x.get("dzis"), 1: x.get("jutro"), 2: x.get("dzien_3")}))
+    # Słońce liczą TYLKO prognozy dodane w Urządzeniach. Zachmurzenie z pogody nie miesza się z nimi i nie zastępuje
+    # ich po cichu; zostaje wyłącznie dla domów, w których nie dodano żadnej prognozy słońca.
+    sources = PV.gather(reader, main_ents, E.pv_sources, archive or {}, fut_starts)
     for s in sources:
         warn.extend(("w.solcast_missing", {"entity": e}) for e in s.missing)
-    sources = [s for s in sources if s.slots]
-    sources.append(PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts}))
+    external = bool(sources)
+    if not external:
+        sources = [PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts})]
+    elif PV.uncovered(sources, {t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp) * k_sky for t in fut_starts[:48]}):
+        warn.append(("w.no_solar_data", {}))          # plan liczy te godziny bez słońca (bezpiecznie: więcej z taniej nocy)
+    learned = learn(archive or {}, actual, now, [s.id for s in sources])   # czego nauczył się na własnych błędach
     pv_fc, pv_p10, pv_p90, pv_used = PV.combine(sources, learned.pv_mode, fut_starts)
-    external = len(sources) > 1
     if external:      # historia zachmurzenia nie ma znaczenia, gdy słońce liczy Solcast / inna integracja
         warn[:] = [w for w in warn if w[0] != "w.cloud_hist"]
     if not external:
@@ -294,7 +296,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     else:
         # Korekta ML uczona jest na dawnych prognozach Z ZACHMURZENIA (HA nie przechowuje dawnych prognoz
         # z integracji) – nie wolno jej stosować do Solcast i innych. Te kalibruje warstwa nauki (archiwum),
-        # osobno dla każdego źródła – także dla zachmurzenia, gdy wygrało z Solcast (podwójna korekta byłaby błędem).
+        # osobno dla każdego źródła.
         solar_fix_ok = False
     src_vals = [{s.id: s.slots[t][0] for s in sources if t in s.slots} for t in fut_starts[:48]]
     future = D.build_records(fut_starts, np.zeros(FUTURE_SLOTS), np.array(pv_fc), temp_fc, np.array(pv_fc))
@@ -502,7 +504,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     acc = fm.accuracy
     methods = {
         "load": ("m.load_ml" if acc["load"].name == "ml" else "m.load_avg", acc["load"].mae, acc["load"].unit),
-        "solar": (_sources_label(sources, pv_used), learned.pv_mae, "kWh") if solar_external(pv_used) else
+        "solar": (_sources_label(sources, pv_used), learned.pv_mae, "kWh") if external else
                  ("m.solar_cloud" + ("_ml" if acc["solar"].name == "ml" else ""), acc["solar"].mae, acc["solar"].unit),
         "oil": (("m.oil_dd" if acc["oil"].name == "ml" else "m.oil_avg"), acc["oil"].mae, acc["oil"].unit)
                if oil_left is not None else ("m.oil_none", 0.0, ""),
@@ -815,14 +817,12 @@ def _tomorrow_cost(played, slot_now, standing) -> float | None:
     return round(sum(p.cost_p for p in tm) + standing, 1) if len(tm) >= D.SLOTS_PER_DAY else None
 
 
-def solar_external(used: dict) -> bool:
-    return any(i != "chmury" for i in used)
-
-
 def _sources_label(sources, used) -> dict:
     """Nazwa metody prognozy słońca, np. „Solcast” albo „Mieszanka: Solcast 70 % · Open-Meteo 30 %”."""
     names = {s.id: s.label() for s in sources}
     act = sorted(((i, w) for i, w in used.items() if w >= 0.05), key=lambda x: -x[1])
+    if not act:                                  # dodane źródła chwilowo bez danych
+        return "m.solar_none"
     if len(act) == 1:
         return names[act[0][0]]
     return {lg: ("Mieszanka: " if lg == "pl" else "Blend: ") + " · ".join(f"{names[i][lg]} {round(100 * w)}%" for i, w in act)

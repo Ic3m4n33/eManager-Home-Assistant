@@ -688,12 +688,16 @@ eManager recognises each source by its **data**, not its name, so it works with 
 | **Open-Meteo Solar Forecast** (Marketplace) | no | hourly / 15-minute forecast |
 | **Forecast.Solar** (built into HA) | no | hourly figures via a read-only action; on older HA versions only the daily total |
 | your own template / any daily-total sensor | – | the figures, or the daily total spread over the day with eManager's sun model |
-| **no integration** | no | cloud cover from the weather entity (Met Éireann, Met.no…) |
+| **none added** | no | cloud cover from the weather entity (Met Éireann, Met.no…), only until you add a forecast |
+
+eManager uses **only the solar forecasts added in Devices**. Cloud cover is never mixed in with them. If a forecast stops
+giving data, eManager uses the earlier forecast it saved from it; after that it plans those hours without sun and shows a warning.
 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
-eManager uses a blend of the sources, or a single source if it was at least 3 % better than the blend. Results are on
+eManager blends them if you added more than one, or uses a single one if it was at least 10 % better than the blend. Results are on
 **Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
-is consistently 10 % too high, eManager scales it down.
+is consistently 10 % too high, eManager scales it down. When the error jumps from day to day
+(typical in winter), it is mostly weather, so the correction is weaker.
 
 ---
 
