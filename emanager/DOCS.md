@@ -582,10 +582,11 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 #### Inverter and battery on the Now tab
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
-**inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%),
+**inverter load** (AC power against the most your inverter delivers, set in Devices; bar orange from 80%, red from 95%), with the direction below it: *supplies 2.10 kW* when it feeds the house
+and the grid, *takes from the grid 90 W* when it draws power, and the backup output in brackets when something is running on it,
 **inverter temperature**, **voltage**, **current** (charging / discharging / idle) and
 **health (SoH)**. The temperature of one or two batteries is on the **Battery** tile. Only the readings you have connected are shown. Connect *Inverter AC output power* and *Inverter
-temperature* in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
+temperature* (and *Backup output power*, if you use that output) in **Devices → Inverter and battery**; without the AC power sensor the load is estimated and marked so.
 Without an inverter limit the tile shows the power only.
 
 #### EV charger over OCPP (local, no cloud)

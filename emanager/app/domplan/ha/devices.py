@@ -109,6 +109,12 @@ ROLES = {
                                   "eManager pokazuje obciążenie falownika na zakładce Teraz.",
                           help_en="Optional – the inverter's AC-side power. With the inverter limit in Devices, eManager shows "
                                   "how loaded the inverter is on the Now tab."),
+    "moc_backup": R("Moc wyjścia zapasowego (backup)", "Backup output power", ["sensor"],
+                    ["backup", "eps"], POWER,
+                    help_pl="Opcjonalnie – moc urządzeń podłączonych do wyjścia backup (EPS) falownika. Widać ją przy obciążeniu "
+                            "falownika na zakładce Teraz.",
+                    help_en="Optional – power of whatever is wired to the inverter's backup (EPS) output. Shown with the inverter "
+                            "load on the Now tab."),
     "min_soc_falownika": R("Minimalny poziom (falownik)", "Minimum level (inverter)", ["sensor", "number"],
                            ["min_rozladowanie", "overdischarge", "over_discharge", "min_soc", "discharge_soc"], ["%"],
                            help_pl="Opcjonalnie – minimalny poziom baterii ustawiony W FALOWNIKU. Gdy jest podłączony, eManager planuje "
@@ -230,7 +236,7 @@ INV_ROLES = ["bateria_procent", "moc_pv", "zuzycie_domu", "prad_ladowania_tou", 
              "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "tryby",
              "prad_rozladowania_tou", "max_prad_rozladowania", "moc_baterii", "moc_sieci_falownik", "status_falownika",
              "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii",
-             "temperatura_baterii", "temperatura_baterii_2", "napiecie_baterii", "temperatura_falownika", "moc_ac_falownika",
+             "temperatura_baterii", "temperatura_baterii_2", "napiecie_baterii", "temperatura_falownika", "moc_ac_falownika", "moc_backup",
              "min_soc_falownika", "wymuszenie_soc_falownika",
              "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
              "zegar_godzina", "zegar_minuta", "zegar",                     # 0.36: kontrola zegara falownika
@@ -391,6 +397,9 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
     text = _text(e)
     # „temperatura” jest w domu wiele – baterii tylko wtedy, gdy nazwa albo klucz naprawdę mówi o baterii
     if role_key == "temperatura_baterii" and not any(w in text for w in ("bat", "bms", "akku", "accu", "pylon", "dyness")):
+        return -1
+    # wyjście zapasowe – tylko gdy nazwa naprawdę tak mówi (sama jednostka W to za mało)
+    if role_key == "moc_backup" and not re.search(r"backup|(?<![a-z])eps(?![a-z])", text):
         return -1
     # temperatura falownika – nie baterii, nie wody, nie pokoju
     if role_key == "temperatura_falownika" and (any(w in text for w in ("bat", "bms", "akku", "tank", "water", "wod", "room", "pokoj"))
@@ -975,6 +984,7 @@ NEW_INV_ROLES = ("temperatura_baterii", "napiecie_baterii", "min_soc_falownika",
                  "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
                  "zegar_godzina", "zegar_minuta", "zegar",            # 0.36: kontrola zegara
                  "temperatura_baterii_2",                             # 0.37: druga bateria
+                 "moc_backup",                                        # moc wyjścia zapasowego
                  "temperatura_falownika", "moc_ac_falownika")          # 0.36.9: karta „Falownik i bateria” na Teraz
 
 
