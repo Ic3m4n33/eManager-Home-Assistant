@@ -1100,7 +1100,7 @@ def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None 
     L = cfg.lang
     d = r.decision
     plan24 = [{"czas": p.slot.start.strftime("%H:%M"), "stan": name(p.state.value, L),
-               "bateria_proc": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in d.chosen.plan[:48]]
+               "bateria_proc": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in (r.played or d.chosen.plan)[:48]]
     common = {"zaktualizowano": r.now.strftime("%Y-%m-%d %H:%M"), "tryb": _mode_label(mode)}
     client.publish("sensor.emanager_decyzja", name(d.chosen.key, L)[:250], {
         **common, "friendly_name": "eManager – decyzja", "icon": "mdi:brain",
@@ -1167,7 +1167,7 @@ def _publish_en(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | No
         "reasons": [reason_text(k, v, L) for k, v in d.reasons],
         "expected_cost_p": {e.key: round(e.expected) for e in d.evaluations},
         "plan_24h": [{"time": p.slot.start.strftime("%H:%M"), "state": p.state.value,
-                      "battery_pct": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in d.chosen.plan[:48]],
+                      "battery_pct": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in (r.played or d.chosen.plan)[:48]],
         "pending_changes": [{"what": tx(c.what, "en"), "now": c.current, "wanted": c.wanted} for c in r.changes if c.needed],
         "unneeded_writes": sum(1 for c in r.changes if not c.needed),
         "next_change": r.next_change,
@@ -1865,16 +1865,20 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
     return {"odczyty": rows, "plan": plan, "zapis": [{"rola": r, "encja": inv.get(r)} for r in WRITABLE if inv.get(r)]}
 
 
+BMS_NEAR_FULL = 80.0     # od tylu % limit ładowania BMS wynika z pełnej baterii, nie z zimna
+
+
 def bms_limits_w(inv: dict, states: dict, soc: float | None, base: BatterySpec | None = None) -> dict:
     """Limity mocy z BMS (A × V baterii) – tylko gdy są NIŻSZE niż limit falownika i mają sens.
-    Pomijamy: brak napięcia baterii, prąd < 5 A (chwilowe 0 A np. przy grzaniu ogniw) oraz ładowanie powyżej 90 %
-    (pod koniec ładowania BMS zawsze ścina prąd – to chwilowe i nie mówi nic o najbliższej nocy)."""
+    Pomijamy: brak napięcia baterii, prąd < 5 A (chwilowe 0 A np. przy grzaniu ogniw) oraz ładowanie od 80 %
+    (przy prawie pełnej baterii BMS zawsze ścina prąd i oddaje go dopiero, gdy bateria spadnie – to nie mówi nic
+    o najbliższej nocy)."""
     out = {}
     v = D._num((states.get(inv.get("napiecie_baterii")) or {}).get("state")) if inv.get("napiecie_baterii") else None
     if v is None or not 20 <= v <= 1000:
         return out
     base = base or BatterySpec()                      # limity z ustawień (albo domyślne)
-    for role, key, ok in (("bms_limit_ladowania", "max_charge_w", soc is None or soc < 90),
+    for role, key, ok in (("bms_limit_ladowania", "max_charge_w", soc is None or soc < BMS_NEAR_FULL),
                           ("bms_limit_rozladowania", "max_discharge_w", True)):
         a = D._num((states.get(inv.get(role)) or {}).get("state")) if inv.get(role) else None
         if ok and a is not None and a >= 5 and a * v < getattr(base, key):

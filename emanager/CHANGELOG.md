@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **A nearly full battery no longer slows down the night plan.** Above 80% the battery always lowers its charge current. eManager took that as the limit for the whole night, so in the evening the plan showed a full battery up to two hours too late.
+- **Home Assistant entities:** the 24-hour plan now shows the expected battery level hour by hour, not the charging target from the first half hour.
+- **Why** explains that the compared cost subtracts the value of the energy left in the battery.
+
 ## 0.37.2
 **Screens no longer contradict each other**
 
