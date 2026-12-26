@@ -16,7 +16,7 @@ Korekty liczone są zawsze względem prognoz surowych, więc nie nakładają si�
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import datetime, time, timedelta
 
 import numpy as np
 
@@ -24,6 +24,7 @@ MIN_PV_DAYS = 5          # od tylu dni słońce jest korygowane
 MIN_LOAD_DAYS = 3        # od tylu dni zużycie jest korygowane
 PV_HALF_LIFE = 10.0
 LOAD_HALF_LIFE = 7.0
+LEARN_DAYS = 7           # tyle ostatnich PEŁNYCH dni bierze udział w nauce
 SHRINK = 8.0             # „ściąganie do zera”: waga n / (n + SHRINK)
 
 
@@ -75,17 +76,36 @@ def _wquantile(x: np.ndarray, w: np.ndarray, q: float) -> float:
     return float(np.interp(q * w.sum(), c, x))
 
 
+def window_start(now: datetime) -> datetime:
+    """Początek danych do nauki: zawsze północ. Okno liczone od bieżącej półgodziny gubiło najstarszy dzień
+    o 04:30 (< 40 z 48 półgodzin), więc korekta słońca skakała w środku nocnego ładowania bez nowych danych."""
+    return datetime.combine(now.date() - timedelta(days=LEARN_DAYS), time(0))
+
+
+def _source_pv(f: dict, mode: dict | None) -> float:
+    """Archiwalna prognoza słońca z TEGO źródła (lub mieszanki), z którego plan korzysta teraz.
+    Wspólne pole „pv” zawiera to, co było wybrane danego dnia (np. raz Solcast, raz zachmurzenie), a mnożnik
+    policzony z jednego źródła nie pasuje do drugiego."""
+    z = f.get("zrodla") or {}
+    if mode and mode.get("tryb") == "mix":
+        have = [(z[i], w) for i, w in mode["wagi"].items() if z.get(i) is not None]
+        ws = sum(w for _, w in have)
+        return sum(v * w for v, w in have) / ws if ws else f["pv"]
+    v = z.get(mode["id"] if mode else "glowna")
+    return f["pv"] if v is None else v
+
+
 def learn(archive: dict, actual: list, now: datetime) -> Learned:
     """archive: {"YYYY-MM-DDTHH:MM": {"pv": kWh, "zu": kWh, ...}} – surowe prognozy z wyprzedzeniem;
     actual: [(start, zużycie kWh | None, PV kWh | None)] – pomiary."""
     L = Learned()
     today = now.date()
+    L.sources, L.pv_mode = score_sources(archive, actual, today)
     pairs = []
     for t, zu, pv in actual:
         f = archive.get(t.strftime("%Y-%m-%dT%H:%M"))
         if f is not None and zu is not None and pv is not None and t.date() < today:
-            pairs.append((t, f["pv"], pv, f["zu"], zu))
-    L.sources, L.pv_mode = score_sources(archive, actual, today)
+            pairs.append((t, _source_pv(f, L.pv_mode), pv, f["zu"], zu))
     if not pairs:
         return L
     # ---- słońce: dzień po dniu
@@ -98,7 +118,8 @@ def learn(archive: dict, actual: list, now: datetime) -> Learned:
             continue
         fc, ac = sum(r[0] for r in rows), sum(r[1] for r in rows)
         L.pv_history.append((d.isoformat(), round(fc, 2), round(ac, 2)))
-        if fc >= 0.5:                                    # dni prawie bez słońca nic nie mówią o błędzie
+        # dni prawie bez słońca nic nie mówią o błędzie, a równe 0 przez całą dobę to wyłączone panele, nie pogoda
+        if fc >= 0.5 and ac > 0:
             rat.append(ac / fc)
             wts.append(0.5 ** ((today - d).days / PV_HALF_LIFE))
     L.pv_days = len(rat)
@@ -126,8 +147,8 @@ def learn(archive: dict, actual: list, now: datetime) -> Learned:
 
 def _daily_scale(rows_by_day: dict) -> float:
     """Mediana stosunku „pomiar / prognoza” z pełnych dni – usuwa stałe zawyżanie/zaniżanie źródła."""
-    r = [sum(a for _, a in rows) / f for rows in rows_by_day.values()
-         if len(rows) >= 40 and (f := sum(f for f, _ in rows)) >= 0.5]
+    r = [a / f for rows in rows_by_day.values()
+         if len(rows) >= 40 and (f := sum(f for f, _ in rows)) >= 0.5 and (a := sum(a for _, a in rows)) > 0]
     return float(np.clip(np.median(r), 0.5, 2.0)) if r else 1.0
 
 
@@ -156,7 +177,7 @@ def score_sources(archive: dict, actual: list, today) -> tuple[dict, dict | None
                 per.setdefault(sid, {}).setdefault(t.date(), {})[t] = (float(v), float(a))
     out, rows_of = {}, {}
     for sid, days in per.items():
-        full = {d: list(r.values()) for d, r in days.items() if len(r) >= 40}
+        full = {d: list(r.values()) for d, r in days.items() if len(r) >= 40 and any(a > 0 for _, a in r.values())}
         if not full:
             continue
         sc = _daily_scale(full)

@@ -33,7 +33,7 @@ from . import pvsources as PV
 from .adapter import _w, PlannedChange, ReadOnlyHAAdapter, in_window
 from .cache import SlotCache, chunks
 from .capacity import amp_limits, power_limits, wear_p_per_kwh
-from .learning import correct_load, learn
+from .learning import correct_load, learn, window_start
 from .client import HAClient
 from .config import LiveConfig
 
@@ -201,7 +201,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         load, pv, starts = load[cut:], pv[cut:], starts[cut:]
         h_start, days = starts[0], avail
     load_raw, pv_raw = load.copy(), pv.copy()       # prawdziwe pomiary (bez uzupełnień) – do porównań w GUI
-    tail = max(0, len(starts) - 8 * D.SLOTS_PER_DAY)
+    since = window_start(now)
+    tail = next((i for i, s in enumerate(starts) if s >= since), len(starts))
     actual = [(starts[i], None if np.isnan(load_raw[i]) else float(load_raw[i]),
                None if np.isnan(pv_raw[i]) else float(pv_raw[i])) for i in range(tail, len(starts))]
     learned = learn(archive or {}, actual, now)       # czego eManager nauczył się na własnych błędach
@@ -290,9 +291,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         warn[:] = [w for w in warn if w[0] != "w.cloud_hist"]
     if not external:
         warn.append(("w.no_solcast", {}))
-    elif "chmury" not in pv_used or len(pv_used) > 1:
+    else:
         # Korekta ML uczona jest na dawnych prognozach Z ZACHMURZENIA (HA nie przechowuje dawnych prognoz
-        # z integracji) – nie wolno jej stosować do Solcast i innych. Te kalibruje warstwa nauki (archiwum).
+        # z integracji) – nie wolno jej stosować do Solcast i innych. Te kalibruje warstwa nauki (archiwum),
+        # osobno dla każdego źródła – także dla zachmurzenia, gdy wygrało z Solcast (podwójna korekta byłaby błędem).
         solar_fix_ok = False
     src_vals = [{s.id: s.slots[t][0] for s in sources if t in s.slots} for t in fut_starts[:48]]
     future = D.build_records(fut_starts, np.zeros(FUTURE_SLOTS), np.array(pv_fc), temp_fc, np.array(pv_fc))
