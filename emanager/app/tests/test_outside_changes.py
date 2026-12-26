@@ -63,7 +63,7 @@ class Home:
         return P.view(self.s, mins(m))
 
 
-def test_wrong_window_is_corrected_after_15_minutes_not_14_hours():
+def test_wrong_window_is_corrected_after_10_minutes_not_14_hours():
     h = Home()
     h.run(0, 3)
     h.user(6)
@@ -72,8 +72,37 @@ def test_wrong_window_is_corrected_after_15_minutes_not_14_hours():
     assert (v["typ"], v["bylo"], v["jest"], v["plan"]) == ("pytanie", "01:00–08:00", "01:00–06:00", "01:00–08:00")
     assert h.c.sent == [] and len(h.notes) == 1
     h.run(10, 60)
-    assert h.c.sent == [(INV["ladowanie_stop_godzina"], 8)] and h.when == [mins(19)]       # wykryte w 4. minucie + 15
+    assert h.c.sent == [(INV["ladowanie_stop_godzina"], 8)] and h.when == [mins(14)]       # wykryte w 4. minucie + 10
     assert h.view(60) == [] and len(h.notes) == 1
+
+
+def test_plan_that_changes_its_mind_has_to_agree_twice():
+    h = Home()
+    h.run(0, 3); h.user(6)
+    calc, n = h.calc, []
+    def wavering(t):                        # co przeliczenie inny wynik, a od 30. minuty stały
+        n.append(t)
+        h.want = CHEAP if t >= mins(30) or len(n) % 2 else "01:00–07:00"
+        calc(t)
+    h.calc = wavering
+    h.run(3, 30)
+    assert h.c.sent == [] and h.view(29)[0]["typ"] == "pytanie" and h.view(29)[0]["drugie"]
+    h.run(30, 45)
+    assert h.c.sent == [(INV["ladowanie_stop_godzina"], 8)]
+
+
+def test_second_calculation_comes_soon_even_with_a_long_interval():
+    h = Home()
+    calc = h.calc
+    for m in range(0, 25):                  # zwykłe przeliczenie tylko w minucie 0; reszta wyłącznie z budzenia
+        t = mins(m)
+        if m == 3:
+            h.user(6)
+        new = P.tick(h.s, h.rows(), t, "solis_modbus")
+        if P.wants_run(h.s, t, bool(new), True):
+            P.woke(h.s, t)
+            calc(t)
+    assert h.when == [mins(14)]
 
 
 def test_keep_is_respected_until_the_cheap_window_ends_then_plan_returns():
@@ -171,7 +200,7 @@ def test_change_made_before_the_update_also_gets_the_question():
     h.s.add_write({"id": "a", "czas": "2026-12-26T08:40:00", "zrodlo": "zewnetrzna",
                    "zmiany": [{"rola": "okno", "bylo": CHEAP, "ustaw": "01:00–06:00", "stan": "zewnetrzna"}]})
     h.run(0, 20)
-    assert h.when == [mins(15)]
+    assert h.when == [mins(10)]
 
 
 def test_discharge_current_left_at_zero_is_restored():
@@ -200,10 +229,10 @@ def test_deye_program_changed_by_hand(keep):
         t = mins(m)
         P.tick(s, P.readings("deye_solarman", {}, st, es=es), t, "deye_solarman")
         r = SW.plan_writes("deye_solarman", es, st, plan(t, datetime(2026, 12, 27, 1), datetime(2026, 12, 27, 8)), t, 60, NS())
-        out[m] = P.filter_writes(s, r["zapisy"], t)
+        out[m] = P.filter_writes(s, r["zapisy"], t, {"czas": mins(m - m % 5).isoformat()})
         if keep and m == 5:
             P.answer(s, P.view(s, t)[0]["id"], "zostaw", t, CW)
-    assert out[1][0] and not out[2][0] and not out[16][0]             # od wykrycia do końca czasu na odpowiedź nic nie zapisuje
+    assert out[1][0] and not out[2][0] and not out[11][0]             # od wykrycia do końca czasu na odpowiedź nic nie zapisuje
     assert (out[17][0] == [] if keep else {w["encja"] for w in out[17][0]} == {"select.c2"} and out[17][1])
 
 
