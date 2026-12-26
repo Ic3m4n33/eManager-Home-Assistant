@@ -595,14 +595,15 @@ html{background:var(--bg)}
 @media (max-width:520px){.h3d{height:min(72vw,360px)}.h3tags{display:none}.h3tag{font-size:12.5px;padding:3px 9px 3px 3px;gap:5px}.h3tag i{width:20px;height:20px}.h3tag small{display:none}}
 .h3dev{margin-top:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .h3side{display:none}
-.h3g{display:flex;gap:14px;align-items:stretch;padding:14px;border-radius:14px;background:var(--fill2)}
+.h3g{display:flex;gap:12px;align-items:stretch;padding:14px;border-radius:14px;background:var(--fill2)}
 .h3g-bar{width:28px;min-height:125px;border-radius:10px;background:rgba(255,255,255,.06);position:relative;overflow:hidden;flex:none}
 .h3g-bar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,var(--green),color-mix(in srgb,var(--green) 40%,transparent));box-shadow:0 0 18px var(--green);transition:height .6s ease}
 .h3g span{display:block;font-size:12.5px;color:var(--text3)} .h3g>div:nth-child(2){align-self:center}
 .h3g b{display:block;font-size:40px;font-weight:250;line-height:1.1;font-variant-numeric:tabular-nums}
 .h3g small{display:block;font-size:12.5px;color:var(--text2);margin-top:2px}
-.h3g .h3g-t{margin-left:auto;align-self:center;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:baseline;font-variant-numeric:tabular-nums} .h3g-t div{display:contents}
-.h3g .h3g-t b{font-size:15px;font-weight:500;line-height:1.3} .h3g .h3g-t .warn b,.h3l-t.warn{color:var(--orange)}
+.h3g .h3g-t{margin-left:auto;align-self:center;display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:baseline;white-space:nowrap;font-variant-numeric:tabular-nums} .h3g-t div{display:contents}
+.h3g.two b{font-size:36px} .h3g.two .h3g-t{column-gap:6px} .h3g.two .h3g-t span{font-size:12px}
+.h3g .h3g-t b{font-size:15px;font-weight:500;line-height:1.3} .h3g.two .h3g-t b{font-size:14px} .h3g .h3g-t .warn b,.h3l-t.warn{color:var(--orange)}
 .h3say{margin:2px 0 12px;font-size:clamp(17px,2.1vw,24px);font-weight:300;line-height:1.3;color:var(--text);text-wrap:balance}
 .h3say b{font-weight:600}
 #flowBox #flowExtra{width:100%}   /* stała szerokość: dopasowana do tekstu drżała przy każdej zmianie liczby watów */
@@ -847,7 +848,7 @@ const T = {
   
   
   
-  nc_t:"Prognoza a rzeczywistość", nc_l:"Ostatnie dni, kWh na dobę. Jasny pasek to prognoza, ciemny to pomiar.", nc_err:"myli się zwykle o {v}%", nc_sun_t:"Słońce", nc_use_t:"Zużycie domu", nc_use_over:"Prognoza zawyża zużycie o {v}% – koryguję ją w dół.", nc_use_under:"Prognoza zaniża zużycie o {v}% – koryguję ją w górę.", nc_use_ok:"Prognoza zużycia jest trafna.",
+  nc_t:"Prognoza a rzeczywistość", nc_l:"Ostatnie dni, kWh na dobę. Górny pasek to prognoza, dolny to pomiar.", nc_err:"myli się zwykle o {v}%", nc_sun_t:"Słońce", nc_use_t:"Zużycie domu", nc_use_over:"Prognoza zawyża zużycie o {v}% – koryguję ją w dół.", nc_use_under:"Prognoza zaniża zużycie o {v}% – koryguję ją w górę.", nc_use_ok:"Prognoza zużycia jest trafna.",
   nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
   ht_title:"Ogrzewanie", ht_live:"Odczyty na żywo.", ht_old:"Odczyty z {t}.", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem.",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
@@ -1202,7 +1203,7 @@ const T = {
   
   
   
-  nc_t:"Forecast vs reality", nc_l:"Recent days, kWh a day. The light bar is the forecast, the dark one is the measurement.", nc_err:"usually off by {v}%", nc_sun_t:"Solar", nc_use_t:"House use", nc_use_over:"The forecast overstates use by {v}% – I correct it down.", nc_use_under:"The forecast understates use by {v}% – I correct it up.", nc_use_ok:"The usage forecast is accurate.",
+  nc_t:"Forecast vs reality", nc_l:"Recent days, kWh a day. The top bar is the forecast, the bottom one is the measurement.", nc_err:"usually off by {v}%", nc_sun_t:"Solar", nc_use_t:"House use", nc_use_over:"The forecast overstates use by {v}% – I correct it down.", nc_use_under:"The forecast understates use by {v}% – I correct it up.", nc_use_ok:"The usage forecast is accurate.",
   nc_wait:"The comparison appears after the first full days with measurements.",
   ht_title:"Heating", ht_live:"Live readings.", ht_old:"Readings from {t}.", ht_readonly:"Overview only – eManager doesn't control heating.",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
@@ -2371,8 +2372,8 @@ function side3d(f) {
   const soc = Math.max(0, Math.min(100, f.soc ?? 0)), b = f.bateria || 0;
   const st = b > 50 ? tr("h3_charges") + " " + kw(b) : b < -50 ? tr("h3_gives") + " " + kw(-b) : tr("fl_idle");
   const T = f.temp_baterii || [];
-  const temps = T.length ? `<div class="h3g-t">${T.map((x) => `<div class="${battTempWarn(x) ? "warn" : ""}">${T.length > 1 ? `<span>${esc(tr("fl_batt"))} ${x.nr}</span>` : ""}<b>${x.c == null ? "—" : num(x.c, 1) + " °C"}</b></div>`).join("")}</div>` : "";
-  return `<div class="h3g"><div class="h3g-bar"><i style="height:${soc}%"></i></div><div><span>${esc(tr("fl_batt"))}</span><b>${num(soc)}%</b><small>${esc(st)}</small></div>${temps}</div>`;
+  const temps = T.length ? `<div class="h3g-t">${T.map((x) => `<div class="${battTempWarn(x) ? "warn" : ""}">${T.length > 1 ? `<span>${esc(tr("fl_batt"))} ${x.nr}</span>` : ""}<b>${x.c == null ? "—" : num(x.c, 1) + "\u00a0°C"}</b></div>`).join("")}</div>` : "";
+  return `<div class="h3g${T.length > 1 ? " two" : ""}"><div class="h3g-bar"><i style="height:${soc}%"></i></div><div><span>${esc(tr("fl_batt"))}</span><b>${num(soc)}%</b><small>${esc(st)}</small></div>${temps}</div>`;
 }
 // jedno zdanie nad makietą: co się teraz dzieje (szkic 7)
 function say3d(f) {
