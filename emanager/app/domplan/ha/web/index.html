@@ -852,7 +852,7 @@ const T = {
   nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
   ht_title:"Ogrzewanie", ht_live:"Odczyty na żywo.", ht_old:"Odczyty z {t}.", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem.",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
-  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Nie wykryto pokoi Wiser – sprawdź, czy integracja Wiser działa.",
+  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Brak pokoi do pokazania – wybierz je w Urządzenia → Ogrzewanie i ciepła woda.",
   forecast:"prognoza", measured:"pomiar",
   runs:"Przebiegi", runs_lead:"Każde przeliczenie planu (zwykle co 30 minut).",
   r24:"Przebiegi (24 h)", e24:"Błędy (24 h)", avg_save:"Średnia oszczędność", dur:"Czas obliczeń",
@@ -1207,7 +1207,7 @@ const T = {
   nc_wait:"The comparison appears after the first full days with measurements.",
   ht_title:"Heating", ht_live:"Live readings.", ht_old:"Readings from {t}.", ht_readonly:"Overview only – eManager doesn't control heating.",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
-  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No Wiser rooms detected – check the Wiser integration is working.",
+  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No rooms to show – pick them in Devices → Heating and hot water.",
   forecast:"forecast", measured:"measured",
   runs:"Runs", runs_lead:"Every recalculation of the plan (usually every 30 minutes).",
   r24:"Runs (24 h)", e24:"Errors (24 h)", avg_save:"Average saving", dur:"Calculation time",
@@ -2482,7 +2482,7 @@ function eddiCard() {
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
 function heatCard() {
   const h = (S.data || {}).ogrzewanie;
-  if (!h || !h.pokoje || !h.pokoje.length) return "";
+  if (!h || !h.pokoje || !(h.pokoje.length || h.ciepla_woda)) return "";
   const tt = (v) => v == null ? "—" : num(v, 1) + "°";
   const rooms = h.pokoje.map((r) => `<div class="row" style="align-items:center;gap:10px">
       <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
@@ -3278,7 +3278,7 @@ function viewDevices() {
         vals += cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh${m ? ` <span class="muted small" style="font-weight:400">(${esc(tr("st_measured", {v: num(m.kwh, 1)}))})</span>` : ""}`)
           + cell(tr("d_pv"), q.moc_paneli_kwp ? num(q.moc_paneli_kwp, 2) + " kWp" : "—"); }
       if (d.kategoria === "olej" && vals) vals += cell(tr("st_oil"), (d.parametry || {}).cena_oleju_za_litr ? `${num(d.parametry.cena_oleju_za_litr * 100, 1)} ${cur().minor}/L` : "—");
-      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;      // pokoje wykrywane same – nie ma czego „ustawiać”
+      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;
       if (he && he.pokoi) vals = [["rooms_l", he.pokoi], ["rooms_t", he.srednia_temp != null ? num(he.srednia_temp, 1) + " °C" : "—"], ["rooms_h", he.grzeje]]
         .map(([k, v]) => `<div><div class="label">${esc(tr(k))}</div><div class="v">${esc(v)}</div></div>`).join("");
       if (!vals) vals = `<div><div class="label">${esc(tr("not_set"))}</div><div class="v">—</div></div>`;

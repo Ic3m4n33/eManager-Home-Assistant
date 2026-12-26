@@ -1,8 +1,8 @@
 """Przegląd ogrzewania domu – tylko odczyt.
 
-Wiser (integracja Marketplace msp1974): każdy pokój to encja ``climate.wiser_*`` z temperaturą bieżącą,
-celem i akcją (``hvac_action``: heating/idle). Ciepła woda jest osobną encją. Ogólne zapotrzebowanie
-bierzemy z czujnika Wisera, jeśli jest, a jak nie – liczymy z udziału pokoi wołających o ciepło.
+Pokoje i ciepłą wodę użytkownik wybiera w Urządzeniach – eManager niczego nie dobiera sam. Pokój to encja
+``climate.*`` (np. Drayton Wiser) z temperaturą bieżącą, celem i akcją (``hvac_action``: heating/idle).
+Zapotrzebowanie to udział pokoi wołających o ciepło.
 
 eManager NIE steruje ogrzewaniem: przy ogrzewaniu olejowym nie oszczędza to prądu. To jedynie podgląd,
 żeby widzieć stan domu obok reszty energii.
@@ -34,16 +34,6 @@ def _nazwa(eid: str, attrs: dict) -> str:
     return tail.replace("_", " ").strip().title() or eid
 
 
-def _is_wiser_climate(eid: str) -> bool:
-    from .drivers import _origin              # integracja z rejestru HA – działa też po zmianie nazwy pokoju
-    return eid.startswith("climate.") and ("wiser" in eid.lower() or "wiser" in _origin(eid))
-
-
-def _is_hot_water(eid: str, attrs: dict) -> bool:
-    hay = (eid + " " + (attrs.get("friendly_name") or "")).lower()
-    return "wiser" in hay and any(w in hay for w in ("hotwater", "hot_water", "hot water", "dhw", "ciepla", "ciepła"))
-
-
 def _grzeje(action: str, temp, cel) -> bool:
     if action:
         return action == "heating"
@@ -57,49 +47,40 @@ def _hot_water_on(st: dict, attrs: dict):
     if action:
         return action in ("heating", "on")
     state = (st.get("state") or "").lower()
-    if state in ("on", "heat", "heating", "auto"):
+    if state in ("on", "heat", "heating"):
         return True
     if state in ("off", "idle"):
         return False
     return None
 
 
-def _zapotrzebowanie_czujnik(states: dict):
-    """Czujnik ogólnego zapotrzebowania Wisera (sensor.* z „wiser” i „demand”/„heating”), w %."""
-    for eid, st in states.items():
-        low = eid.lower()
-        if low.startswith("sensor.") and "wiser" in low and ("demand" in low or "heating" in low):
-            v = _num(st.get("state"))
-            if v is not None and 0 <= v <= 100:
-                return round(v)
-    return None
-
-
 def overview(states: dict | None, devices: list | None) -> dict | None:
-    """Przegląd ogrzewania, gdy skonfigurowano urządzenie kategorii „ogrzewanie”. Inaczej None.
+    """Przegląd ogrzewania: WYŁĄCZNIE encje wybrane w Urządzeniach → Ogrzewanie domu. Nic nie wybrano → None.
 
-    devices: lista urządzeń dodatkowych (każde ma „kategoria” i „marka”).
+    devices: lista urządzeń dodatkowych (każde ma „kategoria”, „marka” i „encje”).
     """
-    dev = next((d for d in (devices or []) if d.get("kategoria") == "ogrzewanie"), None)
+    dev = next((d for d in (devices or []) if d.get("kategoria") == "ogrzewanie" and any((d.get("encje") or {}).values())), None)
     if dev is None:
         return None
+    states, picked = states or {}, dev["encje"]
     rooms, hw = [], None
-    for eid, st in (states or {}).items():
+    for eid in dict.fromkeys(e for r, e in picked.items() if r.startswith("pokoj_") and e):     # każda encja raz
+        st = states.get(eid)
+        if st is None:
+            continue
         a = st.get("attributes") or {}
-        if _is_hot_water(eid, a):
-            hw = {"nazwa": _nazwa(eid, a), "wlaczona": _hot_water_on(st, a),
-                  "temp": _num(a.get("current_temperature")), "cel": _num(a.get("temperature"))}
-        elif _is_wiser_climate(eid):
-            temp, cel = _num(a.get("current_temperature")), _num(a.get("temperature"))
-            rooms.append({"nazwa": _nazwa(eid, a), "temp": temp, "cel": cel,
-                          "grzeje": _grzeje((a.get("hvac_action") or "").lower(), temp, cel),
-                          "tryb": st.get("state")})
+        temp, cel = _num(a.get("current_temperature")), _num(a.get("temperature"))
+        rooms.append({"nazwa": _nazwa(eid, a), "temp": temp, "cel": cel,
+                      "grzeje": _grzeje((a.get("hvac_action") or "").lower(), temp, cel),
+                      "tryb": st.get("state")})
+    eid = picked.get("ciepla_woda_stan")
+    if eid and eid in states:
+        st, a = states[eid], states[eid].get("attributes") or {}
+        hw = {"nazwa": _nazwa(eid, a), "wlaczona": _hot_water_on(st, a),
+              "temp": _num(a.get("current_temperature")), "cel": _num(a.get("temperature"))}
     rooms.sort(key=lambda r: r["nazwa"].lower())
     grzeje_n = sum(1 for r in rooms if r["grzeje"])
-    demand = _zapotrzebowanie_czujnik(states or {})
-    if demand is None and rooms:
-        demand = round(100 * grzeje_n / len(rooms))
     temps = [r["temp"] for r in rooms if r["temp"] is not None]
     return {"marka": dev.get("marka"), "pokoje": rooms, "pokoi": len(rooms), "grzeje": grzeje_n,
-            "zapotrzebowanie": demand, "ciepla_woda": hw,
+            "zapotrzebowanie": round(100 * grzeje_n / len(rooms)) if rooms else None, "ciepla_woda": hw,
             "srednia_temp": round(sum(temps) / len(temps), 1) if temps else None}

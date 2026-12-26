@@ -66,6 +66,7 @@ KEYS_EN = {
  "limit_falownika_w": "inverter_ac_w", "moc_z_sieci_w": "grid_charge_max_w", "limit_eksportu_w": "export_limit_w",
  "cena_baterii_gbp": "battery_price_gbp", "cykle_baterii": "battery_cycles",
  "osoba_1": "person_1", "osoba_2": "person_2", "dzien_roboczy": "workday", "domownicy": "household",
+ **{f"pokoj_{n}": f"room_{n}" for n in range(1, 13)}, "ciepla_woda_stan": "hot_water_state",
  "limit_pradu": "current_limit", "sterowanie": "charge_control", "wyslane": "sent", "kwh": "kwh", "pv": "solar",
 }
 

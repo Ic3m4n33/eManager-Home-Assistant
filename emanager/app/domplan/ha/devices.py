@@ -28,6 +28,7 @@ def R(label_pl, label_en, domains, words=(), units=(), required=False, help_pl="
             "units": list(units), "required": required, "help": {"pl": help_pl, "en": help_en}}
 
 POWER = ("W", "kW")
+HEAT_ROOMS = 12            # tyle pokoi można wybrać w „Ogrzewanie domu”
 from .drivers import DRIVERS, guess, guess_ev, missing, owned_by_other, pattern_bonus  # noqa: E402 – profile integracji falownika
 
 ROLES = {
@@ -166,6 +167,13 @@ ROLES = {
                                "wie o weekendach i świętach. Bez edycji configuration.yaml.",
                        help_en="The Workday integration (Settings → Devices & services → Add integration → Workday) – "
                                "knows weekends and bank holidays. No configuration.yaml editing."),
+    # --- ogrzewanie domu (tylko podgląd) ---
+    **{f"pokoj_{n}": R(f"Pokój {n}", f"Room {n}", ["climate"], ["wiser"], (),
+                       help_pl="Termostat pokoju (encja „climate…”)." if n == 1 else "", help_en="The room's thermostat (a “climate…” entity)." if n == 1 else "")
+       for n in range(1, HEAT_ROOMS + 1)},
+    "ciepla_woda_stan": R("Ciepła woda z kotła", "Hot water from the boiler", ["climate", "water_heater", "binary_sensor"],
+                          ["hot_water", "hotwater", "ciepla_woda"], (),
+                          help_pl="Opcjonalnie – pokazuje, czy woda się teraz grzeje.", help_en="Optional – shows whether the water is heating now."),
     # --- pogoda (rdzeń) ---
     "pogoda": R("Prognoza pogody", "Weather forecast", ["weather"], ["forecast", "met", "home"], (), True,
                 "Encja pogody z prognozą godzinową (np. Met Éireann, Met.no).", "Weather entity with hourly forecast (e.g. Met.no)."),
@@ -288,14 +296,14 @@ CATALOG = {
                       ["moc", "temperatura", "temp_zasilania", "tryb"],
                       {"daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
                        "samsung": ("Samsung", ["samsung"]), "vaillant": ("Vaillant", ["vaillant", "mypyllant"]), "inny": ({"pl": "Inna", "en": "Other"}, [])}),
-    "ogrzewanie": C("Ogrzewanie domu", "Home heating", "heat",
-                    "Podgląd ogrzewania po pokojach (Wiser): temperatury i co teraz grzeje, plus ciepła woda. "
-                    "Pokoje wykrywane są same z integracji – nic nie musisz wybierać. Tylko odczyt: eManager nie steruje "
+    "ogrzewanie": C("Ogrzewanie i ciepła woda (Wiser)", "Heating and hot water (Wiser)", "heat",
+                    "Podgląd z Wiser lub innych termostatów: czy woda się grzeje, temperatury pokoi i co teraz grzeje. "
+                    "Wybierz ciepłą wodę i pokoje, które chcesz widzieć – eManager nie dobiera ich sam. Tylko odczyt: eManager nie steruje "
                     "ogrzewaniem (przy ogrzewaniu olejowym nie oszczędza to prądu).",
-                    "Room-by-room heating overview (Wiser): temperatures and what's calling for heat, plus hot water. "
-                    "Rooms are detected automatically from the integration – nothing to pick. Read only: eManager does not "
+                    "Overview from Wiser or other thermostats: whether the water is heating, room temperatures and what's calling for heat. "
+                    "Pick the hot water and the rooms you want to see – eManager doesn't add any by itself. Read only: eManager does not "
                     "control heating (with oil it saves no electricity).",
-                    [], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
+                    ["ciepla_woda_stan"] + [f"pokoj_{n}" for n in range(1, HEAT_ROOMS + 1)], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
     "gniazdko": C("Gniazdko / urządzenie", "Smart plug / appliance", "plug", "Pralka, zmywarka, osuszacz – wszystko na inteligentnym gniazdku.",
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),

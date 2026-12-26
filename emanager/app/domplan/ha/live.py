@@ -120,7 +120,7 @@ class LiveResult:
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
-    heat_states: dict = field(default_factory=dict)     # stany encji ogrzewania (climate/water_heater/wiser) – do przeglądu Wiser (read-only)
+    heat_states: dict = field(default_factory=dict)     # stany encji – przegląd ogrzewania bierze z nich tylko wybrane w Urządzeniach
 
 
 # Sterowanie grzałką (Eddi): próg „optymistycznej prognozy”
@@ -528,8 +528,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     water_ctrl = {"gate": bool(peak_soc >= cfg.battery_kwh * WATER_NEAR_FULL and water_solar >= WATER_MIN_KWH),
                   "near_full": round(100 * peak_soc / cfg.battery_kwh), "solar_kwh": water_solar,
                   "export_p": cfg.tariff.export_pence, "oil_p": round(HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre).oil_pence_per_kwh_heat, 1)}
-    heat_states = {e: s for e, s in states.items()
-                   if e.startswith(("climate.", "water_heater.")) or "wiser" in e.lower()}
     res = LiveResult(now, soc_pct, state_now, d, intent, changes, methods,
                      float(sum(s.pv_kwh for s in fc[:48])), float(sum(s.load_kwh for s in fc[:48])),
                      oil_left, savings, heat_plan=heat, warnings=[tx(k, cfg.lang, **v) for k, v in warn],
@@ -548,7 +546,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=heat_states)
+                     water_control=water_ctrl, heat_states=states)
     if publish:
         _publish(client, cfg, res, mode)
     return res
