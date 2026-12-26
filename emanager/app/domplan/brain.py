@@ -358,8 +358,8 @@ class Brain:
             else:
                 exp_cost = sum(sc.weight * costs[sc.key] for sc in scen)
                 worst = max(costs.values())
-            # stickiness: changing strategy hour to hour must be clearly worth it
-            stick = 0.0 if (self.last_key is None or c.key == self.last_key) else self.SWITCH_COST_P
+            # stickiness: changing strategy hour to hour must be clearly worth it (leaving the inverter alone never costs extra)
+            stick = 0.0 if self.last_key is None or c.key in (self.last_key, "current_settings") else self.SWITCH_COST_P
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear, grid,
                                     wear_p=round(wear, 2), futures=len(scen) + len(ens)))

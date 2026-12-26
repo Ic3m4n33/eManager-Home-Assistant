@@ -82,3 +82,18 @@ def test_reports_recount_old_days_and_keep_meter_half_hours():
     h = RP.halves([(t, 0.5, 0.6)], [(t, 99.0)], {t: (0.0, 0.1)})["2026-12-26"]
     assert (h["imp"][29], h["exp"][29], h["zu"][29], h["exp"][28]) == (0.0, 0.1, 0.5, None)
     assert "imp" not in RP.halves([(t, 0.5, 0.6)], [])["2026-12-26"]
+
+
+def test_full_time_covers_the_last_half_percent_like_the_plan_does():
+    slots = _slots(datetime(2026, 12, 27, 1), 14)
+    levels = [14, 16, 18, 20.12, 20.2] + [20.2] * 9                     # 99,6% o 03:00 i jeszcze pół godziny ładowania
+    played = [SlotPlan(s, BatteryState.CHARGE, a, b, 0, 0, 0, 0) for s, a, b in zip(slots, [12] + levels, levels)]
+    night = {"od": "2026-12-27T01:00", "do": "2026-12-27T08:00", "cel_proc": 100, "start_proc": 60}
+    last = [p for p in played if shown_state(p) == "charge"][-1]
+    assert _full_at(played, night, 20.2) == last.slot.end.strftime("%H:%M") == "03:30"
+
+
+def test_energy_that_cannot_be_refilled_before_the_cheap_rate_ends_is_worth_the_peak_price():
+    w = end_worth(SITE, _slots(datetime(2026, 12, 26, 7)))              # po horyzoncie zostaje tylko godzina taniego prądu
+    assert w(5) - w(4) == pytest.approx(37.27 * 0.85)
+    assert w(20.2) - w(19.2) == pytest.approx(17.82 / 0.85)

@@ -40,3 +40,17 @@ def test_plan_matches_what_the_inverter_really_did():
     real = next(t for t, v in house.rows if t > START + timedelta(hours=9) and v["sensor.soc"] >= 100)
     want = real.replace(hour=int(promised[:2]), minute=int(promised[3:]))
     assert abs((real - want).total_seconds()) <= 75 * 60
+
+
+def test_near_tie_keeps_the_plan_chosen_half_an_hour_earlier():
+    """Prawie równe wyniki: bez pamięci poprzedniego wyboru plan przeskakiwał między „ostrożnym” a „typowym”."""
+    house, runs = night(12.0, step=9)
+    now = START + timedelta(hours=6)
+    house.key = None
+    r, _, _ = house.run(now, config())
+    score = {e.key: e.score for e in r.decision.evaluations}
+    others = [k for k in score if k not in (r.decision.chosen.key, "current_settings")]
+    close = min(others, key=score.get)
+    house.key = close
+    again = house.run(now, config())[0].decision
+    assert (again.chosen.key == close) == (score[close] < score[r.decision.chosen.key] + 3 - 0.5)

@@ -852,7 +852,7 @@ const T = {
   nc_wait:"Porównanie pojawi się po pierwszych pełnych dobach z pomiarami.",
   ht_title:"Ogrzewanie", ht_live:"Odczyty na żywo.", ht_old:"Odczyty z {t}.", ht_readonly:"Tylko podgląd – eManager nie steruje ogrzewaniem.",
   ht_sub:"{g}/{n} pokoi grzeje", ht_avg:"śr.", ht_demand:"zapotrzebowanie", ht_on:"grzeje", ht_idle:"—",
-  ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Brak pokoi do pokazania – wybierz je w Urządzenia → Ogrzewanie i ciepła woda.",
+  ht_room_off:"wyłączony", ht_target:"cel", ht_hw:"Ciepła woda", ht_hw_on:"grzeje", ht_hw_off:"wył.", ht_none:"Brak pokoi do pokazania – wybierz je w Urządzenia → Ogrzewanie i ciepła woda.",
   forecast:"prognoza", measured:"pomiar",
   runs:"Przebiegi", runs_lead:"Każde przeliczenie planu (zwykle co 30 minut).",
   r24:"Przebiegi (24 h)", e24:"Błędy (24 h)", avg_save:"Średnia oszczędność", dur:"Czas obliczeń",
@@ -1207,7 +1207,7 @@ const T = {
   nc_wait:"The comparison appears after the first full days with measurements.",
   ht_title:"Heating", ht_live:"Live readings.", ht_old:"Readings from {t}.", ht_readonly:"Overview only – eManager doesn't control heating.",
   ht_sub:"{g}/{n} rooms calling", ht_avg:"avg", ht_demand:"demand", ht_on:"heating", ht_idle:"—",
-  ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No rooms to show – pick them in Devices → Heating and hot water.",
+  ht_room_off:"off", ht_target:"target", ht_hw:"Hot water", ht_hw_on:"heating", ht_hw_off:"off", ht_none:"No rooms to show – pick them in Devices → Heating and hot water.",
   forecast:"forecast", measured:"measured",
   runs:"Runs", runs_lead:"Every recalculation of the plan (usually every 30 minutes).",
   r24:"Runs (24 h)", e24:"Errors (24 h)", avg_save:"Average saving", dur:"Calculation time",
@@ -2489,10 +2489,10 @@ function heatCard() {
   const rooms = h.pokoje.map((r) => `<div class="row" style="align-items:center;gap:10px">
       <span style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
         <span style="width:9px;height:9px;border-radius:50%;flex:none;background:${r.grzeje ? "var(--orange)" : "var(--sep)"}"></span>
-        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.nazwa)}</span></span>
+        <span style="overflow-wrap:anywhere">${esc(r.nazwa)}</span></span>
       <span class="small muted" style="white-space:nowrap">${esc(r.grzeje ? tr("ht_on") : tr("ht_idle"))}</span>
       <b style="width:52px;text-align:right;font-variant-numeric:tabular-nums">${tt(r.temp)}</b>
-      <span class="small muted" style="width:76px;text-align:right">${esc(tr("ht_target"))} ${tt(r.cel)}</span></div>`).join("");
+      <span class="small muted" style="width:84px;text-align:right">${r.cel != null && r.cel < 0 ? esc(tr("ht_room_off")) : `${esc(tr("ht_target"))} ${tt(r.cel)}`}</span></div>`).join("");
   const hw = h.ciepla_woda;
   const hwRow = hw ? `<div class="row" style="align-items:center;gap:10px;border-top:1px solid var(--sep);margin-top:4px;padding-top:8px">
       <span style="flex:1;display:flex;align-items:center;gap:8px">${icon("water", 15)}${esc(tr("ht_hw"))}</span>
@@ -2869,7 +2869,10 @@ function hChart(o) {
   const grid = [0, 0.5, 1].map((f) => `<line x1="${L}" x2="${W - R}" y1="${Y(ymax * f)}" y2="${Y(ymax * f)}" stroke="var(--sep)"/>
     ${["pv", "zu", "imp", "exp"].some(on) ? `<text x="${L - 8}" y="${Y(ymax * f) + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${num(ymax * f, dec(ymax * f))} ${o.unit}</text>` : ""}
     ${on("soc") ? `<text x="${W - R + 8}" y="${Ys(100 * f) + 4}" font-size="11" fill="var(--green)">${100 * f}%</text>` : ""}`).join("");
-  const xt = (o.ticks || []).map(([i, lab]) => `<text x="${X(i).toFixed(1)}" y="${Hh - 8}" text-anchor="middle" font-size="${o.kosztTxt && iw / n < 24 ? 9.5 : 11}" fill="var(--text3)">${esc(lab)}</text>`).join("");
+  // wąskie kolumny (tydzień na telefonie): „Pon 21” w dwóch wierszach, żeby podpisy dni się nie sklejały
+  const tw = (o.ticks || []).length > 1 ? X(o.ticks[1][0]) - X(o.ticks[0][0]) : iw;
+  const xt = (o.ticks || []).map(([i, lab]) => { const x = X(i).toFixed(1), w2 = String(lab).split(" "), two = w2.length === 2 && String(lab).length * 6.6 > tw - 4;
+    return `<text class="hxt" x="${x}" y="${two ? Hh - 16 : Hh - 8}" text-anchor="middle" font-size="${o.kosztTxt && iw / n < 24 ? 9.5 : 11}" fill="var(--text3)">${two ? `<tspan x="${x}">${esc(w2[0])}</tspan><tspan x="${x}" dy="12">${esc(w2[1])}</tspan>` : esc(lab)}</text>`; }).join("");
   // koszt: słupki w tle (własna skala, do 60% wysokości), bez osi – kwota jest w podpowiedzi kolumny i w kafelkach
   const kmax = Math.max(0.01, ...(o.koszt || []).map((v) => v || 0));
   const bars = on("koszt") ? o.koszt.map((v, i) => { if (v === null || v === undefined || v <= 0) return "";

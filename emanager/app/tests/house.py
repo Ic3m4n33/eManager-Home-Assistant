@@ -37,7 +37,7 @@ class House:
     """Historia co 5 minut z półgodzin {czas: (zużycie kWh, słońce kWh)}; bateria i liczniki liczone jak w prawdziwym falowniku."""
 
     def __init__(self, halves, solcast, soc=60.0, socs=None, window=(1, 8)):
-        self.rows, self.solcast, self.window, self.now, self.out = [], solcast, window, None, {}
+        self.rows, self.solcast, self.window, self.now, self.out, self.key = [], solcast, window, None, {}, None
         imp = exp = 0.0
         lim, h = 200, 1 / 12
         for t0 in sorted(halves):
@@ -108,7 +108,8 @@ class House:
     def run(self, now, cfg, store=None):
         self.now, self.out = now, {}
         store = store or Store(None)
-        r = run_once(cfg, self, now, publish=True, archive=store.forecasts_copy())
+        r = run_once(cfg, self, now, publish=True, archive=store.forecasts_copy(), previous=self.key)
+        self.key = r.decision.chosen.key
         return r, SN.build(r, cfg, store, 1.0), self.out
 
 

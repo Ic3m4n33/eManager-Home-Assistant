@@ -5,6 +5,7 @@ Każda kontrola: {"stan": "ok"|"warn"|"err"|"info", "tytul": {pl, en}, "opis": {
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 # ESPHome i wiele integracji wysyłają wartość tylko, gdy się ZMIENI – brak zgłoszeń przy stałej wartości
@@ -37,6 +38,7 @@ def _missing_forecast(txt: str, devices: list[dict]) -> dict | None:
 
 
 def _b(pl: str, en: str) -> dict:
+    pl = re.sub(r"(?<![\d.])(\d+)\.(\d+)(?= (?:kWh|kW|A|V|°C)\b)", r"\1,\2", pl)      # po polsku liczby z przecinkiem
     return {"pl": pl, "en": en}
 
 

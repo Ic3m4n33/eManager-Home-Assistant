@@ -132,10 +132,11 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset()) -> LiveResult:
+             outside: frozenset = frozenset(), previous: str | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
-    outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H."""
+    outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
+    previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     ha_conf = client._req("GET", "/api/config") or {}
     tz = ZoneInfo(ha_conf.get("time_zone", "Europe/London"))
     lat, lon = float(ha_conf.get("latitude", 51.5)), float(ha_conf.get("longitude", -0.1))
@@ -381,6 +382,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     hw = HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre)
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
+    brain.last_key = previous
     if adapter.view.charge_start is not None and adapter.view.charge_end is not None:
         # okno ładowania z falownika → mózg liczy też opcję „wcześniej z baterii” (krótsze okno)
         brain.tou_window = adapter.view.window(cfg.cheap_window)
@@ -714,10 +716,16 @@ def _fill_check(night: dict, cap: float, rate_kw: float | None, default_kw: floa
 def _full_at(played, night: dict, cap: float) -> str | None:
     """O której plan kończy ładować baterię w najbliższym tanim oknie (koniec ostatniej półgodziny ładowania)."""
     a, b = datetime.fromisoformat(night["od"]), datetime.fromisoformat(night["do"])
-    for p in played:
-        if a <= p.slot.start < b and 100 * p.soc_end_kwh / cap >= night["cel_proc"] - 0.5:
-            return p.slot.end.strftime("%H:%M")
-    return None
+    full = None
+    for p in (p for p in played if a <= p.slot.start < b):
+        if full is None:
+            if 100 * p.soc_end_kwh / cap >= night["cel_proc"] - 0.5:
+                full = p.slot.end
+        elif shown_state(p) == BatteryState.CHARGE.value:      # ostatni ułamek procenta: Plan pokazuje to jeszcze jako ładowanie
+            full = p.slot.end
+        else:
+            break
+    return full.strftime("%H:%M") if full else None
 
 
 def shown_state(p) -> str:
@@ -1334,7 +1342,8 @@ class Runner:
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
-                         mode=self.store.control_copy().get("tryb"), outside=self._outside())
+                         mode=self.store.control_copy().get("tryb"), outside=self._outside(),
+                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"))
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))

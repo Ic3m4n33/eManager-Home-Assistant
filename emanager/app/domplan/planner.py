@@ -81,7 +81,8 @@ def end_worth(site: SiteSpec, slots: list[Slot]):
     Horyzont (48 h) kończy się o dowolnej porze, np. o 17:30, w środku drogiej taryfy. To, co dom zużyje od tej
     chwili do najbliższego taniego prądu, zastąpi DROGI prąd z sieci. Reszta zmniejsza następne nocne ładowanie:
     jest warta tyle, ile kosztowałoby włożenie jej do baterii. Wyjątek: miejsce, które zajmie jutrzejsze słońce –
-    ta część liczy się po najtańszej cenie. Gdyby całość liczyć po najtańszej cenie, pełna
+    ta część liczy się po najtańszej cenie. Gdy horyzont kończy się tuż przed końcem taniej taryfy (np. o 06:00), część,
+    której nie zdąży się już doładować, też jest warta tyle, co drogi prąd. Gdyby całość liczyć po najtańszej cenie, pełna
     bateria pod koniec horyzontu wyglądałaby na stratę, a oszczędność planu na większą, niż jest (i rosłaby w nocy).
     Zużycie i ceny po horyzoncie: takie jak o tej samej porze w jego ostatniej dobie."""
     b = site.battery
@@ -101,10 +102,17 @@ def end_worth(site: SiteSpec, slots: list[Slot]):
     dear = [s for s in day if s.import_p > limit]     # drogie godziny następnej doby: na nie ładuje się bateria w nocy
     if dear:
         surplus = sum(max(0.0, s.pv_kwh - s.load_kwh) for s in dear) * b.charge_eff    # tyle miejsca zajmie słońce
-        short = sum(max(0.0, s.load_kwh - s.pv_kwh) for s in dear) / b.discharge_eff > surplus
+        need = sum(max(0.0, s.load_kwh - s.pv_kwh) for s in dear) / b.discharge_eff - surplus
+        short = need > 0
         room = b.capacity_kwh - b.min_kwh - surplus if short else 0.0
         use = sum(s.import_p for s in dear) / len(dear) * b.discharge_eff - wear      # ile da w drogich godzinach
         refill = min(cheap / b.charge_eff, use) - base                                # ile kosztuje włożenie jej w nocy
+        if day[0].import_p <= limit:                  # horyzont kończy się w taniej taryfie: ile jeszcze zdąży się doładować do jej końca?
+            left_cheap = next(i for i, s in enumerate(day) if s.import_p > limit)
+            late = need - left_cheap * site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
+            if late > 0 and use > base:               # tego już nie zdąży, więc brak trzeba by kupić drogo
+                steps.append((min(late, room), use - base))
+                room -= min(late, room)
         if room > 0 and refill > 0:
             steps.append((room, refill))
 
