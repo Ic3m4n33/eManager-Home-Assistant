@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.8
+**Clean stop**
+
+- **eManager now stops cleanly** when Home Assistant updates or restarts it. It finishes the step in progress, such as writing the charge hours, instead of being killed after 10 seconds.
+
 ## 0.37.7
 **A steady 48-hour cost**
 
