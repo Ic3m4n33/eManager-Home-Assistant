@@ -9,7 +9,10 @@
 """
 import json
 import os
+import signal
 import sys
+import threading
+import time
 from datetime import datetime
 
 from domplan.ha.client import HAClient
@@ -54,6 +57,13 @@ def build_config(o: dict, token: str) -> LiveConfig:
     })
 
 
+def stop(runner) -> None:
+    """Spokojne zatrzymanie: to, co trwa, ma 8 s na dokończenie (potem Supervisor i tak zabija kontener)."""
+    runner.stop()
+    time.sleep(8)
+    os._exit(0)
+
+
 def main() -> None:
     token = os.environ.get("SUPERVISOR_TOKEN")
     if not token:
@@ -70,8 +80,11 @@ def main() -> None:
                     publish=not o.get("tylko_log"), cache_path=CACHE, store=store, log=log, cfg_factory=factory)
     serve(store, runner, host="0.0.0.0", port=8099)          # tylko proxy ingress (172.30.32.2)
     tryb = "TYLKO DZIENNIK (bez publikacji czujników)" if o.get("tylko_log") else "publikuje sensor.emanager_*"
-    log(f"[eManager] start – co {o.get('co_ile_minut', 30)} min, {tryb}. Falownik: tylko odczyt. Interfejs: panel boczny „eManager”.")
+    log(f"[eManager] {o.get('co_ile_minut', 30)} min, {tryb}. Tryb / mode: {store.control_copy().get('tryb')}.")
+    # Bez tego „docker stop” nic nie dawał (Python jako PID 1 pomija SIGTERM): po 10 s kontener był zabijany, kod 137
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=stop, args=(runner,), daemon=True).start())
     runner.run_forever()
+    log("[eManager] stop")
 
 
 if __name__ == "__main__":

@@ -1261,6 +1261,7 @@ class Runner:
         self.store = store or Store()
         self._log = log
         self._busy = threading.Lock()
+        self._stop, self._step = threading.Event(), threading.Lock()     # zatrzymanie dodatku; krok strażnika w toku
         # Chwilowy brak połączenia z HA: pierwszy nieudany przebieg to jeszcze nie błąd (spokojny wpis +
         # ponowienie za 2 min); czerwony błąd i powiadomienie dopiero, gdy nie uda się drugi raz z rzędu.
         self._transient_fails = 0
@@ -1275,6 +1276,11 @@ class Runner:
         self._log(msg.get(self.cfg.lang) or msg.get("pl") if isinstance(msg, dict) else msg)
         self.store.log(msg)
 
+    def stop(self) -> None:
+        """Home Assistant zatrzymuje dodatek (aktualizacja, restart): dokończ to, co trwa, i wyjdź z run_forever()."""
+        self._stop.set()
+        self.store.wake.set()
+
     def wait_for_ha(self, tries: int = 60) -> None:
         # Po restarcie HA API wstaje chwilę później – czekamy spokojnie zamiast kończyć z błędem.
         for i in range(tries):
@@ -1285,7 +1291,8 @@ class Runner:
                 if i == 0:
                     self.log({"pl": f"[eManager] czekam na Home Assistant… ({e})",
                               "en": f"[eManager] waiting for Home Assistant… ({e})"})
-                _time.sleep(10)
+                if self._stop.wait(10):
+                    return
 
     def _remember(self, r, snap: dict, wrote) -> None:
         """Historia decyzji z ostatnich HISTORY_H godzin w sensor.emanager_historia – żeby po fakcie było widać,
@@ -1723,24 +1730,24 @@ class Runner:
         wd = Watchdog()
 
         def work():
-            while True:
-                _time.sleep(every_s)
-                try:
-                    if self.store.snapshot():
-                        self.watch_once(wd)
-                except Exception:  # noqa: BLE001 – strażnik nie może zatrzymać doradcy
-                    pass
-                try:
-                    self.notify_tick()
-                except Exception:  # noqa: BLE001
-                    pass
+            while not self._stop.wait(every_s):
+                with self._step:
+                    try:
+                        if self.store.snapshot():
+                            self.watch_once(wd)
+                    except Exception:  # noqa: BLE001 – strażnik nie może zatrzymać doradcy
+                        pass
+                    try:
+                        self.notify_tick()
+                    except Exception:  # noqa: BLE001
+                        pass
         threading.Thread(target=work, daemon=True, name="emanager-straznik").start()
 
     def run_forever(self) -> None:
         self.wait_for_ha()
         if self.every:
             self.start_watchdog()
-        while True:
+        while not self._stop.is_set():
             self.run_now()
             if not self.every:
                 return
@@ -1752,6 +1759,7 @@ class Runner:
             self.store.next_run = datetime.now() + timedelta(seconds=wait)
             if self.store.wake.wait(wait):            # obudzony przyciskiem „Przelicz teraz”
                 self.store.wake.clear()
+        self._step.acquire(timeout=6)                 # strażnik kończy swój krok (np. zapis godzin i minut), zanim wyjdziemy
 
 
 def loop(cfg: LiveConfig, client: HAClient, every_min: int, publish: bool = True,

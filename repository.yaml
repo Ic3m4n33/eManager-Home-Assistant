@@ -1,5 +1,3 @@
-# Repozytorium dodatków Home Assistant – uzupełnij adres i opiekuna po utworzeniu repozytorium na GitHubie.
-# Home Assistant add-on repository – fill in the URL and maintainer after creating the GitHub repository.
 name: eManager
 url: https://github.com/Ic3m4n33/eManager-Home-Assistant
 maintainer: Ic3m4n33
