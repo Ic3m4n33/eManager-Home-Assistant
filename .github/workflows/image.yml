@@ -60,3 +60,11 @@ jobs:
             io.hass.name=eManager
             io.hass.version=${{ steps.v.outputs.version }}
             org.opencontainers.image.source=https://github.com/Ic3m4n33/eManager-Home-Assistant
+      - name: Check that anyone can download it and that it starts on both kinds of processor
+        if: steps.v.outputs.build == 'true'
+        run: |
+          docker logout ghcr.io
+          for p in linux/amd64 linux/arm64; do
+            docker run --rm --pull always --platform "$p" "$IMAGE:${{ steps.v.outputs.version }}" \
+              python3 -c "import platform, numpy, sklearn, domplan.ha.live; from domplan.ha.snapshot import VERSION; print(platform.machine(), VERSION)"
+          done

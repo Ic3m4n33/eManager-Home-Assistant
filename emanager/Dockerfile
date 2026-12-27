@@ -1,4 +1,4 @@
-# Obraz dodatku eManager (budowany lokalnie przez Supervisora na HA Yellow).
+# Obraz dodatku eManager. Buduje go GitHub Actions (.github/workflows/image.yml), a Home Assistant pobiera gotowy.
 # Obraz bazowy wpisany NA STAŁE: oficjalny Python 3.12 (Debian) – ma pip i gotowe paczki
 # numpy/scikit-learn dla ARM64, więc nic się nie kompiluje, a instalacja trwa kilka minut.
 # Supervisor podaje swój BUILD_FROM (obraz HA na Alpine, bez Pythona) – celowo go nie używamy.

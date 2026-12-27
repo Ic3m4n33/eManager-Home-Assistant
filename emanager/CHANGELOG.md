@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.9
+**Faster installs and updates**
+
+- **Home Assistant now downloads a ready-made eManager image** from GitHub instead of building it on your device. Your settings and history stay as they are, and nothing else changes.
+
 ## 0.37.8
 **Clean stop**
 
