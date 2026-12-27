@@ -221,8 +221,8 @@ export function mount(host, onLost) {
   const slats = canvasTex(64, 256, (g, w, h) => { g.fillStyle = "#f4f5f6"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.09)"; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 2); });
   add(new THREE.BoxGeometry(3.6, 2.1, .06), mat(0xffffff, { map: slats, roughness: .4 }), -.3, 1.05, GD / 2 + .03, gar);
   [[-1, 1], [1, 1]].forEach(([sx]) => { for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(.42, .3, .14), stoneM, sx * (GW / 2 - .19), .3 + i * .42, GD / 2 + .02, gar); });
-  // boczne wejście do garażu: drzwi z szybką w lewej ścianie, bliżej frontu (za nimi, na tej samej ścianie, miejsce na pompę ciepła)
-  const sd = new THREE.Group(); sd.position.set(-GW / 2, 0, GD / 2 - 1.15); sd.rotation.y = -Math.PI / 2; gar.add(sd);
+  // boczne wejście do garażu: drzwi z szybką w lewej ścianie (przed nimi, bliżej frontu, miejsce na pompę ciepła)
+  const sd = new THREE.Group(); sd.position.set(-GW / 2, 0, .3); sd.rotation.y = -Math.PI / 2; gar.add(sd);
   add(new THREE.BoxGeometry(1.2, 2.2, .06), trimM, 0, 1.1, .02, sd);
   add(new THREE.BoxGeometry(.98, 2.04, .06), mat(0x1f2430, { roughness: .5 }), 0, 1.06, .05, sd);
   add(new THREE.BoxGeometry(.58, .62, .03), mat(0x8fa3b8, { roughness: .15, metalness: .3 }), 0, 1.55, .08, sd);
@@ -425,7 +425,7 @@ export function mount(host, onLost) {
   const DEV_COL = { ciepla_woda: 0xff8a5c, ev: 0x7c9bff, pompa_ciepla: 0xff6b7a, ogrzewanie: 0xff9f43, gniazdko: 0xb7c2d3 };
   // miejsca na urządzenia; samochód zawsze na podjeździe przed garażem, przy wallboxie
   const SLOTS = [P(-9.8, 0, 4.6), P(9.9, 0, 5.4), P(-9.6, 0, -5.4), P(9.9, 0, 7.3)], EV_SLOT = P(7.0, 0, 4.9),
-    HP_SLOT = P(gar.position.x - GW / 2 - .4, 0, gar.position.z + .75);   // pompa ciepła: na bocznej ścianie garażu, plecami do ściany (jak baterie na ścianie domu), obok drzwi
+    HP_SLOT = P(gar.position.x - GW / 2 - .4, 0, gar.position.z + GD / 2 - 1.05);   // pompa ciepła: na bocznej ścianie garażu, plecami do ściany (jak baterie na ścianie domu), przed drzwiami, bliżej frontu
   const devs = new Map();                                       // id → {group, flow}
   function buildDevice(kat) {
     const g = new THREE.Group();

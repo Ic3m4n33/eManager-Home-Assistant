@@ -5,6 +5,7 @@
 
 - **New template in Devices:** eManager finds a Panasonic pump connected with the HeishaMon integration and fills in its power, water and flow temperature, mode and what it is heating now. It uses only the integration's own entities and also recognises them after you rename them.
 - **Pump view:** tap the pump's tile on Now for 24-hour charts of electricity, heat output and temperatures, what the pump was doing, the COP and all its readings. Tap the legend to show or hide a line, hover or touch for values, and use ‹ › to go back up to 9 days.
+- **3D house:** the heat pump and the garage side door have swapped places, so the pump stands nearer the front and is easier to see.
 - **Heating or hot water:** in a combined mode such as *Heat+DHW* the tile now says what the pump is really doing. It used to say *heating water* all the time.
 - **Indoor temperature (optional):** pick a room sensor or thermostat yourself in the pump's settings.
 - **Tariff from an integration:** reading the prices from the tariff form failed with an error; fixed.
