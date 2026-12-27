@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.37.6
 **Heat pump: Panasonic Aquarea through HeishaMon (readings only)**
 
 - **New template in Devices:** eManager finds a Panasonic pump connected with the HeishaMon integration and fills in its power, water and flow temperature, mode and what it is heating now. It uses only the integration's own entities and also recognises them after you rename them.
@@ -8,6 +8,7 @@
 - **3D house:** the heat pump and the garage side door have swapped places, so the pump stands nearer the front and is easier to see.
 - **Heating or hot water:** in a combined mode such as *Heat+DHW* the tile now says what the pump is really doing. It used to say *heating water* all the time.
 - **Indoor temperature (optional):** pick a room sensor or thermostat yourself in the pump's settings.
+- **Tablet held sideways:** one more case where Now moved by a few lines when the numbers refreshed; fixed.
 - **Tariff from an integration:** reading the prices from the tariff form failed with an error; fixed.
 
 ## 0.37.5

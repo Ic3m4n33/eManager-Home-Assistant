@@ -1576,10 +1576,17 @@ function toast(msg) { keepPlace(() => $("#banner").insertAdjacentHTML("afterbegi
 const kids = (e) => [...e.children].filter((c) => c.getClientRects().length && !/^(absolute|fixed)$/.test(getComputedStyle(c).position));
 const placeKey = (e) => e.id || e.dataset.rf || e.dataset.dev || ((e.querySelector("h2,h3,b,label,.label") || {}).textContent || "").trim();
 function placeOf(root, top, height) {
-  const line = top + height * .3, out = []; let e = root;
+  const line = top + height * .3, out = [], rows = []; let e = root;
+  const at = (k, i) => ({el: k[i], i, n: k.length, tag: k[i].tagName, cls: k[i].classList[0] || "", key: placeKey(k[i]), y: k[i].getBoundingClientRect().top});
   while (e) {
-    const k = kids(e), i = k.findIndex((c) => c.getBoundingClientRect().bottom > line); if (i < 0) break;
-    const c = k[i]; out.push({el: c, i, n: k.length, tag: c.tagName, cls: c.classList[0] || "", key: placeKey(c), y: c.getBoundingClientRect().top});
+    const k = kids(e), i = k.findIndex((c) => c.getBoundingClientRect().bottom > line);
+    if (i < 0) {      // pod linią jest już tylko dolny skraj pola (np. makiety 3D), a ono samo może urosnąć: trzymamy to, co zaczyna się tuż pod nim
+      if (e.childElementCount) for (let j = out.length - 1; j >= 0; j--) {
+        const q = rows[j].findIndex((c, x) => x > out[j].i && c.getBoundingClientRect().top >= line); if (q < 0) continue;
+        if (rows[j][q].getBoundingClientRect().top < line + height * .15) out.splice(j, out.length, at(rows[j], q)); break; }
+      break;
+    }
+    const c = k[i]; out.push(at(k, i)); rows.push(k);
     if (/^(svg|canvas|button|select)$/i.test(c.tagName)) break;
     e = c;
   }
