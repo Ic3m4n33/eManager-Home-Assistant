@@ -2,7 +2,6 @@
 
 **eManager** is a Home Assistant add-on that plans your home battery for the next 48 hours: when to charge it from the grid on the cheap rate, how far, and when the sun will do the job instead. It explains each decision in plain language and runs locally on your Home Assistant.
 
-<img width="2360" height="2576" alt="eManager-1-now-dark" src="https://github.com/user-attachments/assets/d27feae4-330b-44b3-b9cb-332b8d6b0f9e" />
 
 
 ## What it does
