@@ -15,6 +15,8 @@ from collections import deque
 
 from datetime import datetime
 
+from .data import _num, pct
+
 POWER_ROLES = ("moc", "moc_sieci")          # odczyt mocy urządzenia dodatkowego
 
 
@@ -23,9 +25,8 @@ def watts(states: dict, eid: str | None) -> float | None:
     st = states.get(eid) if eid else None
     if not st:
         return None
-    try:
-        v = float(st.get("state"))
-    except (TypeError, ValueError):
+    v = _num(st.get("state"))
+    if v is None:
         return None
     unit = (st.get("attributes") or {}).get("unit_of_measurement", "W")
     return v * 1000 if unit == "kW" else v
@@ -148,11 +149,8 @@ def _weather_now(states: dict, eid: str | None) -> dict | None:
 
 def _f(x):
     """Liczba ze stanu encji (None, gdy niedostępna)."""
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        return None
-    return round(v, 1)
+    v = _num(x)
+    return None if v is None else round(v, 1)
 
 
 DIR_MIN_W = 20            # poniżej tylu watów kierunek nic nie znaczy (szum pomiaru)
@@ -178,10 +176,7 @@ def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, 
     through = pv - batt if batt_known and batt is not None else None
     e = inv.get("moc_ac_falownika")
     if e and e in states:
-        try:
-            v = float(states[e].get("state"))           # bez zaokrąglania – 0,54 kW to 540 W, nie 500
-        except (TypeError, ValueError):
-            v = None
+        v = _num(states[e].get("state"))                # bez zaokrąglania – 0,54 kW to 540 W, nie 500
         if v is not None:
             unit = (states[e].get("attributes") or {}).get("unit_of_measurement")
             w = v * 1000 if unit == "kW" else v
@@ -309,11 +304,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
     if fuse and grid is not None and not approx:
         amps = abs(grid) / 230.0
         conn = {"a": round(amps, 1), "max": fuse, "proc": round(100 * amps / fuse)}
-    soc = None
-    try:
-        soc = float(states.get(E.soc, {}).get("state"))
-    except (TypeError, ValueError):
-        pass
+    soc = pct(states.get(E.soc, {}).get("state"))
     return {"czas": datetime.now().strftime("%H:%M:%S"), "pv": round(pv), "dom": round(load),
             "bateria": None if batt is None else round(batt), "siec": None if grid is None else round(grid),
             "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from .data import _num
+
 SOC_STEP = 3             # zmianę celu mniejszą niż tyle % pomijamy
 GAP_MIN = 60             # odstęp między niepilnymi zmianami (jak w apply.anti_flap)
 SOON_MIN = 60            # ładowanie zaczynające się w ciągu tylu minut jest pilne
@@ -32,11 +34,11 @@ def _time(s) -> datetime | None:
         return None
 
 
-def _num(v) -> float | None:
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
+def unread(writes: list[dict], states: dict) -> bool:
+    """Falownik (integracja) nie podaje teraz obecnej wartości któregoś z ustawień – nie zapisujemy w ciemno.
+    „unavailable” różni się od każdej wartości planu, więc bez tego krótka przerwa w łączności dawałaby zapis."""
+    return any(w.get("jak") != "brak" and str((states.get(w["encja"]) or {}).get("state")).lower() in ("none", "", "unknown", "unavailable")
+               for w in writes)
 
 
 def keep_start(want: dict | None, now: datetime, covered) -> dict | None:

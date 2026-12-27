@@ -11,6 +11,7 @@ from domplan.ha.store import Store
 from domplan.inputs import Rate, Tariff
 
 CAP, H = 20.2, timedelta(minutes=30)
+AC_KWH = 1.5              # falownik 3 kW przez pół godziny
 INV = {"prad_ladowania_tou": "number.a", "max_prad_rozladowania": "number.d", "ladowanie_start_godzina": "number.sh",
        "ladowanie_start_minuta": "number.sm", "ladowanie_stop_godzina": "number.eh", "ladowanie_stop_minuta": "number.em",
        "moc_baterii": "sensor.bat", "energia_import_dzis": "sensor.imp", "energia_eksport_dzis": "sensor.exp",
@@ -85,7 +86,7 @@ class House:
 
     def history(self, ids, a, b):
         part = [(t, v) for t, v in self.rows if a <= t < min(b, self.now)]
-        known, st = part[0][1] if part else {}, self.states()
+        known, st = self.rows[0][1], self.states()               # przed początkiem historii HA nie ma nic (nie „stan teraz”)
         return {e: [(t, v[e]) for t, v in part] if e in known else [(a, st[e]["state"])] if e in st else [] for e in ids}
 
     def attribute_history(self, _e, _a, a, _b):
@@ -171,6 +172,8 @@ def check_screens(r, s, out) -> list[str]:
     for p, a, b in zip(plan, lvl, lvl[1:]):
         diff, bat = p["import"] + p["pv"] - p["zu"] - p["eksport"], (b - a) / 100 * CAP
         lo, hi = (bat - .05, bat / .7 + .05) if bat >= 0 else (bat - .05, bat * .7 + .05)
+        if p["zu"] + p["eksport"] >= AC_KWH - .01:                  # falownik na maksimum: reszta słońca przepada
+            hi += max(0.0, p["pv"] - AC_KWH)
         if not lo <= diff <= hi:
             say(f"bilans {p['t'][11:]}", round(diff, 2), round(bat, 2))
             break

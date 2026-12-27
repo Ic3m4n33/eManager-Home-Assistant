@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from .data import _num, pct
+
 # ESPHome i wiele integracji wysyłają wartość tylko, gdy się ZMIENI – brak zgłoszeń przy stałej wartości
 # (0 W słońca w nocy, % baterii w pełnych procentach przy małej mocy) jest normalny. Ostrzegamy tylko, gdy wartość powinna się zmieniać.
 POWER_ROLES = {"moc_pv", "zuzycie_domu", "moc_baterii", "moc_sieci_falownik", "moc"}
@@ -113,10 +115,7 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     # zdrowie baterii podawane przez falownik / BMS (SoH)
     inv_e = getattr(cfg.entities, "inverter", None) or {}
     if inv_e.get("zdrowie_baterii") and states is not None:
-        try:
-            soh = float((states.get(inv_e["zdrowie_baterii"]) or {}).get("state"))
-        except (TypeError, ValueError):
-            soh = None
+        soh = pct((states.get(inv_e["zdrowie_baterii"]) or {}).get("state"))
         if soh is not None:
             add("ok" if soh >= 80 else "warn", _b("Zdrowie baterii (falownik)", "Battery health (inverter)"),
                 _b(f"SoH {soh:.0f}%" + ("." if soh >= 80 else " – poniżej 80%, warto sprawdzić baterię."),
@@ -125,10 +124,7 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
         eid = inv_e.get(role)
         if not eid or states is None:
             return None
-        try:
-            return float((states.get(eid) or {}).get("state"))
-        except (TypeError, ValueError):
-            return None
+        return _num((states.get(eid) or {}).get("state"))
     # minimalny poziom i wymuszone ładowanie – prosto z falownika
     mn, fc = _val("min_soc_falownika"), _val("wymuszenie_soc_falownika")
     if mn is not None and 0 <= mn <= 60:
@@ -254,10 +250,7 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     cats = catalog.get("kategorie", {})
 
     def num(s):
-        try:
-            return float(s.get("state"))
-        except (TypeError, ValueError, AttributeError):
-            return None
+        return _num((s or {}).get("state"))
     if states is not None:
         for d in devices:
             fix = lambda r, d=d: {"urzadzenie": d.get("id"), "pole": r}  # noqa: E731

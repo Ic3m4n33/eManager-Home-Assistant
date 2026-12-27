@@ -34,6 +34,12 @@ def _num(s) -> float | None:
         return None          # 'unavailable', 'unknown', ...
 
 
+def pct(s) -> float | None:
+    """Procent baterii: tylko 0–100. Liczba spoza zakresu to błąd czujnika; plan z baterią 9000% albo −5% byłby bez sensu."""
+    v = _num(s)
+    return v if v is not None and 0 <= v <= 100 else None
+
+
 def to_local(series: list[tuple[datetime, str]], tz: ZoneInfo) -> list[tuple[datetime, float | None]]:
     return [(t.astimezone(tz).replace(tzinfo=None), _num(v)) for t, v in series]
 

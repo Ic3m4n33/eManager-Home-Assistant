@@ -127,7 +127,10 @@ class Brain:
         # „wcześniej z baterii” nie liczymy (np. falownik bez okna TOU)
         self.tou_window: tuple | None = None
 
-    SWITCH_COST_P = 3.0
+    # Zmiana wybranego wariantu dopiero, gdy nowy jest lepszy o tyle pensów na 48 h (tyle samo co apply.FLAP_MIN_P: mniejszej
+    # oszczędności Sterowanie i tak nie zapisuje). Przy 3 p prawie równe warianty zamieniały się co godzinę, a z nimi
+    # oszczędność i koszt jutra na ekranie.
+    SWITCH_COST_P = 10.0
 
     # ---- 1. scenarios ---------------------------------------------------------
     # Per-slot P10/P90 added up over a whole day would be far too extreme (slots are
@@ -298,7 +301,7 @@ class Brain:
                 delta = min(max(target - soc, 0.0), max_ch, b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
-                delta = -min(max(soc - p.soc_end_kwh, 0.0), max_dis, soc - b.min_kwh)
+                delta = -min(max(soc - p.soc_end_kwh, 0.0), max_dis, max(soc - b.min_kwh, 0.0))
             elif st in (BatteryState.HOLD, BatteryState.OFF) or (blocked and nat < 0):
                 delta = max(nat, 0.0)
             else:

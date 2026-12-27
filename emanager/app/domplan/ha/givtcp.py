@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .ev import _entry
-from .zapisy import keep_start, settle
+from .zapisy import keep_start, settle, unread
 
 ON_SELECT = ("Timed Charge", "Timed", "Charge", "Timed Export")   # tryby select „ładuj z sieci”
 OFF_SELECT = ("Eco", "Eco (Paused)", "Off", "Normal")             # tryby select „autokonsumpcja”
@@ -144,6 +144,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     want = (_hhmm(block["od"]), _hhmm(block["do"]), block["cel"]) if block else None
     from . import pilnuj as PI
     need = desired_writes(e, states, want)
+    if unread(need, states):
+        return {"stan": "brak_odczytu", "zmiany": 0}
     writes, at_once = PI.filter_writes(store, need, now, snap)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
     if need and not writes:
         return {"stan": "czeka", "zmiany": 0}

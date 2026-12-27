@@ -17,6 +17,8 @@ import time as _time
 import uuid
 from datetime import datetime, timedelta
 
+from .data import _num
+
 # rola → (min, max, etykieta PL, etykieta EN)
 LIMITS = {
     "ladowanie_start_godzina": (0, 23, "Start ładowania – godzina", "Charge start – hour"),
@@ -64,13 +66,6 @@ def pending(snap: dict | None) -> list[dict]:
     """Zmiany pokazane na karcie: najpierw „teraz”, a gdy ich brak – „zmień przed …”."""
     snap = snap or {}
     return list(snap.get("zmiany") or []) or list((snap.get("zmiany_przed") or {}).get("zmiany") or [])
-
-
-def _num(x):
-    try:
-        return float(x)
-    except (TypeError, ValueError):
-        return None
 
 
 def _window(txt) -> tuple[int, int, int, int]:
@@ -162,6 +157,8 @@ def apply(client, store, inv: dict, snap: dict | None, seen: str | None, now: da
         emax = _num(a.get("max"))
         if emax is not None and w["ustaw"] > emax:      # granica samej encji (np. 62 A)
             rec.update(stan="blad", blad=f"max {emax:g}")
+        elif cur is None:                               # falownik nie podaje obecnej wartości (brak łączności) – nie zapisujemy w ciemno
+            rec.update(stan="blad", blad="brak odczytu z falownika / no reading from the inverter")
         elif _same(cur, w["ustaw"]):
             rec["stan"] = "juz"                          # już tak ustawione – bez zapisu
         else:
@@ -662,6 +659,9 @@ def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetim
             cur = _num((client.state(w["encja"]) or {}).get("state"))
         except Exception:  # noqa: BLE001
             cur = None
+        if cur is None:                                   # brak łączności z falownikiem: poczekaj na odczyt, to nie odmowa
+            setattr(store, "_chce_dry" if dry else "_chce", None)
+            return None
         if not _same(cur, w["ustaw"]):
             out.append({"rola": w["rola"], "encja": w["encja"], "bylo": cur, "ustaw": w["ustaw"],
                         "co": {"pl": LIMITS[w["rola"]][2], "en": LIMITS[w["rola"]][3]}})

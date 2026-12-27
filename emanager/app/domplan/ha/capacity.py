@@ -11,15 +11,14 @@ from __future__ import annotations
 
 import statistics
 
+from .data import _num as _liczba
+
 MIN_SWING = 25.0          # minimalna zmiana % w jednym ładowaniu/rozładowaniu, żeby wynik był wiarygodny
 NOMINAL_V = 51.2          # typowe napięcie znamionowe baterii 48 V (LiFePO4, 16 ogniw)
 
 
 def _num(st) -> float | None:
-    try:
-        return float((st or {}).get("state"))
-    except (TypeError, ValueError):
-        return None
+    return _liczba((st or {}).get("state"))
 
 
 def from_entities(states: dict) -> dict | None:

@@ -334,7 +334,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     solar_err = fm.accuracy["solar"].mae * 48 / pv_day
 
     # ---- 5. stan teraz + ustawienia falownika
-    soc_pct = D._num(states.get(E.soc, {}).get("state"))
+    soc_pct = D.pct(states.get(E.soc, {}).get("state"))
     if soc_pct is None:
         raise LiveError("e.no_soc", entity=E.soc)
     adapter = ReadOnlyHAAdapter(E.inverter, cfg.cheap_window, user_amps=user_amps)
@@ -922,10 +922,12 @@ def _units(client) -> dict[str, str]:
         return {}
 
 
+MAX_W = 50_000.0         # więcej w domu z jednym falownikiem to błąd czujnika: jeden taki odczyt psułby średnie zużycie przez tydzień
+
+
 def _as_watts(series: list, unit: str | None) -> list:
-    if unit != "kW":
-        return series
-    return [(t, None if v is None else v * 1000) for t, v in series]
+    k = 1000 if unit == "kW" else 1
+    return [(t, None if v is None or abs(v * k) > MAX_W else v * k) for t, v in series]
 
 
 def _debug_lines(snap: dict) -> dict:
@@ -968,7 +970,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path):
                 rows.extend(client.history([E.soc], c0.replace(tzinfo=tz), c1.replace(tzinfo=tz)).get(E.soc, []))
             rows.sort(key=lambda x: x[0])
             sub = [s for s in tail if s >= todo[0]]
-            cache.put(key, sub, D.slot_value_at(D.to_local(rows, tz), sub), set(todo))
+            cache.put(key, sub, D.slot_value_at([(t, D.pct(v)) for t, v in D.to_local(rows, tz)], sub), set(todo))
             cache.save()
         vals = cache.get(key, tail)
         soc_hist = [(t, None if np.isnan(v) else float(v)) for t, v in zip(tail, vals)]

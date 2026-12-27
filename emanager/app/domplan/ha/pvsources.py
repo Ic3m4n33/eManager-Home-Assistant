@@ -19,6 +19,7 @@ w sprawdzianie na przeszłych dniach). Wszystko liczone w kWh na półgodzinę (
 """
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
@@ -72,7 +73,8 @@ def _to_slots(points: list[tuple[datetime, float, float | None, float | None]], 
     """[(początek okresu, wartość, P10, P90)] → energia w półgodzinach.
     Długość okresu = najczęstszy odstęp między punktami (15 min, 30 min, 1 h…);
     energia okresu dzielona jest proporcjonalnie na półgodziny, które przykrywa."""
-    points = sorted(points, key=lambda p: p[0])
+    ok = lambda v: v is None or math.isfinite(v)      # noqa: E731 – „nan” z integracji to brak danych, nie prognoza
+    points = sorted((p for p in points if p[1] is not None and all(ok(v) for v in p[1:])), key=lambda p: p[0])
     if not points:
         return {}
     gaps = [(b[0] - a[0]).total_seconds() / 60 for a, b in zip(points, points[1:]) if b[0] > a[0]]
@@ -158,7 +160,11 @@ def daily_total(st: dict) -> float | None:
     except (TypeError, ValueError):
         return None
     u = (st.get("attributes") or {}).get("unit_of_measurement", "kWh")
-    return v / 1000 if u == "Wh" else v if u in ("kWh", None, "") else None
+    v = v / 1000 if u == "Wh" else v if u in ("kWh", None, "") else math.nan
+    return v if 0 <= v <= MAX_DAY_KWH else None      # „nan”, ujemna albo niemożliwa suma dnia = brak prognozy
+
+
+MAX_DAY_KWH = 1000.0     # tyle w dobę nie da żaden domowy dach
 
 
 def _day(slots: dict, d: date) -> dict:

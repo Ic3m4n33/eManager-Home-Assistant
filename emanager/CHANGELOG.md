@@ -5,6 +5,11 @@
 
 - **The expected cost no longer jumps every half hour.** eManager checks each plan against 24 possible futures (weather and usage). It used to draw a completely new set every half hour, so the cost and the bad-day cost could move by almost £1 while the forecast and the plan stayed the same. Each day now keeps its own futures. The amount still moves slowly: up as the battery empties during the day, down as it charges at night.
 - **At 00:30** hot water was counted for three days instead of two, which added a one-off jump; fixed.
+- **At 08:00** the cost could jump by about £0.70 on days with a little winter sun: the energy left at the end of the 48 hours was valued as if that sun would refill the whole battery; fixed.
+- **The plan no longer switches back and forth** between two nearly equal options, taking the saving and tomorrow's cost with it. A new option now has to be at least 10p better over 48 hours, the same limit Control uses before it writes anything.
+- **Impossible readings are ignored:** a battery level outside 0 to 100%, hours above 24, or a sensor that reports "not a number" gave an absurd plan or an error. Without a battery level eManager now says so.
+- **No blind writes:** when the inverter's integration has no current value (a short loss of connection), eManager waits instead of writing. This applies to every supported inverter.
+- **Below its reserve** the battery is no longer planned as charging by itself, and it never gives more than the inverter can pass on.
 - **Narrow tablet:** the text under the inverter tiles on Now moved by one line when a tile's description wrapped; fixed.
 - **Repository address:** corrected a typo in the account name.
 

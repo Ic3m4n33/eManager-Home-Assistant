@@ -9,12 +9,12 @@ eManager NIE steruje ogrzewaniem: przy ogrzewaniu olejowym nie oszczÄ™dza to prÄ
 """
 from __future__ import annotations
 
+from .data import _num as _liczba
+
 
 def _num(v):
-    try:
-        return round(float(v), 1)
-    except (TypeError, ValueError):
-        return None
+    v = _liczba(v)
+    return None if v is None else round(v, 1)
 
 
 def _nazwa(eid: str, attrs: dict) -> str:

@@ -20,6 +20,8 @@ import threading
 import uuid
 from datetime import datetime, timedelta
 
+from .data import _num
+
 WAIT_MIN = 10            # po tylu minutach Sterowanie wraca do planu…
 AGREE = 2                # …jeśli tyle przeliczeń z rzędu dało ten sam wynik
 RUN_GAP_MIN = 4          # przeliczenia bliżej siebie liczymy jako jedno (jak w apply.py i zapisy.py)
@@ -51,13 +53,6 @@ def _locked(fn):
 
 def _b(pl: str, en: str) -> dict:
     return {"pl": pl, "en": en}
-
-
-def _num(v):
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
 
 
 def _norm(v):

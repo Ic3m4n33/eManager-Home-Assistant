@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
 
 # Nazwy opcji trybu Eddi w różnych wersjach integracji (bierzemy pierwszą, która pasuje do odczytanych opcji)
@@ -56,13 +57,6 @@ def _mem(store) -> dict:
         except AttributeError:
             pass
     return m
-
-
-def _num(v) -> float | None:
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
 
 
 def live_view(flow: dict | None, devices: list[dict], d: dict) -> dict:
@@ -142,11 +136,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     # „Optymistyczna prognoza” liczona w run_once (ten sam zespół prognoz): bateria dojdzie prawie do pełna
     # i zostanie nadwyżka słońca na wodę. Dodatkowo bateria MUSI już teraz być blisko pełna (nie zabieramy jej słońca).
     wc = (snap or {}).get("ciepla_woda_ster") or {}
-    soc = None
-    try:
-        soc = float((states.get(cfg.entities.soc) or {}).get("state"))
-    except (TypeError, ValueError):
-        pass
+    soc = pct((states.get(cfg.entities.soc) or {}).get("state"))
     T = _mem(store)
     optimistic = bool(wc.get("gate"))
     is_on = cur is not None and str(cur).lower() == str(on_opt).lower()

@@ -21,7 +21,8 @@ from __future__ import annotations
 import time as _time
 from datetime import datetime, timedelta
 
-from .zapisy import SOC_STEP, keep_start, settle
+from .data import _num, pct
+from .zapisy import SOC_STEP, keep_start, settle, unread
 
 PENDING_MIN = 5          # tyle minut czekamy na potwierdzenie zapisu (potem „niepotwierdzone”)
 FAILS_PAUSE = 2          # tyle niepotwierdzonych zapisów dziś → przerwa do jutra
@@ -78,13 +79,6 @@ def _inside(x: int, a: int, b: int) -> bool:
 def _between(x: int, a: int, b: int) -> bool:
     """x ściśle pomiędzy a i b na tarczy zegara (sąsiednie programy Deye)."""
     return a != b and 0 < (x - a) % 1440 < (b - a) % 1440
-
-
-def _num(v):
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -557,13 +551,15 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if es is None:
         store.inverter_ctl = {"stan": "brak", "opis": {"pl": "Nie znalazłem wybranego falownika w Home Assistant.", "en": "I couldn't find the chosen inverter in Home Assistant."}}
         return {"stan": "brak"}
-    soc = _num((states.get(getattr(cfg.entities, "soc", None) or "") or {}).get("state"))
+    soc = pct((states.get(getattr(cfg.entities, "soc", None) or "") or {}).get("state"))
     if mode == "sterowanie" and _confirm(client, store, states, now):
         return {"stan": "czeka"}
     res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
     from . import pilnuj as PI
     need = res["zapisy"]
+    if unread(need, states):
+        return {"stan": "brak_odczytu", "problem": res["problem"]}
     writes, at_once = PI.filter_writes(store, need, now, snap)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
     if need and not writes:
         return {"stan": "czeka", "problem": res["problem"]}

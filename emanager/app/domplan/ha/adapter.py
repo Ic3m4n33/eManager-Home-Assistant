@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, time, timedelta
 
 from ..model import BatteryState, Intent, Slot
+from .data import _num
 
 MAX_A = 62.5              # zapas, gdy encja falownika nie podaje swojego maksimum (Solis RHI-3K: 62,5 A)
 TOP_A = 100.0             # najwyższy prąd, jaki eManager w ogóle zapisuje (apply.LIMITS)
@@ -79,23 +80,20 @@ class ReadOnlyHAAdapter:
 
     # ---- odczyt ---------------------------------------------------------------
     def read(self, states: dict[str, dict]) -> InverterView:
-        def num(role):
+        def num(role, top_v=1000.0):
+            """Liczba z falownika albo None. Wartość niemożliwa (nan, ujemna, godzina 300) to błąd odczytu: liczona jako
+            prawdziwa dawała plan z cudzym oknem ładowania i radę, żeby „poprawić” dobre ustawienie."""
             e = self.entities.get(role)
-            try:
-                return float(states[e]["state"]) if e and e in states else None
-            except (TypeError, ValueError):
-                return None
+            v = _num(states[e].get("state")) if e and e in states else None
+            return v if v is not None and 0 <= v <= top_v else None
 
         def hm(h_role, m_role):
-            h, m = num(h_role), num(m_role)
+            h, m = num(h_role, 24), num(m_role, 59)
             return time(int(h) % 24, int(m or 0) % 60) if h is not None else None
 
         def top(role):
             e = self.entities.get(role)
-            try:
-                return float(((states.get(e) or {}).get("attributes") or {}).get("max")) if e else None
-            except (TypeError, ValueError):
-                return None
+            return _num(((states.get(e) or {}).get("attributes") or {}).get("max")) if e else None
 
         user = self.user_amps or {}
         e_modes = self.entities.get("tryby")

@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from .data import _num
+
 LIMIT_MIN = 2.0          # od tej różnicy warto coś zrobić
 NEAR_MIN = 20            # ładowanie tyle minut przed oknem = okno według zegara falownika, a nie awaria
 NIGHTS = 3
@@ -42,10 +44,10 @@ def offset(states: dict, inv: dict, now: datetime) -> float | None:
 
     full, hh, mm = st("zegar"), st("zegar_godzina"), st("zegar_minuta")
     if hh and mm:
-        try:
-            val, src = float(hh["state"]) * 60 + float(mm["state"]), mm
-        except ValueError:
+        h, m = _num(hh["state"]), _num(mm["state"])
+        if h is None or m is None:
             return None
+        val, src = h * 60 + m, mm
         if not 0 <= val < 1440:
             return None
     elif full:
@@ -72,10 +74,10 @@ def window(states: dict, inv: dict, cheap) -> tuple[int, int] | None:
     """Okno ładowania ustawione w falowniku (minuty doby), a gdy nieznane – tanie okno taryfy."""
     v = []
     for r in ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta"):
-        try:
-            v.append(int(float((states.get(inv.get(r) or "") or {}).get("state"))))
-        except (TypeError, ValueError):
+        x = _num((states.get(inv.get(r) or "") or {}).get("state"))
+        if x is None or not 0 <= x < (24 if r.endswith("godzina") else 60):
             break
+        v.append(int(x))
     if len(v) == 4 and (v[0], v[1]) != (v[2], v[3]):
         return v[0] * 60 + v[1], v[2] * 60 + v[3]
     if cheap and cheap[0] != cheap[1]:
