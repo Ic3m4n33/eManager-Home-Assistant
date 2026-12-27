@@ -12,7 +12,7 @@
 - **Reports:** cost, solar, house use and grid by day, week, month and year
 - **Learning:** adjusts to your own usage and battery
 
-<img width="2360" height="2576" alt="eManager-1-now-dark_1" src="https://github.com/user-attachments/assets/5b6ada1a-e8e2-41e4-9f65-6a3b3f866b64" />
+
 <img width="2360" height="3158" alt="eManager-2-plan-dark" src="https://github.com/user-attachments/assets/a4cda84d-e7d8-4b1c-9482-5d905b328ec1" />
 <img width="2360" height="2000" alt="eManager-4-reports-dark" src="https://github.com/user-attachments/assets/9fa571e3-d3c5-4ec6-a25a-f426bc351ba3" />
 
