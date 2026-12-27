@@ -1635,12 +1635,13 @@ async function settled() { const t = Date.now(); while ((TOUCH || Date.now() - M
 // Teksty z liczbami na żywo bywają raz w jednej, raz w dwóch liniach: pole raz powiększone już się nie kurczy (do zmiany szerokości lub zakładki)
 const HELD = new Map();
 function holdHeights() {
-  document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#costNow").forEach((el) => {
-    const w = (el.closest(".card") || el).clientWidth, k = (el.id || el.dataset.hold) + (el.id === "flowExtra" ? el.querySelectorAll(".ib").length : ""), o = HELD.get(k); if (!w) return;
+  // od środka: kafelki falownika (#invBox) przed polem, w którym leżą (#flowExtra)
+  [...document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#invBox,#costNow")].reverse().forEach((el) => {
+    const w = (el.closest(".card") || el).clientWidth, k = (el.id || el.dataset.hold) + (/^(flowExtra|invBox)$/.test(el.id) ? el.querySelectorAll(".ib").length : ""), o = HELD.get(k); if (!w) return;
     el.style.minHeight = o && o.w === w ? o.h + "px" : "";
     const h = Math.ceil(el.getBoundingClientRect().height); el.style.minHeight = h + "px"; HELD.set(k, {w, h}); });
 }
-function dropHeights() { HELD.clear(); document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#costNow").forEach((el) => { el.style.minHeight = ""; }); }
+function dropHeights() { HELD.clear(); document.querySelectorAll("#view [data-hold],#h3say,#h3dev,#flowExtra,#invBox,#costNow").forEach((el) => { el.style.minHeight = ""; }); }
 
 // =====================================================================
 //  RYSOWANIE: nagłówek, zakładki, komunikaty

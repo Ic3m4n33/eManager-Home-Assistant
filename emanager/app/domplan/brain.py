@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field, replace
+from datetime import date
 
 import numpy as np
 
@@ -34,7 +35,7 @@ from .model import SLOT_HOURS
 RISK_LAMBDA = {"cautious": 0.5, "balanced": 0.2, "bold": 0.0}
 
 # Zespół możliwych przyszłości (Brain 2): tyle losowych, ale realistycznych wariantów pogody i zużycia
-# ocenia każdą strategię. Losowanie jest powtarzalne (ziarno z czasu planu) – te same dane = ta sama decyzja.
+# ocenia każdą strategię. Losowanie jest powtarzalne (ziarno z daty) – te same dane = ta sama decyzja.
 ENSEMBLE_N = 24
 # „Wcześniej z baterii”: zmiana końca okna ładowania to 2 zapisy (godzina + minuta) i zwykle powrót
 # następnej nocy – w ocenie liczymy je jak zapisy, żeby opcja wygrywała tylko z wyraźnym zyskiem.
@@ -43,19 +44,25 @@ CVAR_Q = 0.2          # „zły dzień” = średnia z 20 % najdroższych warian
 Z90 = 1.2816          # P10 / P90 w rozkładzie normalnym
 
 
-def _latent(rng, day_idx: np.ndarray, rho: float, w_day: float) -> np.ndarray:
-    """Ukryty „czynnik pogody” dla każdej półgodziny: wspólny dla całego dnia (pochmurny dzień jest pochmurny
-    od rana) + powoli zmienne odchylenia w ciągu dnia (AR(1)). Rozkład brzegowy ~ N(0, 1)."""
-    n = len(day_idx)
-    days = rng.standard_normal(int(day_idx.max()) + 1 if n else 1)
-    ar = np.empty(n)
-    x = rng.standard_normal()
-    e = rng.standard_normal(n)
-    k = math.sqrt(1 - rho * rho)
-    for i in range(n):
-        x = rho * x + k * e[i]
-        ar[i] = x
-    return w_day * days[day_idx] + math.sqrt(1 - w_day * w_day) * ar
+def _latent(days: list[date], n: int, salt: int, rho: float, w_day: float) -> dict[date, np.ndarray]:
+    """Ukryty „czynnik pogody” dla każdej półgodziny doby: {data: tablica 48 × n przyszłości}. Wspólny dla całego dnia
+    (pochmurny dzień jest pochmurny od rana) + powoli zmienne odchylenia w ciągu dnia (AR(1)). Rozkład ~ N(0, 1).
+
+    Losowanie zależy od DATY, a nie od chwili liczenia: gdy okno 48 h przesuwa się o pół godziny, wspólne godziny
+    zachowują te same przyszłości. Ziarno z początku okna dawało co pół godziny zupełnie nowe przyszłości, więc
+    koszt skakał (27 gru 12:00: £3.61 → £4.42), choć prognoza i plan stały w miejscu.
+    Przyszłości są parami przeciwne (z, −z), więc ich średnia nie odchyla się od prognozy."""
+    m, k, out = (n + 1) // 2, math.sqrt(1 - rho * rho), {}
+    for d in days:
+        rng = np.random.default_rng([d.toordinal(), salt])
+        day, x, e = rng.standard_normal(m), rng.standard_normal(m), rng.standard_normal((48, m))
+        ar = np.empty((48, m))
+        for i in range(48):
+            x = rho * x + k * e[i]
+            ar[i] = x
+        z = w_day * day + math.sqrt(1 - w_day * w_day) * ar
+        out[d] = np.concatenate([z, -z], axis=1)[:, :n]
+    return out
 
 
 def _from_z(z: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.ndarray) -> np.ndarray:
@@ -172,15 +179,15 @@ class Brain:
         pv10, pv90 = np.minimum(pv10, pv50), np.maximum(pv90, pv50)
         l10 = np.minimum(np.array(load_lo, float)[:len(ld50)], ld50)
         l90 = np.maximum(np.array(load_hi, float)[:len(ld50)], ld50)
-        d0 = expected[0].start.date()
-        day_idx = np.array([(s.start.date() - d0).days for s in expected], int)
-        seed = int(expected[0].start.timestamp()) // 60 % (2 ** 31)
-        rng = np.random.default_rng(seed)
+        days = sorted({s.start.date() for s in expected})
+        z_pv, z_ld = _latent(days, n, 1, 0.9, 0.75), _latent(days, n, 2, 0.7, 0.5)
+        at = [(s.start.date(), s.start.hour * 2 + s.start.minute // 30) for s in expected]
+        z_pv, z_ld = np.array([z_pv[d][i] for d, i in at]), np.array([z_ld[d][i] for d, i in at])
         pv_cap = np.maximum(pv90 * 1.15, pv50)                 # bez „słońca ponad niebo”
         out = []
-        for _ in range(n):
-            pv = np.clip(_from_z(_latent(rng, day_idx, 0.9, 0.75), pv10, pv50, pv90), 0.0, pv_cap)
-            ld = np.clip(_from_z(_latent(rng, day_idx, 0.7, 0.5), l10, ld50, l90), 0.02, None)
+        for j in range(n):
+            pv = np.clip(_from_z(z_pv[:, j], pv10, pv50, pv90), 0.0, pv_cap)
+            ld = np.clip(_from_z(z_ld[:, j], l10, ld50, l90), 0.02, None)
             out.append([replace(s, pv_kwh=float(p), load_kwh=float(q)) for s, p, q in zip(expected, pv, ld)])
         return out
 

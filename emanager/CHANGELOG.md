@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.37.7
+**A steady 48-hour cost**
+
+- **The expected cost no longer jumps every half hour.** eManager checks each plan against 24 possible futures (weather and usage). It used to draw a completely new set every half hour, so the cost and the bad-day cost could move by almost £1 while the forecast and the plan stayed the same. Each day now keeps its own futures. The amount still moves slowly: up as the battery empties during the day, down as it charges at night.
+- **At 00:30** hot water was counted for three days instead of two, which added a one-off jump; fixed.
+- **Narrow tablet:** the text under the inverter tiles on Now moved by one line when a tile's description wrapped; fixed.
+- **Repository address:** corrected a typo in the account name.
+
 ## 0.37.6
 **Heat pump: Panasonic Aquarea through HeishaMon (readings only)**
 

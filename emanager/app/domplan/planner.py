@@ -295,7 +295,9 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
 
     for idxs in days.values():
         # Only plan days whose full window (from midnight) is in the horizon
-        if plans[idxs[0]].slot.start.hour != 0:
+        # (o 00:30 dzisiejszy dzień jest już zaczęty: liczony jako pełny dawał trzecią dobę wody i skok kosztu)
+        first = plans[idxs[0]].slot.start
+        if first.hour or first.minute:
             continue
         chunks = []  # (cost_p_per_kwh, slot_index, kind, kwh)
         for i in idxs:
