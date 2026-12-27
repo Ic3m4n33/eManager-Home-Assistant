@@ -41,7 +41,9 @@ It depends on your tariff, the season and your inverter. It helps most with half
 
 You need Home Assistant OS or Supervised.
 
-1. Go to Settings → Add-ons → Add-on Store → ⋮ → Repositories and add:
+[![Add this repository to my Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FIc3m4n33%2Femanager-home-assistant)
+
+1. Click the button above, or go to Settings → Add-ons → Add-on Store → ⋮ → Repositories and add:
 `https://github.com/Ic3m4n33/eManager-Home-Assistant`
 2. Install eManager, start it and open it from the sidebar.
 3. Connect your inverter, tariff and solar forecast in Devices.
@@ -49,6 +51,18 @@ You need Home Assistant OS or Supervised.
 
 ## Testers wanted
 
-If you have an inverter other than Solis, please run Trial for a few days and post your log here. eManager may become a paid product later, but the first 10 to 15 people who test it and post their log keep the app and its updates free for life.
+If you have an inverter other than Solis, please run Trial for a few days and post your log in the [forum thread](https://community.home-assistant.io/t/emanager-solar-ev-battery-heating/1039648). eManager may become a paid product later, but the first 10 to 15 people who test it and post their log keep the app and its updates free for life.
 
-Bug reports and ideas are welcome in this thread.
+Bug reports and ideas are welcome in the [forum thread](https://community.home-assistant.io/t/emanager-solar-ev-battery-heating/1039648) too.
+
+**Full documentation:** [`emanager/DOCS.md`](emanager/DOCS.md)
+
+## License
+
+Source-available – see [`LICENSE`](LICENSE). You may view, install, run and modify eManager for
+**personal, non-commercial home use**. Redistribution and commercial use need the author's written
+permission. Contributions back to this repository are welcome. No warranty; eManager offers advice, not
+professional energy, financial or electrical advice.
+
+Third-party: the 3D view bundles [three.js](https://threejs.org) (MIT License, © 2010-2024 three.js authors);
+its licence is in `emanager/app/domplan/ha/web/vendor/LICENSE-three.txt`. The eManager licence does not apply to it.
