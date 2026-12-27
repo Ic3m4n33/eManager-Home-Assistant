@@ -337,6 +337,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .hcw{position:relative}.hcw svg{touch-action:pan-y}
 .htip{position:absolute;top:6px;z-index:5;min-width:170px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--sep);box-shadow:0 10px 28px -10px rgba(0,0,0,.45);font-size:12.5px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
 [data-theme=dark] .htip{background:rgba(16,22,40,.96)}
+.hpb{cursor:pointer}.hpb:hover{background:var(--fill)}.hpb .h3l-l svg{margin-left:auto;flex:none}.hcwp{position:relative}.hcwp svg{touch-action:pan-y;display:block}.hpw h3{margin:20px 0 8px;font-size:15px}.hpw .hnav{margin:6px 0 12px}.hptiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hptiles .big{font-size:22px;white-space:nowrap}@media (max-width:480px){.hptiles .htile{padding:10px}.hptiles .big{font-size:17px}}
 .htip[hidden]{display:none}   /* bez tego display:flex wygrywał z „hidden” i pusta podpowiedź wisiała w rogu */
 .htip b{font-weight:600;margin-bottom:2px}.htip span{display:flex;align-items:center;gap:7px;color:var(--text2)}.htip i{width:9px;height:9px;border-radius:3px;flex:none}
 .htip em{font-style:normal;margin-left:auto;padding-left:12px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
@@ -730,7 +731,7 @@ const T = {
   ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
-  ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C", hp_flow:"zasilanie", hp_water:"woda", hp_heats:"grzeje", hp_cools:"chłodzi", hp_dhw:"grzeje wodę", hp_runs:"pracuje", hp_waits:"czeka", hp_off:"wyłączona", hp_m_heat:"ogrzewanie", hp_m_cool:"chłodzenie", hp_m_dhw:"ciepła woda",
+  ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C", hp_flow:"zasilanie", hp_water:"woda", hp_heats:"grzeje", hp_cools:"chłodzi", hp_dhw:"grzeje wodę", hp_runs:"pracuje", hp_waits:"czeka", hp_defrost:"odszrania się", pw_open:"Wykresy i odczyty pompy", pw_24:"Ostatnie 24 godziny", pw_now:"Wróć do teraz", pw_el:"Prąd", pw_heat:"Ciepło", pw_flow:"Zasilanie", pw_water:"Ciepła woda", pw_out:"Na zewnątrz", pw_room:"W domu", pw_c_power:"Prąd i oddawane ciepło", pw_c_temp:"Temperatury", pw_strip:"Pompa:", pw_fail:"Nie udało się wczytać historii pompy z Home Assistant. Zamknij to okno i spróbuj jeszcze raz.", pw_none:"Home Assistant nie ma historii z tego okresu.", pw_all:"Wszystkie odczyty teraz", hp_off:"wyłączona", hp_house:"dom", hp_tank:"ciepła woda", hp_m_heat:"ogrzewanie", hp_m_cool:"chłodzenie", hp_m_dhw:"ciepła woda",
   wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
   ct_yes:"Włącz Sterowanie",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
@@ -1085,7 +1086,7 @@ const T = {
   ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
-  ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C", hp_flow:"flow", hp_water:"water", hp_heats:"heating", hp_cools:"cooling", hp_dhw:"heating water", hp_runs:"running", hp_waits:"idle", hp_off:"off", hp_m_heat:"heating mode", hp_m_cool:"cooling mode", hp_m_dhw:"hot water",
+  ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C", hp_flow:"flow", hp_water:"water", hp_heats:"heating", hp_cools:"cooling", hp_dhw:"heating water", hp_runs:"running", hp_waits:"idle", hp_defrost:"defrosting", pw_open:"Heat pump charts and readings", pw_24:"Last 24 hours", pw_now:"Back to now", pw_el:"Electricity", pw_heat:"Heat", pw_flow:"Flow", pw_water:"Hot water", pw_out:"Outdoors", pw_room:"Indoors", pw_c_power:"Electricity and heat output", pw_c_temp:"Temperatures", pw_strip:"Pump:", pw_fail:"Couldn't load the pump's history from Home Assistant. Close this window and try again.", pw_none:"Home Assistant has no history for this period.", pw_all:"All readings now", hp_off:"off", hp_house:"house", hp_tank:"hot water", hp_m_heat:"heating mode", hp_m_cool:"cooling mode", hp_m_dhw:"hot water",
   wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
   ct_yes:"Switch Control on",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
@@ -2394,19 +2395,82 @@ function waterSub(x) {
     : raw ? x.stan : tr("ew_stop");
   return [x.temp != null ? tr("ew_temp", {t: num(x.temp, 0)}) : null, st].filter(Boolean).join(" · ");
 }
-// pompa ciepła: temperatura i co robi. Pracę poznajemy po mocy (> 100 W); bez czujnika mocy pokazujemy sam ustawiony tryb.
+// pompa ciepła: temperatura, co robi (liczy serwer: flow.pump_doing) i COP; bez czujnika mocy pokazujemy sam ustawiony tryb
+const HP_ST = {wylaczona: "hp_off", czeka: "hp_waits", odszrania: "hp_defrost", woda: "hp_dhw", dom: "hp_heats", chlodzi: "hp_cools", pracuje: "hp_runs"};
 function pumpSub(x) {
-  const m = String(x.tryb || "").toLowerCase(), k = /^off$|wył/.test(m) ? "off" : /dhw|hot.?water|ciep\S* wod/.test(m) ? "dhw" : /heat.?cool|auto/.test(m) ? "" : /cool|chłod/.test(m) ? "cool" : /heat|grz/.test(m) ? "heat" : "";
   const what = x.temp != null ? tr(x.temp_co === "woda" ? "hp_water" : "hp_flow") : null;
-  if (x.w == null) return [what, k === "off" ? tr("hp_off") : k ? tr("hp_m_" + k) : x.tryb].filter(Boolean).join(" · ");
-  const st = x.w > 100 ? tr({heat: "hp_heats", cool: "hp_cools", dhw: "hp_dhw"}[k] || "hp_runs") : tr(k === "off" ? "hp_off" : "hp_waits");
-  return [what ? `${what} ${num(x.temp, 0)}°C` : null, st].filter(Boolean).join(" · ");
+  if (x.w == null) { const m = String(x.tryb || ""), k = {heat: "hp_m_heat", cool: "hp_m_cool", off: "hp_off", "dhw only": "hp_m_dhw"}[m.toLowerCase()];
+    return [what && `${what} ${num(x.temp, 0)}°C`, k ? tr(k) : m].filter(Boolean).join(" · "); }
+  return [what && `${what} ${num(x.temp, 0)}°C`, tr(HP_ST[x.robi] || "hp_runs"), x.cop ? `COP ${num(x.cop, 1)}` : null].filter(Boolean).join(" · ");
 }
+// ---- widok pompy: dotknięcie kafelka → wykresy z 24 godzin i wszystkie odczyty ----
+const HP_SER = {moc: ["var(--blue)", "pw_el"], moc_cieplna: ["var(--orange)", "pw_heat"], temp_zasilania: ["var(--red)", "pw_flow"], temperatura: ["var(--teal)", "pw_water"],
+  temp_zewn_pompy: ["var(--purple)", "pw_out"], temp_pokoju: ["var(--green)", "pw_room"]};
+const HP_DO = {dom: "var(--orange)", woda: "var(--teal)", chlodzi: "var(--blue)", odszrania: "var(--purple)", pracuje: "var(--gray)"};
+async function openPump(id, back) {
+  const sh = S.sheet && S.sheet.pompa === id ? S.sheet : (S.sheet = {step: "kat", pompa: id, hide: new Set(), dev: {}});
+  sh.back = back || 0; sh.busy = true; sh.fail = false; renderPump();
+  if (!sh.dane || !S.dev) await loadDevices();                    // świeże odczyty przy otwarciu
+  let r = null; try { r = await getJSON(`api/pompa?id=${encodeURIComponent(id)}&cofnij=${sh.back}`); } catch (e) { /* niżej */ }
+  if (S.sheet !== sh || (r && r.cofnij !== sh.back)) return;
+  sh.busy = false; sh.fail = !r; if (r) sh.dane = r; renderPump();
+}
+function hpChart(D, keys, unit, div, hide, strip) {
+  const has = keys.filter((k) => D.serie[k]); if (!has.length) return "";
+  const on = has.filter((k) => !hide.has(k)), W = Math.round(Math.min(880, Math.max(300, (document.documentElement.clientWidth || 880) - 60))), H = strip ? 214 : 196, L = 46, R = 10, T = 12, n = 96, ih = 150, iw = W - L - R;
+  const v = on.flatMap((k) => D.serie[k]).filter((x) => x !== null).map((x) => x / div), step0 = (s) => [.1, .2, .5, 1, 2, 5, 10, 20].find((q) => s / q <= 4) || 50;
+  let lo = v.length ? Math.min(...v) : 0, hi = v.length ? Math.max(...v) : 1; if (div > 1) { lo = 0; hi = Math.max(hi, .4); }
+  const st = step0(Math.max(hi - lo, div > 1 ? .4 : 4)); lo = Math.floor(lo / st) * st; hi = Math.max(Math.ceil(hi / st) * st, lo + st);
+  const X = (i) => L + iw * i / n, Y = (y) => T + ih * (1 - (y - lo) / (hi - lo)); let g = "";
+  for (let y = lo; y <= hi + st / 9; y += st) g += `<line x1="${L}" x2="${W - R}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}" stroke="var(--sep)"/><text x="${L - 7}" y="${(Y(y) + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="var(--text3)">${num(y, st < 1 ? 1 : 0)}${unit === "kW" ? "" : "°"}</text>`;
+  const t0 = parseT(D.od), every = W < 520 ? 6 : 3;
+  for (let i = 0; i <= n; i++) { const t = new Date(t0.getTime() + i * 9e5); if (t.getMinutes() < 15 && t.getHours() % every === 0 && i > 2 && i < n - 1) g += `<text x="${X(i - t.getMinutes() / 15).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--text3)">${String(t.getHours()).padStart(2, "0")}:00</text>`; }
+  const path = (a) => { let d = "", pen = false; a.forEach((x, i) => { if (x === null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i + .5).toFixed(1)},${Y(x / div).toFixed(1)}`; pen = true; }); return d; };
+  const bar = strip ? (D.robi || []).map((r, i) => HP_DO[r] ? `<rect x="${X(i).toFixed(1)}" y="${T + ih + 8}" width="${(iw / n + .4).toFixed(1)}" height="9" fill="${HP_DO[r]}"/>` : "").join("") : "";
+  const did = strip ? Object.keys(HP_DO).filter((k) => (D.robi || []).includes(k)) : [];
+  return `<div class="hpc" data-hpk="${keys.join()}" data-div="${div}" data-unit="${unit}"><div class="hcwp"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(tr(strip ? "pw_c_power" : "pw_c_temp"))}" data-g="${[W, L, iw].join()}">${g}${bar}
+      ${on.map((k) => `<path d="${path(D.serie[k])}" fill="none" stroke="${HP_SER[k][0]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join("")}
+      <line class="hguide" y1="${T}" y2="${T + ih}" stroke="var(--text2)" visibility="hidden" pointer-events="none"/></svg><div class="htip" hidden></div></div>
+    <div class="legend hfilter" role="group" aria-label="${esc(tr("h_filter"))}">${has.map((k) => `<button class="hser${hide.has(k) ? " off" : ""}" data-hps="${k}" aria-pressed="${!hide.has(k)}"><i style="background:${HP_SER[k][0]}"></i>${esc(tr(HP_SER[k][1]))}</button>`).join("")}</div>
+    ${did.length ? `<div class="legend small">${esc(tr("pw_strip"))} ${did.map((k) => `<span><i style="background:${HP_DO[k]}"></i>${esc(tr(HP_ST[k]))}</span>`).join("")}</div>` : ""}</div>`;
+}
+function renderPump() {
+  const sh = S.sheet, D = sh.dane, x = ((S.flow || {}).urzadzenia || []).find((q) => q.id === sh.pompa) || {}, dev = S.dev && S.dev.urzadzenia.find((q) => q.id === sh.pompa);
+  const title = x.nazwa || (dev ? devLabel(dev) : tr("cd_pompa")), rows = dev ? S.dev.katalog.kategorie.pompa_ciepla.roles.filter((r) => dev.encje[r]) : [];
+  const day = (t) => t.toLocaleDateString(loc(), {day: "numeric", month: "short"}) + " " + t.toLocaleTimeString(loc(), {hour: "2-digit", minute: "2-digit"});
+  let range = ""; if (D) { const a = parseT(D.od); range = `${day(a)} – ${day(new Date(a.getTime() + 864e5))}`; }
+  const nav = `<div class="hnav"><button class="icon-btn" data-hpn="1" ${sh.back >= 9 || sh.busy ? "disabled" : ""} aria-label="${esc(tr("h_prev"))}">${icon("chevl", 18)}</button><div class="t"><b>${esc(sh.back ? range : tr("pw_24"))}</b><span>${sh.back ? `<button class="link" data-hpn="0">${esc(tr("pw_now"))}</button>` : esc(range)}</span></div>
+    <button class="icon-btn" data-hpn="-1" ${sh.back && !sh.busy ? "" : "disabled"} aria-label="${esc(tr("h_next"))}">${icon("chev", 18)}</button></div>`;
+  const tile = (l, v) => v == null ? "" : `<div class="htile"><div class="label">${esc(l)}</div><div class="big">${esc(v)}</div></div>`;
+  let mid = `<p class="muted">${esc(tr(sh.fail ? "pw_fail" : "h_loading"))}</p>`;
+  if (D && !sh.fail) { const c = hpChart(D, ["moc", "moc_cieplna"], "kW", 1000, sh.hide, true), t = hpChart(D, ["temp_zasilania", "temperatura", "temp_zewn_pompy", "temp_pokoju"], "°C", 1, sh.hide, false);
+    mid = `<div class="hptiles">${tile(tr("pw_el"), D.prad_kwh == null ? null : num(D.prad_kwh, 1) + " kWh")}${tile(tr("pw_heat"), D.cieplo_kwh == null ? null : num(D.cieplo_kwh, 1) + " kWh")}${tile("COP", D.cop == null ? null : num(D.cop, 1))}</div>
+      ${c ? `<h3>${esc(tr("pw_c_power"))} (kW)</h3>${c}` : ""}${t ? `<h3>${esc(tr("pw_c_temp"))} (°C)</h3>${t}` : ""}${c || t ? "" : `<p class="muted">${esc(tr("pw_none"))}</p>`}`; }
+  const live = rows.map((r) => `<div class="row"><span>${esc(L(S.dev.katalog.odczyty[r].label))}</span><b>${esc(roleVal(r, S.dev.stany[dev.encje[r]]) ?? "—")}</b></div>`).join("");
+  const old = $("#sheet .body"), top = old ? old.scrollTop : 0, still = old ? " still" : "";
+  $("#sheet").innerHTML = `<div class="sheet-bg${still}" id="sbg"><div class="sheet wide" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="icon-btn" data-hpx aria-label="${esc(tr("cancel"))}">${icon("x", 18)}</button></header>
+    <div class="body hpw"${sh.busy && D ? ' style="opacity:.6"' : ""}>${x.id ? `<p class="lead">${esc([x.w == null ? "" : kw(x.w), pumpSub(x)].filter(Boolean).join(" · "))}</p>` : ""}${nav}${mid}${live ? `<h3>${esc(tr("pw_all"))}</h3>${live}` : ""}</div></div></div>`;
+  $("#sheet .body").scrollTop = top; document.body.style.overflow = "hidden";
+  $("#sbg").onclick = (e) => { if (e.target.id === "sbg") closeSheet(); }; $("[data-hpx]").onclick = closeSheet;
+  document.querySelectorAll("[data-hpn]").forEach((b) => b.onclick = () => openPump(sh.pompa, b.dataset.hpn === "0" ? 0 : sh.back + Number(b.dataset.hpn)));
+  document.querySelectorAll("[data-hps]").forEach((b) => b.onclick = () => { const k = b.dataset.hps; sh.hide.has(k) ? sh.hide.delete(k) : sh.hide.add(k); renderPump(); const f = $(`[data-hps="${k}"]`); if (f) f.focus({preventScroll: true}); });
+  document.querySelectorAll(".hpc").forEach((w) => { const svg = w.querySelector("svg"), tip = w.querySelector(".htip"), g = svg.querySelector(".hguide"), [W, Lx, iw] = svg.dataset.g.split(",").map(Number), div = Number(w.dataset.div), u = w.dataset.unit;
+    const hide = () => { tip.hidden = true; g.setAttribute("visibility", "hidden"); };
+    svg.onpointermove = svg.onpointerdown = (e) => { const r = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - r.left) * W / r.width - Lx) / iw * 96); if (i < 0 || i > 95) return hide();
+      const ks = w.dataset.hpk.split(",").filter((k) => D.serie[k] && !sh.hide.has(k) && D.serie[k][i] !== null), did = div > 1 && (D.robi || [])[i]; if (!ks.length) return hide();
+      tip.innerHTML = `<b>${esc(day(new Date(parseT(D.od).getTime() + i * 9e5)))}</b>` + ks.map((k) => `<span><i style="background:${HP_SER[k][0]}"></i>${esc(tr(HP_SER[k][1]))}<em>${num(D.serie[k][i] / div, div > 1 ? 2 : 1)} ${u}</em></span>`).join("") + (did ? `<span>${esc(tr(HP_ST[did]))}</span>` : "");
+      const gx = Lx + iw * (i + .5) / 96, px = gx * r.width / W; g.setAttribute("x1", gx); g.setAttribute("x2", gx); g.setAttribute("visibility", "visible"); tip.hidden = false;
+      const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(r.width - tw, px + (px > r.width / 2 ? -tw - 12 : 12))) + "px"; };
+    svg.onpointerleave = svg.onpointercancel = hide; });
+}
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-hp]"); if (b) openPump(b.dataset.hp); });
+document.addEventListener("keydown", (e) => { const b = (e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-hp]"); if (b) { e.preventDefault(); openPump(b.dataset.hp); } });
 const DEV_SUB = {ciepla_woda: waterSub, pompa_ciepla: pumpSub}, devSub = (x) => (DEV_SUB[x.kategoria] || (() => ""))(x);
 function devCells(f, N) {
   return f.urzadzenia.map((x) => { const n = N["d_" + x.id];
     const col = {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col;   // jak w makiecie
-    return `<div class="h3l" data-a="d_${x.id}" style="--c:${col}"><span class="h3l-l"><i></i><span>${esc(n.lab)}</span></span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b>
+    const hp = x.kategoria === "pompa_ciepla";
+    return `<div class="h3l${hp ? " hpb" : ""}" data-a="d_${x.id}" style="--c:${col}"${hp ? ` data-hp="${esc(x.id)}" role="button" tabindex="0" title="${esc(tr("pw_open"))}"` : ""}><span class="h3l-l"><i></i><span>${esc(n.lab)}</span>${hp ? icon("chev", 14) : ""}</span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b>
       ${DEV_SUB[x.kategoria] ? `<span class="h3l-s" id="fs_d_${x.id}">${esc(devSub(x))}</span>` : ""}</div>`; }).join("");
 }
 function set3d(f, edges) {
@@ -3342,6 +3406,8 @@ function fmtState(st) {
 function roleVal(role, st) {
   if (role === "temperatura" && st && Number(st.stan) >= 120) return tr("no_probe");
   if (/^osoba_/.test(role) && st) return st.stan === "home" ? tr("pp_home") : st.stan === "not_home" ? tr("pp_away") : ["unknown", "unavailable", null].includes(st.stan) ? tr("no_loc") : st.stan;   // nazwa strefy, np. Praca
+  if (role === "temp_pokoju" && st && st.temp != null) return num(Number(st.temp), 1) + " °C";      // termostat: temperatura, nie jego tryb
+  if (role === "co_grzeje" && st && /^(room|tank|dhw)$/i.test(st.stan)) return tr(/room/i.test(st.stan) ? "hp_house" : "hp_tank");
   if (role === "stan" && st && /^(stopped|paused)$/i.test(st.stan)) return tr("ew_stop");
   return fmtState(st);
 }
@@ -3833,6 +3899,7 @@ function presetGroups() {          // kraj z HA (albo waluta) decyduje, które t
 }
 function renderSheet() {
   const sh = S.sheet; if (!sh || !S.dev) return;
+  if (sh.pompa) return renderPump();
   if (sh.step === "wiz") return renderWizard();
   if (sh.step === "spr") return renderCheck();
   const K = S.dev.katalog, d = sh.dev, c = d.kategoria ? K.kategorie[d.kategoria] : null;

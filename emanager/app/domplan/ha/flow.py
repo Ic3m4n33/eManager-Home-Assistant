@@ -10,6 +10,7 @@ Wszystkie moce w watach. Konwencja wyniku: bateria > 0 = ładowanie, sieć > 0 =
 """
 from __future__ import annotations
 
+import re
 from collections import deque
 
 from datetime import datetime
@@ -193,6 +194,30 @@ def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, 
     return {"w": round(w), "kierunek": kier, "backup": round(backup) if backup and backup >= 1 else None, "max": round(mx) if mx > 0 else None, "proc": round(100 * w / mx) if mx > 0 else None, "szac": est}
 
 
+PUMP_ON_W = 100                                  # poniżej tej mocy sprężarka stoi (pompa bierze tylko prąd na sterowanie)
+
+
+def pump_heats(valve) -> str | None:
+    """Zawór 3-drogowy: „woda” (zasobnik), „dom” albo None, gdy nie wiadomo."""
+    return {"tank": "woda", "dhw": "woda", "room": "dom"}.get(str(valve).lower())
+
+
+def pump_doing(w: float, mode, valve=None, defrost=None) -> str:
+    """Co pompa robi: wylaczona | czeka | odszrania | woda | dom | chlodzi | pracuje (nie wiadomo co dokładnie)."""
+    m, where = str(mode or "").lower(), pump_heats(valve)
+    if str(defrost).lower() == "on":
+        return "odszrania"
+    if w <= PUMP_ON_W:
+        return "wylaczona" if m == "off" or "wył" in m else "czeka"
+    water = bool(re.search(r"dhw|hot.?water|ciep\S* wod", m))
+    heat, cool = bool(re.search(r"heat|grz", m)), bool(re.search(r"cool|chłod", m))
+    if where == "woda" or (where is None and water and not (heat or cool or "auto" in m)):
+        return "woda"
+    if where is None and water or heat and cool:            # tryb łączony (np. „Heat+DHW”) bez zaworu: nie zgadujemy
+        return "pracuje"
+    return "chlodzi" if cool else "dom" if heat or where == "dom" else "pracuje"
+
+
 def _pump(d: dict, states: dict) -> dict:
     """Pompa ciepła: temperatura zasilania (gdy jej nie ma – wody w zbiorniku) i tryb z integracji. Tylko to, co da się odczytać."""
     out = {}
@@ -204,6 +229,14 @@ def _pump(d: dict, states: dict) -> dict:
     mode = (states.get(d["encje"].get("tryb")) or {}).get("state")
     if mode not in (None, "", "unknown", "unavailable"):
         out["tryb"] = str(mode)
+    raw = lambda r: (states.get(d["encje"].get(r)) or {}).get("state")   # noqa: E731
+    if (p := watts(states, d["encje"].get("moc"))) is not None:
+        out["robi"] = pump_doing(p, mode, raw("co_grzeje"), raw("odszranianie"))
+    heat = watts(states, d["encje"].get("moc_cieplna"))
+    if heat is not None and heat >= 0:
+        out["cieplo_w"] = round(heat)
+        if p and p > PUMP_ON_W and out["robi"] != "odszrania" and 0.5 <= heat / p <= 12:   # przy rozruchu i odszranianiu COP nic nie mówi
+            out["cop"] = round(heat / p, 1)
     return out
 
 

@@ -10,7 +10,7 @@ Adresy w stronie są względne („api/stan”), bo HA podaje ją pod ścieżką
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -194,7 +194,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
 
     def _live(st: dict, eid: str) -> dict:
         a = st[eid].get("attributes") or {}
-        return {"stan": st[eid].get("state"), "jednostka": a.get("unit_of_measurement"), "nazwa": a.get("friendly_name") or eid}
+        return {"stan": st[eid].get("state"), "temp": a.get("current_temperature"), "jednostka": a.get("unit_of_measurement"), "nazwa": a.get("friendly_name") or eid}
 
     def heating_view():
         """Ogrzewanie NA ŻYWO: te same stany HA, które apka i tak ma w pamięci (najwyżej co 15 s jedno zapytanie
@@ -269,14 +269,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if eid and eid in states:
                     st = states[eid]
                     a = st.get("attributes") or {}
-                    live[eid] = {"stan": st.get("state"), "jednostka": a.get("unit_of_measurement"),
+                    live[eid] = {"stan": st.get("state"), "temp": a.get("current_temperature"), "jednostka": a.get("unit_of_measurement"),
                                  "nazwa": a.get("friendly_name") or eid, "zmiana": st.get("last_changed")}
         props = DV.suggest(DV.entity_list(states, ha_platforms()), devs) if states else []
         for pr in props:
             for eid in pr["encje"].values():
                 if eid in states:
                     a = states[eid].get("attributes") or {}
-                    live[eid] = {"stan": states[eid].get("state"), "jednostka": a.get("unit_of_measurement"),
+                    live[eid] = {"stan": states[eid].get("state"), "temp": a.get("current_temperature"), "jednostka": a.get("unit_of_measurement"),
                                  "nazwa": a.get("friendly_name") or eid, "zmiana": states[eid].get("last_changed")}
         from .capacity import from_entities
         cap = ((store.snapshot() or {}).get("pojemnosc_wykryta")) or (from_entities(states) if states else None)
@@ -362,7 +362,6 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if path == "/api/dziennik":
                 return self._json(store.log_list())
             if path in ("/api/eksport", "/api/eksport-dni.csv", "/api/eksport-polgodziny.csv"):
-                from urllib.parse import parse_qs
 
                 from . import export as EX
                 lang = "en" if (parse_qs(urlparse(self.path).query).get("lang") or ["pl"])[0] == "en" else "pl"
@@ -460,6 +459,18 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
                 return self._json(flow_view())
+            if path == "/api/pompa":                  # widok pompy: wykresy z 24 godzin (tylko na żądanie)
+                from . import pompa as PO
+                q = parse_qs(urlparse(self.path).query)
+                want, back = (q.get("id") or [""])[0], (q.get("cofnij") or ["0"])[0]
+                back = min(PO.BACK, int(back)) if back.isdigit() else 0
+                dev = next((d for d in (store.devices_copy() or {}).get("dodatkowe", []) if d["id"] == want and d["kategoria"] == "pompa_ciepla"), None)
+                if runner is None or dev is None:
+                    return self._json({"blad": "brak"}, 404)
+                try:
+                    return self._json(PO.view(dev, runner.client, datetime.now(timezone.utc), runner.local_now(), back))
+                except Exception:  # noqa: BLE001 – HA nie oddał historii
+                    return self._json({"blad": "ha"}, 502)
             if path == "/api/powiadomienia":
                 from . import notify as NT
                 uslugi = []

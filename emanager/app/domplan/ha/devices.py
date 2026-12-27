@@ -231,6 +231,22 @@ ROLES = {
                      help_pl="Opcjonalnie – np. skrypt, który włącza doładowanie Eddi przez integrację myenergi. Na razie tylko odczyt.",
                      help_en="Optional – e.g. a script that starts an Eddi boost through the myenergi integration. Read only for now."),
     "temp_zasilania": R("Temperatura zasilania", "Flow temperature", ["sensor"], ["flow", "zasil", "leaving"], ["°C"]),
+    "co_grzeje": R("Co teraz grzeje (zawór 3-drogowy)", "What it is heating (3-way valve)", ["sensor", "binary_sensor"], ["valve", "zawor"], (),
+                   help_pl="Opcjonalnie – czy pompa grzeje teraz dom, czy wodę w zasobniku.",
+                   help_en="Optional – whether the pump is heating the house or the hot water tank."),
+    "temp_pokoju": R("Temperatura w domu", "Indoor temperature", ["sensor", "climate"], ["room", "pokoj", "salon", "living", "indoor"], ["°C"],
+                     help_pl="Opcjonalnie – czujnik lub termostat w pokoju, który najlepiej pokazuje, czy w domu jest ciepło. Wybierz go sam: "
+                             "czujnik w sterowniku pompy bywa w kotłowni.",
+                     help_en="Optional – a sensor or thermostat in the room that best shows whether the house is warm. Pick it yourself: "
+                             "the sensor in the pump's controller is sometimes in the boiler room."),
+    "moc_cieplna": R("Oddawane ciepło", "Heat output", ["sensor"], ["production", "heat_output", "cieplna", "thermal"], POWER,
+                     help_pl="Opcjonalnie – ile ciepła pompa oddaje teraz (nie prąd). Z niego eManager liczy COP.",
+                     help_en="Optional – how much heat the pump gives now (not electricity). eManager works out the COP from it."),
+    "odszranianie": R("Odszranianie", "Defrost", ["binary_sensor", "switch"], ["defrost", "odszran"], (),
+                      help_pl="Opcjonalnie – tylko odczyt, czy pompa właśnie się odszrania.", help_en="Optional – read only: whether the pump is defrosting now."),
+    "temp_zewn_pompy": R("Temperatura na zewnątrz (z pompy)", "Outdoor temperature (from the pump)", ["sensor"], ["outside", "outdoor", "zewn"], ["°C"]),
+    "temp_powrotu": R("Temperatura powrotu", "Return temperature", ["sensor"], ["return", "inlet", "powrot"], ["°C"]),
+    "sprezarka": R("Sprężarka", "Compressor", ["sensor"], ["compressor", "sprezark"], ["Hz", "rpm"]),
     "moc_sieci": R("Moc z/do sieci", "Grid power", ["sensor"], ["grid", "siec", "import", "meter"], POWER, True),
     "energia_import": R("Energia pobrana (licznik)", "Energy imported (meter)", ["sensor"], ["import", "consumption"], ["kWh"]),
     "energia_eksport": R("Energia oddana (licznik)", "Energy exported (meter)", ["sensor"], ["export", "feed"], ["kWh"]),
@@ -293,8 +309,8 @@ CATALOG = {
              "zaptec_go": ("Zaptec Go", ["zaptec", "zap_"]), "zaptec_go2": ("Zaptec Go 2", ["zaptec", "zap_"]),
              "inny": ({"pl": "Inna", "en": "Other"}, [])}),
     "pompa_ciepla": C("Pompa ciepła", "Heat pump", "heat", "Ogrzewanie i ciepła woda z pompy ciepła.", "Heating and hot water from a heat pump.",
-                      ["moc", "temperatura", "temp_zasilania", "tryb"],
-                      {"daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
+                      ["moc", "temperatura", "temp_zasilania", "tryb", "co_grzeje", "temp_pokoju", "moc_cieplna", "odszranianie", "temp_zewn_pompy", "temp_powrotu", "sprezarka"],
+                      {"panasonic_heishamon": (DRIVERS["panasonic_heishamon"]["label"], DRIVERS["panasonic_heishamon"]["words"]), "daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
                        "samsung": ("Samsung", ["samsung"]), "vaillant": ("Vaillant", ["vaillant", "mypyllant"]), "inny": ({"pl": "Inna", "en": "Other"}, [])}),
     "ogrzewanie": C("Ogrzewanie i ciepła woda (Wiser)", "Heating and hot water (Wiser)", "heat",
                     "Podgląd z Wiser lub innych termostatów: czy woda się grzeje, temperatury pokoi i co teraz grzeje. "
@@ -529,13 +545,22 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
     devof = {e["id"]: e.get("urzadzenie") or "" for e in entities}
     # Rejestr HA jest, a falownika tej marki w nim nie rozpoznaliśmy → NICZEGO nie wstawiamy po nazwach. Tylko propozycje.
     only_hint = category == "falownik" and any(e.get("platforma") for e in entities)
+    # Pompa z gotowym szablonem: wstawiamy tylko encje, które szablon zna, i tylko z jednej pompy; czujnik w domu wskazuje użytkownik
+    drv = DRIVERS.get(brand) or {}
+    exact_only, entry, entry_of = drv.get("kat") == "pompa_ciepla", None, {e["id"]: e.get("wpis") or "" for e in entities}
     never = {e["id"] for e in entities if category == "falownik" and e.get("platforma") in NOT_INVERTER}
     for role in cat["roles"]:
         r = ROLES[role]
         scored = sorted(((s + (4 if dev and devof.get(e["id"]) == dev else 0), e["id"]) for e in entities
                          if e["id"] not in never and (s := _score(e, r, words, brand, role)) >= 0), reverse=True)
         cands[role] = [i for _, i in scored[:40]]
-        pick = None if only_hint or role == SECOND else next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
+        if exact_only:
+            sure = [i for _, i in scored if role != "temp_pokoju" and pattern_bonus(brand, role, i) and i not in taken
+                    and entry in (None, entry_of[i])]
+            pick = sure[0] if sure else None
+            entry = entry_of[pick] if pick and entry is None else entry
+        else:
+            pick = None if only_hint or role in (SECOND, "temp_pokoju") else next((i for s, i in scored if s >= (7 if words else 4) and i not in taken), None)
         best[role] = pick
         if pick:
             taken = set(taken) | {pick}
@@ -553,7 +578,7 @@ NOT_INVERTER = {"backup", "hassio", "update", "person", "sun", "device_tracker",
 DISCOVERABLE = {
     "ciepla_woda": ["eddi", "iboost"],
     "ev": ["ocpp", "zappi", "zaptec_go", "zaptec_go2", "ohme", "wallbox", "easee", "hypervolt", "podpoint", "tesla"],
-    "pompa_ciepla": ["ecodan", "vaillant", "daikin"],
+    "pompa_ciepla": ["panasonic_heishamon", "ecodan", "vaillant", "daikin"],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
 }

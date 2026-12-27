@@ -365,6 +365,14 @@ Tesla), heat pumps, smart plugs and grid meters are added with **Add device / Do
 from **Found in your home**. Any device with a **power** reading appears automatically on the **Energy now**
 diagram.
 
+#### Panasonic Aquarea heat pumps (HeishaMon)
+
+Needs the [HeishaMon integration](https://github.com/kamaradclimber/heishamon-homeassistant) (HACS) in Home Assistant.
+eManager then offers the pump under **Found in your home** and fills in its power, temperatures, mode and what it is heating.
+Readings your pump doesn't have stay empty. **Indoor temperature** is optional and you pick it yourself: any room sensor or
+thermostat. Tap the pump's tile on **Now** for 24-hour charts and all readings; the charts come from Home Assistant's own history.
+eManager only reads the pump, it doesn't change its settings.
+
 #### EV chargers popular in the UK
 
 eManager has ready templates for these chargers: it recognises the integration from the entity names and fills in

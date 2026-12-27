@@ -22,7 +22,8 @@ async function open(b, size, lang, step) {
       przylacze: {proc: i % 6 * 17, a: i % 6 * 14, max: 80}, falownik: {w: 90 + i % 6 * 700, kierunek: bateria > 0 ? "pobiera" : "oddaje", backup: i % 3 ? 35 : 0, max: 5000, proc: i % 6 * 14, szac: true},
       temp_falownika_c: 41.2, napiecie_baterii_v: 52.8, prad_baterii_a: bateria / 52, temp_baterii: [{nr: 1, c: 18.2}, {nr: 2, c: 19}],
       urzadzenia: [{id: "eddi", kategoria: "ciepla_woda", marka: "eddi", nazwa: "Eddi", w: i % 3 ? 0 : 2750, stan: i % 3 ? "Paused" : "Diverting", temp: i % 2 ? 51 : null},
-        {id: "auto", kategoria: "ev", marka: "zaptec", nazwa: "Zaptec", w: i % 2 * 7000}]})}); });
+        {id: "auto", kategoria: "ev", marka: "zaptec", nazwa: "Zaptec", w: i % 2 * 7000},
+        {id: "pompa", kategoria: "pompa_ciepla", marka: "panasonic_heishamon", nazwa: "Panasonic", w: i % 4 * 700, temp: 28 + i % 5 * 6, temp_co: "zasilanie", robi: ["czeka", "dom", "woda", "odszrania"][i % 4], ...(i % 4 === 1 ? {cop: 4.2} : {})}]})}); });
   await p.route("**/api/stan", async (r) => { const i = step.i, x = await (await r.fetch()).json();
     Object.assign(x.status, {trwa: i % 3 === 1, nastepny: new Date(Date.now() + 9e5).toISOString(), eddi: EDDI[i % 3], ev: i % 4 > 1 ? {stan: "teraz", teraz_do: "2026-12-27T08:00", prad: 16} : {stan: "czeka", cel: 80, soc: 40},
       sterowanie: {tryb: "sterowanie", przycisk: true}}, i % 5 === 4 ? {alarm: {klucz: "alarm_noc", od: "20:00", bateria_w: -900}} : {});

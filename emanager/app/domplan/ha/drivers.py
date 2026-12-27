@@ -293,6 +293,23 @@ _EDDI = {
     "tryb_pracy": ["operating_mode"],
 }
 
+# Panasonic Aquarea przez HeishaMon (HACS: kamaradclimber/heishamon-homeassistant, integracja „aquarea”).
+# Stały klucz encji to „<wpis>-TOP6” (numer z listy HeishaMon) – taki sam po zmianie nazwy i w każdym języku; dalej domyślna nazwa.
+# Moc to suma ogrzewania, wody i chłodzenia; „…_power_production” to oddawane CIEPŁO, nie prąd, więc jej tu nie ma.
+_HP_HEISHAMON = {
+    "moc": ["heishamon_w_consumption$"],
+    "temperatura": ["-top10$", "_main_dhw_temp$"],
+    "temp_zasilania": ["-top6$", "_main_main_outlet_temp$"],
+    "tryb": ["-set9$", "_main_operating_mode_state$"],
+    "co_grzeje": ["-top20$", "_main_threeway_valve_state$"],
+    "moc_cieplna": ["heishamon_w_production$"],
+    "odszranianie": ["-set12$", "_main_defrosting_state$"],
+    "temp_zewn_pompy": ["-top14$", "_main_outside_temp$"],
+    "temp_powrotu": ["-top5$", "_main_main_inlet_temp$"],
+    "sprezarka": ["-top8$", "_main_compressor_freq$"],
+    "temp_pokoju": ["-top33$", "_main_room_thermostat_temp$"],
+}
+
 # Ładowarka przez OCPP (integracja „OCPP” z Marketplace – serwer OCPP w Home Assistant, wszystko lokalnie).
 # Nazwy encji = identyfikator ładowarki (domyślnie „charger”) + nazwa pomiaru, np. sensor.charger_power_active_import.
 _OCPP = {
@@ -410,6 +427,10 @@ DRIVERS = {
               "znaki": {"pl": "Wbudowana integracja Tesla Wall Connector. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
                         "en": "Built-in Tesla Wall Connector integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
     "eddi": {"kat": "ciepla_woda", "label": {"pl": "myenergi Eddi", "en": "myenergi Eddi"}, "words": ["eddi"], "patterns": _EDDI, "zapis": True},
+    "panasonic_heishamon": {"kat": "pompa_ciepla", "label": {"pl": "Panasonic Aquarea (HeishaMon)", "en": "Panasonic Aquarea (HeishaMon)"},
+             "words": ["heishamon", "aquarea", "panasonic_heat_pump"], "patterns": _HP_HEISHAMON, "zapis": False,
+             "znaki": {"pl": "Integracja HeishaMon (HACS). eManager tylko czyta pompę: moc, temperatury, tryb i to, co teraz grzeje.",
+                       "en": "HeishaMon integration (HACS). eManager only reads the pump: power, temperatures, mode and what it is heating now."}},
     "zaptec_go": {"kat": "ev", "label": {"pl": "Zaptec Go", "en": "Zaptec Go"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
               "brak": ["podlaczony", "tryb", "bateria_auta"],
               "znaki": {"pl": "Integracja Zaptec (Marketplace, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
