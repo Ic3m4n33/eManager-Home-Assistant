@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.10
+**Tidier Tonight card, savings always shown**
+
+- **Tonight:** the charging hours are no longer shown twice. The cheap-rate hours appear separately only when the inverter is set differently.
+- **Savings:** when your current inverter settings already do the same as the best plan, eManager now says so and shows a saving of 0. Before, the saving could be missing, mostly on a flat tariff, and its Home Assistant sensor had no value.
+
 ## 0.37.9
 **Faster installs and updates**
 

@@ -221,11 +221,12 @@ class Brain:
         early = self._early(exp, soc, state)
         if early is not None:
             out.append(early)
-        # drop duplicates (same states for the next 24 h)
+        # drop duplicates (same states for the next 24 h); the current settings always stay:
+        # without them there is no saving to show and "nothing to change" looks like a different plan
         seen, unique = set(), []
         for c in out:
             sig = tuple((p.state, round(p.soc_end_kwh, 1)) for p in c.plan[:48])
-            if sig not in seen:
+            if sig not in seen or c.key == "current_settings":
                 seen.add(sig)
                 unique.append(c)
         return unique
