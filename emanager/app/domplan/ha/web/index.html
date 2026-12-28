@@ -2572,12 +2572,14 @@ function nightBody(d) {
   const title = k === "full" ? tr("n_full") : k === "none" ? tr("n_none") : tr("n_partial", {v: num(n.cel_proc)});
   const desc = tr(k === "partial" && n.slonce_proc !== null && n.slonce_proc !== undefined && n.slonce_proc < 0.5 ? "n_partial_d0" : "n_" + k + "_d", {v: num(n.cel_proc), pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
   // fakty o nocy jako równe pola (etykieta + wartość) – ta sama szerokość i wysokość, symetrycznie
-  // dwie różne rzeczy: godziny ustawione w falowniku i godziny taniego prądu z taryfy
-  const cheapTxt = `${hm(a)}–${hm(b)}`, chips = [[tr("n_c_win"), cheapTxt]];
+  const cheapTxt = `${hm(a)}–${hm(b)}`, chips = [];
   const lw = (S.status || {}).ostatni_zapis, lr = lw && (lw.zmiany || []).find((r) => r.rola === "okno");
   let iw = n.falownik_okno; const mine = lr && lw.zrodlo === "zewnetrzna";
   if (iw && mine && parseT(lw.czas) > ref && /^\d\d:\d\d–\d\d:\d\d$/.test(lr.ustaw)) iw = lr.ustaw.split("–");     // zmiana nowsza niż plan
-  if (iw) chips.unshift([tr("n_c_inv"), n.falownik_laduje === false ? tr("n_c_inv_off") : iw.join("–")]);
+  // godziny ustawione w falowniku i godziny taniego prądu z taryfy: te same → jedno pole, różne → oba
+  const invTxt = !iw ? null : n.falownik_laduje === false ? tr("n_c_inv_off") : iw.join("–");
+  if (invTxt) chips.push([tr("n_c_inv"), invTxt]);
+  if (invTxt !== cheapTxt) chips.push([tr("n_c_win"), cheapTxt]);
   const inW = (t) => { const x = hm(t); return iw[0] <= iw[1] ? x >= iw[0] && x < iw[1] : x >= iw[0] || x < iw[1]; };
   const kept = iw && mine && !outsideList().some((x) => x.klucz === "okno") && modeNow() === "sterowanie" && (d.plan || []).some((p) => { const t = parseT(p.t); return p.stan === "charge" && t >= a && t < b && !inW(t); })
     ? `<p class="sunline" style="color:var(--orange)">${icon("info", 15)}<span>${esc(tr("n_yours", {w: cheapTxt}))}</span></p>` : "";

@@ -34,3 +34,10 @@ def test_screen_does_not_jump(server, size):
     r = subprocess.run([NODE, str(HERE / "check.js"), server, size], capture_output=True, text=True, timeout=280,
                        env={**os.environ, "PLAYWRIGHT": MODULE})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not READY, reason="brak node z Playwright (ustaw PLAYWRIGHT) – pola „Dziś w nocy” NIE zostały sprawdzone")
+def test_night_hours_are_not_repeated(server):
+    r = subprocess.run([NODE, str(HERE / "night_hours.js"), server], capture_output=True, text=True, timeout=280,
+                       env={**os.environ, "PLAYWRIGHT": MODULE})
+    assert r.returncode == 0, r.stdout + r.stderr
