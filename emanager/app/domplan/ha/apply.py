@@ -243,8 +243,10 @@ def _v(x):
     return _fmt(x) if isinstance(x, (int, float)) else ("?" if x is None else str(x))
 
 
-def verify_writes(client, store, wid: str, timeout: float = VERIFY_S, every: float = VERIFY_EVERY_S, on_done=None) -> dict | None:
-    """Odczyt kontrolny: czy falownik przyjął wartości. Potem przeliczenie planu (nowe ustawienia)."""
+def verify_writes(client, store, wid: str, timeout: float = VERIFY_S, every: float = VERIFY_EVERY_S, on_done=None, first: float = 0.0) -> dict | None:
+    """Odczyt kontrolny: czy falownik przyjął wartości. Potem przeliczenie planu (nowe ustawienia).
+    first – tyle sekund czekamy przed pierwszym odczytem (chmura: wcześniej widać tylko to, co sami wysłaliśmy)."""
+    _time.sleep(first)
     end = _time.monotonic() + timeout
     while True:
         entry = next((w for w in store.writes_copy() if w.get("id") == wid), None)

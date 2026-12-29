@@ -687,7 +687,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 return self._json({"ok": True})
             if path == "/api/prad":                  # prąd wpisany przez użytkownika – zapis PO potwierdzeniu
                 from . import apply as AP
-                from .drivers import can_write, controller
+                from .drivers import can_write, cloud, controller
                 try:
                     body = self._body()
                     if runner is None:
@@ -707,7 +707,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     if controller(br):
                         from . import moc as MC
                         entry = MC.set_power(runner.client, store, MC.read(runner.client, br, DV.all_devices(cfg, store.devices_copy()), states),
-                                             want, runner.local_now())
+                                             want, runner.local_now(), slow=cloud(br))
                     else:
                         entry = AP.set_amps(runner.client, store, dict(cfg.entities.inverter or {}), states, want, runner.local_now())
                 except (AP.ApplyError, DV.DeviceError) as e:

@@ -1,5 +1,13 @@
 # Changelog
 
+## Next
+**Solis over the internet (SolisCloud)**
+
+- **New connection in Devices:** *Solis – SolisCloud (cloud)*, for homes where the inverter is only in the maker's cloud and has no RS485 cable. Readings come from the *Solis Inverter* integration (HACS).
+- **Control over the cloud:** with the *Solis Cloud Control* integration (HACS) eManager sets the hours of charge slot 1 and, on newer inverters, the target SOC and the slot's switch. Your other slots are not touched.
+- **Made for a slow connection:** a write is confirmed only once the inverter has really been read again, a short cloud outage doesn't end the night's control, and nothing is written when the cloud has old data.
+- Tested on a simulated inverter only. Run Trial for a few nights first.
+
 ## 0.37.10
 **Tidier Tonight card, savings always shown**
 
