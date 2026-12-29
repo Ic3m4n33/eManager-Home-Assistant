@@ -291,8 +291,8 @@ class HAClient:
     # GivTCP ma inny model niż Solis: zamiast godzin/minut i prądu – sloty czasowe (time/select „HH:MM:SS”),
     # docelowy SOC (number) i włącznik ładowania z sieci (switch albo tryb select). Zapis TYLKO tutaj, po
     # potwierdzeniu, i TYLKO do encji z „givtcp” w nazwie i dozwolonym końcu – nic innego nie ruszamy.
-    GIVTCP_TIME_SUFFIX = ("_charge_start_time_slot_1", "_charge_end_time_slot_1")
-    GIVTCP_NUM_SUFFIX = ("_target_soc", "_charge_target_soc", "_charge_target_soc_1", "_battery_charge_rate", "_charge_rate")
+    GIVTCP_TIME_SUFFIX = ("_charge_start_time_slot_1", "_charge_end_time_slot_1", "_discharge_start_time_slot_1", "_discharge_end_time_slot_1")
+    GIVTCP_NUM_SUFFIX = ("_target_soc", "_charge_target_soc", "_charge_target_soc_1", "_discharge_target_soc_1", "_battery_charge_rate", "_charge_rate")
     GIVTCP_SWITCH_SUFFIX = ("_enable_ac_charge", "_ac_charge", "_enable_charge_schedule", "_enable_charge_target", "_enable_charge")
     GIVTCP_MODE_SUFFIX = ("_mode", "_battery_power_mode", "_charge_control")
 
@@ -329,7 +329,8 @@ class HAClient:
     # użytkownika (po stałych kluczach integracji), więc niczego poza falownikiem tu nie zmieniamy.
     INVERTER_CALLS = {("time", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
                       ("switch", "turn_off"), ("button", "press"), ("huawei_solar", "forcible_charge_soc"),
-                      ("huawei_solar", "stop_forcible_charge"), ("foxess_modbus", "update_all_charge_periods")}
+                      ("huawei_solar", "stop_forcible_charge"), ("huawei_solar", "forcible_discharge_soc"),
+                      ("input_number", "set_value"), ("foxess_modbus", "update_all_charge_periods")}
 
     def inverter_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
         if not confirmed:

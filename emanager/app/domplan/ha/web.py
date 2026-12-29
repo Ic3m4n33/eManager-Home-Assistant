@@ -383,6 +383,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if path == "/api/wykres":                 # karta Historia: wszystkie dni + półgodziny (tylko na żądanie)
                 return self._json(history_view())
             if path == "/api/sterowanie":             # tryb pracy, przełączniki urządzeń, dziennik próby
+                from . import sprzedaz as SP
                 tr_ = store.trial_copy()
                 for x in tr_:
                     x.pop("sig", None)
@@ -393,7 +394,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 except Exception:  # noqa: BLE001 – bez licznika karta i tak działa
                     pass
                 return self._json({"ustawienia": store.control_copy(), "licznik": licznik, "proba": list(reversed(tr_))[:100],
-                                   "zapisy": list(reversed(store.writes_copy()))[:100]})
+                                   "zapisy": list(reversed(store.writes_copy()))[:100],
+                                   "sprzedaz": SP.view(store)})
             if path == "/api/diagnostyka":
                 from datetime import datetime as _dt
 
@@ -728,15 +730,58 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     # włączenie zmian automatycznych – tylko świadomie (potwierdzenie w interfejsie)
                     return self._json({"ok": False, "blad": {"pl": "Sterowanie trzeba potwierdzić.",
                                                              "en": "Control has to be confirmed."}}, 400)
+                from . import sprzedaz as SP
+                sale, was = SP.normal(body.get("sprzedaz") or store.control.get("sprzedaz")), SP.normal(store.control.get("sprzedaz"))
+                if sale["tryb"] == "sterowanie" and was["tryb"] != "sterowanie" and body.get("potwierdzam_sprzedaz") is not True:
+                    return self._json({"ok": False, "blad": {"pl": "Sprzedaż z baterii trzeba potwierdzić.",
+                                                             "en": "Selling from the battery has to be confirmed."}}, 400)
                 dev = {k: bool((body.get("urzadzenia") or {}).get(k, v)) for k, v in CONTROL_DEVICES.items()}
                 # ciepła woda (Eddi): przełącznik działa normalnie; sterownik i tak rusza tylko z encją trybu pracy (eddi.step)
                 from .store import INTERVALS
                 iv, lim = body.get("interwal_min"), body.get("limit_dzienny")
                 store.set_control({"tryb": mode, "urzadzenia": dev, "debug": bool(body.get("debug")),
                                    "interwal_min": iv if iv in INTERVALS else None,
-                                   "przycisk": body.get("przycisk", True) is not False,
+                                   "przycisk": body.get("przycisk", True) is not False, "sprzedaz": sale,
                                    "limit_dzienny": lim if lim in (2, 4, 6) else 4})
                 store.wake.set()                      # nowy odstęp / tryb – przelicz od razu
+                return self._json({"ok": True})
+            if path == "/api/sprzedaz_test":      # krótka próba sprzedaży na prawdziwym falowniku – tylko po potwierdzeniu
+                from datetime import timedelta as _td
+
+                from . import devices as DV
+                from . import sprzedaz as SP
+                from .drivers import can_write
+                try:
+                    body = self._body()
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                if runner is None or body.get("potwierdzam") is not True:
+                    return self._json({"ok": False, "blad": {"pl": "Próbę trzeba potwierdzić.", "en": "The test has to be confirmed."}}, 400)
+                S = store.sale_copy()
+                if body.get("stop"):
+                    if S.get("trwa"):
+                        with runner._step:            # nie w połowie kroku strażnika
+                            SP.stop(runner.client, store, runner.cfg_factory(), runner.client.states(), runner.local_now(), None, "wylaczona")
+                    store.sale_update(test_do=None)
+                    return self._json({"ok": True})
+                if S.get("trwa"):
+                    return self._json({"ok": False, "blad": {"pl": "Sprzedaż już trwa.", "en": "Selling is already running."}}, 409)
+                cfg, now = runner.cfg_factory(), runner.local_now()
+                if store.control.get("tryb") != "sterowanie" or not can_write(getattr(cfg, "inverter_brand", None)):
+                    return self._json({"ok": False, "blad": {"pl": "Najpierw włącz tryb Sterowanie.", "en": "Switch Control mode on first."}}, 409)
+                info = SP.check(runner.client, store, cfg, DV.all_devices(cfg, store.devices_copy()), runner.client.states(), now)
+                if not info["moze"]:
+                    return self._json({"ok": False, "blad": info["powod"]}, 409)
+                from .data import pct
+                from .flow import plan_state_now
+                soc = pct((runner.client.state(cfg.entities.soc) or {}).get("state"))
+                low = max(SP.normal(store.control.get("sprzedaz"))["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
+                if soc is None or soc < low + 5:
+                    return self._json({"ok": False, "blad": {"pl": f"Do próby bateria musi mieć co najmniej {low + 5:.0f}%.", "en": f"The test needs the battery at {low + 5:.0f}% or more."}}, 409)
+                if plan_state_now(store.snapshot(), now) == "charge" or store.ev_copy().get("trzyma"):
+                    return self._json({"ok": False, "blad": {"pl": "Teraz bateria się ładuje albo jest trzymana. Zrób próbę później.",
+                                                             "en": "The battery is charging or being held now. Run the test later."}}, 409)
+                store.sale_update(test_do=(now + _td(minutes=SP.TEST_MIN + 1)).strftime("%Y-%m-%dT%H:%M:00"))
                 return self._json({"ok": True})
             if path == "/api/wyczysc":            # wyczyść błędy i sprawdź wszystko od nowa
                 n = store.clear_errors()

@@ -118,6 +118,7 @@ class LiveResult:
     options_how: dict = field(default_factory=dict)     # opcja → potrzebne zmiany w falowniku + % baterii po nocy
     meter: dict = field(default_factory=dict)          # {start: (pobór, oddanie) kWh} z liczników falownika
     days_stats: list = field(default_factory=list)      # ostatnie dni: słońce, zużycie, sieć, koszt, samowystarczalność
+    sale: dict | None = None                            # sprzedaż z baterii: bloki z planu i ile daje (sprzedaz.py)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -132,10 +133,11 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset(), previous: str | None = None) -> LiveResult:
+             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
+    sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     ha_conf = client._req("GET", "/api/config") or {}
     tz = ZoneInfo(ha_conf.get("time_zone", "Europe/London"))
@@ -337,7 +339,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     soc_pct = D.pct(states.get(E.soc, {}).get("state"))
     if soc_pct is None:
         raise LiveError("e.no_soc", entity=E.soc)
-    adapter = ReadOnlyHAAdapter(E.inverter, cfg.cheap_window, user_amps=user_amps)
+    adapter = ReadOnlyHAAdapter(E.inverter, cfg.cheap_window, user_amps=user_amps, selling=bool((sell or {}).get("trwa")))
     adapter.read(states)
     state_now = adapter.current_state(now)
 
@@ -377,7 +379,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
     pcfg = PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
-                         export_allowed=adapter.export_allowed,
+                         export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
                          extra_entry_penalty=adapter.extra_entry_penalty)
     hw = HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre)
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
@@ -402,9 +404,15 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     inv_charges = adapter.view.charge_a is None or adapter.view.charge_a > 0
     inv_open = lambda s: inv_charges and in_window(s.start.time(), *inv_win)
     soc_kwh = cfg.battery_kwh * soc_pct / 100
+    sale, with_sale = _sale_plan(brain, fc[:HORIZON_SLOTS], soc_kwh, state_now, cfg, adapter, sell)
+    if with_sale is not None and sell.get("aktywna") and (sale["zysk_p"] >= SALE_MIN_P or sell.get("trwa")):
+        brain.cfg = with_sale
     d = brain.decide(fc[:HORIZON_SLOTS], lo[:HORIZON_SLOTS], hi[:HORIZON_SLOTS], solar_err,
                      soc_kwh, state_now, inv_open, oil_left)
     plans = d.chosen.plan
+    if sale is not None and sell.get("aktywna"):           # wykonujemy dokładnie to, co jest w wybranym planie
+        from .sprzedaz import blocks
+        sale["bloki"] = blocks(plans, site, sale["min_soc"])
     intent = intent_from_plan(plans, cfg.battery_kwh)
     # Gdy najlepsze są obecne ustawienia, z definicji nic nie trzeba zmieniać.
     changes = adapter.describe(now, intent, soc_pct)        # tylko zapisy, które coś zmieniają
@@ -551,10 +559,35 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states)
+                     water_control=water_ctrl, heat_states=states, sale=sale)
     if publish:
         _publish(client, cfg, res, mode)
     return res
+
+
+SALE_MIN_P = 10.0        # sprzedaż z baterii musi dać co najmniej tyle na 48 h (jak apply.FLAP_MIN_P)
+
+
+def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
+    """Ile dałaby sprzedaż z baterii na typowy dzień → (podsumowanie do interfejsu, PlannerConfig ze sprzedażą)."""
+    if not sell:
+        return None, None
+    from ..brain import Candidate
+    from ..planner import plan
+    from .sprzedaz import blocks
+    floor = max(sell["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
+    on = replace(brain.cfg, export_allowed=adapter.export_allowed, export_floor_kwh=cfg.battery_kwh * floor / 100)
+    plans, cost, keep = {}, {}, brain.cfg
+    for key, c in (("tak", on), ("nie", keep)):
+        brain.cfg = c
+        plans[key] = plan(brain.site, slots, soc_kwh, c, state)
+        played, _ = brain.follow(Candidate(key, plans[key]), slots, soc_kwh, state)
+        cost[key] = brain.cost(played, brain.hw) + brain.wear(played)
+    brain.cfg = keep
+    gain = round(cost["nie"] - cost["tak"], 1)
+    found = blocks(plans["tak"], brain.site, floor)
+    return {"tryb": sell["tryb"], "aktywna": sell["aktywna"], "min_soc": floor, "zysk_p": gain,
+            "cena_max_p": round(max(s.export_p for s in slots), 2), "bloki": found if gain >= SALE_MIN_P else []}, on
 
 
 def _night_target(plan, cap, window_open) -> int | None:
@@ -1352,7 +1385,7 @@ class Runner:
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
-                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"))
+                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell())
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))
@@ -1393,6 +1426,19 @@ class Runner:
             self.store.running = False
             self._busy.release()
         return True
+
+    def _sell(self) -> dict | None:
+        """Czy plan może liczyć na sprzedaż z baterii (sprzedaz.py). Błąd = nie może."""
+        from . import devices as DV
+        from . import sprzedaz as SP
+        try:
+            if SP.mode(self.store.control_copy()) == "wyl":
+                return None
+            SP.check(self.client, self.store, self.cfg, DV.all_devices(self.cfg, self.store.devices_copy()), self.client.states(), self.local_now())
+            return SP.for_plan(self.store)
+        except Exception as e:  # noqa: BLE001 – plan ma powstać także bez sprzedaży
+            self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
+            return None
 
     def _keep_solar(self) -> None:
         """Aktualizacja z wersji, która sama znajdowała Solcast: wpisz go raz do Urządzeń, żeby plan go nie stracił."""
@@ -1454,6 +1500,7 @@ class Runner:
                 return datetime.now()
         return datetime.now(self._tz).replace(tzinfo=None)
 
+    _selling = False
     _duzo = None             # dzień, w którym ostrzeżenie o liczbie zapisów trafiło już do logu
 
     def watch_once(self, wd, now=None) -> dict | None:
@@ -1488,9 +1535,22 @@ class Runner:
                     self.store.snapshot(), now, self.notice, flow=f)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
+        selling = True                                        # błąd sprzedaży: ładowanie też czeka minutę
+        try:                                                  # sprzedaż z baterii; dopóki trwa, sterownik ładowania czeka
+            from . import sprzedaz as SP
+            r = SP.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
+                        self.store.snapshot(), now, self.notice, f)
+            was, selling = self._selling, bool(r) and r["stan"] in ("sprzedaje", "konczy")
+            self._selling = selling
+            if was != selling:
+                self.log({"pl": "[eManager] sprzedaż z baterii: " + ("start" if selling else "koniec"), "en": "[eManager] battery export: " + ("started" if selling else "finished")})
+                self.store.wake.set()
+        except Exception as e:  # noqa: BLE001 – sprzedaż nie może zatrzymać strażnika
+            selling = bool(self.store.sale_copy().get("trwa"))
+            self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
         try:                                                  # falownik GivEnergy / GivTCP (sloty + docelowy SOC)
             from .drivers import controller as _ctrl
-            if _ctrl(getattr(cfg, "inverter_brand", None)) == "givtcp":
+            if _ctrl(getattr(cfg, "inverter_brand", None)) == "givtcp" and not selling:
                 from . import givtcp as GT
                 GT.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
                         self.store.snapshot(), now, self.notice)
@@ -1498,8 +1558,8 @@ class Runner:
             self.log({"pl": f"[eManager] GivTCP – błąd: {e}", "en": f"[eManager] GivTCP – error: {e}"})
         try:                                                  # inne falowniki (Deye, Huawei, Fox, Sunsynk, Sigenergy, SolarEdge…)
             from . import sterowniki as SW
-            r = SW.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
-                        self.store.snapshot(), now, self.notice)
+            r = None if selling else SW.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
+                                             self.store.snapshot(), now, self.notice)
             if r and r.get("stan") == "zapis":
                 self.log({"pl": f"[eManager] falownik: zapisano {r['zmiany']} ustawień", "en": f"[eManager] inverter: wrote {r['zmiany']} settings"})
         except Exception as e:  # noqa: BLE001 – sterownik falownika nie może zatrzymać strażnika
@@ -1760,6 +1820,12 @@ class Runner:
             if self.store.wake.wait(wait):            # obudzony przyciskiem „Przelicz teraz”
                 self.store.wake.clear()
         self._step.acquire(timeout=6)                 # strażnik kończy swój krok (np. zapis godzin i minut), zanim wyjdziemy
+        try:                                          # nie zostawiamy falownika w trakcie sprzedaży bez nadzoru
+            from . import sprzedaz as SP
+            if self.store.sale_copy().get("trwa"):
+                SP.stop(self.client, self.store, self.cfg, self.client.states(), self.local_now(), None, "stop")
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
 
 
 def loop(cfg: LiveConfig, client: HAClient, every_min: int, publish: bool = True,

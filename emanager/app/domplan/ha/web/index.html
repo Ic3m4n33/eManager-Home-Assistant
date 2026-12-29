@@ -961,6 +961,13 @@ const T = {
   md_soon:"wkrótce", md_saved_doradca:"Tryb: Monitor – tylko odczyt.", md_saved_proba:"Tryb: Próba – dziennik zmian włączony, nadal bez zapisów.",
   cd_title:"Czym steruje eManager", cd_off:"wyłączone – eManager tego nie rusza. Po włączeniu: {d}", cd_pompa:"Pompa ciepła", cd_pompa_d:"tylko odczyt – eManager pokazuje moc, temperaturę i tryb, ale jeszcze nią nie steruje", cd_falownik:"Falownik i bateria", cd_ev:"Ładowarka samochodu", cd_ciepla_woda:"Ciepła woda (Eddi)",
   cd_on_d:"objęte próbą", cd_off_d:"wybierz Próbę, by włączyć",
+  sp_t:"Sprzedaż z baterii do sieci", sp_beta:"funkcja testowa", sp_lead:"W drogich godzinach eksportu bateria może oddawać prąd do sieci. eManager robi to tylko wtedy, gdy plan na tym zarabia, a na koniec przywraca poprzednie ustawienia falownika.",
+  sp_wyl:"Wyłączona", sp_proba:"Próba", sp_sterowanie:"Sprzedaje", sp_lvl:"Nie sprzedawaj poniżej", sp_lvl_d:"Tyle baterii zawsze zostaje dla domu. Dom może ją potem zużyć niżej, sprzedaż nie.",
+  sp_q:"Pozwolić eManagerowi sprzedawać prąd z baterii?", sp_q_d:"Sam zmieni ustawienia falownika na czas sprzedaży i potem je przywróci. Sprawdź najpierw, czy Twoja umowa pozwala oddawać do sieci prąd z baterii.", sp_yes:"Tak, włącz sprzedaż",
+  sp_none:"Plan na najbliższą dobę nic nie sprzedaje, bo to się nie opłaca. Najwyższa cena oddawania: {c}.", sp_would:"Sprzedawałby: {b}. Zysk około {p} w 48 godzin.", sp_will:"Sprzeda: {b}. Zysk około {p} w 48 godzin.", sp_blk:"{a}–{z} do {c}%",
+  sp_wait:"Plan policzy sprzedaż przy następnym przeliczeniu.", sp_need_ctrl:"Działa jak Próba, dopóki cały eManager nie jest w trybie Sterowanie.", sp_need_mode:"Najpierw wybierz tryb Próba albo Sterowanie i włącz „Falownik i bateria”.",
+  sp_run:"Sprzedaje teraz, do {t}, najniżej do {c}%.", sp_ending:"Kończy sprzedaż i przywraca ustawienia.", sp_pause:"Wstrzymana do jutra: falownik dwa razy nie wykonał sprzedaży.",
+  sp_test:"Krótka próba na falowniku (10 minut)", sp_test_q:"Przez 10 minut bateria będzie oddawać prąd do sieci, potem ustawienia wrócą. Zacząć?", sp_test_yes:"Zacznij próbę", sp_test_stop:"Zakończ teraz", sp_test_on:"Próba zacznie się w ciągu minuty.", sp_test_last:"Ostatnia próba {t}: do sieci szło najwyżej {w} W.", sp_test_need:"Do próby na falowniku potrzebny jest tryb Sterowanie.",
   dbg_title:"Dziennik", dbg_l:"Szczegółowy dziennik", dbg_d:"Po każdym przeliczeniu: co eManager widział, co by zmienił i dlaczego pominął zapisy.",
   n_full_at:"pełna ok. {t}", n_nofill:"Bateria może nie zdążyć się naładować: ok. {p}% o {t} przy ładowaniu {kw} kW.",
   n_kw_meas:"Moc zmierzona w ostatnich nocach – wyższy prąd ładowania TOU pomoże (sprawdź limit baterii).", n_kw_set:"Moc z ustawienia prądu ładowania TOU – zmierzę ją w najbliższych nocach.",
@@ -1316,6 +1323,13 @@ const T = {
   md_soon:"coming", md_saved_doradca:"Mode: Monitor – read only.", md_saved_proba:"Mode: Trial – change log on, still no writes.",
   cd_title:"What eManager controls", cd_off:"off – eManager leaves it alone. When on: {d}", cd_pompa:"Heat pump", cd_pompa_d:"readings only – eManager shows its power, temperature and mode, but doesn't control it yet", cd_falownik:"Inverter and battery", cd_ev:"EV charger", cd_ciepla_woda:"Hot water (Eddi)",
   cd_on_d:"included in the trial", cd_off_d:"choose Trial to switch on",
+  sp_t:"Selling from the battery to the grid", sp_beta:"test feature", sp_lead:"When the export price is high, the battery can sell to the grid. eManager does it only when the plan earns from it, and puts the inverter settings back afterwards.",
+  sp_wyl:"Off", sp_proba:"Trial", sp_sterowanie:"Sells", sp_lvl:"Don't sell below", sp_lvl_d:"This much battery always stays for the house. The house may use it further down, selling won't.",
+  sp_q:"Let eManager sell from the battery?", sp_q_d:"It changes the inverter settings for the time of the sale and then puts them back. First check that your export contract allows power from a battery.", sp_yes:"Yes, switch selling on",
+  sp_none:"The plan for the next day sells nothing, because it doesn't pay. Highest export price: {c}.", sp_would:"It would sell: {b}. Gain about {p} in 48 hours.", sp_will:"It will sell: {b}. Gain about {p} in 48 hours.", sp_blk:"{a}–{z} down to {c}%",
+  sp_wait:"The plan will work out selling at the next recalculation.", sp_need_ctrl:"Works as a Trial until the whole eManager is in Control mode.", sp_need_mode:"First choose Trial or Control mode and switch “Inverter and battery” on.",
+  sp_run:"Selling now, until {t}, down to {c}% at the lowest.", sp_ending:"Finishing the sale and putting settings back.", sp_pause:"Paused until tomorrow: the inverter twice didn't carry out the sale.",
+  sp_test:"Short test on the inverter (10 minutes)", sp_test_q:"For 10 minutes the battery will sell to the grid, then the settings go back. Start?", sp_test_yes:"Start the test", sp_test_stop:"Stop now", sp_test_on:"The test starts within a minute.", sp_test_last:"Last test {t}: at most {w} W went to the grid.", sp_test_need:"The test on the inverter needs Control mode.",
   dbg_title:"Log", dbg_l:"Detailed log", dbg_d:"After every calculation: what eManager saw, what it would change and why it skipped writes.",
   n_full_at:"full by about {t}", n_nofill:"The battery may not finish charging: about {p}% at {t} at {kw} kW.",
   n_kw_meas:"Rate measured over recent nights – a higher TOU charge current would help (check the battery's limit).", n_kw_set:"Rate from the TOU charge current setting – I'll measure it over the next nights.",
@@ -2671,6 +2685,45 @@ function evCard() {
     <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 function cwTxtCtl() { return (((S.data || {}).ustawienia || {}).tanie_okno || ["01:00", "08:00"]).join("–"); }
+// sprzedaż z baterii do sieci: wyłączona / próba / sprzedaje + poziom, poniżej którego nie sprzedaje
+function salePart(C) {
+  const s = C.sprzedaz; if (!s || !canInv()) return "";
+  const glob = C.ustawienia.tryb, inv = glob !== "doradca" && C.ustawienia.urzadzenia.falownik, T = s.trwa, info = s.info, P = s.plan, off = s.tryb === "wyl";
+  const blk = (P && P.bloki || []).map((b) => tr("sp_blk", {a: hm(parseT(b.od)), z: hm(parseT(b.do)), c: b.cel})).join(", ");
+  const today = new Date().toLocaleDateString("sv");
+  const [msg, tone] = T ? [T.zamyka ? tr("sp_ending") : tr("sp_run", {t: hm(parseT(T.do)), c: T.cel}), "--green"]
+    : off ? ["", ""] : !inv ? [tr("sp_need_mode"), "--orange"] : info && !info.moze ? [L(info.powod), "--orange"] : s.pauza === today ? [tr("sp_pause"), "--orange"]
+    : !P ? [tr("sp_wait"), "--text2"] : blk ? [tr(P.aktywna ? "sp_will" : "sp_would", {b: blk, p: money(P.zysk_p)}), "--text2"] : [tr("sp_none", {c: money(P.cena_max_p)}), "--text2"];
+  const o = s.ostatnia, last = o && o.test ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("sp_test_last", {t: `${dayWord(parseT(o.start || o.od), new Date())} ${hm(parseT(o.od))}`, w: num(o.moc_w || 0)}))}</p>` : "";
+  const ask = (q, d, yes, ic) => `<div class="ctlask">${q ? `<b>${esc(q)}</b>` : ""}<p class="small muted" style="margin:4px 0 10px">${esc(d)}</p><div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="${yes[0]}">${icon(ic, 16)}${esc(tr(yes[1]))}</button><button class="btn ghost" id="spNo">${esc(tr("ap_no"))}</button></div></div>`;
+  return `<h3 class="rsec" id="saleT">${esc(tr("sp_t"))} <span class="chip" style="font-size:12px;font-weight:500;vertical-align:2px">${esc(tr("sp_beta"))}</span></h3>
+    <p class="muted small" style="margin:-4px 0 10px">${esc(tr("sp_lead"))}</p>
+    <div class="seg2" role="tablist">${["wyl", "proba", "sterowanie"].map((k) => `<button role="tab" data-sale="${k}" aria-selected="${s.tryb === k}">${esc(tr("sp_" + k))}</button>`).join("")}</div>
+    ${S.saleAsk === "on" ? ask(tr("sp_q"), tr("sp_q_d"), ["spYes", "sp_yes"], "bolt") : ""}
+    ${off ? "" : `<div class="field" style="margin-top:12px"><label for="saleLvl">${esc(tr("sp_lvl"))}</label><select id="saleLvl">${[20, 30, 40, 50, 60, 70, 80, 90].concat([20, 30, 40, 50, 60, 70, 80, 90].includes(s.min_soc) ? [] : [s.min_soc]).sort((a, b) => a - b).map((v) => `<option value="${v}" ${s.min_soc === v ? "selected" : ""}>${v}%</option>`).join("")}</select>
+      <div class="muted small" style="margin-top:4px">${esc(tr("sp_lvl_d"))}</div></div>`}
+    ${msg ? `<p class="small" role="status" style="color:var(${tone});margin:10px 0 0">${esc(msg)}</p>` : ""}
+    ${s.tryb === "sterowanie" && inv && glob !== "sterowanie" ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("sp_need_ctrl"))}</p>` : ""}
+    ${off && !T ? "" : T && T.test ? `<button class="btn ghost" id="spStop" style="margin-top:10px">${esc(tr("sp_test_stop"))}</button>`
+      : S.saleAsk === "test" ? ask("", tr("sp_test_q"), ["spTestYes", "sp_test_yes"], "bolt")
+      : glob !== "sterowanie" ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("sp_test_need"))}</p>`
+      : T || (info && !info.moze) ? "" : `<button class="btn ghost" id="spTest" style="margin-top:10px">${esc(tr("sp_test"))}</button>`}${off ? "" : last}`;
+}
+async function saleTest(body) {
+  const r = await fetch("api/sprzedaz_test", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then((x) => x.json()).catch(() => ({ok: false}));
+  S.saleAsk = null; if (!r.ok) toast(L(r.blad) || tr("nt_err")); else toastOk(tr(body.stop ? "saved" : "sp_test_on"));
+  await loadCtrl(); render();
+}
+function bindSale() {
+  const set = (x, more) => { S.saleAsk = null; return saveCtrl(Object.assign({sprzedaz: Object.assign({tryb: S.ctrl.sprzedaz.tryb, min_soc: S.ctrl.sprzedaz.min_soc}, x)}, more)); };
+  document.querySelectorAll("[data-sale]").forEach((b) => b.onclick = () => { const k = b.dataset.sale; if (k === S.ctrl.sprzedaz.tryb) return;
+    if (k === "sterowanie") { S.saleAsk = "on"; render(); return; } set({tryb: k}); });
+  const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+  on("#spYes", () => set({tryb: "sterowanie"}, {potwierdzam_sprzedaz: true})); on("#spNo", () => { S.saleAsk = null; render(); });
+  on("#spTest", () => { S.saleAsk = "test"; render(); }); on("#spTestYes", () => saleTest({potwierdzam: true})); on("#spStop", () => saleTest({potwierdzam: true, stop: true}));
+  const l = $("#saleLvl"); if (l) l.onchange = () => set({min_soc: Number(l.value)});
+}
 function controlCard() {
   const C = S.ctrl; if (!C) return "";
   const u = C.ustawienia, mode = u.tryb, ctl = mode === "sterowanie", trial = mode === "proba" || ctl;
@@ -2695,6 +2748,7 @@ function controlCard() {
     <div class="msws two">${devSw("falownik", !canInv())}${devSw("ev", !hasEv())}${devSw("ciepla_woda", !hasEddi())}${pump}</div>
     ${trial && ((S.status || {}).falownik_sterownik || {}).stan === "problem" && S.status.falownik_sterownik.opis
       ? `<p class="small" role="status" style="color:var(--orange);margin:10px 0 0">${icon("warn", 15)} ${esc(L(S.status.falownik_sterownik.opis))}</p>` : ""}
+    ${salePart(C)}
     <details class="how" style="margin-top:18px"><summary>${esc(tr("st_more"))}</summary>
     <h3 class="rsec">${esc(tr("dbg_title"))}</h3>
     <label class="switch msw"><input type="checkbox" id="cdebug" ${u.debug ? "checked" : ""}><span><b>${esc(tr("dbg_l"))}</b>
@@ -2745,6 +2799,7 @@ function bindControl() {
   if (cn) cn.onclick = () => { S.ctrlAsk = false; render(); };
   document.querySelectorAll("[data-cdev]").forEach((el) => el.onchange = () =>
     saveCtrl({urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {[el.dataset.cdev]: el.checked})}));
+  bindSale();
   const dbg = $("#cdebug"); if (dbg) dbg.onchange = () => saveCtrl({debug: dbg.checked});
   document.querySelectorAll("[data-iv]").forEach((b) => b.onclick = () => saveCtrl({interwal_min: Number(b.dataset.iv)}));
   const re = $("#diagRe"); if (re) re.onclick = async () => { re.disabled = true; await loadDiag(); render(); };

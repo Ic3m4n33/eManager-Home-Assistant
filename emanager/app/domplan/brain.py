@@ -29,7 +29,7 @@ import numpy as np
 
 from .model import BatteryState, HotWaterSpec, SiteSpec, Slot, SlotPlan
 from .planner import (DEFAULT_ENTRY_PENALTY, PlannerConfig, end_worth, natural_delta,
-                      plan, plan_hot_water, slot_flows)
+                      plan, plan_hot_water, sell_delta, slot_flows)
 from .model import SLOT_HOURS
 
 RISK_LAMBDA = {"cautious": 0.5, "balanced": 0.2, "bold": 0.0}
@@ -284,7 +284,6 @@ class Brain:
         Switching away from the state the inverter is in right now also counts."""
         b = self.site.battery
         max_ch = self.site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
-        max_dis = b.max_discharge_w / 1000 * SLOT_HOURS
         res, writes, prev = [], 0.0, current
         # Falownik ładuje pełną mocą aż do celu całego ładowania. Poziomy „po drodze” są z prognozy, dla której plan
         # powstał – gdy bateria zaczyna pełniejsza, sztucznie spowalniały ładowanie (pierwsza półgodzina bez ładowania).
@@ -293,8 +292,17 @@ class Brain:
             a, z = cand.plan[i], cand.plan[i + 1]
             if a.state is z.state is BatteryState.CHARGE and abs(a.slot.import_p - z.slot.import_p) < 0.01:
                 goal[i] = max(goal[i], goal[i + 1])
-        for p, s, target in zip(cand.plan, slots, goal):
+        # Falownik sprzedaje pełną mocą, aż do sieci pójdzie tyle, ile chce plan (w godzinach o tej samej cenie); potem zwykła praca.
+        left, last = 0.0, None
+        for i, (p, s, target) in enumerate(zip(cand.plan, slots, goal)):
             st = p.state
+            if st is BatteryState.EXPORT:
+                if last is None or abs(last.export_p - p.slot.export_p) > 0.01:
+                    left = sum(x.export_kwh for x in _same_price(cand.plan, i))
+                last = p.slot
+                st = st if left > 0.01 else BatteryState.NORMAL
+            else:
+                last = None
             nat = natural_delta(self.site, s, soc)
             blk = cand.blocked or self.cfg.normal_blocks_discharge   # opcja z własnym oknem (plan_early)
             blocked = blk and blk(s)
@@ -302,7 +310,7 @@ class Brain:
                 delta = min(max(target - soc, 0.0), max_ch, b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
-                delta = -min(max(soc - p.soc_end_kwh, 0.0), max_dis, max(soc - b.min_kwh, 0.0))
+                delta, _ = sell_delta(self.site, s, soc, left, self.cfg.export_floor_kwh)
             elif st in (BatteryState.HOLD, BatteryState.OFF) or (blocked and nat < 0):
                 delta = max(nat, 0.0)
             else:
@@ -310,6 +318,7 @@ class Brain:
             f = slot_flows(self.site, s, delta)
             res.append(SlotPlan(s, st, soc, soc + delta, f.import_kwh, f.export_kwh,
                                 f.curtailed_kwh, f.cost(s)))
+            left -= f.export_kwh if st is BatteryState.EXPORT else 0.0
             soc += delta
             if prev is not None and st is not prev:
                 writes += self.cfg.entry_penalty_p.get(st, DEFAULT_ENTRY_PENALTY[st])
@@ -405,6 +414,16 @@ class Brain:
         elif cur:
             reasons.append(("current_is_best", {}))
         return Decision(chosen, evals, scen, reasons, cands)
+
+
+def _same_price(plans: list[SlotPlan], i: int) -> list[SlotPlan]:
+    """Sprzedaż od i-tej półgodziny, dopóki trwa bez przerwy i po tej samej cenie."""
+    out = []
+    for p in plans[i:]:
+        if p.state is not BatteryState.EXPORT or abs(p.slot.export_p - plans[i].slot.export_p) > 0.01:
+            break
+        out.append(p)
+    return out
 
 
 def _in_win(t, start, end) -> bool:

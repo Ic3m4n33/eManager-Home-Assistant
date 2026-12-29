@@ -77,6 +77,20 @@ def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
     return -min(stored_out, max(soc_kwh - b.min_kwh, 0.0))     # poniżej rezerwy bateria stoi (nie ładuje się sama)
 
 
+def sell_delta(site: SiteSpec, slot: Slot, soc_kwh: float, left_kwh: float, floor_kwh: float) -> tuple[float, float]:
+    """Sprzedaż z baterii pełną mocą w tej półgodzinie → (zmiana energii w baterii, jaka część półgodziny wystarczy).
+    left_kwh – ile jeszcze ma pójść do sieci; bateria zasila przy tym dom i nie schodzi sprzedażą poniżej floor_kwh."""
+    b, hours = site.battery, SLOT_HOURS
+    need = slot.load_kwh - slot.pv_kwh
+    out = min(b.max_discharge_w / 1000 * hours * b.discharge_eff, max(site.inverter_ac_w / 1000 * hours - slot.pv_kwh, 0.0),
+              max(soc_kwh - max(b.min_kwh, floor_kwh), 0.0) * b.discharge_eff)
+    top = min(out - need, site.export_limit_w / 1000 * hours)
+    if top <= 1e-6 or left_kwh <= 1e-6:
+        return natural_delta(site, slot, soc_kwh), 0.0
+    sold = min(top, left_kwh)
+    return min(-(sold + need) / b.discharge_eff, natural_delta(site, slot, soc_kwh)), sold / top
+
+
 def end_worth(site: SiteSpec, slots: list[Slot]):
     """Ile warta jest energia zostająca w baterii na końcu horyzontu: funkcja (kWh w baterii) → pensy.
 
@@ -163,6 +177,7 @@ class PlannerConfig:
     # holds the battery inside its TOU charge window even at 0 A). From the adapter.
     normal_blocks_discharge: object = None   # callable(Slot) -> bool
     export_allowed: object = None            # callable(Slot) -> bool
+    export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
     extra_entry_penalty: object = None       # callable(Slot, BatteryState) -> float
@@ -186,6 +201,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     cfg = cfg or PlannerConfig()
     b = site.battery
     lo, hi = _grid(b.min_kwh), _grid(b.capacity_kwh)
+    lo_exp = max(lo, math.ceil(cfg.export_floor_kwh / STEP_KWH - 1e-6))
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
     max_ch = _grid(site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
@@ -239,7 +255,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1):
                 options[d] = BatteryState.CHARGE
             if can_export:
-                for d in range(-min(max_dis, s - lo), min(math.ceil(nat), 0)):
+                for d in range(-min(max_dis, max(s - lo_exp, 0)), min(math.ceil(nat), 0)):
                     if -d * STEP_KWH * b.discharge_eff <= ac_room + 1e-9:
                         options[d] = BatteryState.EXPORT
 

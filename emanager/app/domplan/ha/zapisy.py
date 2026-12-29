@@ -61,7 +61,7 @@ def _last(store, tag: str, dry: bool) -> datetime | None:
     if dry:
         t = [_time(x.get("czas")) for x in store.trial_copy() if x.get("dry") and str(x.get("sig", "")).startswith(tag + "|")]
     else:
-        t = [_time(w.get("czas")) for w in store.writes_copy() if w.get("zrodlo") == "auto" and w.get("sterownik")
+        t = [_time(w.get("czas")) for w in store.writes_copy() if w.get("zrodlo") == "auto" and w.get("sterownik") and w.get("urzadzenie") != "sprzedaz"
              and any(r.get("stan") in OK_STATES for r in w.get("zmiany") or [])]
     t = [x for x in t if x]
     return max(t) if t else None

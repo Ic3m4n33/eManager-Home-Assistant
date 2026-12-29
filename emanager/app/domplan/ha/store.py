@@ -24,6 +24,11 @@ WRITES_KEEP = 500                 # ślad zmian w falowniku (zapisy.json)
 INTERVALS = (5, 10, 15, 30)                     # co ile minut pełne przeliczenie (wybór w aplikacji)
 
 
+def sale_settings(x) -> dict:
+    from .sprzedaz import normal
+    return normal(x)
+
+
 class Store:
     def __init__(self, folder: str | Path | None = None):
         self.dir = Path(folder) if folder else None
@@ -45,11 +50,14 @@ class Store:
         # tryb pracy: „doradca” (tylko odczyt) albo „proba” (zapisuje w dzienniku, co BY zmienił – nadal bez zapisów)
         self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                               "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
+                              "sprzedaz": sale_settings(None),   # sprzedaż z baterii do sieci: domyślnie wyłączona
                               "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
         self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
         self.guard: dict = {}                      # ustawienia falownika zmienione poza eManager (pilnuj.json, pilnuj.py)
+        self.sale: dict = {}                       # sprzedaż z baterii (sprzedaz.json): co trwa i co przywrócić
+        self.sale_info: dict | None = None         # czy z tego falownika da się sprzedawać
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
         self.wcount: dict = {"dni": {}, "zewn": {}}   # zapisy do falownika w każdym dniu od początku (zapisy_licznik.json)
@@ -102,6 +110,7 @@ class Store:
                                     "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
                                     "przycisk": c.get("przycisk", True) is not False,
                                     "od_zapisu": c.get("od_zapisu"),
+                                    "sprzedaz": sale_settings(c.get("sprzedaz")),
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
                     # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
@@ -119,7 +128,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -453,6 +462,15 @@ class Store:
         with self.lock:
             self.ev.update(kw)
             self._save("ev.json", self.ev)
+
+    def sale_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.sale))
+
+    def sale_update(self, **kw) -> None:
+        with self.lock:
+            self.sale.update(json.loads(json.dumps(kw)))
+            self._save("sprzedaz.json", self.sale)
 
     def eddi_copy(self) -> dict:
         with self.lock:

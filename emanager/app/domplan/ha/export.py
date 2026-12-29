@@ -18,6 +18,7 @@ DROP = {"predbat"}                 # dane innych narzędzi – nie należą do e
 # Eksport po angielsku: klucze tłumaczone (te same dane, czytelne nazwy); teksty zapisane w obu językach
 # ({"pl": …, "en": …}) – tylko w wybranym języku. Klucze, których tu nie ma, zostają bez zmian.
 KEYS_EN = {
+ "sprzedaz": "battery_export", "min_soc": "min_soc", "bloki": "blocks", "zysk_p": "gain_p", "cena_max_p": "highest_export_price_p", "aktywna": "active",
  "alarm": "alarm", "bateria": "battery", "bateria_in_kwh": "battery_in_kwh", "bateria_kwh": "battery_kwh", "bateria_out_kwh": "battery_out_kwh",
  "biezacy": "current_month", "blad": "error", "blad_proc": "error_pct", "bledy": "errors", "cel": "target", "cel_proc": "target_pct",
  "cena": "price", "cena_eks": "export_price", "ciepla_woda": "hot_water", "cieplo": "heat", "cykle": "cycles", "cykle_dzien": "cycles_per_day",

@@ -466,6 +466,38 @@ plus what eManager decided and why (house, solar above the house, grid and heate
 **Workday** integration (Settings → Devices & services → Add integration → Workday; it knows weekends and bank
 holidays). Read only for now; the next version uses it to decide whether the car charges at night or from the sun.
 
+#### Selling from the battery to the grid (test feature)
+
+**Settings → Mode → Selling from the battery to the grid.** Off by default.
+
+| Setting | What it does |
+|---|---|
+| **Off** | The plan never counts on selling. |
+| **Trial** | Works out when selling would pay and logs what it would set. Writes nothing. |
+| **Sells** | Sets the inverter to discharge to the grid for the planned time. Needs Control mode; otherwise it works as a Trial. |
+| **Don't sell below** | Selling stops at this battery level (20–95%, 50% to start with). The house may still use the rest. |
+
+- eManager sells only when the plan gains at least 10p over 48 hours, after battery losses and wear. With a low, fixed export price that is
+  usually never.
+- It checks every minute. Selling ends at the planned time, at the chosen level, when the plan changes, when you switch it off, when there is
+  no battery reading for 10 minutes, or when no power reaches the grid within 10 minutes. The previous settings then go back.
+- It never undoes a setting someone else changed in the meantime, and it starts at most 4 times a day. After two failed starts it pauses until tomorrow.
+- **Short test:** in Control mode the button *Short test on the inverter (10 minutes)* sells for 10 minutes and reports how much power went to the grid.
+- Check first that your export contract allows power from a battery.
+
+| Inverter | How it sells | Good to know |
+|---|---|---|
+| Solis (Solax Modbus, Solis Modbus, ESPHome, Solarman) | timed discharge window 1 and its current | The inverter has no target level of its own, so eManager ends the sale. If Home Assistant stops, selling goes on until the end of the window, and the window repeats daily until eManager is back. |
+| SolaX GEN4, GEN5, GEN6 | Remote Control, Mode 1 | The command runs out by itself. **GEN2 and GEN3 can't**: they have no remote power control. |
+| GivEnergy (GivTCP) | discharge slot 1, target level, *Timed Export* | Stops at the target level by itself on models that have the setting. |
+| Deye, Sunsynk | *Export First* / *Allow Export* and the level in the programs of that time | If Home Assistant stops during a sale, later programs may sell down to their own level. |
+| Sofar G3 HYD, Kstar | timed discharge window | **Afore can't**: its integration has no discharge window. |
+| Huawei | forcible discharge to the chosen level | Stops at the level by itself. |
+| Fox ESS | *Force Discharge* work mode | Only models that have this mode in the integration. |
+| Sigenergy | Remote EMS, *Command Discharging (ESS First)* and the discharge cut-off level | Stops at the cut-off by itself. |
+| SolarEdge | Storage Control, *Discharge to Maximize Export* | The command runs out by itself. |
+| Tesla Powerwall | – | **Can't**: the local integration only reads. |
+
 #### Mode: Monitor, Trial, Control
 
 In **Settings → Mode** (gear icon) you choose what eManager may do. The current mode is always shown at the top

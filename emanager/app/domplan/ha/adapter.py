@@ -76,6 +76,7 @@ class ReadOnlyHAAdapter:
     entities: dict                       # role → encja (z configu „falownik”)
     cheap_window: tuple[time, time]
     view: InverterView = field(default_factory=InverterView)
+    selling: bool = False                # trwa sprzedaż z baterii (sprzedaz.py)
     user_amps: dict | None = None        # rola → prąd ustawiony przez użytkownika (user_amps() z dziennika zmian)
 
     # ---- odczyt ---------------------------------------------------------------
@@ -112,6 +113,8 @@ class ReadOnlyHAAdapter:
     def current_state(self, now: datetime) -> BatteryState:
         """Co falownik robi według obecnych ustawień."""
         w = self.view.window(self.cheap_window)
+        if self.selling:
+            return BatteryState.EXPORT
         if in_window(now.time(), *w) and (self.view.charge_a or 0) > 0:
             return BatteryState.CHARGE
         return BatteryState.NORMAL
@@ -183,7 +186,7 @@ class ReadOnlyHAAdapter:
             else:
                 ch.append(PlannedChange("chg.hold", e.get("max_prad_rozladowania"), _r(v.max_discharge_a), 0.0))
         elif st is BatteryState.EXPORT:
-            ch.append(PlannedChange("chg.export", e.get("prad_rozladowania_tou"), _r(v.discharge_a), f"{intent.target_pct}%"))
+            pass                                  # sprzedaż włącza i kończy sprzedaz.py (plan liczy na nią tylko wtedy)
         return ch
 
     # ---- doradca: co ustawić ZAWCZASU (użytkownik sam zmienia ustawienia, np. przed snem) -----------------

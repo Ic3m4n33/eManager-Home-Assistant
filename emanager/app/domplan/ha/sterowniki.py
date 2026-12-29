@@ -392,11 +392,12 @@ def solaredge(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], 
         if c_now != "Remote Control":
             out.append(_w("sterowanie_baterii", ctl, c_now, "Remote Control", "Sterowanie baterią", "Storage control mode",
                           ("select", "select_option", {"entity_id": ctl["id"], "option": "Remote Control"})))
-        if m_now != CHG:
+        remote = c_now == "Remote Control"        # polecenie i jego czas są dostępne w HA dopiero po włączeniu „Remote Control”
+        if m_now != CHG and (remote or m_now.lower() != "unavailable"):
             out.append(_w("polecenie_baterii", cmd, m_now, CHG, "Polecenie dla baterii", "Storage command mode",
                           ("select", "select_option", {"entity_id": cmd["id"], "option": CHG})))
         tmo = find(es, "storage_command_timeout", ("number",))
-        if tmo and (_num(_st(states, tmo).get("state")) or 0) < 600:
+        if tmo and (remote or str(_st(states, tmo).get("state")).lower() != "unavailable") and (_num(_st(states, tmo).get("state")) or 0) < 600:
             out.append(_w("czas_polecenia", tmo, _st(states, tmo).get("state"), 3600, "Czas polecenia", "Command timeout",
                           ("number", "set_value", {"entity_id": tmo["id"], "value": 3600}), "num"))
     elif c_now == "Remote Control" and store is not None and _ours(store, ctl["id"], "remote control"):
@@ -523,7 +524,7 @@ def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", 
             for r in x["zmiany"]:
                 if r.get("stan") != "wyslane":
                     continue
-                st = (states.get(r["encja"]) or {}).get("state")
+                st = (states.get(r.get("czytaj") or r["encja"]) or {}).get("state")
                 if r.get("jak") == "brak" or (r.get("jak") != "fox" and matches(st, r.get("sprawdz", r["ustaw"]), r.get("jak") or "tekst")) \
                         or (r.get("jak") == "fox" and r.get("ustaw") != "wyłączone" and _mins(st) == _mins(str(r["ustaw"])[:5])) \
                         or (r.get("jak") == "fox" and r.get("ustaw") == "wyłączone" and age >= 1):
@@ -579,7 +580,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                              "zmiany": [{"co": w["co"], "encja": w["encja"], "teraz": w["bylo"], "powinno": w["ustaw"]} for w in writes],
                              "ile": len(writes), "uzyte": AP.writes_today(store, day), "limit": None})
         return {"stan": "proba", "zmiany": len(writes)}
-    fails = [w for w in store.writes_copy() if w.get("sterownik") and str(w.get("czas", ""))[:10] == day
+    fails = [w for w in store.writes_copy() if w.get("sterownik") and w.get("urzadzenie") != "sprzedaz" and str(w.get("czas", ""))[:10] == day
              and w.get("wynik") in ("blad", "niepotwierdzone")]
     if len(fails) >= FAILS_PAUSE:
         if notice:

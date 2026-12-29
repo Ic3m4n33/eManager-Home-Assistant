@@ -51,7 +51,7 @@ class Replayer:
         self.cheap = min(r.pence for r in cfg.tariff.import_rates)
         wo = lambda s: in_window(s.start.time(), *self.win)  # noqa: E731
         self.window_open = wo
-        self.pcfg = PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: not wo(s),
+        self.pcfg = PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
                                   extra_entry_penalty=lambda s, st: 8.0 if st is BatteryState.CHARGE and not wo(s) else 0.0)
 
     # ---- dane -------------------------------------------------------------------------
