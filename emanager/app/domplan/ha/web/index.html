@@ -1025,7 +1025,7 @@ const T = {
   conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
   nt_none:"Nie znaleziono telefonów – zainstaluj aplikację Home Assistant na telefonie i zaloguj się.", nt_pick:"Zaznacz co najmniej jeden telefon.", nt_sent_n:"Wysłano na {n} – sprawdź telefony.",
   ob_found_t:"Mierniki obwodów", ob_found_d:"Rozpoznane obwody: {n} ({m}). Podpisz je, a zobaczysz, na co idzie prąd i ile to kosztuje.", ob_found_btn:"Sprawdź i podpisz", ob_n:"Podpisane obwody", ob_kinds:"Urządzenia i pomieszczenia",
-  ob_dbl_chip:"Coś liczy się podwójnie", ob_lead:"Zaznacz obwody i napisz, co jest czym. eManager tylko je czyta, niczego nie włącza ani nie wyłącza.",
+  ob_dbl_l:"Liczenie", ob_dbl_ok:"Każdy obwód raz", ob_dbl_chip:"Coś liczy się podwójnie", ob_lead:"Zaznacz obwody i napisz, co jest czym. eManager tylko je czyta, niczego nie włącza ani nie wyłącza.",
   ob_why:"Co to daje", ob_w1:"W Raportach zobaczysz, ile kosztuje każdy obwód, z uwzględnieniem ceny z danej godziny, słońca i baterii.", ob_w2:"Jedno wielkie gotowanie albo pranie nie zmieni planu ładowania na kolejne dni.",
   ob_w3:"Dostaniesz ostrzeżenie, gdy lodówka stanie, weźmie wyraźnie więcej niż zwykle albo piekarnik zostanie włączony wyjątkowo długo.", ob_w4:"Prąd auta, grzania wody i pompy ciepła liczy się raz, także gdy mają własny miernik w Urządzeniach.",
   ob_none:"Nie rozpoznałem żadnego miernika obwodów. Jeśli go masz, znajdź poniżej jego czujnik mocy.", ob_name:"Nazwa", ob_kind:"Co to jest", ob_part:"Część innego obwodu", ob_part_no:"Nie, to osobny obwód", ob_part_h:"Na przykład piekarnik podłączony do obwodu kuchni. Dzięki temu nie policzę go dwa razy.",
@@ -1415,7 +1415,7 @@ const T = {
   conn_l:"Connection load", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
   nt_none:"No phones found – install the Home Assistant app on your phone and sign in.", nt_pick:"Tick at least one phone.", nt_sent_n:"Sent to {n} – check your phones.",
   ob_found_t:"Circuit meters", ob_found_d:"Circuits recognised: {n} ({m}). Label them to see what uses the electricity and what it costs.", ob_found_btn:"Check and label", ob_n:"Labelled circuits", ob_kinds:"Appliances and rooms",
-  ob_dbl_chip:"Something is counted twice", ob_lead:"Tick the circuits and say what each one is. eManager only reads them, it never switches anything on or off.",
+  ob_dbl_l:"Counting", ob_dbl_ok:"Each circuit once", ob_dbl_chip:"Something is counted twice", ob_lead:"Tick the circuits and say what each one is. eManager only reads them, it never switches anything on or off.",
   ob_why:"What you get", ob_w1:"Reports shows what each circuit costs, using that hour's price, the sun and the battery.", ob_w2:"One big cooking or laundry day doesn't change the charging plan for the following days.",
   ob_w3:"You get a warning when the fridge stops, uses clearly more than usual, or the oven is on for unusually long.", ob_w4:"Electricity for the car, hot water and heat pump is counted once, even when they have their own meter in Devices.",
   ob_none:"I didn't recognise any circuit meter. If you have one, find its power sensor below.", ob_name:"Name", ob_kind:"What it is", ob_part:"Part of another circuit", ob_part_no:"No, a separate circuit", ob_part_h:"For example an oven wired to the kitchen circuit. This way it isn't counted twice.",
@@ -2089,7 +2089,7 @@ function viewNow() {
   const warns = wl.length ? `<section class="card s12">${wl.map(([t, k]) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(t)}</span>
     <button class="btn ghost" data-nfix="${k}" data-txt="${esc(t)}">${esc(tr("dg_fix"))}</button></div>`).join("")}</section>` : "";
   const oa = (d.obwody || {}).ostrzezenia || [];            // obwody: lodówka stanęła, coś zostało włączone… (tylko tutaj)
-  const obw = oa.length ? `<section class="card s12" id="obwCard">${oa.map((a) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(L(a.tekst))}</span></div>`).join("")}</section>` : "";
+  const obw = `<section class="card s12" id="obwCard"${oa.length ? "" : ' style="display:none"'}>${oa.map((a) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(L(a.tekst))}</span></div>`).join("")}</section>`;
   return `<div class="grid">${warns}${obw}
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
@@ -3657,7 +3657,7 @@ function viewDevices() {
     } else if (d.kategoria === "obwody") {
       const l = d.parametry.lista || [], dbl = (S.data && S.data.obwody || {}).podwojne;
       vals = cell(tr("ob_n"), l.length) + `<div class="full"><div class="label">${esc(tr("ob_kinds"))}</div><div class="v" style="font-size:14px;white-space:normal">${esc(l.slice(0, 6).map((r) => r.nazwa).join(", ") + (l.length > 6 ? "…" : ""))}</div></div>`
-        + (dbl ? `<div class="full small" style="color:var(--orange)">${icon("warn", 14)} ${esc(tr("ob_dbl_chip"))}</div>` : "");
+        + `<div class="full"><div class="label">${esc(tr("ob_dbl_l"))}</div><div class="v" style="font-size:14px;white-space:normal${dbl ? ";color:var(--orange)" : ""}">${esc(tr(dbl ? "ob_dbl_chip" : "ob_dbl_ok"))}</div></div>`;
     } else {
       vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r] && !(ON_NOW[d.kategoria] || []).includes(r)).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");

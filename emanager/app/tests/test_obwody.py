@@ -176,6 +176,12 @@ def test_a_car_wired_before_the_house_sensor_does_not_shrink_the_rest():
     assert d["@reszta"][0] == pytest.approx(19.2, abs=.01) and d["g"][0] == 3.5
 
 
+def test_a_pump_that_never_stops_is_still_part_of_the_house():
+    n = 8 * D48
+    load, pump = np.full(n, .7), np.full(n, .3)
+    assert OB.covered(load, pump) and OB.covered(load, np.full(n, .1)) and not OB.covered(np.full(n, .2), pump)
+
+
 def test_a_hidden_subcircuit_is_noticed():
     n = 10 * D48
     ring = np.full(n, .3)
@@ -369,3 +375,90 @@ def test_a_broken_meter_never_stops_the_plan(monkeypatch):
     monkeypatch.setattr(OB, "load_cache", lambda *a: 1 / 0)
     r, info = forecast(CircuitHouse(), LIST)
     assert r.played and info is None and [k for k, _ in r.warning_keys if k == "w.obwody"]
+
+
+# ------------------------------------------------------------ cały dom naraz
+class FullHouse(CircuitHouse):
+    """Do tego auto (wczoraj 3 h po 7 kW), Eddi w południe i pompa cały czas. Każde ma miernik w Urządzeniach ORAZ własny obwód."""
+
+    def __init__(self, extra=True, **k):
+        super().__init__(**k)
+        for t, v in self.rows:
+            yday = (NOW.date() - t.date()).days
+            w = {"car": 7000 if yday == 1 and 11 <= t.hour < 14 else 0, "eddi": 2500 if yday % 3 == 0 and 12 <= t.hour < 13 else 0, "hp": 600}
+            for n, x in w.items():
+                v["sensor." + n] = x
+                v["sensor.obw_" + n] = round(x * 1.02)
+                if extra and n != "hp":
+                    v["sensor.load"] += x
+            v["sensor.load"] += 600
+
+    def states(self):
+        import house as HS
+        HS.UNITS.update({f"sensor.{p}{n}": "W" for p in ("", "obw_") for n in ("car", "eddi", "hp")})
+        return super().states()
+
+
+OWN_DEVS = [{"id": "a", "kategoria": "ev", "marka": "zaptec", "encje": {"moc": "sensor.car"}, "parametry": {}}, {"id": "e", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"moc": "sensor.eddi", "tryb_pracy": "select.e"}, "parametry": {}},
+            {"id": "p", "kategoria": "pompa_ciepla", "marka": "panasonic_heishamon", "encje": {"moc": "sensor.hp"}, "parametry": {}}]
+OWN_ROWS = [row("sensor.obw_car", "auto", name="Garaż"), row("sensor.obw_eddi", "woda", name="Eddi"), row("sensor.obw_hp", "pompa", name="Pompa")]
+
+
+def full(h, rows, own=True):
+    h.now = NOW
+    devs = (OWN_DEVS if own else []) + ([{"id": "o", "kategoria": "obwody", "encje": {}, "parametry": {"lista": rows}}] if rows else [])
+    cfg, s = config(), Store(None)
+    r = run_once(cfg, h, NOW, publish=False, devices=devs)
+    return r, OB.after_run(h, s, r.obwody, cfg, r.meter, r.now, r.tz), s
+
+
+def test_car_water_and_pump_with_two_meters_each_are_counted_once():
+    plain = full(FullHouse(), [])[0]
+    r, info, s = full(FullHouse(), LIST + OWN_ROWS)
+    assert abs(r.load_today_kwh - plain.load_today_kwh) < .35 and info["ostrzezenia"] == [] and info["podwojne"] is None
+    d = s.obwody_copy()["dni"]["2026-12-28"]
+    assert not {"@auto", "@woda", "@pompa"} & set(d) and d["sensor.obw_car"][0] == pytest.approx(21.4, abs=.1)
+    load = sum(a for t, a, _ in r.actual if t.date().isoformat() == "2026-12-28")
+    assert sum(v[0] for v in d.values()) == pytest.approx(load, abs=.8)                    # 2% różnicy dwóch mierników
+    # bez własnych urządzeń obwody auta i grzałki robią to samo: ładowanie nie staje się zwyczajem domu
+    alone, bare = full(FullHouse(), LIST + OWN_ROWS, own=False)[0], full(FullHouse(), [], own=False)[0]
+    assert abs(alone.load_today_kwh - plain.load_today_kwh) < .6 < bare.load_today_kwh - plain.load_today_kwh
+    assert {k: v for k, v in full(FullHouse(), LIST)[2].obwody_copy()["dni"]["2026-12-28"].items() if k[0] == "@"}.keys() == {"@auto", "@woda", "@pompa", "@reszta"}
+
+
+def test_the_cost_stays_steady_while_a_feast_goes_on():
+    """Wieczór po wielkim gotowaniu i północ: koszt następnego dnia nie skacze bardziej niż bez obwodów."""
+    from domplan.ha import snapshot as SN
+
+    def steps(rows):
+        h, out, prev = CircuitHouse(feast=(0,)), [], None
+        devs = [{"id": "o", "kategoria": "obwody", "encje": {}, "parametry": {"lista": rows}}] if rows else []
+        cfg, s = config(), Store(None)
+        for k in range(8):
+            h.now = NOW.replace(hour=20) + timedelta(minutes=45 * k)
+            r = run_once(cfg, h, h.now, publish=False, devices=devs, previous=prev)
+            prev = r.decision.chosen.key
+            out.append(SN.build(r, cfg, s, 1.0)["koszt_dzis"]["jutro_p" if h.now.date() == NOW.date() else "koniec_dnia_p"])      # zawsze koszt 30 grudnia
+        return out
+    a, b = steps([]), steps(LIST)
+    jump = lambda x: max(abs(q - p) for p, q in zip(x, x[1:]))      # noqa: E731
+    print([round(x) for x in a], [round(x) for x in b])
+    assert jump(b) <= jump(a) + 5
+
+
+@pytest.mark.parametrize("seed", [0, 3, 7])
+def test_circuits_never_switch_anything(monkeypatch, seed):
+    """Minuta po minucie: bateria, sprzedaż, auto, Eddi i pompa robią dokładnie to samo z obwodami i bez nich."""
+    from test_whole_house import Dom, check
+
+    def one(rows):
+        w = Dom(monkeypatch, seed, exp=14.5)
+        if rows:
+            real = DV.all_devices
+            monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [*real(*a), {"id": "o", "kategoria": "obwody", "marka": "auto", "encje": {}, "parametry": {"lista": LIST + OWN_ROWS}}])
+            states = w.states
+            w.states = lambda: {**states(), **{r["encja"]: {"entity_id": r["encja"], "state": "9000", "attributes": {"unit_of_measurement": "W"}} for r in LIST + OWN_ROWS}}
+        w.day()
+        check(w)
+        return w.log, w.hp.calls, w.rows
+    assert one(LIST) == one([])

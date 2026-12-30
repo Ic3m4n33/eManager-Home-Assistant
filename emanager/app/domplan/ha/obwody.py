@@ -486,10 +486,22 @@ def slot_prices(starts, load, pv, tariff, meter: dict | None, rt: float, cap: fl
     return out
 
 
+def covered(load: np.ndarray, v: np.ndarray) -> bool:
+    """Czy czujnik domu obejmuje auto / wodę / pompę. Włączanie i wyłączanie widać w zużyciu domu (data.inside). Pompa, która pracuje prawie bez przerwy,
+    nie daje z czym porównać: wtedy jest w domu, jeśli dom nigdy nie brał mniej niż ona."""
+    from .data import inside
+    ok = ~np.isnan(load) & ~np.isnan(v)
+    on = ok & (v > 0.05)
+    if not on.any():
+        return True
+    if np.mean(load[on] < 0.9 * v[on]) > 0.05:
+        return False
+    return inside(load, v) if (ok & ~on).sum() >= DAY and (v[on] > 0.25).any() else True
+
+
 def costs(starts, rows, kwh: dict, excl: dict, extra: dict, load, prices) -> dict:
     """{dzień: {id: [kWh, p]}}. id: encja obwodu (razem z podobwodami) albo „@kategoria” (auto, woda, pompa z Urządzeń bez własnego obwodu);
     „@reszta” = dom bez wszystkich obwodów. Suma najwyższego poziomu i reszty = cały dom."""
-    from .data import inside
     top = {r["encja"]: kwh[r["encja"]] for r in rows if counted(r) and r["encja"] in kwh}
     owned = {r["rodzaj"] for r in rows}
     for name, (cat, v) in extra.items():
@@ -498,7 +510,7 @@ def costs(starts, rows, kwh: dict, excl: dict, extra: dict, load, prices) -> dic
             top["@" + kd] = v if "@" + kd not in top else np.nansum([top["@" + kd], v], axis=0)
     parts = list(excl.values()) + [v for k, v in top.items() if k.startswith("@")]
     own = {r["encja"] for r in rows if r["rodzaj"] in OWN}
-    within = [v for k, v in [*excl.items(), *((k, v) for k, v in top.items() if k.startswith("@"))] if not (k in own or k.startswith("@")) or inside(load, v)]
+    within = [v for k, v in [*excl.items(), *((k, v) for k, v in top.items() if k.startswith("@"))] if not (k in own or k.startswith("@")) or covered(load, v)]
     rest = np.maximum(0.0, load - (sum(np.nan_to_num(v) for v in within) if within else 0.0))
     out: dict[str, dict] = {}
     if not parts:
