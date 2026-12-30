@@ -748,7 +748,6 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             if path == "/api/sprzedaz_test":      # krótka próba sprzedaży na prawdziwym falowniku – tylko po potwierdzeniu
                 from datetime import timedelta as _td
 
-                from . import devices as DV
                 from . import sprzedaz as SP
                 from .drivers import can_write
                 try:

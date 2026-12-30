@@ -104,7 +104,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     allowed = (not done) and (not past_dep) and (cheap or override or solar_ok)
     cap = head if (cheap or override) else (min(head, int(solar_a)) if solar_ok else 0)   # ze słońca tylko tyle, ile daje słońce
     target = float(min(emax, cap)) if allowed else 0.0
-    if 0 < target < MIN_A:
+    if target < MIN_A:                                               # także ujemny zapas: przeciążony bezpiecznik → 0 A, nigdy „minus”
         target = 0.0                                                 # za mało zapasu/słońca, by w ogóle ładować
     cur = _num((states.get(lim_e) or {}).get("state"))
     why = ("pelne" if done else "po_wyjezdzie" if past_dep else "okno" if cheap
