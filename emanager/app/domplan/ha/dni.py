@@ -13,8 +13,8 @@ from datetime import date, datetime, time, timedelta
 from ..brain import Brain, Candidate
 from ..inputs import Tariff
 from ..model import BatterySpec, BatteryState, HotWaterSpec, SiteSpec, Slot
-from ..planner import PlannerConfig, plan
-from .okna import KARA_P
+from ..planner import plan
+from .okna import plan_cfg
 
 HALF = timedelta(minutes=30)
 KROK = 24                      # nowy plan co 12 godzin (co 3 i 6 godzin wychodziło to samo co do pensa, a liczyło się 4 razy dłużej)
@@ -57,8 +57,7 @@ def odegraj(site: SiteSpec, dni: list[Dzien], tar: Tariff, sprzedaz: float | Non
     soc = max(bat.min_kwh, 0.3 * bat.capacity_kwh) if soc0 is None else soc0
     ma = bat.capacity_kwh > 0.1
     # to samo co na żywo przy oknach toczonych: pełna moc ładowania, bez trzymania baterii między oknami
-    cfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
-                        extra_entry_penalty=lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0)
+    cfg = plan_cfg()
     b, state, out = Brain(site, cfg, HotWaterSpec()), BatteryState.NORMAL, []
     for n, d in enumerate(dni):
         if stop():

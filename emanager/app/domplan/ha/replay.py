@@ -22,7 +22,7 @@ from ..model import BatterySpec, BatteryState, HotWaterSpec, SiteSpec, Slot, Slo
 from ..planner import PlannerConfig, plan, slot_flows
 from ..simulate import intent_from_plan
 from .adapter import InverterView, ReadOnlyHAAdapter, in_window
-from .okna import KARA_P, ZMIANA_P
+from .okna import ZMIANA_P, plan_cfg
 
 SLOT = timedelta(minutes=30)
 RISKS = ("cautious", "balanced", "bold")
@@ -53,8 +53,7 @@ class Replayer:
         wo = lambda s: in_window(s.start.time(), *self.win)  # noqa: E731
         self.window_open = wo
         self.toczone = toczone                      # taryfa z kilkoma tanimi porami: okno jedzie za planem (okna.py), jak na żywo
-        self.pcfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
-                                  extra_entry_penalty=lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else \
+        self.pcfg = plan_cfg() if toczone else \
             PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
                                   extra_entry_penalty=lambda s, st: (1000.0 if chron else 8.0) if st is BatteryState.CHARGE and not wo(s) else 0.0)
         self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None, full_power=False)       # „zawsze do 100%”: okno stoi w tanich godzinach

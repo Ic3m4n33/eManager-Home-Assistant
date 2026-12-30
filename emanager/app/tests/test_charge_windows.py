@@ -248,11 +248,10 @@ def test_battery_is_held_only_inside_the_written_window():
 def test_plan_never_trickles_through_dear_half_hours():
     """Falownik ładuje pełną mocą: ładowanie słabsze niż pełne może być tylko ostatnią półgodziną ładowania."""
     from domplan.model import BatterySpec, BatteryState, SiteSpec, Slot
-    from domplan.planner import PlannerConfig, plan
+    from domplan.planner import plan
     site, t = SiteSpec(battery=BatterySpec(capacity_kwh=10)), agile()
     sl = [Slot(T0 + i * H, 0.0, 0.4, t.import_at(T0 + i * H), 10.0) for i in range(96)]
-    p = plan(site, sl, 2.0, PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
-                                          extra_entry_penalty=lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0))
+    p = plan(site, sl, 2.0, OK.plan_cfg())
     gains = [x.soc_end_kwh - x.soc_start_kwh for x in p]
     top, C = max(gains), BatteryState.CHARGE
     assert sum(x.state is C for x in p) >= 4 and not any(x.state is BatteryState.HOLD for x in p)
@@ -274,3 +273,25 @@ def test_selling_works_when_the_window_moves():
 def _now(h):
     h.now = T0.replace(tzinfo=__import__("datetime").timezone.utc)
     return h
+
+
+def _plan(brand, wybor, tryb="sterowanie"):
+    h, store = Zycie(soc=30.0, window=(4, 0, 7, 0)), Store(None)
+    ctl = {**store.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": 20}}
+    return run_once(config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand=brand), _now(h), h.now, publish=False, archive={},
+                    car={"ev": {}, "control": ctl})
+
+
+def _ladowania(r):
+    p, C = [x.state.value for x in r.decision.chosen.plan[:48]], "charge"
+    return sum(a == C and b != C for a, b in zip(p, p[1:] + [""]))
+
+
+def test_brands_with_their_own_driver_plan_every_cheap_period():
+    """Deye i podobne: plan ma te same zasady co przy przestawianym oknie, bo taki falownik też ładuje tylko w godzinach z planu."""
+    deye, solis = _plan("deye_solarman", "chron"), _plan("solis_modbus", "wiecej")
+    assert deye.za_planem and not deye.okna_toczone and solis.za_planem and solis.okna_toczone
+    assert _ladowania(deye) >= 2 and _ladowania(solis) >= 2
+    assert not any(p.state.value == "hold" for p in deye.decision.chosen.plan)      # tego sterownik nie wykona, więc plan na to nie liczy
+    # bez sterowania i przy ochronie pamięci nic się nie zmienia
+    assert not _plan("deye_solarman", "chron", "wyl").za_planem and not _plan("solis_modbus", "chron").za_planem

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from ..model import BatteryState
+from ..planner import PlannerConfig
 from .adapter import in_window
 from .data import _num
 
@@ -24,6 +26,13 @@ CEL_LUZ = 5              # po osiągnięciu celu to ładowanie jest skończone; 
 PELNA = 98               # od takiego celu nie skracamy okna: bateria i tak się napełni, a do końca okna niech stoi
 MAX_MIN = 1410           # najdłuższe okno: 23,5 h (start = koniec znaczy w falowniku „brak okna”)
 NAZWA = "solis_okna"
+
+
+def plan_cfg(**kw) -> PlannerConfig:
+    """Zasady planu, gdy ładowanie wolno zaczynać kilka razy na dobę. Jedno miejsce dla planu na żywo, powtórki dni i porównania taryf.
+    Pełna moc, bez trzymania baterii między ładowaniami."""
+    return PlannerConfig(**{"export_allowed": lambda s: False, "hold_allowed": lambda s: False, "full_power": True,
+                            "extra_entry_penalty": lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0, **kw})
 
 
 def wiele(ceny: list[tuple], cw: tuple) -> bool:
