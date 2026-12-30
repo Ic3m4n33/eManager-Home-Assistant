@@ -19,12 +19,12 @@ const SIZES = {telefon: [412, 820], tablet: [820, 1100], komputer: [1280, 900]};
     await p.route("**/em3d.js*", (r) => r.abort());
     await p.route("**/api/stan", async (r) => { const x = await (await r.fetch()).json(), n = x.wynik.noc, day = x.wynik.czas.slice(0, 10);
       delete x.status.ostatni_zapis; Object.assign(n, {od: day + "T01:00:00", do: day + "T08:00:00"}, night); r.fulfill({json: x}); });
-    await p.goto(URL_ + "/#teraz"); await p.waitForSelector(".nfacts", {timeout: 15000});
+    await p.goto(URL_ + "/#plan"); await p.waitForSelector(".nfacts", {timeout: 15000});
     const got = await p.$$eval(".nfacts>div", (l) => l.map((e) => [e.children[0].textContent, e.children[1].textContent]));
     const hours = got.filter(([l]) => l === INV || l === CHEAP);
     if (JSON.stringify(hours) !== JSON.stringify(want)) bad.push(`${size} ${name}: ${JSON.stringify(hours)}, a powinno być ${JSON.stringify(want)}`);
     if (await p.$$eval(".nfacts b", (l) => l.some((e) => e.scrollWidth > e.parentElement.clientWidth))) bad.push(`${size} ${name}: wartość nie mieści się w polu`);
-    if (OUT) await (await p.$(".bsub:has(.nfacts)")).screenshot({path: `${OUT}/${name}-${size}.png`});
+    if (OUT) await (await p.$(".nset")).screenshot({path: `${OUT}/${name}-${size}.png`});
     await p.close();
   }
   await b.close(); console.log(bad.join("\n") || "ok"); process.exit(bad.length ? 1 : 0);
