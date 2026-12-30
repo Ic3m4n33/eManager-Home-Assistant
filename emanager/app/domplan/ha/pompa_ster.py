@@ -5,7 +5,8 @@ Plan domu mówi tylko, CZEGO chce („zamiar”): normalnie / oszczedzaj (pompa 
 
 Szablon integracji jest stały: użytkownik może zmienić nazwę encji, ale nie jej klucz (unique_id). Dlatego encje do
 sterowania znajdujemy same, po tych kluczach, w tej samej instalacji pompy, z której są odczyty – nie trzeba ich wybierać.
-Nowa pompa = nowy wpis w PROFILES: klucze encji i dwie funkcje (ogrzewanie, woda). Bezpieczniki poniżej są wspólne.
+Panasonic ma własny profil (PROFILES), pozostałe marki – szablony z katalogu pompy.py i wspólną logikę z pompa_kat.py.
+Bezpieczniki poniżej są wspólne dla wszystkich.
 
 Tryby (wybiera użytkownik): komfort – pompa robi swoje, eManager nic nie zmienia; inteligentny – słucha planu;
 reczny – ustawia ją tylko użytkownik, przyciskami w widoku pompy.
@@ -25,7 +26,7 @@ import math
 from datetime import datetime, timedelta
 
 from .data import _num
-from .flow import PUMP_ON_W, pump_doing, watts
+from .flow import PUMP_ON_W, pump_doing, temperature, watts
 
 MODES = ("komfort", "inteligentny", "reczny")
 INTENTS = ("normalnie", "oszczedzaj", "magazynuj")
@@ -58,7 +59,8 @@ WHY = {
     "reczny": _b("Pompę ustawiasz Ty, eManager sam nic w niej nie zmienia.", "You set the pump, eManager changes nothing by itself."),
     "doradca": _b("Tryb Monitor: eManager niczego nie zmienia. Włącz Próbę albo Sterowanie w Ustawieniach.",
                   "Monitor mode: eManager changes nothing. Switch on Trial or Control in Settings."),
-    "profil": _b("Tą pompą eManager jeszcze nie steruje, tylko ją czyta.", "eManager can't control this pump yet, it only reads it."),
+    "profil": _b("eManager tylko czyta tę pompę, niczego w niej nie zmienia. Steruje wtedy, gdy odczyty pochodzą z integracji, której ustawienia zna; ich lista jest przy marce w Ustawienia → Urządzenia.",
+                 "eManager only reads this pump and changes nothing in it. It can control a pump whose readings come from an integration it knows; the list is next to the brand in Settings → Devices."),
     "encje": _b("Nie widzę w Home Assistant encji do ustawiania tej pompy. Sprawdź, czy integracja działa i czy encje nie są wyłączone.",
                 "I can't see the entities that set this pump in Home Assistant. Check that the integration works and the entities aren't disabled."),
     "nie_odpowiada": _b("Pompa nie podaje teraz swoich ustawień, więc niczego nie zmieniam.", "The pump isn't reporting its settings now, so I change nothing."),
@@ -67,7 +69,7 @@ WHY = {
     "przerwa": _b("Dopiero co zmieniałem ustawienia pompy, robię przerwę.", "The pump's settings were changed a moment ago, taking a break."),
     "limit": _b("Dziś zmieniałem już ustawienia pompy tyle razy, ile wolno. Dalej pracuje normalnie.",
                 "The pump's settings were changed as often as allowed today. It keeps running normally."),
-    "uzytkownik": _b("Ktoś zmienił ustawienie pompy, więc zostawiam je do końca tej zmiany planu.", "Someone changed the pump's setting, so I leave it until this part of the plan ends."),
+    "uzytkownik": _b("Ktoś zmienił ustawienie pompy albo zrobił to jej harmonogram, więc zostawiam je do końca tej zmiany planu.", "Someone or the pump's own schedule changed its setting, so I leave it until this part of the plan ends."),
     "normalnie": _b("Pompa pracuje normalnie, nie ma teraz powodu nic zmieniać.", "The pump runs normally, there's no reason to change anything now."),
     "za_dlugo": _b("Wracam do poprzednich ustawień, bo oszczędzanie trwało już najdłużej, jak wolno.", "Back to the previous settings: easing lasted as long as allowed."),
     # dlaczego danej części (ogrzewanie / woda) teraz nie ruszamy
@@ -82,6 +84,15 @@ WHY = {
     "woda_zimna": _b("woda jest już blisko najniższej temperatury", "the water is already close to its lowest temperature"),
     "woda_musi": _b("pompa właśnie wymusza grzanie wody", "the pump is forcing water heating now"),
     "glucha": _b("pompa nie przyjęła zmiany", "the pump didn't take the change"),
+    "brak_zewn": _b("nie znam temperatury na dworze; wskaż jej czujnik w ustawieniach tej pompy", "the outdoor temperature is unknown; choose its sensor in this pump's settings"),
+    # czego dana integracja nie pozwala bezpiecznie zmieniać
+    "krzywa_sama": _b("pompa sama liczy temperaturę z krzywej grzania, a integracja nie pozwala jej przesunąć", "the pump works out the temperature from its heating curve and the integration can't shift it"),
+    "nie_mowi": _b("integracja nie mówi, czy ta liczba oznacza pokój, czy wodę w grzejnikach, więc jej nie zmieniam", "the integration doesn't say whether this number means the room or the heating water, so I don't change it"),
+    "pokoj_zablokowany": _b("integracja nie pozwala zapisać temperatury w domu", "the integration doesn't allow the house temperature to be written"),
+    "brak_nastaw": _b("integracja nie podaje takiego ustawienia", "the integration has no such setting"),
+    "stopnie": _b("temperatura wody zależy od poziomu komfortu wybranego w pompie, więc jej nie zmieniam", "the water temperature depends on the comfort level chosen in the pump, so I don't change it"),
+    "wlasny_tryb": _b("włączona jest już chwilowa albo specjalna zmiana temperatury", "a temporary or special temperature is already on"),
+    "woda_tryb": _b("w obecnym trybie ciepłej wody ta temperatura nie działa albo jej zmiana przestawiłaby tryb pompy", "in the current hot water mode this temperature has no effect, or changing it would switch the pump's mode"),
     "odczyt": _b("nie mam potrzebnego odczytu z pompy", "a reading needed from the pump is missing"),
 }
 
@@ -97,12 +108,19 @@ def normal(x) -> dict:
 # ---------------------------------------------------------------------------------------------------------------
 # Encje pompy: po stałych kluczach integracji
 # ---------------------------------------------------------------------------------------------------------------
+def reading(states: dict, eid):
+    """Nastawa z encji: termostat i zasobnik trzymają temperaturę zadaną w atrybucie, ich stan to tryb pracy."""
+    st = states.get(eid) or {}
+    v = (st.get("attributes") or {}).get("temperature") if str(eid or "").startswith(("climate.", "water_heater.")) and st.get("state") not in ("unavailable", "unknown") else st.get("state")
+    return None if str(v).lower() in ("none", "", "unknown", "unavailable") else v
+
+
 class Pompa:
     """Jedna pompa w tej minucie: jej encje (po kluczach profilu) i odczyty."""
 
     def __init__(self, d: dict, profile: dict, states: dict, reg: dict, s: dict):
         self.d, self.profile, self.states, self.s = d, profile, states, s
-        self.ids = entities(d, profile, reg)
+        self.ids = profile["gotowe"] if "gotowe" in profile else entities(d, profile, reg)
 
     def raw(self, eid):
         v = (self.states.get(eid) or {}).get("state")
@@ -114,26 +132,30 @@ class Pompa:
     def n(self, key):
         return _num(self.v(key))
 
+    def nast(self, key) -> float | None:
+        return _num(reading(self.states, self.ids.get(key)))
+
+    def temp(self, role) -> float | None:
+        return temperature(self.states, (self.d.get("encje") or {}).get(role))
+
     def role(self, role):
         return self.raw((self.d.get("encje") or {}).get(role))
 
     def room(self) -> float | None:
         """Temperatura w domu z czujnika wybranego przez użytkownika (czujnik albo termostat)."""
-        e = (self.d.get("encje") or {}).get("temp_pokoju")
-        st = self.states.get(e) or {}
-        v = _num((st.get("attributes") or {}).get("current_temperature")) if str(e or "").startswith("climate.") else _num(self.raw(e))
+        v = self.temp("temp_pokoju")
         return v if v is not None and 0 < v < 45 else None      # 0 = HeishaMon bez termostatu
 
     def outside(self) -> float | None:
-        v = _num(self.role("temp_zewn_pompy"))
+        v = self.temp("temp_zewn_pompy")
         return v if v is not None and -40 < v < 50 else None
 
     def tank(self) -> float | None:
-        v = _num(self.role("temperatura"))
+        v = self.temp("temperatura")
         return v if v is not None and 0 < v < 90 else None
 
     def row(self, key: str, value, part: str, co: dict) -> dict:
-        return {"klucz": key, "encja": self.ids[key], "bylo": self.v(key), "ustaw": value, "czesc": part, "co": co}
+        return {"klucz": key, "encja": self.ids[key], "bylo": reading(self.states, self.ids[key]), "ustaw": value, "czesc": part, "co": co}
 
 
 def entities(d: dict, profile: dict, reg: dict) -> dict:
@@ -256,14 +278,28 @@ PROFILES = {
 }
 
 
-def pump_device(devices: list[dict]) -> dict | None:
+def profile_of(d: dict, reg: dict | None = None) -> dict | None:
+    """Szablon sterowania tej pompy. Panasonic po marce, reszta po tym, z jakiej integracji naprawdę są jej odczyty."""
+    if d.get("marka") in PROFILES:
+        return PROFILES[d["marka"]]
+    from . import drivers as DRV
+    from . import pompa_kat as PK
+    from . import pompy
+    found = pompy.ktora(d, DRV.REG if reg is None else reg)
+    p = PK.profile(*found) if found else None
+    return p if p and any(k in p["gotowe"] for k in p["potrzebne"]) else None
+
+
+def pump_device(devices: list[dict], reg: dict | None = None) -> dict | None:
     """Pierwsza pompa ciepła, której integrację umiemy ustawiać."""
-    return next((d for d in devices if d.get("kategoria") == "pompa_ciepla" and d.get("marka") in PROFILES), None)
+    return next((d for d in devices if d.get("kategoria") == "pompa_ciepla" and profile_of(d, reg)), None)
 
 
 def _pump(client, d: dict | None, states: dict, s: dict) -> Pompa | None:
     from . import sterowniki as SW
-    return Pompa(d, PROFILES[d["marka"]], states, SW.registry(client), s) if d else None
+    reg = SW.registry(client) if d else {}
+    p = profile_of(d, reg) if d else None
+    return Pompa(d, p, states, reg, s) if p else None
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -322,6 +358,18 @@ def _fmt(v, key: str = "") -> str:
     return "?" if v is None else str(v) if n is None or key == "cisza" else f"{n:g}°C".replace("-", "−")
 
 
+def _call(dom: str, r: dict) -> tuple[str, str, dict]:
+    """Wiersz → akcja Home Assistanta. Tylko temperatura albo opcja: nigdy tryb pracy ani wyłączenie."""
+    e = {"entity_id": r["encja"]}
+    if r.get("weto"):                                         # Vaillant: zmiana na chwilę, harmonogram zostaje
+        return ("mypyllant", "cancel_quick_veto", e) if r.get("koniec") else ("mypyllant", "set_quick_veto", {**e, "temperature": float(r["ustaw"]), "duration_hours": MAX_H})
+    if dom == "select":
+        return dom, "select_option", {**e, "option": str(r["ustaw"])}
+    v = float(_num(r["ustaw"]))
+    v = int(v) if v.is_integer() else v                       # 20,5 wraca jako 20,5
+    return (dom, "set_value", {**e, "value": v}) if dom == "number" else (dom, "set_temperature", {**e, "temperature": v})
+
+
 def _write(client, store, rows: list[dict], now: datetime, why: dict, manual: bool = False) -> list[dict]:
     """Wyślij wiersze [{encja, bylo, ustaw, co}] do pompy i dopisz do dziennika zmian. → wiersze, które przyjął Home Assistant."""
     from .ev import _entry
@@ -330,8 +378,7 @@ def _write(client, store, rows: list[dict], now: datetime, why: dict, manual: bo
         rec = {"rola": "pompa_" + r["klucz"], "co": r["co"], "encja": r["encja"], "bylo": r["bylo"], "ustaw": r["ustaw"]}
         dom = r["encja"].split(".", 1)[0]
         try:
-            client.pump_call(dom, *(("set_value", {"entity_id": r["encja"], "value": int(r["ustaw"])}) if dom == "number"
-                                    else ("select_option", {"entity_id": r["encja"], "option": str(r["ustaw"])})), confirmed=True)
+            client.pump_call(*_call(dom, r), confirmed=True)
             rec["stan"] = "wyslane"
         except Exception as ex:  # noqa: BLE001
             rec.update(stan="blad", blad=str(ex)[:200])
@@ -384,7 +431,7 @@ def _guard(x: Pompa, part: str, intent: str, running: bool) -> str | None:
             return "zimno"
         out, heater = x.outside(), x.profile["grzalka_od"](x)
         if out is None:
-            return "odczyt"
+            return "brak_zewn"
         return "mroz" if out <= (COLD if heater is None else heater + FROST) - (1 if running else 0) else None
     tank = x.tank()
     if tank is None:
@@ -428,11 +475,16 @@ def _say(intent: str, why: dict, rows: list[dict], no: dict, dry: bool = False) 
     return out
 
 
+def _reg(client, devices: list[dict]) -> dict:
+    from . import sterowniki as SW
+    return SW.registry(client) if any(d.get("kategoria") == "pompa_ciepla" for d in devices) else {}
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, now: datetime, chce: dict, notice=None) -> dict | None:
     """Jeden krok. chce – zamiar planu {"zamiar", "do", "powod"}. → {"stan", "zmniejszone_w", "powod"} albo None (nie ma takiej pompy).
     zmniejszone_w – zmierzone, o ile mniej pompa bierze; None, gdy jeszcze nie wiadomo."""
     c, S = store.control_copy(), store.pump_copy()
-    s, T, d = normal(c.get("pompa")), S.get("trwa"), pump_device(devices)
+    s, T, d = normal(c.get("pompa")), S.get("trwa"), pump_device(devices, _reg(client, devices))
     if d is None and not T:
         if S.get("stan"):
             store.pump_update(stan=None, powod=None, zmniejszone_w=None)
@@ -487,7 +539,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, now: datetime, c
     # Najpierw na dysk, potem do pompy: gdyby dodatek padł między zapisami, i tak wiadomo, co przywrócić
     before = _median([p for t, p, k in power if k in ("dom", "woda", "pracuje") and now - t < timedelta(minutes=15)])
     T = {"zamiar": intent, "od": _iso(now), "powod": chce["powod"], "nie": no, "przed_w": before, "plan_do": chce.get("plan_do"),
-         "nast": [{k: r[k] for k in ("klucz", "encja", "bylo", "ustaw", "czesc", "co")} | {"wyslano": _iso(now), "proby": 1} for r in rows]}
+         "nast": [{k: r[k] for k in ("klucz", "encja", "bylo", "ustaw", "czesc", "co", "weto") if k in r} | {"wyslano": _iso(now), "proby": 1} for r in rows]}
     store.pump_update(trwa=T, starty=starts + [_iso(now)])
     why = _b("Plan domu, " + chce["powod"]["pl"], "Home plan, " + chce["powod"]["en"])
     _write(client, store, T["nast"], now, why)
@@ -496,17 +548,18 @@ def step(client, store, cfg, devices: list[dict], states: dict, now: datetime, c
 
 def _running(client, store, x: Pompa | None, states: dict, now: datetime, notice, S: dict, T: dict, intent: str, glob: str, chce: dict, power: list, out) -> dict:
     """Zmiana trwa: pilnuj granic, sprawdź, czy pompa przyjęła wartości, i w porę wpisz z powrotem poprzednie."""
-    read = lambda e: None if str(v := (states.get(e) or {}).get("state")).lower() in ("none", "", "unknown", "unavailable") else v   # noqa: E731
     all_back = intent != T["zamiar"] or glob != "sterowanie" or _mins(now, T["od"]) >= MAX_H * 60
     long = _mins(now, T["od"]) >= MAX_H * 60 and intent == T["zamiar"]
     off = x is not None and _off(x)
     keep, back, retry, user, why_part = [], [], [], bool(S.get("odpust")), dict(T.get("nie") or {})
     for r in T["nast"]:
-        cur = read(r["encja"])
+        cur = reading(states, r["encja"])
         if cur is None:                                      # pompa milczy: nic w ciemno, poczekamy na odczyt
             keep.append(r)
             continue
         if r.get("wraca"):
+            if r.get("weto") and ((states.get(r["encja"]) or {}).get("attributes") or {}).get("preset_mode") != "boost":
+                continue                                     # chwilowa zmiana (Quick Veto) się skończyła, działa harmonogram
             if _same(cur, r["bylo"]):
                 continue                                     # poprzednia wartość wróciła
             if not _same(cur, r["ustaw"]):
@@ -556,7 +609,7 @@ def _running(client, store, x: Pompa | None, states: dict, now: datetime, notice
         return out("normalnie", why)
     store.pump_update(trwa=T, odpust=S.get("odpust") or False)
     if back:                                                 # po zapisaniu na dysku, że wracamy
-        done = _write(client, store, [{**r, "bylo": r["ustaw"], "ustaw": r["bylo"]} for r in back], now, _b("Powrót do poprzednich ustawień pompy", "Back to the pump's previous settings"))
+        done = _write(client, store, [{**r, "bylo": r["ustaw"], "ustaw": r["bylo"], "koniec": True} for r in back], now, _b("Powrót do poprzednich ustawień pompy", "Back to the pump's previous settings"))
         if len(done) < len(back) and notice and any(r["proby"] == TRIES for r in back):
             notice("auto_blad:pompa", "Nie udało się przywrócić ustawień pompy ciepła. Próbuję dalej; sprawdź połączenie z pompą.",
                    "Couldn't put the heat pump's settings back. Still trying; check the connection to the pump.")
@@ -578,10 +631,14 @@ class PumpError(ValueError):
 def view(client, store, d: dict, states: dict) -> dict:
     """Karta sterowania w widoku pompy: tryb, granice, co eManager robi i dlaczego, a w trybie ręcznym pola do ustawienia."""
     s, S = normal(store.control_copy().get("pompa")), store.pump_copy()
-    out = {"ustawienia": s, "zakres": {"pokoj": list(ROOM), "woda": list(WATER)}, "moze": False, "powod": WHY["profil"], "recznie": [], "zmniejszone_w": None}
-    if d.get("marka") not in PROFILES:
-        return out
+    out = {"ustawienia": s, "zakres": {"pokoj": list(ROOM), "woda": list(WATER)}, "czesci": ["dom", "woda"], "moze": False, "powod": WHY["profil"], "recznie": [], "zmniejszone_w": None}
     x = _pump(client, d, states, s)
+    if x is None:
+        return out
+    if "kat" in x.profile:
+        from . import pompa_kat as PK
+        out |= {"nazwa": x.profile["nazwa"], "opis": PK.opis(x), "braki": PK.braki(x),
+                "czesci": [c for c, ks in (("dom", [k for k, _, _ in x.profile["kat"]["strefy"]]), ("woda", ["woda"])) if any(k in x.ids for k in ks)]}
     if not any(k in x.ids for k in x.profile["potrzebne"]):
         return out | {"powod": WHY["encje"]}
     now_why = S.get("powod") if s["tryb"] == "inteligentny" and S.get("stan") not in (None, "komfort", "reczny") else WHY[s["tryb"]] if s["tryb"] != "inteligentny" else None
@@ -597,7 +654,7 @@ def set_manual(client, store, d: dict, states: dict, key: str, value, now: datet
     if store.pump_copy().get("trwa"):
         raise PumpError("eManager wpisuje jeszcze z powrotem poprzednie ustawienia pompy. Spróbuj za kilka minut.",
                         "eManager is still putting the pump's previous settings back. Try again in a few minutes.", 409)
-    x = _pump(client, d, states, s) if d.get("marka") in PROFILES else None
+    x = _pump(client, d, states, s)
     f = next((f for f in (x.profile["recznie"](x) if x else []) if f["klucz"] == key), None)
     if f is None:
         raise PumpError("Pompa nie podaje teraz tego ustawienia.", "The pump isn't reporting this setting now.", 409)
@@ -605,11 +662,11 @@ def set_manual(client, store, d: dict, states: dict, key: str, value, now: datet
         if value not in f["opcje"]:
             raise PumpError("Nie ma takiej opcji.", "There is no such option.")
     else:
-        v = _num(value)
-        if v is None or not float(v).is_integer() or not f["min"] <= v <= f["max"]:
-            raise PumpError(f"Podaj liczbę całkowitą od {f['min']:g} do {f['max']:g}.", f"Enter a whole number from {f['min']:g} to {f['max']:g}.")
-        value = int(v)
-    if not _write(client, store, [{"klucz": key, "encja": x.ids[key], "bylo": x.v(key), "ustaw": value, "co": f["co"]}], now,
+        v, half = _num(value), "krok" in f                    # katalog: nastawa bywa co pół stopnia; Panasonic tylko co stopień
+        if v is None or not float(v * 2 if half else v).is_integer() or not f["min"] <= v <= f["max"]:
+            raise PumpError(f"Podaj liczbę {'' if half else 'całkowitą '}od {f['min']:g} do {f['max']:g}.", f"Enter a {'' if half else 'whole '}number from {f['min']:g} to {f['max']:g}.")
+        value = int(v) if float(v).is_integer() else float(v)
+    if not _write(client, store, [{"klucz": key, "encja": x.ids[key], "bylo": reading(states, x.ids[key]), "ustaw": value, "co": f["co"]} | ({"weto": True} if f.get("weto") else {})], now,
                   _b("Ustawione przez Ciebie", "Set by you"), manual=True):
         raise PumpError("Pompa nie przyjęła zmiany. Sprawdź, czy integracja działa.", "The pump didn't take the change. Check that the integration works.", 502)
     return {"ok": True}

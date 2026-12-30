@@ -656,7 +656,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                 auto_plan = ap
     from . import pompaplan as PP                          # pompa: kiedy brać mniej, a kiedy zrobić zapas ciepła
     from .pompa_ster import pump_device
-    pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [])), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
+    pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [], _reg(client))), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
     from . import nadmiar as ND                            # słońce, które pójdzie do sieci: kiedy włączyć zmywarkę
     nadmiar = ND.policz(played, HotWaterSpec.daily_need_kwh if woda_kwh is None else woda_kwh, [auto_plan, *auto_plany.values()], now)
     for ap in (auto_plan, *auto_plany.values()):

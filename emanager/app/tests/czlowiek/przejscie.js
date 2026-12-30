@@ -1,5 +1,5 @@
 // Używa GOTOWEGO dodatku (obraz Dockera + udawany Home Assistant z ha.py) tak jak człowiek: klika, wpisuje, zapisuje.
-// node przejscie.js ADRES KROK   kroki: kreator | klikanie | formularze | stan PLIK | wykasuj
+// node przejscie.js ADRES KROK   kroki: kreator | ustaw | klikanie | stan PLIK
 // Kończy się kodem 1, gdy strona zgłosi błąd, serwer odmówi, zapis się nie przyjmie albo przycisk nic nie robi.
 const {chromium} = require(process.env.PLAYWRIGHT || "playwright"), fs = require("fs");
 const [URL, STEP, FILE] = process.argv.slice(2), LANG = process.env.JEZYK || "pl", W = +(process.env.SZER || 900);
@@ -64,6 +64,7 @@ async function crawl(tab, max) { await go(tab); const seen = new Set(); let n = 
 async function wizard() { where = "kreator"; const has = (s) => p.waitForSelector(s, {timeout: 15000});
   await p.click("#wzStart"); await has("#wzNext:not([disabled])"); await p.click("#wzNext");
   await p.click("[data-ans=tak]"); await p.click("#wzKettle"); await p.fill("#wzKwh", "20.2"); await p.fill("#wzKwp", "5.2"); await p.fill("#wzAc", "3"); await p.click("#wzNext");
+  if (process.env.STARY) { await wait(1500); await p.click("#wzChg"); }                      // 0.37.11 pokazywało przykładowe ceny jako ustawione
   await has("[data-typ=noc]").catch(() => fail("na świeżej instalacji nie pyta o ceny prądu")); for (const t of ["flat", "agile", "inna", "noc"]) { await p.click(`[data-typ=${t}]`); await wait(200); }
   await p.click("#wzNext"); await wait(500); if (!await p.$("[data-tax=lo]")) fail("przyjęło puste ceny");
   for (const [k, v] of Object.entries({od: "01:00", do: "08:00", lo: "17.82", hi: "37.27", exp: "10.32"})) await p.fill(`[data-tax=${k}]`, v);
@@ -83,6 +84,16 @@ async function wizard() { where = "kreator"; const has = (s) => p.waitForSelecto
   await p.goto(URL); await wait(2500);
   if (STEP === "kreator") await wizard();
   if (STEP === "klikanie") for (const t of (process.env.TYLKO ? process.env.TYLKO.split(",") : TABS)) await crawl(t, 500);
+  if (STEP === "ustaw") {                                // włącz wszystko tak, jak robi to użytkownik, żeby było co zgubić
+    await go("ustawienia"); await p.click('[data-mode="sterowanie"]'); await p.click("#ctlYes"); await wait(800);
+    await p.evaluate(() => document.querySelectorAll("details").forEach((d) => { d.open = true; }));
+    for (const s of ['[data-risk="cautious"]', '[data-iv="15"]']) if (await p.$(s)) { await p.click(s); await wait(500); }
+    for (const k of await p.$$eval("[data-cdev]", (e) => e.map((x) => x.dataset.cdev))) { await p.evaluate((k) => { const x = document.querySelector(`[data-cdev="${k}"]`); if (x && !x.checked) x.click(); }, k); await wait(700); }
+    for (const s of ['[data-wm-ev="inteligentny"]', '[data-wm-ciepla-woda="inteligentny"]', '[data-pcm="inteligentny"]', '[data-sun="sterowanie"]', '[data-sale="proba"]']) if (await p.$(s + ":not([disabled])")) { await p.click(s); await wait(700); }
+    await go("powiadomienia"); await wait(800); const c = await p.$('[data-nsvc="notify.mobile_app_telefon"]');
+    const u = (await api("api/stan")).status.sterowanie; if (u.tryb !== "sterowanie" || !u.urzadzenia.falownik) fail("tryb Sterowanie się nie zapisał: " + JSON.stringify(u));
+    if (c && !await c.isChecked()) await c.evaluate((x) => x.click()); await wait(500);
+    const sv = await p.$("#nsave"); if (sv) await sv.click(); await wait(800); }
   if (STEP === "stan") { const st = await api("api/stan"), d = await api("api/urzadzenia"), n = await api("api/powiadomienia");
     fs.writeFileSync(FILE, JSON.stringify({urzadzenia: d.urzadzenia, sterowanie: st.status.sterowanie, powiadomienia: n}, null, 1)); }
   await b.close(); console.log(bad.length ? "NIE PRZESZŁO, błędów: " + bad.length : "OK " + JSON.stringify(done)); process.exit(bad.length ? 1 : 0);

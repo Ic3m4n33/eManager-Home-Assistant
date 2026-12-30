@@ -25,7 +25,7 @@ from . import tryby as TR
 from .adapter import in_window
 from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
-from .flow import solar_surplus_w
+from .flow import solar_surplus_w, temperature
 
 # Nazwy opcji trybu Eddi w różnych wersjach integracji (bierzemy pierwszą, która pasuje do odczytanych opcji)
 ON_OPTIONS = ("Normal", "On", "Boost", "Auto")
@@ -306,7 +306,7 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
         return False
     if selling or not dogrzewa(d, store.control_copy()) or not OK.bateria_stoi(cfg, store.snapshot(), states, now):
         return False
-    t = _num((states.get(d["encje"]["temperatura"]) or {}).get("state"))
+    t = temperature(states, d["encje"]["temperatura"])
     cel = _num((d.get("parametry") or {}).get("temp_min")) or TEMP_MIN
     trwa = do is not None and now < do
     if trwa and (do - now).total_seconds() > 90:

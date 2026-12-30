@@ -192,15 +192,36 @@ def _inverter_load(states: dict, inv: dict, cfg, pv: float, batt: float | None, 
 PUMP_ON_W = 100                                  # poniżej tej mocy sprężarka stoi (pompa bierze tylko prąd na sterowanie)
 
 
+# Słowa z integracji: HeishaMon (Tank/Room), MELCloud Home, SmartThings, EMS-ESP, NIBE, Luxtronik, ecoNET24, myVAILLANT
+PUMP_HEATS = {k: "woda" for k in ("tank", "dhw", "hot_water", "heating_water", "domestic_hot_water", "legionella_prevention", "legionella", "domestic_hot_water_heating")} | \
+    {k: "dom" for k in ("room", "heating", "heat", "heating_zones", "space_heating", "heat_zones")}
+
+
+def temperature(states: dict, eid) -> float | None:
+    """Temperatura zmierzona: czujnik ma ją w stanie, termostat i zasobnik w atrybucie (ich stan to tryb pracy)."""
+    st = states.get(eid) or {}
+    return _f((st.get("attributes") or {}).get("current_temperature") if str(eid or "").startswith(("climate.", "water_heater.")) else st.get("state"))
+
+
 def pump_heats(valve) -> str | None:
     """Zawór 3-drogowy: „woda” (zasobnik), „dom” albo None, gdy nie wiadomo."""
-    return {"tank": "woda", "dhw": "woda", "room": "dom"}.get(str(valve).lower())
+    return PUMP_HEATS.get(re.sub(r"[\s-]+", "_", str(valve).strip().lower()))
+
+
+def pump_says(status) -> str | None:
+    """Co pompa robi według własnego statusu, gdy nie znamy jej mocy. Samo położenie zaworu (Room/Tank) nie mówi, czy pracuje."""
+    v = str(status or "").strip().lower()
+    if v in ("", "none", "unknown", "unavailable", "room", "tank"):
+        return None
+    if "defrost" in v:
+        return "odszrania"
+    return "chlodzi" if "cool" in v else pump_heats(v) or ("czeka" if v in ("idle", "off", "standby", "no_request", "no request", "0") else None)
 
 
 def pump_doing(w: float, mode, valve=None, defrost=None) -> str:
     """Co pompa robi: wylaczona | czeka | odszrania | woda | dom | chlodzi | pracuje (nie wiadomo co dokładnie)."""
     m, where = str(mode or "").lower(), pump_heats(valve)
-    if str(defrost).lower() == "on":
+    if str(defrost).lower() == "on" or "defrost" in str(valve).lower():
         return "odszrania"
     if w <= PUMP_ON_W:
         return "wylaczona" if m == "off" or "wył" in m else "czeka"
@@ -217,7 +238,7 @@ def _pump(d: dict, states: dict) -> dict:
     """Pompa ciepła: temperatura zasilania (gdy jej nie ma – wody w zbiorniku) i tryb z integracji. Tylko to, co da się odczytać."""
     out = {}
     for role, what in (("temp_zasilania", "zasilanie"), ("temperatura", "woda")):
-        tv = _f((states.get(d["encje"].get(role)) or {}).get("state"))
+        tv = temperature(states, d["encje"].get(role))
         if tv is not None and -30 < tv < 120:
             out.update(temp=round(tv, 1), temp_co=what)
             break
@@ -227,10 +248,12 @@ def _pump(d: dict, states: dict) -> dict:
     raw = lambda r: (states.get(d["encje"].get(r)) or {}).get("state")   # noqa: E731
     if (p := watts(states, d["encje"].get("moc"))) is not None:
         out["robi"] = pump_doing(p, mode, raw("co_grzeje"), raw("odszranianie"))
+    elif (now := pump_says(raw("co_grzeje"))) is not None:       # integracja bez pomiaru mocy, ale mówi, co pompa robi
+        out["robi"] = now
     heat = watts(states, d["encje"].get("moc_cieplna"))
     if heat is not None and heat >= 0:
         out["cieplo_w"] = round(heat)
-        if p and p > PUMP_ON_W and out["robi"] != "odszrania" and 0.5 <= heat / p <= 12:   # przy rozruchu i odszranianiu COP nic nie mówi
+        if p and p > PUMP_ON_W and out.get("robi") != "odszrania" and 0.5 <= heat / p <= 12:   # przy rozruchu i odszranianiu COP nic nie mówi
             out["cop"] = round(heat / p, 1)
     return out
 
@@ -268,7 +291,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
                 "nazwa": d.get("nazwa"), "w": None if w is None else round(max(0.0, w)), **pump}
         te = d["encje"].get("temperatura")
         if d["kategoria"] == "ciepla_woda" and te:              # temperatura wody w zbiorniku (do makiety 3D)
-            tv = _f((states.get(te) or {}).get("state"))
+            tv = temperature(states, te)
             if tv is not None and -20 < tv < 120:                 # 127 °C = brak sondy
                 item["temp"] = round(tv, 1)
         se = d["encje"].get("stan") if d["kategoria"] == "ciepla_woda" else None

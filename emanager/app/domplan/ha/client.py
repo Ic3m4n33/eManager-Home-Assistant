@@ -367,11 +367,15 @@ class HAClient:
         self._req("POST", f"/api/services/{domain}/{service}", body=data, **({"timeout": timeout} if timeout else {}))
 
     # ---- Sterowanie pompą ciepła (pompa_ster.py): tylko temperatury zadane i cicha praca. Bez włączników, więc pompy nie da się stąd wyłączyć.
-    PUMP_CALLS = {("number", "set_value"), ("select", "select_option")}
+    # Quick Veto (Vaillant) to zmiana temperatury na kilka godzin, która sama wygasa. Klucz = akcja, wartość = domena encji i dozwolone pola.
+    PUMP_CALLS = {("number", "set_value"): ("number", {"value"}), ("select", "select_option"): ("select", {"option"}),
+                  ("climate", "set_temperature"): ("climate", {"temperature"}), ("water_heater", "set_temperature"): ("water_heater", {"temperature"}),
+                  ("mypyllant", "set_quick_veto"): ("climate", {"temperature", "duration_hours"}), ("mypyllant", "cancel_quick_veto"): ("climate", set())}
 
     def pump_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
         eid = str(data.get("entity_id") or "")
-        if not confirmed or (domain, service) not in self.PUMP_CALLS or "/" in eid or eid.split(".", 1)[0] != domain:
+        kind, fields = self.PUMP_CALLS.get((domain, service)) or (None, set())
+        if not confirmed or kind is None or "/" in eid or eid.split(".", 1)[0] != kind or set(data) - fields - {"entity_id"}:
             raise HAError(f"Tej akcji eManager nie używa do sterowania pompą: {domain}.{service} {eid}")
         self._req("POST", f"/api/services/{domain}/{service}", body=data)
 

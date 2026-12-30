@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from .flow import PUMP_ON_W, pump_doing
+from .flow import PUMP_ON_W, pump_doing, pump_says
 
 BINS, STEP = 96, timedelta(minutes=15)
 BACK = 9                                         # Home Assistant trzyma zwykle 10 dni szczegółowej historii
@@ -63,16 +63,19 @@ def view(d: dict, client, now: datetime, local: datetime, back: int = 0) -> dict
     zegarze domu (do podpisów); „back” = o ile dób wstecz."""
     now, local = now - back * BINS * STEP, local - back * BINS * STEP
     start, enc = now - BINS * STEP, {r: e for r, e in d["encje"].items() if e}
-    want = {r: enc[r] for r in POWER + TEMPS + STATE + ("tryb",) if r in enc and not enc[r].startswith("climate.")}
+    attr = {r for r in TEMPS if enc.get(r, "").startswith(("climate.", "water_heater."))}      # temperatura jest w atrybucie, stan to tryb
+    want = {r: enc[r] for r in POWER + TEMPS + STATE + ("tryb",) if r in enc and r not in attr}
     h = client.history(list(dict.fromkeys(want.values())), start, now) if want else {}
     rows = {r: h.get(e) or [] for r, e in want.items()}
-    if "temp_pokoju" in enc and "temp_pokoju" not in want:                 # termostat: temperatura jest w atrybucie
-        rows["temp_pokoju"] = client.attribute_history(enc["temp_pokoju"], "current_temperature", start, now)
+    for r in attr:
+        rows[r] = client.attribute_history(enc[r], "current_temperature", start, now)
     out = {r: mean_bins(rows[r], start, now) for r in POWER + TEMPS if rows.get(r)}
     out = {r: v for r, v in out.items() if any(x is not None for x in v)}
     st = {r: longest(rows.get(r) or [], start, now) for r in STATE + ("tryb",)}
     doing = [None if w is None else pump_doing(w, st["tryb"][i], st["co_grzeje"][i], st["odszranianie"][i])
              for i, w in enumerate(out.get("moc") or [])]
+    if not doing and any(st["co_grzeje"]):                                  # bez czujnika mocy: pasek z tego, co pompa sama mówi, że grzeje
+        doing = [pump_says(v) for v in st["co_grzeje"]]
     e, c = _kwh(out.get("moc") or []), _kwh(out.get("moc_cieplna") or [])
     both = [(a, b) for a, b in zip(out.get("moc") or [], out.get("moc_cieplna") or []) if a is not None and b is not None]
     used = sum(a for a, _ in both)                                          # COP tylko z chwil, w których znamy obie liczby
