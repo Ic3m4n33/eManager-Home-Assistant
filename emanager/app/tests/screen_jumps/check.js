@@ -37,7 +37,8 @@ async function open(b, size, lang, step) {
     // plan auta: raz bez auta, raz z jedną, raz z kilkoma godzinami i brakiem
     x.wynik.pompa_plan = i % 5 ? {wykonuje: i % 2 > 0, sprzedaz_oplaca: null, godziny: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", zamiar: ["oszczedzaj", "magazynuj"][k], zysk_p_kwh: 9.5}))} : null;
     x.wynik.okna_toczone = i % 2 > 0;
-    x.wynik.powtorka = {dni: ["nic", "slonce_mniej", "bateria"].slice(0, 1 + i % 3).map((powod, k) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
+    // ocena dnia: te same dni (nowy dochodzi raz na dobę), za to inne powody i długość tekstu
+    x.wynik.powtorka = {dni: [0, 1, 2].map((k) => [["nic", "slonce_mniej", "bateria"][(k + i) % 3], k]).map(([powod, k]) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
       ocena: {slowo: ["bardzo_dobra", "slaba", "dobra"][k], strata_p: 40, powod, powod_p: 30, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
     x.wynik.auto_plan = i % 4 ? {wykonuje: i % 2 > 0, do: day + "T23:30", potrzeba_kwh: 20, koszt_p: 312, zabraknie_kwh: i % 4 === 3 ? 6.5 : 0, godziny: Array.from({length: i % 4}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", kwh: 3.6, koszt_p: 54, skad: ["siec", "slonce", "okazja"][k]}))} : null;
     r.fulfill({json: x}); });

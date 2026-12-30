@@ -279,7 +279,9 @@ def _whole_days(recs: list[Record], midnight: datetime, most: int | None = None)
     if not recs:
         return []
     end = round((midnight - recs[0].start) / timedelta(minutes=SLOT_MINUTES))
-    days = max(0, min(end, len(recs)) // SLOTS_PER_DAY)
+    # the history starts at the current time of day, so its first day is cut short except at exactly 00:00: always leave
+    # it out, or the model would get one more day of data for that single half hour and the forecast would jump
+    days = max(0, (min(end, len(recs)) - 1) // SLOTS_PER_DAY)
     days = min(days, most) if most else days
     return recs[end - days * SLOTS_PER_DAY: end] if 0 < end <= len(recs) else []
 

@@ -366,6 +366,7 @@ class CarStore(Store):
         self.ev = {}
 
     def ev_copy(self): return dict(self.ev)
+    def snapshot(self): return None
     def ev_update(self, **kw): self.ev.update(kw)
 
 
