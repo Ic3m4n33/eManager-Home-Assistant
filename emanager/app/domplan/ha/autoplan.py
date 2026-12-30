@@ -112,6 +112,7 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
     now = now.replace(tzinfo=None)
     tanie_do = max((r["cena"] for r in rows if r.get("tanie")), default=None)
     # bez taniego okna (jedna cena przez całą dobę) żadna godzina nie jest „droższa”: auto dostaje najtańsze z tych, które są
+    cala_doba = all(r.get("tanie") for r in rows)
     siec, panele = [], []
     for r in rows:
         t = datetime.fromisoformat(r["t"])
@@ -121,8 +122,11 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
             continue
         wolne = kw if not fuse_a else min(kw, fuse_a * FUSE_MARGIN * V / 1000 - (r.get("import") or 0) * 2)
         tani = r.get("tanie") or tanie_do is None or (tanie_do is not None and r["cena"] <= tanie_do + 0.01)
-        if wolne >= MIN_KW and (r.get("tanie") or (trzyma and r["t"][:10] != bez) or (r.get("bateria") if r.get("bateria") is not None else 100) <= pusta) and (tani or drozej):
-            siec.append((0 if zaraz else round(r["cena"], 1), t, wolne * h, r["cena"], (r.get("cena_eks") or 0) - r["cena"]))
+        pusty = (r.get("bateria") if r.get("bateria") is not None else 100) <= pusta
+        if wolne >= MIN_KW and (r.get("tanie") or pusty or (trzyma and r["t"][:10] != bez)) and (tani or drozej):
+            # przy tej samej cenie najpierw godziny, w których bateria i tak stoi: wieczorem niech zasila dom, a auto poczeka do nocy
+            wolna = pusty or (r.get("tanie") and not cala_doba)
+            siec.append((0 if zaraz else round(r["cena"], 1) + (0 if wolna else .01), t, wolne * h, r["cena"], (r.get("cena_eks") or 0) - r["cena"]))
         slon = min(kw, (r.get("eksport") or 0) * 2)
         if slonce and not r.get("tanie") and slon >= MIN_KW and (r.get("cena_eks") or 0) < r["cena"]:
             panele.append((t, slon * h * SUN_PART, r.get("cena_eks") or 0.0))

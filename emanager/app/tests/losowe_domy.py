@@ -490,7 +490,8 @@ def bill(d, rows, x):
     p = own = car = 0.0
     for _, pv, base, ev, water, bat, grid, _, _, price in rows:
         sun = min(ev + water, max(0.0, pv - base - max(0.0, bat)))
-        each = (sun * d.exp + (ev + water - sun) * price) / (ev + water) if ev + water else 0.0
+        net = min(ev + water - sun, max(0.0, grid))                                       # reszta poszła z baterii domu
+        each = (sun * d.exp + net * price + (ev + water - sun - net) * keep) / (ev + water) if ev + water else 0.0
         p += max(0, grid) * price - max(0, -grid) * d.exp - (ev + water) * each
         car, own = car + ev * each, own + ev
     return p / 60000 - (d.soc - x["soc0"]) / 100 * d.cap * keep, car / own if own else None
@@ -508,7 +509,8 @@ def streaks(rows, bad):
 def judge(seed):
     d, prob, rows, x = simulate(seed)
     store, broken = prob.r.store, []
-    from_bat = lambda r: min(r[3] + r[4], max(0.0, -r[5] - max(0.0, r[2] - r[1]) - max(0.0, -r[6])))        # noqa: E731
+    forced = lambda r: r[8] and not (store.ev_copy().get("trzyma") or d.seed % 3)       # „Ładuj teraz” w domu, w którym baterii nie da się zatrzymać: życzenie użytkownika, ekran o tym mówi     # noqa: E731
+    from_bat = lambda r: 0.0 if forced(r) else min(r[3] + r[4], max(0.0, -r[5] - max(0.0, r[2] - r[1]) - max(0.0, -r[6])))        # noqa: E731
     kwh = sum(from_bat(r) for r in rows) / 60000
     f1 = lambda h: f"{h // 24:.0f}d {h % 24:.2f}h"                                           # noqa: E731
     n, at = streaks(rows, lambda r: from_bat(r) > 300)

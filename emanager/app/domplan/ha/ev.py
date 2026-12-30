@@ -291,6 +291,7 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     if selling and why in ("czeka", "plan", "dostalo"):
         why = "sprzedaz"
     store.ev_update(stan=why, prad=target, cel=(target_pct or None) if soc is not None else None, soc=soc)
+    z_baterii = False
     # trzymanie baterii: tylko „Ładuj teraz” poza tanim oknem, gdy auto naprawdę ładuje
     if dry:                                                          # Próba nie trzyma; to, co trzymało Sterowanie, zwalniamy
         _release_hold(client, store, cfg, ev, now, notice)
@@ -300,8 +301,11 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         pass                                                         # krótka przerwa na czajnik: bez dwóch zapisów do falownika
     elif override and not stoi and car_w > 500:
         _hold(client, store, cfg, ev, now, notice, ponad=10)
+        z_baterii = not store.ev_copy().get("trzyma")                # „Ładuj teraz” idzie dalej, ale ekran mówi, skąd może iść prąd
     else:
         _release_hold(client, store, cfg, ev, now, notice)
+    if bool(ev.get("z_baterii")) != z_baterii:
+        store.ev_update(z_baterii=z_baterii)
     if marka:
         return _krok_marki(client, store, d, states, ev, now, notice, dry, target, ze_slonca, why, override, plan)
     if cur is not None and (_same(cur, target) or (target > 0 and cur > 0 and abs(target - cur) < STEP_A)):

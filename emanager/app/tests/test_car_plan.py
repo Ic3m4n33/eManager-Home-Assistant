@@ -176,7 +176,8 @@ def test_comfort_without_a_way_to_hold_the_battery_waits_unless_asked():
     no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
     _, log, *_ = drive({}, rows(), "komfort", hours=3, cfg=no)
     assert not any(w for _, w, *_ in log) and log[-1][3] == "bez_trzymania"
-    assert drive({}, rows(), "komfort", hours=3, cfg=no, btn=30)[0] > 60
+    soc, _, _, s = drive({}, rows(), "komfort", hours=3, cfg=no, btn=30)
+    assert soc > 60 and s.ev_copy()["z_baterii"] and s.status()["ev"]["z_baterii"]      # „Ładuj teraz” rusza, a ekran mówi, że część może iść z baterii
 
 
 def test_comfort_takes_the_spare_sun_when_the_battery_cannot_be_held():
@@ -191,6 +192,7 @@ def test_one_price_and_no_way_to_hold_the_battery_charges_once_it_is_empty():
     """Losowy dom 3: jedna cena, baterii nie da się zatrzymać – auto nie dostało nic. Pusta bateria i tak nic nie odda, więc wtedy wolno."""
     no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
     r = rows(lambda t: 27.0, tanie=lambda t: False, bateria=lambda t: 20 if t.hour < 8 else 60)
+    assert plan(r, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")["godziny"][0]["od"][11:] == "00:00"      # da się trzymać, ale po co: ta sama cena, a wieczorem bateria zasila dom
     a = plan(r, cfg=no, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
     assert a["zabraknie_kwh"] == 0 and all(b["od"][11:] < "07:00" for b in a["godziny"])
 
