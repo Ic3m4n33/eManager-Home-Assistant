@@ -15,7 +15,7 @@ const WHERE = {"ocena dnia": ["cost £1.43 more", "nauka"], "powód oceny": ["£
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
   "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "koszt baterii na godzinę": ["£1.57", "plan"], "koszt zmywarki": ["29 p", "plan"], "koszt innej taryfy": ["£34.98", "raporty"], "oszczędność na rok": ["£512", "raporty"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"],
-  "prąd dla drugiego auta": ["8.7 kWh", "plan"], "tanie godziny Octopusa": ["6.7 p", "plan"], "sesja Octopusa": ["£2.27", "plan"], "zapas przed burzą": ["83%", "plan"],
+  "prąd dla drugiego auta": ["8.7 kWh", "plan"], "tanie godziny Octopusa": ["6.7 p", "plan"], "sesja Octopusa": ["£987.65", "plan"], "zapas przed burzą": ["83%", "plan"],
   "koszt obwodu": ["£7.77", "raporty"], "udział obwodu": ["31% of the total", "raporty"], "ostrzeżenie obwodu": ["Fridge has used no electricity since 05:17", "teraz"], "podpisane obwody": ["Labelled circuits 4", "urzadzenia"], "słońce do sieci": ["6.3 kWh of sun may go", "teraz"]};
 
 async function run(b, size) {
@@ -39,7 +39,7 @@ async function run(b, size) {
       ocena: {slowo: s, strata_p: p, powod, powod_p: 121, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
     w.auto_plan = {wykonuje: true, do: day + "T23:45", potrzeba_kwh: 17.9, koszt_p: 291, zabraknie_kwh: 0, godziny: [{od: day + "T22:00", do: day + "T23:30", kwh: 17.9, koszt_p: 291, skad: "siec"}]};
     w.auto_plany = {b: {nazwa: "Second car", wykonuje: true, do: day + "T23:45", potrzeba_kwh: 8.7, koszt_p: 113, zabraknie_kwh: 0, godziny: [{od: day + "T22:00", do: day + "T23:30", kwh: 8.7, koszt_p: 113, skad: "siec"}]}};
-    w.octopus = {tanie: [{od: day + "T14:30", do: day + "T15:00", p: 6.7}], sesje: [{od: day + "T17:00", do: day + "T18:00", rodzaj: "dol", moja: true, p: 227}], za_maly_bezpiecznik: false};
+    w.octopus = {tanie: [{od: day + "T14:30", do: day + "T15:00", p: 6.7}], sesje: [{od: day + "T17:00", do: day + "T18:00", rodzaj: "dol", moja: true, p: 98765}], za_maly_bezpiecznik: false};
     w.burza = {od: day + "T20:00", do: day + "T23:00", rodzaj: "wiatr", poziom: 3, zapas: 83};
     Object.assign(w.raporty.bateria, {pojemnosc_teraz: 19.3, zdrowie_proc: 93, sprawnosc: .91});
     w.nadmiar = {od: day + "T00:00", do: day + "T23:59", kwh: 6.3, jutro: false};
