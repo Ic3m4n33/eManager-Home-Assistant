@@ -96,7 +96,85 @@ def woda_czeka(store, now: datetime) -> bool:
     return bool(t) and 0 <= (now - datetime.fromisoformat(t)).total_seconds() < 150
 
 
+WSPOLNE = ("trzyma", "trzyma_bylo", "trzyma_dla")           # bateria domu jest jedna, więc trzymanie jest wspólne dla wszystkich aut
+
+
+def auta(devices: list[dict]) -> list[dict]:
+    """Wszystkie ładowarki, którymi eManager umie sterować – w kolejności z Urządzeń."""
+    return [d for d in devices or [] if d.get("kategoria") == "ev" and LA.rodzaj(d)]
+
+
+class Kolejne:
+    """Store widziany oczami drugiej i dalszych ładowarek: własny stan (ev.json → „auta” → id) i własny plan, reszta wspólna."""
+
+    def __init__(self, store, kto: str):
+        self._store, self.kto = store, kto
+
+    def __getattr__(self, n):
+        return getattr(self._store, n)
+
+    def ev_copy(self) -> dict:
+        e = self._store.ev_copy()
+        return {**((e.get("auta") or {}).get(self.kto) or {}), **{k: e[k] for k in WSPOLNE if k in e}}
+
+    def ev_update(self, **kw) -> None:
+        own = {k: v for k, v in kw.items() if k not in WSPOLNE}
+        if len(own) < len(kw):
+            self._store.ev_update(**{k: kw[k] for k in kw if k in WSPOLNE})
+        if own:
+            a = self._store.ev_copy().get("auta") or {}
+            self._store.ev_update(auta={**a, self.kto: {**(a.get(self.kto) or {}), **own}})
+
+    def snapshot(self) -> dict | None:
+        s = self._store.snapshot()
+        return s and {**s, "auto_plan": (s.get("auto_plany") or {}).get(self.kto)}
+
+
+def widok(store, devices: list[dict], d: dict | None):
+    """Store właściwy dla tej ładowarki: pierwsza ma stan główny, następne własny."""
+    pierwsza = ev_device(devices)
+    return store if d is None or pierwsza is None or d["id"] == pierwsza["id"] else Kolejne(store, d["id"])
+
+
+def _porzadek(store, cars: list[dict]) -> None:
+    """Usunięto pierwszą ładowarkę albo zmieniła się kolejność: stan idzie za swoją ładowarką, a stan usuniętych znika."""
+    e = store.ev_copy()
+    ids, a = [c["id"] for c in cars], dict(e.get("auta") or {})
+    if e.get("dev") not in (None, ids[0]):
+        glowny = {k: v for k, v in e.items() if k not in (*WSPOLNE, "auta")}
+        nowy = a.pop(ids[0], {})
+        if e["dev"] in ids:
+            a[e["dev"]] = glowny
+        store.ev_update(**{**{k: None for k in glowny}, **nowy, "dev": ids[0], "auta": a})
+    elif e.get("dev") is None or set(a) - set(ids):
+        store.ev_update(dev=ids[0], auta={k: v for k, v in a.items() if k in ids})
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False,
+         przydzial: dict | None = None) -> dict | None:
+    """Jeden krok dla wszystkich ładowarek (co minutę). Każda następna widzi na liczniku to, co przed chwilą dostały poprzednie,
+    więc razem nie przekroczą bezpiecznika ani nie podzielą dwa razy tego samego słońca. Zwraca wynik pierwszej."""
+    cars = auta(devices)
+    if len(cars) < 2:
+        if cars and store.ev_copy().get("auta"):
+            _porzadek(store, cars)
+        return _step(client, store, cfg, devices, states, flow, now, notice, selling, przydzial)
+    _porzadek(store, cars)
+    reszta, zajete, out = [d for d in devices if d.get("kategoria") != "ev"], 0.0, None
+    for d in cars:
+        f = dict(flow)
+        for k in ("siec", "dom"):
+            if zajete and _num(f.get(k)) is not None:
+                f[k] = f[k] + zajete
+        share = przydzial if przydzial is None or przydzial.get("auto_id") in (None, d["id"]) else {**przydzial, "auto_w": 0}
+        r = _step(client, widok(store, devices, d), cfg, [d, *reszta], states, f, now, notice, selling, share)
+        out = r if d is cars[0] else out
+        w = next((x.get("w") or 0 for x in flow.get("urzadzenia") or [] if x.get("id") == d["id"]), 0) or 0
+        zajete += max(0.0, ((r or {}).get("prad") or 0) * V - w)
+    return out
+
+
+def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False,
          przydzial: dict | None = None) -> dict | None:
     """Jeden krok (co minutę). przydzial – decyzja rozdzielacza nadwyżki (gdy steruje); None = auto samo liczy nadwyżkę. Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
     c = store.control_copy()
@@ -345,7 +423,10 @@ def _powiedz(notice, entry, cur, target, why, plan, target_pct, marka: bool = Fa
 
 def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
     """Bateria domu nie zasila auta: maks. prąd rozładowania 0 A (zapamiętaj poprzednią wartość)."""
-    if ev.get("trzyma"):
+    kto, dla = getattr(store, "kto", ""), store.ev_copy().get("trzyma_dla") or []
+    if ev.get("trzyma") or store.ev_copy().get("trzyma"):
+        if kto not in dla:
+            store.ev_update(trzyma_dla=[*dla, kto])
         return
     e = (cfg.entities.inverter or {}).get("max_prad_rozladowania")
     if not e:
@@ -361,7 +442,7 @@ def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
         if was is None:                                              # nie wiemy, do czego wrócić – spróbujemy za minutę
             return
         client.set_number(e, 0, confirmed=True)
-        store.ev_update(trzyma=True, trzyma_bylo=was)
+        store.ev_update(trzyma=True, trzyma_bylo=was, trzyma_dla=[kto])
         store.add_write(_entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
                                           "encja": e, "bylo": was, "ustaw": 0.0, "stan": "potwierdzone"}], now, "falownik"))
     except Exception:  # noqa: BLE001
@@ -371,6 +452,10 @@ def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
 def _release_hold(client, store, cfg, ev, now, notice) -> None:
     """Przywróć maks. prąd rozładowania sprzed trzymania (zawsze, gdy powód minął)."""
     if not ev.get("trzyma"):
+        return
+    kto, dla = getattr(store, "kto", ""), store.ev_copy().get("trzyma_dla") or []
+    if [x for x in dla if x != kto]:                                  # inne auto nadal ładuje: bateria stoi dalej
+        store.ev_update(trzyma_dla=[x for x in dla if x != kto])
         return
     e = (cfg.entities.inverter or {}).get("max_prad_rozladowania")
     was = ev.get("trzyma_bylo")
@@ -386,5 +471,6 @@ def _release_hold(client, store, cfg, ev, now, notice) -> None:
         pass                                                         # spróbujemy w następnym kroku
 
 
-def charge_now(store, on: bool, now: datetime) -> None:
-    store.ev_update(teraz_do=(now + timedelta(hours=NOW_HOURS)).isoformat(timespec="seconds") if on else None)
+def charge_now(store, on: bool, now: datetime, kto: str | None = None) -> None:
+    """kto: id drugiej albo dalszej ładowarki; None = pierwsza."""
+    (Kolejne(store, kto) if kto else store).ev_update(teraz_do=(now + timedelta(hours=NOW_HOURS)).isoformat(timespec="seconds") if on else None)

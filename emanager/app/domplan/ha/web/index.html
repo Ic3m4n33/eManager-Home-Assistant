@@ -1923,7 +1923,7 @@ function renderInner() {
         devs.forEach((x) => Object.entries(x.encje || {}).forEach(([k, e]) => { if (e && b.dataset.txt.split(/\s+/).includes(e)) { id = x.id; role = k; } })); }
       S.openAfter = id; S.openFocus = "rf:" + role; go("urzadzenia"); });
     document.querySelectorAll("[data-evnow]").forEach((b) => b.onclick = async () => {
-      await fetch("api/ev", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({teraz: b.dataset.evnow === "1"})}).catch(() => null);
+      await fetch("api/ev", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({teraz: b.dataset.evnow === "1", id: b.dataset.evid || null})}).catch(() => null);
       await loadState(); }); }
   if (S.tab === "nauka") { drawToday(); document.querySelectorAll("[data-ocday]").forEach((b) => b.onclick = () => { S.ocDay = b.dataset.ocday; render(); document.querySelector(`[data-ocday="${S.ocDay}"]`)?.focus(); }); }
   if (S.tab === "historia") bindHistory();
@@ -2777,15 +2777,21 @@ function viewHeating() {
   return `<div class="grid">${card || `<section class="card s12"><h2>${icon("heat", 18)} ${esc(tr("ht_title"))}</h2><p class="muted">${esc(tr("ht_none"))}</p></section>`}</div>`;
 }
 // Teraz: ładowarka w trybie Sterowanie / Próba – co robi i „Ładuj teraz”
+const evName = (id) => { const evs = ((S.dev || {}).urzadzenia || []).filter((d) => d.kategoria === "ev" && evCan(d)), i = id ? evs.findIndex((d) => d.id === id) : 0;
+  return evs.length > 1 ? (evs[i] && evs[i].nazwa) || tr("ev_title") + " " + (i + 1) : tr("ev_title"); };
 function evCard() {
-  const e = (S.status || {}).ev || {}, md = modeNow();
+  const e = (S.status || {}).ev || {};
+  return evOne(e, "") + Object.entries(e.auta || {}).map(([id, a]) => evOne({...a, trzyma: e.trzyma}, id)).join("");
+}
+function evOne(e, id) {
+  const md = modeNow(), at = id ? ` data-evid="${esc(id)}"` : "";
   if (!e.stan || e.stan === "brak_auta" || md === "doradca") return "";
   const until = e.teraz_do ? hm(parseT(e.teraz_do)) : "";
   const txt = tr("ev_" + e.stan, {a: num(e.prad || 0), t: until, w: cwTxtCtl().split("–")[0], c: num(e.cel || 0), s: num(e.soc || 0)});
-  const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0">${esc(tr("ev_back"))}</button>`
-    : ["czeka", "po_wyjezdzie", "plan", "dostalo", "bez_trzymania"].includes(e.stan) ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
-  return `<section class="card s12"><div data-hold="evbox" style="align-content:flex-start;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-    <div style="display:flex;gap:12px;align-items:flex-start">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
+  const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0"${at}>${esc(tr("ev_back"))}</button>`
+    : ["czeka", "po_wyjezdzie", "plan", "dostalo", "bez_trzymania"].includes(e.stan) ? `<button class="btn" data-evnow="1"${at}>${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
+  return `<section class="card s12"><div data-hold="evbox${esc(id)}" style="align-content:flex-start;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+    <div style="display:flex;gap:12px;align-items:flex-start">${icon("car", 22)}<div><b>${esc(evName(id))}</b><div class="muted small" data-hold="ev${esc(id)}">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 // Nadwyżka słońca: decyzja rozdzielacza pełnym zdaniem (Teraz) i jej ustawienia (Ustawienia → Tryb)
 function sunCard() {
@@ -3596,11 +3602,13 @@ const cenaPr = (p) => { const c = (S.data || {}).ceny_prognoza; return !!c && c.
 const planCost = (rows) => rows.reduce((s, p) => s + p.import * p.cena - p.eksport * (p.cena_eks || 0), 0);
 // Plan auta: ile dostanie, na kiedy, za ile i w których godzinach (tylko tutaj)
 function carPlan(d, ref) {
-  const a = d.auto_plan; if (!a) return "";
+  return [d.auto_plan, ...Object.values(d.auto_plany || {})].filter(Boolean).map((a, i) => carPlanOne(a, ref, Object.keys(d.auto_plany || {}).length ? a.nazwa || i + 1 : "", i)).join("");
+}
+function carPlanOne(a, ref, who, i) {
   const w = (t) => { const x = parseT(t), dw = dayWord(x, ref); return dw === dayWord(ref, ref) ? hm(x) : `${hm(x)} ${dw.toLowerCase()}`; }, t = w(a.do), k = a.godziny.reduce((s, g) => s + g.kwh, 0);
   const lead = a.godziny.length ? tr(a.wykonuje ? "cplan_lead" : "cplan_leadp", {t, k: num(k, 1), p: money(a.koszt_p)}) : a.potrzeba_kwh > 0.3 ? tr("cplan_none", {t}) : tr("cplan_done");
   const rows = a.godziny.map((g) => `<div class="tl"><span class="tt" style="min-width:104px">${esc(hm(parseT(g.od)))}–${esc(hm(parseT(g.do)))}</span><span class="small">${num(g.kwh, 1)} kWh ${esc(tr("cplan_" + g.skad))}</span></div>`).join("");
-  return `<section class="card s12"><h2 class="sh">${icon("car", 18)}${esc(tr("cplan_t"))}</h2><p class="lead">${esc(lead)}${a.wykonuje ? "" : " " + esc(tr("cplan_trial"))}</p>${rows ? `<div class="tls" data-hold="carplan">${rows}</div>` : ""}
+  return `<section class="card s12"><h2 class="sh">${icon("car", 18)}${esc(tr("cplan_t"))}${who ? ": " + esc(who) : ""}</h2><p class="lead">${esc(lead)}${a.wykonuje ? "" : " " + esc(tr("cplan_trial"))}</p>${rows ? `<div class="tls" data-hold="carplan${i || ""}">${rows}</div>` : ""}
     ${a.zabraknie_kwh && a.godziny.length ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("cplan_short", {t, k: num(a.zabraknie_kwh, 1)}))}</span></p>` : ""}</section>`;
 }
 // Plan pompy ciepła: kiedy bierze mniej, kiedy robi zapas i ile to daje na kWh (tylko tutaj)
@@ -3673,7 +3681,7 @@ function viewPlan() {
   const anyOut = sum(plan, "eksport") > 0.05, kwh = (v) => v > 0.05 ? num(v, 1) + " kWh" : "—";
   // sumy całego planu; zakresy prognozy są tu liczbą, więc wykres nie musi ich rysować
   const rng = (lo, hi) => plan.some((p) => p[lo] !== null && p[lo] !== undefined) && sum(plan, hi) > 0.05 ? tr("p_rng", {lo: num(sum(plan, lo), 0), hi: num(sum(plan, hi), 0)}) : "";
-  const carP = d.auto_plan && d.auto_plan.wykonuje ? d.auto_plan.koszt_p : 0, costF = tr("p_cost_f"), total = planCost(plan) + carP, tile = (l, v, f, c) => `<div class="htile"><div class="label">${esc(l)}</div><div class="v"${c ? ` style="color:${c}"` : ""}>${v}</div><div class="f">${esc(f) || "&nbsp;"}</div></div>`;
+  const carP = [d.auto_plan, ...Object.values(d.auto_plany || {})].reduce((s, a) => s + (a && a.wykonuje ? a.koszt_p : 0), 0), costF = tr("p_cost_f"), total = planCost(plan) + carP, tile = (l, v, f, c) => `<div class="htile"><div class="label">${esc(l)}</div><div class="v"${c ? ` style="color:${c}"` : ""}>${v}</div><div class="f">${esc(f) || "&nbsp;"}</div></div>`;
   const tiles = `<div class="htiles four">${total < -0.5 ? tile(tr("p_gain"), "+" + esc(money(-total)), costF, "var(--green)") : tile(tr("p_cost"), esc(money(total)), costF)}
     ${tile(tr("dt_grid"), num(sum(plan, "import"), 1) + " kWh", anyOut ? tr("p_out", {v: num(sum(plan, "eksport"), 1)}) : tr("p_noout"))}
     ${tile(tr("dt_pv"), num(sum(plan, "pv"), 1) + " kWh", rng("pv_lo", "pv_hi"))}

@@ -716,7 +716,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 from . import ev as EV
                 body = self._body()
                 now = runner.local_now() if runner is not None else datetime.now()
-                EV.charge_now(store, bool(body.get("teraz")), now)
+                kto = body.get("id") if body.get("id") in (store.ev_copy().get("auta") or {}) else None      # drugie i dalsze auto
+                EV.charge_now(store, bool(body.get("teraz")), now, kto)
                 return self._json({"ok": True, "ev": store.status().get("ev")})
             if path == "/api/zastosuj":              # przycisk „Zastosuj” – zapis do falownika PO potwierdzeniu
                 if runner is None:
