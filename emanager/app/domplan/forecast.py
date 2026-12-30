@@ -15,7 +15,9 @@ UI is told which one and how accurate it has been.
 """
 from __future__ import annotations
 
+import hashlib
 import math
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -29,6 +31,8 @@ from .model import SLOT_MINUTES, Slot
 SLOTS_PER_DAY = 24 * 60 // SLOT_MINUTES
 MIN_DAYS_FOR_ML = 21
 MUST_BEAT_BY = 0.03      # ML must be at least 3% better than the fallback
+FULL_TRUST_AT = 0.10     # from 10% better it is used alone; in between the two are mixed
+TRAIN_DAYS = MIN_DAYS_FOR_ML + 7      # whole calendar days one daily training looks at (21 to learn + 7 to test)
 
 
 # ---------------------------------------------------------------- helpers
@@ -242,6 +246,80 @@ class OilModel:
         return days
 
 
+# ---------------------------------------------------------------- once a day, never in steps
+def _trust(gain: float) -> float:
+    """How much of the learned model to use (0..1): grows with how much better it was, so there is no switch to flip."""
+    return float(np.clip((gain - MUST_BEAT_BY) / (FULL_TRUST_AT - MUST_BEAT_BY), 0.0, 1.0))
+
+
+@dataclass
+class Learnt:
+    """A model trained and tested on whole calendar days, and how far to trust it (0 = not at all)."""
+    trust: float = 0.0
+    model: object = None
+    mae: float = math.inf
+
+
+_done: OrderedDict = OrderedDict()      # training is slow and its data do not change during the day: keep the last few
+
+
+def _once(kind: str, recs: list[Record], fields: tuple[str, ...], work) -> Learnt:
+    data = np.array([[getattr(r, f) for f in fields] for r in recs])
+    key = (kind, recs[0].start, len(recs), hashlib.sha1(data.tobytes()).digest()) if recs else None
+    if key not in _done:
+        _done[key] = work(recs)
+        while len(_done) > 6:
+            _done.popitem(last=False)
+    _done.move_to_end(key)
+    return _done[key]
+
+
+def _whole_days(recs: list[Record], midnight: datetime, most: int | None = None) -> list[Record]:
+    """The whole calendar days before `midnight` (at most the last `most`)."""
+    if not recs:
+        return []
+    end = round((midnight - recs[0].start) / timedelta(minutes=SLOT_MINUTES))
+    days = max(0, min(end, len(recs)) // SLOTS_PER_DAY)
+    days = min(days, most) if most else days
+    return recs[end - days * SLOTS_PER_DAY: end] if 0 < end <= len(recs) else []
+
+
+def _today(recs: list[Record]) -> tuple[datetime, float]:
+    """Last midnight and the part of the day that has passed (0..1) at the end of the history."""
+    now = recs[-1].start + timedelta(minutes=SLOT_MINUTES)
+    midnight = now.replace(hour=0, minute=0)
+    return midnight, (now - midnight) / timedelta(days=1)
+
+
+def _learn_load(recs: list[Record]) -> Learnt:
+    days = len(recs) // SLOTS_PER_DAY
+    if days - 7 < MIN_DAYS_FOR_ML:
+        return Learnt()
+    lm = LoadModel().fit(recs[: (days - 7) * SLOTS_PER_DAY])
+    fb, ml = [], []
+    for d in range(days - 7, days):                   # day-ahead back-test, each day sees only its past
+        past, day = recs[: d * SLOTS_PER_DAY], recs[d * SLOTS_PER_DAY:(d + 1) * SLOTS_PER_DAY]
+        fb.append(LoadModel.fallback(past, SLOTS_PER_DAY))
+        ml.append(lm.predict(past, [r.start for r in day], np.array([r.temp_c for r in day]),
+                             np.array([r.pv_forecast_kwh for r in day])))
+    actual = np.array([r.load_kwh for r in recs[(days - 7) * SLOTS_PER_DAY:]])
+    base, mae = _mae(np.concatenate(fb), actual), _mae(np.concatenate(ml), actual)
+    trust = _trust(1 - mae / base) if base else 0.0
+    return Learnt(trust, LoadModel().fit(recs) if trust else None, mae)
+
+
+def _learn_solar(recs: list[Record]) -> Learnt:
+    n = len(recs) - 7 * SLOTS_PER_DAY
+    if n < SLOTS_PER_DAY or not any(r.pv_forecast_kwh > 0.005 for r in recs[:n]):
+        return Learnt()
+    test = recs[n:]
+    raw, act = np.array([r.pv_forecast_kwh for r in test]), np.array([r.pv_kwh for r in test])
+    fixed = SolarCorrector().fit(recs[:n]).correct([r.start for r in test], raw, np.array([r.temp_c for r in test]))
+    base, mae = _mae(raw, act), _mae(fixed, act)
+    trust = _trust(1 - mae / base) if base else 0.0
+    return Learnt(trust, SolarCorrector().fit(recs) if trust else None, mae)
+
+
 # ---------------------------------------------------------------- manager
 @dataclass
 class Accuracy:
@@ -257,58 +335,41 @@ class Accuracy:
 
 @dataclass
 class ForecastManager:
-    """Trains, back-tests and chooses forecasts. `mode`: 'ml', 'average' or 'perfect'."""
+    """Trains, back-tests and chooses forecasts. `mode`: 'ml', 'average' or 'perfect'.
+
+    eManager recalculates every few minutes, so nothing here may depend on a choice made afresh each time: that made
+    the usage forecast, and with it the 48 h cost, jump by up to 70 p when the learned model and the average were
+    nearly equal. The models are trained once per calendar day, trusted in proportion to how much better they were,
+    and yesterday's result gives way to today's gradually through the day."""
 
     mode: str = "ml"
-    load_model: LoadModel | None = None
-    solar: SolarCorrector | None = None
+    load_models: tuple[Learnt, Learnt] = (Learnt(), Learnt())        # (yesterday's, today's)
+    solar_models: tuple[Learnt, Learnt] = (Learnt(), Learnt())
     oil: OilModel | None = None
-    use_ml_load: bool = False
-    use_solar_fix: bool = False
     accuracy: dict[str, Accuracy] = field(default_factory=dict)
 
     def train(self, recs: list[Record], oil_days: list[DayOil], allow_solar_fix: bool = True) -> "ForecastManager":
-        """Back-test on the last 7 days (models trained only on data before them),
-        keep ML only where it is clearly better, then retrain on everything."""
+        """Back-test on the last 7 days (models trained only on data before them), then train on everything."""
         days = len(recs) // SLOTS_PER_DAY
-        n_train = (days - 7) * SLOTS_PER_DAY
-        test = slice(n_train, days * SLOTS_PER_DAY)
-        train_recs = recs[:n_train]
-        test_recs = recs[test]
-        times = [r.start for r in test_recs]
-        temps = np.array([r.temp_c for r in test_recs])
-        pv_raw = np.array([r.pv_forecast_kwh for r in test_recs])
-        actual = np.array([r.load_kwh for r in test_recs])
         want_ml = self.mode == "ml"
+        midnight, f = _today(recs)
+        ends = (midnight - timedelta(days=1), midnight)
+        test_recs = recs[(days - 7) * SLOTS_PER_DAY: days * SLOTS_PER_DAY]
+        if want_ml:
+            self.load_models = tuple(_once("load", _whole_days(recs, m, TRAIN_DAYS), ("load_kwh", "temp_c", "pv_forecast_kwh"),
+                                           _learn_load) for m in ends)
 
-        # ---- house load (day-ahead back-test, each day sees only its past)
-        lm = LoadModel().fit(train_recs) if want_ml and days - 7 >= MIN_DAYS_FOR_ML else None
-        fb_pred, ml_pred = [], []
-        for d in range(days - 7, days):
-            past = recs[: d * SLOTS_PER_DAY]
-            day_recs = recs[d * SLOTS_PER_DAY:(d + 1) * SLOTS_PER_DAY]
-            fb_pred.append(LoadModel.fallback(past, SLOTS_PER_DAY))
-            if lm:
-                ml_pred.append(lm.predict(past, [r.start for r in day_recs],
-                                          np.array([r.temp_c for r in day_recs]),
-                                          np.array([r.pv_forecast_kwh for r in day_recs])))
-        fb_mae = _mae(np.concatenate(fb_pred), actual)
-        ml_mae = _mae(np.concatenate(ml_pred), actual) if lm else math.inf
-        self.use_ml_load = want_ml and ml_mae < fb_mae * (1 - MUST_BEAT_BY)
-        self.load_model = LoadModel().fit(recs) if self.use_ml_load else None
-        self.accuracy["load"] = Accuracy("ml" if self.use_ml_load else "average",
-                                         ml_mae if self.use_ml_load else fb_mae, fb_mae, "kWh")
+        # ---- house load
+        fb_pred = [LoadModel.fallback(recs[: d * SLOTS_PER_DAY], SLOTS_PER_DAY) for d in range(days - 7, days)]
+        fb_mae = _mae(np.concatenate(fb_pred), np.array([r.load_kwh for r in test_recs]))
+        self.accuracy["load"] = self._accuracy(self.load_models, f, fb_mae, "average")
 
         # ---- solar correction
-        pv_act = np.array([r.pv_kwh for r in test_recs])
-        raw_mae = _mae(pv_raw, pv_act)
-        fix_mae = math.inf
+        raw_mae = _mae(np.array([r.pv_forecast_kwh for r in test_recs]), np.array([r.pv_kwh for r in test_recs]))
         if want_ml and allow_solar_fix:
-            fix_mae = _mae(SolarCorrector().fit(train_recs).correct(times, pv_raw, temps), pv_act)
-        self.use_solar_fix = want_ml and allow_solar_fix and fix_mae < raw_mae * (1 - MUST_BEAT_BY)
-        self.solar = SolarCorrector().fit(recs) if self.use_solar_fix else None
-        self.accuracy["solar"] = Accuracy("ml" if self.use_solar_fix else "solcast",
-                                          fix_mae if self.use_solar_fix else raw_mae, raw_mae, "kWh")
+            self.solar_models = tuple(_once("solar", _whole_days(recs, m, TRAIN_DAYS), ("pv_kwh", "pv_forecast_kwh", "temp_c"),
+                                            _learn_solar) for m in ends)
+        self.accuracy["solar"] = self._accuracy(self.solar_models, f, raw_mae, "solcast")
 
         # ---- heating oil (daily; physics-based degree-day model is the right tool
         #      for ~daily data - trees need far more days than a household has)
@@ -324,6 +385,16 @@ class ForecastManager:
                                         ml_oil if use_oil_ml else fb_oil, fb_oil, "L/day")
         return self
 
+    @staticmethod
+    def _accuracy(models: tuple[Learnt, Learnt], f: float, plain: float, name: str) -> Accuracy:
+        """Which method is in use and its error: a mix of the two errors in the same proportion as the forecast."""
+        mae, used = plain, 0.0
+        for m, w in zip(models, (1 - f, f)):
+            if m.trust * w:
+                used += m.trust * w
+                mae += m.trust * w * (m.mae - plain)
+        return Accuracy("ml" if used >= 0.5 else name, mae, plain, "kWh")
+
     def _series(self, history: list[Record], future: list[Record], temp_fc: np.ndarray):
         times = [r.start for r in future]
         pv_raw = np.array([r.pv_forecast_kwh for r in future])
@@ -331,13 +402,21 @@ class ForecastManager:
             load = np.array([r.load_kwh for r in future])
             pv = np.array([r.pv_kwh for r in future])
             return times, load, load, load, pv
-        if self.use_ml_load:
-            load, lo, hi = self.load_model.predict(history, times, temp_fc, pv_raw, band=True)
-        else:
-            load = LoadModel.fallback(history, len(times))
-            lo, hi = LoadModel.fallback_band(history, len(times))
-            lo, hi = np.minimum(lo, load), np.maximum(hi, load)
-        pv = self.solar.correct(times, pv_raw, temp_fc) if self.use_solar_fix else pv_raw
+        load = LoadModel.fallback(history, len(times))
+        lo, hi = LoadModel.fallback_band(history, len(times))
+        lo, hi = np.minimum(lo, load), np.maximum(hi, load)
+        midnight, f = _today(history)
+        steps, pv = [], pv_raw.copy()
+        for k, w in ((0, 1 - f), (1, f)):
+            m, end = self.load_models[k], midnight - timedelta(days=1 - k)
+            past = _whole_days(history, end)
+            if m.trust * w and len(past) >= 7 * SLOTS_PER_DAY:
+                got = m.model.predict(past, times, temp_fc, pv_raw, band=True)
+                steps += [(m.trust * w, [g - v for g, v in zip(got, (load, lo, hi))])]
+            m = self.solar_models[k]
+            if m.trust * w:
+                pv = pv + m.trust * w * (m.model.correct(times, pv_raw, temp_fc) - pv_raw)
+        load, lo, hi = (v + sum(w * d[i] for w, d in steps) for i, v in enumerate((load, lo, hi)))
         return times, load, lo, hi, pv
 
     def slots(self, history: list[Record], future: list[Record], temp_fc: np.ndarray,
