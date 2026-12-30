@@ -570,6 +570,7 @@ class Store:
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,
                     "alarm": getattr(self, "alarm", None),
+                    "nadwyzka": getattr(self, "rozdzial", None),             # rozdzielacz nadwyżki słońca (rozdzielacz.py)
                     "falownik_sterownik": getattr(self, "inverter_ctl", None)}
 
     def snapshot(self) -> dict | None:

@@ -1,0 +1,169 @@
+"""Cały dom naraz: słońce z chmurami, bateria, auto, grzałka, sprzedaż, zerwane połączenie i restart – prawdziwy strażnik co minutę.
+
+Każda funkcja osobno ma swoje testy. Tu pilnujemy zasad, których nie wolno złamać ŻADNEJ kombinacji funkcji:
+  1. bateria domu nie grzeje wody i nie ładuje auta,
+  2. pobór z sieci nie przekracza głównego bezpiecznika,
+  3. w czasie sprzedaży z baterii żaden odbiornik nie zabiera tego prądu,
+  4. nic nie przełącza się w kółko, a na koniec dnia falownik ma ustawienia sprzed dnia.
+Nowa funkcja, która coś włącza lub zapisuje, musi zostać dodana do tego domu.
+"""
+import math
+import random
+from datetime import datetime, timedelta
+
+import pytest
+from test_battery_export_house import AMP, WIN, World
+
+M = timedelta(minutes=1)
+DAY = datetime(2026, 12, 29)                              # data z World (bloki sprzedaży); słońce jest letnie
+FUSE = 40
+SEL = "select.eddi"
+
+
+class Dom(World):
+    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True):
+        R = random.Random(seed)
+        self.R, self.exp, self.peak, self.tank = R, exp, R.choice([1200, 3500, 5000]), 0.0
+        self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
+        self.plug = sorted(R.uniform(7, 22) for _ in range(2)) if R.random() < .8 else (0, 24)
+        self.press = R.uniform(9, 21) if R.random() < .4 else None
+        self.spikes = {R.randrange(1440) + i for _ in range(6) for i in range(4)}
+        self.gone = (lambda a: (a, a + R.uniform(.1, 1)))(R.uniform(8, 20)) if faults and R.random() < .5 else (99, 99)
+        self.crash = R.uniform(8, 21) if faults and R.random() < .5 else None
+        a = R.randint(16, 19)
+        super().__init__(monkeypatch, min_soc=50, soc=R.uniform(20, 100), block=(f"{a}:00", f"{a + 2}:00", 50) if R.random() < .6 else ("00:00", "00:00", 50))
+        self.now, self.cfg.main_fuse_a = DAY + 6 * 60 * M, FUSE
+        self.v[SEL] = "Stopped"
+        car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw"}, "parametry": {"slonce": True}}
+        eddi = {"id": "eddi", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"tryb_pracy": SEL, "moc": "sensor.eddiw"}, "parametry": {}}
+        monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, eddi])
+        self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "nadwyzka": {"tryb": share, "kolejnosc": order}})
+        self.first, self.rows, self.money = dict(self.v), [], 0.0
+
+    # --- fizyka ---
+    def hour(self, t=None):
+        t = t or self.now
+        return (t - DAY).total_seconds() / 3600
+
+    def sun(self, h):
+        w = self.peak * max(0.0, math.sin(math.pi * (h - 6) / 14)) if 6 < h < 20 else 0.0
+        for at, long, part in self.clouds:
+            if at <= h < at + long:
+                w *= part
+        return w
+
+    def cheap(self, h):
+        return 1 <= h % 24 < 8
+
+    def flows(self):
+        return self.full()[:4]
+
+    def full(self):
+        h = self.hour()
+        pv, base = self.sun(h), 400 + 2500 * (int(h * 60) in self.spikes)
+        amp = float(self.v["number.car"])
+        car = amp * 230 if self.car and amp >= 6 else 0.0
+        left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
+        if self.cheap(h):
+            bat = 3000 if self.soc < 100 else 0
+        elif self.sell_on():
+            bat = -min(cap, float(self.v[AMP]) * 52)
+        elif left >= 0:
+            bat = min(left, 3000) if self.soc < 100 else 0
+        else:
+            bat = -min(-left, cap) if self.soc > 10 else 0
+        spare = left - bat
+        water = min(3000, max(0.0, spare)) if self.v[SEL] == "Normal" and self.tank < 9 else 0.0
+        return base + car + water, car, bat, base + car + water + bat - pv, pv, water
+
+    def states(self):
+        load, car, bat, grid, pv, water = self.full()
+        out = super().states()
+        if not self.dead:
+            out["sensor.pv"]["state"] = str(round(pv))
+        # ładowarka i grzałka mają własne połączenie: działają także, gdy znika falownik
+        out["number.car"] = {"state": self.v["number.car"], "attributes": {"max": 32}}
+        out[SEL] = {"state": self.v[SEL], "attributes": {"options": ["Normal", "Stopped"]}}
+        for k, w in (("sensor.carw", car), ("sensor.eddiw", water)):
+            out[k] = {"state": str(round(w)), "attributes": {"unit_of_measurement": "W"}}
+        out["sensor.carst"] = {"state": "Charging" if self.car else "Disconnected", "attributes": {}}
+        return out
+
+    def set_number(self, e, v, confirmed=False):
+        if self.dead and e == "number.car":
+            self.log.append((self.now, e, float(v)))
+            self.v[e] = str(float(v))
+            return
+        super().set_number(e, v, confirmed)
+
+    def set_select(self, e, v, confirmed=False):
+        self.log.append((self.now, e, v))
+        self.v[e] = v
+
+    def snapshot(self):
+        """Plan co pół godziny z prostą prognozą (bez chmur) – ceny, bateria i oddawanie, jak w prawdziwym."""
+        super().snapshot()
+        soc = self.soc
+        for r in self.store.latest["plan"]:
+            h = self.hour(datetime.fromisoformat(r["t"]))
+            pv = self.peak * max(0.0, math.sin(math.pi * (h % 24 - 6) / 14)) if 6 < h % 24 < 20 else 0.0
+            d = 3000 if self.cheap(h) else pv - 400
+            new = min(100.0, max(10.0, soc + d / 2000 / 20.2 * 100))
+            r |= {"cena": 15.0 if self.cheap(h) else 30.0, "cena_eks": self.exp, "tanie": self.cheap(h), "bateria": new,
+                  "eksport": max(0.0, d / 2000 - (new - soc) / 100 * 20.2) if not self.cheap(h) else 0.0}
+            soc = new
+        self.store.latest["ciepla_woda_ster"] = {"gate": False, "solar_kwh": 0, "oil_p": 13.8}
+
+    def day(self):
+        def each(w):
+            h = w.hour()
+            w.car = w.plug[0] <= h < w.plug[1]
+            w.dead = w.gone[0] <= h < w.gone[1]
+            if w.press and h >= w.press:
+                from domplan.ha import ev as EV
+                EV.charge_now(w.store, True, w.now)
+                w.press = None
+            if w.crash and h >= w.crash:
+                w.crash = None
+                w.boot()
+                for a in ("_rozdzielacz", "_eddi_live"):
+                    if hasattr(w.store, a):
+                        delattr(w.store, a)
+            w.selling = w.sell_on()
+        while self.now < DAY + 24 * 60 * M:
+            self.run(self.now + M, each)
+            self.now -= M                                 # stan po decyzjach tej minuty
+            load, car, bat, grid, pv, water = self.full()
+            self.now += M
+            self.tank += water / 60000
+            self.rows.append((self.now, pv, load - car - water, car, water, bat, grid, self.selling and self.sell_on()))
+            self.money += (max(0, grid) * (15 if self.cheap(self.hour()) else 30) - max(0, -grid) * self.exp - car * 15 - water * 13.8 - bat * 15) / 60000
+        return self
+
+
+def streak(rows, bad):
+    best = n = 0
+    for r in rows:
+        n = n + 1 if bad(r) else 0
+        best = max(best, n)
+    return best
+
+
+def check(w):
+    from_battery = lambda r: min(r[3] + r[4], max(0.0, -r[5] - max(0.0, r[2] - r[1]) - max(0.0, -r[6])))      # noqa: E731
+    kwh = sum(from_battery(r) for r in w.rows) / 60000
+    assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
+    assert streak(w.rows, lambda r: r[6] > FUSE * 230) <= 1, "bezpiecznik"
+    assert streak(w.rows, lambda r: r[7] and r[4] > 100) <= 1, "grzałka w czasie sprzedaży"
+    heat = [t for t, e, _ in w.log if e == SEL]
+    assert len(heat) <= 14 and all(sum(t <= x < t + 60 * M for x in heat) <= 5 for t in heat), "grzałka przełącza się w kółko"
+    starts = [t for (t, *_, ), a, b in zip(w.rows[1:], w.rows, w.rows[1:]) if a[3] == 0 < b[3]]
+    assert len(starts) <= 12, f"auto rusza {len(starts)} razy"
+    assert [float(w.v[e]) for e in WIN] == [0, 0, 0, 0] and all(float(w.v[k]) == float(w.first[k]) for k in (w.held, AMP)), "ustawienia nie wróciły"
+
+
+@pytest.mark.parametrize("share", ["proba", "sterowanie"])
+@pytest.mark.parametrize("seed", range(20))
+def test_a_day_in_the_house(monkeypatch, seed, share):
+    order = ("oplacalnosc", "auto", "woda")[seed % 3]
+    check(Dom(monkeypatch, seed, share, order, exp=(5.0, 14.5, 20.0)[seed // 3 % 3]).day())

@@ -732,7 +732,7 @@ const T = {
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
   ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C", hp_flow:"zasilanie", hp_water:"woda", hp_heats:"grzeje", hp_cools:"chłodzi", hp_dhw:"grzeje wodę", hp_runs:"pracuje", hp_waits:"czeka", hp_defrost:"odszrania się", pw_open:"Wykresy i odczyty pompy", pw_24:"Ostatnie 24 godziny", pw_now:"Wróć do teraz", pw_el:"Prąd", pw_heat:"Ciepło", pw_flow:"Zasilanie", pw_water:"Ciepła woda", pw_out:"Na zewnątrz", pw_room:"W domu", pw_c_power:"Prąd i oddawane ciepło", pw_c_temp:"Temperatury", pw_strip:"Pompa:", pw_fail:"Nie udało się wczytać historii pompy z Home Assistant. Zamknij to okno i spróbuj jeszcze raz.", pw_none:"Home Assistant nie ma historii z tego okresu.", pw_all:"Wszystkie odczyty teraz", hp_off:"wyłączona", hp_house:"dom", hp_tank:"ciepła woda", hp_m_heat:"ogrzewanie", hp_m_cool:"chłodzenie", hp_m_dhw:"ciepła woda",
-  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_sprzedaz:"wstrzymana na czas sprzedaży z baterii", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
+  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_sprzedaz:"wstrzymana na czas sprzedaży z baterii", wd_kolej:"wstrzymana – to słońce bardziej opłaca się gdzie indziej", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
   ct_yes:"Włącz Sterowanie",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
   cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", cd_on_ctrl_p:"ładowanie z sieci według planu – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", 
@@ -961,6 +961,10 @@ const T = {
   md_soon:"wkrótce", md_saved_doradca:"Tryb: Monitor – tylko odczyt.", md_saved_proba:"Tryb: Próba – dziennik zmian włączony, nadal bez zapisów.",
   cd_title:"Czym steruje eManager", cd_off:"wyłączone – eManager tego nie rusza. Po włączeniu: {d}", cd_pompa:"Pompa ciepła", cd_pompa_d:"tylko odczyt – eManager pokazuje moc, temperaturę i tryb, ale jeszcze nią nie steruje", cd_falownik:"Falownik i bateria", cd_ev:"Ładowarka samochodu", cd_ciepla_woda:"Ciepła woda (Eddi)",
   cd_on_d:"objęte próbą", cd_off_d:"wybierz Próbę, by włączyć",
+  sn_t:"Nadwyżka słońca", sn_lead:"Gdy panele dają więcej, niż zużywa dom, eManager porównuje w pensach, gdzie ta energia jest najwięcej warta: w baterii, aucie, ciepłej wodzie czy sieci.",
+  sn_proba:"Próba", sn_sterowanie:"Decyduje", sn_proba_d:"W Próbie widzisz, co by wybrał, a auto i grzałka działają jak dotychczas.", sn_ster_d:"Auto i grzałka słuchają tej decyzji. Bateria ładuje się jak zwykle.", sn_need:"Decyzje zaczną działać, gdy cały eManager będzie w trybie Sterowanie.",
+  sn_ord:"Co jest najważniejsze", sn_o_oplacalnosc:"Najniższy koszt", sn_o_auto:"Najpierw auto", sn_o_woda:"Najpierw woda", sn_ord_d:"Wybór auta lub wody działa po naładowaniu baterii, nawet gdy sieć płaci więcej.",
+  sn_val:"Ile warta jest teraz kWh słońca", sn_hist:"Ostatnie decyzje", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_trial:"To próba, nic nie zostało zmienione.",
   sp_t:"Sprzedaż z baterii do sieci", sp_beta:"funkcja testowa", sp_lead:"W drogich godzinach eksportu bateria może oddawać prąd do sieci. eManager robi to tylko wtedy, gdy plan na tym zarabia, a na koniec przywraca poprzednie ustawienia falownika.",
   sp_wyl:"Wyłączona", sp_proba:"Próba", sp_sterowanie:"Sprzedaje", sp_lvl:"Nie sprzedawaj poniżej", sp_lvl_d:"Tyle baterii zawsze zostaje dla domu. Dom może ją potem zużyć niżej, sprzedaż nie.",
   sp_q:"Pozwolić eManagerowi sprzedawać prąd z baterii?", sp_q_d:"Sam zmieni ustawienia falownika na czas sprzedaży i potem je przywróci. Sprawdź najpierw, czy Twoja umowa pozwala oddawać do sieci prąd z baterii.", sp_yes:"Tak, włącz sprzedaż",
@@ -1094,7 +1098,7 @@ const T = {
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
   ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C", hp_flow:"flow", hp_water:"water", hp_heats:"heating", hp_cools:"cooling", hp_dhw:"heating water", hp_runs:"running", hp_waits:"idle", hp_defrost:"defrosting", pw_open:"Heat pump charts and readings", pw_24:"Last 24 hours", pw_now:"Back to now", pw_el:"Electricity", pw_heat:"Heat", pw_flow:"Flow", pw_water:"Hot water", pw_out:"Outdoors", pw_room:"Indoors", pw_c_power:"Electricity and heat output", pw_c_temp:"Temperatures", pw_strip:"Pump:", pw_fail:"Couldn't load the pump's history from Home Assistant. Close this window and try again.", pw_none:"Home Assistant has no history for this period.", pw_all:"All readings now", hp_off:"off", hp_house:"house", hp_tank:"hot water", hp_m_heat:"heating mode", hp_m_cool:"cooling mode", hp_m_dhw:"hot water",
-  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_sprzedaz:"paused while the battery sells to the grid", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
+  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_sprzedaz:"paused while the battery sells to the grid", wd_kolej:"paused – this sun is worth more elsewhere", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
   ct_yes:"Switch Control on",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
   cd_on_ctrl:"charge window and TOU current – automatic", cd_on_ctrl_p:"grid charging to the plan – automatic", mode_ctrl:"Control · window and TOU current automatic", 
@@ -1323,6 +1327,10 @@ const T = {
   md_soon:"coming", md_saved_doradca:"Mode: Monitor – read only.", md_saved_proba:"Mode: Trial – change log on, still no writes.",
   cd_title:"What eManager controls", cd_off:"off – eManager leaves it alone. When on: {d}", cd_pompa:"Heat pump", cd_pompa_d:"readings only – eManager shows its power, temperature and mode, but doesn't control it yet", cd_falownik:"Inverter and battery", cd_ev:"EV charger", cd_ciepla_woda:"Hot water (Eddi)",
   cd_on_d:"included in the trial", cd_off_d:"choose Trial to switch on",
+  sn_t:"Surplus sun", sn_lead:"When the panels give more than the house uses, eManager compares in pence where that energy is worth most: in the battery, the car, hot water or the grid.",
+  sn_proba:"Trial", sn_sterowanie:"Decides", sn_proba_d:"In Trial you see what it would choose; the car and the immersion work as before.", sn_ster_d:"The car and the immersion follow this decision. The battery charges as usual.", sn_need:"Decisions take effect once the whole of eManager is in Control mode.",
+  sn_ord:"What matters most", sn_o_oplacalnosc:"Lowest cost", sn_o_auto:"Car first", sn_o_woda:"Water first", sn_ord_d:"Car or water first applies once the battery is charged, even when the grid pays more.",
+  sn_val:"What a kWh of sun is worth now", sn_hist:"Recent decisions", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_trial:"This is a trial, nothing was changed.",
   sp_t:"Selling from the battery to the grid", sp_beta:"test feature", sp_lead:"When the export price is high, the battery can sell to the grid. eManager does it only when the plan earns from it, and puts the inverter settings back afterwards.",
   sp_wyl:"Off", sp_proba:"Trial", sp_sterowanie:"Sells", sp_lvl:"Don't sell below", sp_lvl_d:"This much battery always stays for the house. The house may use it further down, selling won't.",
   sp_q:"Let eManager sell from the battery?", sp_q_d:"It changes the inverter settings for the time of the sale and then puts them back. First check that your export contract allows power from a battery.", sp_yes:"Yes, switch selling on",
@@ -1983,6 +1991,7 @@ function viewNow() {
   if (save && save > 0.5) h24.push([`${tr("saving")} (48 h)`, money(save)]);
   // ładowarka i grzałka obok siebie; gdy jest tylko jedna – na całą szerokość
   const ctl = [evCard(), eddiCard()].filter(Boolean); if (ctl.length === 2) ctl.forEach((c, i) => { ctl[i] = c.replace("card s12", "card s6"); });
+  ctl.unshift(sunCard());
   const zc = outsideBox(), asked = new Set(outsideList().filter((x) => x.sterowanie && !["pasuje", "liczy", "info"].includes(x.typ)).map((x) => x.klucz));
   const free = (l) => (l || []).filter((c) => !asked.has(ZC_KEY[c.klucz]));      // o te zmiany już pytamy wyżej – nie powtarzamy rady
   const ch = free(d.zmiany), pz = d.zmiany_przed && free(d.zmiany_przed.zmiany).length ? {...d.zmiany_przed, zmiany: free(d.zmiany_przed.zmiany)} : null;
@@ -2688,6 +2697,31 @@ function evCard() {
   return `<section class="card s12"><div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
     <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
+// Nadwyżka słońca: decyzja rozdzielacza pełnym zdaniem (Teraz) i jej ustawienia (Ustawienia → Tryb)
+function sunCard() {
+  const n = (S.status || {}).nadwyzka;
+  if (!n || !n.zdanie || !(n.auto || n.woda) || modeNow() === "doradca") return "";
+  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("sun", 22)}<div><b>${esc(tr("sn_t"))}</b><div class="muted small" data-hold="sun">${esc(L(n.zdanie))}${n.steruje ? "" : " " + esc(tr("sn_trial"))}</div></div></div></section>`;
+}
+function sunPart(C) {
+  const s = C.ustawienia.nadwyzka || {tryb: "proba", kolejnosc: "oplacalnosc"}, n = (S.status || {}).nadwyzka;
+  if (!hasEv() && !hasEddi()) return "";
+  const ords = ["oplacalnosc", hasEv() && "auto", hasEddi() && "woda"].filter(Boolean);
+  const rank = n && n.kolej ? `<h4 class="rsec">${esc(tr("sn_val"))}</h4><div class="tls">${n.kolej.map((x) => `<div class="tl"><span class="tt">${num(x.p, 0)} p</span><span class="small"><b>${esc(L(x.nazwa))}</b> <span class="muted">${esc(L(x.powod))}</span></span></div>`).join("")}</div>` : "";
+  const hist = n && (n.historia || []).length ? `<h4 class="rsec">${esc(tr("sn_hist"))}</h4><div class="tls">${n.historia.slice(0, 8).map((x) => `<div class="tl"><span class="tt">${esc(hm(parseT(x.czas)))}</span><span class="small">${esc(tr("sn_s_" + x.stan))}${x.pula_w >= 150 ? ` · ${num(x.pula_w / 1000, 1)} kW` : ""}</span></div>`).join("")}</div>` : "";
+  return `<h3 class="rsec">${esc(tr("sn_t"))} <span class="chip" style="font-size:12px;font-weight:500;vertical-align:2px">${esc(tr("sp_beta"))}</span></h3>
+    <p class="muted small" style="margin:-4px 0 10px">${esc(tr("sn_lead"))}</p>
+    <div class="seg2" role="tablist">${["proba", "sterowanie"].map((k) => `<button role="tab" data-sun="${k}" aria-selected="${s.tryb === k}">${esc(tr("sn_" + k))}</button>`).join("")}</div>
+    <p class="muted small" style="margin:8px 0 0">${esc(tr(s.tryb === "proba" ? "sn_proba_d" : C.ustawienia.tryb === "sterowanie" ? "sn_ster_d" : "sn_need"))}</p>
+    <div class="field" style="margin-top:12px"><label for="sunOrd">${esc(tr("sn_ord"))}</label><select id="sunOrd">${ords.map((k) => `<option value="${k}" ${s.kolejnosc === k ? "selected" : ""}>${esc(tr("sn_o_" + k))}</option>`).join("")}</select>
+      <div class="muted small" style="margin-top:4px">${esc(tr("sn_ord_d"))}</div></div>
+    ${n && n.zdanie ? `<p class="small" style="margin:10px 0 0">${esc(L(n.zdanie))}</p>` : ""}${rank}${hist}`;
+}
+function bindSun() {
+  const set = (x) => saveCtrl({nadwyzka: Object.assign({}, S.ctrl.ustawienia.nadwyzka, x)});
+  document.querySelectorAll("[data-sun]").forEach((b) => b.onclick = () => set({tryb: b.dataset.sun}));
+  const o = $("#sunOrd"); if (o) o.onchange = () => set({kolejnosc: o.value});
+}
 function cwTxtCtl() { return (((S.data || {}).ustawienia || {}).tanie_okno || ["01:00", "08:00"]).join("–"); }
 // sprzedaż z baterii do sieci: wyłączona / próba / sprzedaje + poziom, poniżej którego nie sprzedaje
 function salePart(C) {
@@ -2752,6 +2786,7 @@ function controlCard() {
     <div class="msws two">${devSw("falownik", !canInv())}${devSw("ev", !hasEv())}${devSw("ciepla_woda", !hasEddi())}${pump}</div>
     ${trial && ((S.status || {}).falownik_sterownik || {}).stan === "problem" && S.status.falownik_sterownik.opis
       ? `<p class="small" role="status" style="color:var(--orange);margin:10px 0 0">${icon("warn", 15)} ${esc(L(S.status.falownik_sterownik.opis))}</p>` : ""}
+    ${sunPart(C)}
     ${salePart(C)}
     <details class="how" style="margin-top:18px"><summary>${esc(tr("st_more"))}</summary>
     <h3 class="rsec">${esc(tr("dbg_title"))}</h3>
@@ -2803,7 +2838,7 @@ function bindControl() {
   if (cn) cn.onclick = () => { S.ctrlAsk = false; render(); };
   document.querySelectorAll("[data-cdev]").forEach((el) => el.onchange = () =>
     saveCtrl({urzadzenia: Object.assign({}, S.ctrl.ustawienia.urzadzenia, {[el.dataset.cdev]: el.checked})}));
-  bindSale();
+  bindSale(); bindSun();
   const dbg = $("#cdebug"); if (dbg) dbg.onchange = () => saveCtrl({debug: dbg.checked});
   document.querySelectorAll("[data-iv]").forEach((b) => b.onclick = () => saveCtrl({interwal_min: Number(b.dataset.iv)}));
   const re = $("#diagRe"); if (re) re.onclick = async () => { re.disabled = true; await loadDiag(); render(); };

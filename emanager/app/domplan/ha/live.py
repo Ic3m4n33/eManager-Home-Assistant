@@ -1540,15 +1540,22 @@ class Runner:
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
         sale = bool(self.store.sale_copy().get("trwa"))        # prąd z baterii idzie do sieci – to nie nadwyżka słońca
+        share = None                                          # rozdzielacz nadwyżki: jedna decyzja dla auta i grzałki
+        try:
+            from . import rozdzielacz as RZ
+            z = RZ.krok(self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, self.store.snapshot(), now, sale)
+            share = z["przydzial"] if z["steruje"] else None
+        except Exception as e:  # noqa: BLE001 – bez rozdzielacza auto i grzałka działają po staremu
+            self.log({"pl": f"[eManager] rozdzielacz nadwyżki – błąd: {e}", "en": f"[eManager] surplus sharing – error: {e}"})
         try:                                                  # ładowarka auta (tryb Sterowanie / Próba)
             from . import ev as EV
-            EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice, selling=sale)
+            EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice, selling=sale, przydzial=share)
         except Exception as e:  # noqa: BLE001 – ładowarka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] ładowarka – błąd: {e}", "en": f"[eManager] charger – error: {e}"})
         try:                                                  # grzałka ciepłej wody / Eddi (tryb Sterowanie / Próba)
             from . import eddi as ED
             ED.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
-                    self.store.snapshot(), now, self.notice, flow=f, selling=sale)
+                    self.store.snapshot(), now, self.notice, flow=f, selling=sale, przydzial=share)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
         selling = True                                        # błąd sprzedaży: ładowanie też czeka minutę

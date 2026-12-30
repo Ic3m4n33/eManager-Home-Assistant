@@ -49,6 +49,15 @@ def _v(x):
     return "?" if x is None else (f"{x:.0f} A" if isinstance(x, (int, float)) else str(x))
 
 
+def wants_solar(store, cfg, d: dict, states: dict, now: datetime) -> bool:
+    """Czy auto czeka teraz na słońce: podłączone, z włączoną opcją, nienaładowane i poza tanim oknem / „Ładuj teraz”."""
+    E, p, over = d.get("encje") or {}, d.get("parametry") or {}, store.ev_copy().get("teraz_do")
+    status = str((states.get(E.get("stan")) or {}).get("state") or "").lower() if E.get("stan") else "charging"
+    soc, target = _num((states.get(E.get("bateria_auta")) or {}).get("state")), float(p.get("cel_proc") or 0)
+    return bool(p.get("slonce")) and status not in IDLE and not (over and now < datetime.fromisoformat(over)) \
+        and not (target and soc is not None and soc >= target) and not in_window(now.time(), *cfg.cheap_window)
+
+
 def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool:
     """Czy w TYM tanim oknie minęła już godzina wyjazdu (t jest w oknie). Liczymy od początku okna, także przez północ:
     wyjazd 07:30 kończy okno 01:00–08:00 pół godziny wcześniej, ale nie dotyczy okna, które zacznie się o 23:30."""
@@ -79,8 +88,9 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
     return int(fuse * FUSE_MARGIN - rest / V)
 
 
-def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False) -> dict | None:
-    """Jeden krok (co minutę). Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
+def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False,
+         przydzial: dict | None = None) -> dict | None:
+    """Jeden krok (co minutę). przydzial – decyzja rozdzielacza nadwyżki (gdy steruje); None = auto samo liczy nadwyżkę. Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ev")
     ev = store.ev_copy()
@@ -122,6 +132,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     # a gdy eManager sprzedaje z baterii (selling), auto z nadwyżki nie ładuje.
     # Bateria domu ma pierwszeństwo samoistnie: gdy się ładuje, eksportu nie ma, więc nadwyżki dla auta też nie.
     solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if p.get("slonce") and not selling else 0.0
+    if przydzial is not None and p.get("slonce"):
+        solar_a = przydzial["auto_w"] / V + 1e-6
     solar_ok = solar_a >= MIN_A
     allowed = (not done) and ((cheap and not past_dep) or override or solar_ok)
     cap = head if ((cheap and not past_dep) or override) else (min(head, int(solar_a)) if solar_ok else 0)   # ze słońca tylko tyle, ile daje słońce

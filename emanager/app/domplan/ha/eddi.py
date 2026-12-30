@@ -117,8 +117,8 @@ def _pick(options: list[str], wanted: tuple[str, ...]) -> str | None:
 
 
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None,
-         flow: dict | None = None, selling: bool = False) -> dict | None:
-    """Jeden krok (co minutę). selling – eManager sprzedaje z baterii: grzałka stoi (sama brałaby ten prąd ze swojego miernika). Zwraca {"stan", ...} albo None (grzałka nie jest sterowana)."""
+         flow: dict | None = None, selling: bool = False, przydzial: dict | None = None) -> dict | None:
+    """Jeden krok (co minutę). przydzial – decyzja rozdzielacza nadwyżki (gdy steruje). selling – eManager sprzedaje z baterii: grzałka stoi (sama brałaby ten prąd ze swojego miernika). Zwraca {"stan", ...} albo None (grzałka nie jest sterowana)."""
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ciepla_woda")
     d = eddi_device(devices)
@@ -165,6 +165,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     T["przelaczenia"] = sw
     if selling:
         divert, why = False, "sprzedaz"
+    elif przydzial is not None and not przydzial["woda"]:         # rozdzielacz: to słońce jest gdzie indziej więcej warte
+        divert, why = False, "kolej"
     elif is_on:
         # włączona: trzymamy, dopóki nie ma powodu do zatrzymania (histereza – bez przełączania co chwilę)
         if from_grid:
@@ -186,7 +188,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         elif cool:
             divert, why = False, T.get("powod", "pobor")
         elif held < MIN_OFF_MIN:                               # dopiero co zatrzymana – chwila przerwy
-            divert, why = False, "czeka" if T.get("powod") == "sprzedaz" else T.get("powod", "czeka")
+            divert, why = False, "czeka" if T.get("powod") in ("sprzedaz", "kolej") else T.get("powod", "czeka")
         elif optimistic_now or sun_ok:
             divert, why = True, "slonce"
         else:
@@ -232,12 +234,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                "Grzałka wstrzymana – szedł prąd z sieci (nadwyżki słońca było za mało)." if why == "pobor" else
                "Grzałka wstrzymana – grzała z baterii, nie ze słońca." if why == "z_baterii" else
                "Grzałka wstrzymana na czas sprzedaży z baterii." if why == "sprzedaz" else
+               "Grzałka wstrzymana – nadwyżka słońca bardziej opłaca się gdzie indziej." if why == "kolej" else
                "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
                "Immersion paused – it was drawing from the grid (not enough surplus solar)." if why == "pobor" else
                "Immersion paused – it was heating from the battery, not from the sun." if why == "z_baterii" else
                "Immersion paused while the battery sells to the grid." if why == "sprzedaz" else
+               "Immersion paused – surplus solar is worth more elsewhere." if why == "kolej" else
                "Immersion paused – let the battery charge first." if why == "bateria" else
                "Immersion paused – the solar forecast is too weak; night-rate or oil will be cheaper for water.")
     return {"stan": why, "tryb": want}
