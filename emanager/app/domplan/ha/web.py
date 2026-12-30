@@ -217,7 +217,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         devs = DV.all_devices(runner.cfg_factory(), store.devices_copy())
         pr, out = store.verify_copy(), []
         for d in devs:
-            if d["kategoria"] == "taryfa":
+            if d["kategoria"] in ("taryfa", "obwody"):
                 continue
             bal = VF.balance(list(runner.collector.samples), d.get("razem") or d["encje"]) if d["kategoria"] == "falownik" else None
             out.append(VF.verdict(d, st, pr, bal))
@@ -230,6 +230,25 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             return float(runner.cfg_factory().standing_pence or 0) if runner is not None else 0.0
         except Exception:  # noqa: BLE001
             return 0.0
+
+    energia = {"t": -1e9, "v": []}
+
+    def circuits_view(fresh: bool = False, every: bool = False):
+        """Mierniki obwodów znalezione w HA (propozycje do zatwierdzenia) z bieżącym odczytem."""
+        from . import obwody as OB
+        st = ha_states(max_age=5) or {}
+        if fresh:
+            plat["t"] = energia["t"] = -1e9                    # świeżo dodany miernik ma być widoczny od razu
+        reg = ha_platforms()
+        if time.monotonic() - energia["t"] > 300:
+            try:
+                energia["v"] = runner.client.energy_devices() or []
+            except Exception:  # noqa: BLE001 – brak panelu Energia to nie błąd
+                energia["v"] = []
+            energia["t"] = time.monotonic()
+        ents, devs = DV.entity_list(st, reg), DV.all_devices(runner.cfg_factory(), store.devices_copy())
+        hit = OB.find(ents, devs, energia["v"]) if st else []
+        return (hit, OB.others(ents, devs, hit)) if every else hit
 
     def history_view():
         from datetime import date as _date
@@ -245,6 +264,8 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         except Exception:  # noqa: BLE001
             cap = 0.0
         out = RP.history(store.days_copy(), store.halves_copy(), standing, today)
+        from . import obwody as OB
+        out["obwody"] = OB.view(store) if OB.devices_row(store.devices_copy().get("dodatkowe", [])) else None
         out["pojemnosc_kwh"] = cap or None          # do szacunku poboru i oddawania co pół godziny (zmiana % baterii → kWh)
         return out
 
@@ -311,7 +332,15 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 kraj = (runner.client._req("GET", "/api/config") or {}).get("country")
             except Exception:  # noqa: BLE001
                 kraj = None
-        return {"katalog": DV.catalog_for_ui(), "urzadzenia": devs, "stany": live, "ha": states != {}, "propozycje": props,
+        obw = None                                           # mierniki obwodów znalezione, a jeszcze niedodane → propozycja do podpisania
+        if states and not any(d["kategoria"] == "obwody" for d in devs):
+            try:
+                hit = [r for r in circuits_view() if r["polecany"]]
+                if len(hit) >= 2:
+                    obw = {"ile": len(hit), "mierniki": sorted({r["miernik"] for r in hit}), "nazwy": [r["nazwa"] for r in hit][:6]}
+            except Exception:  # noqa: BLE001 – propozycja nie może zepsuć listy urządzeń
+                obw = None
+        return {"katalog": DV.catalog_for_ui(), "urzadzenia": devs, "obwody_znalezione": obw, "stany": live, "ha": states != {}, "propozycje": props,
                 "octopus": octo, "ceny": ceny, "kraj": kraj,
                 "pojemnosc": cap}
 
@@ -464,6 +493,13 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if runner is None:
                     return self._json({"blad": "brak"}, 503)
                 return self._json(devices_view())
+            if path == "/api/obwody":                 # lista do zatwierdzenia i podpisania (arkusz „Obwody domu”)
+                if runner is None:
+                    return self._json({"blad": "brak"}, 503)
+                from .obwody import KINDS
+                hit, rest = circuits_view(fresh=True, every=True)
+                return self._json({"znalezione": hit, "pozostale": rest, "rodzaje": [{"k": k, "pl": v["pl"], "en": v["en"], "typ": v["typ"]} for k, v in KINDS.items()],
+                                   "podwojne": ((store.snapshot() or {}).get("obwody") or {}).get("podwojne")})
             if path == "/api/ogrzewanie":
                 return self._json(heating_view() if runner is not None else {"ha": False})
             if path in ("/api/kreator", "/api/weryfikacja"):
@@ -589,7 +625,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         return self._json({"ok": True, "przelicz": planned or inv})
                     if path == "/api/urzadzenia":
                         old = {d["id"] for d in store.devices_copy().get("dodatkowe", [])}
-                        ov, core = DV.save_device(store.devices_copy(), body, set(st) if st else None)
+                        ov, core = DV.save_device(store.devices_copy(), body, set(st) if st else None, DV.core_devices(runner.cfg_factory(), store.devices_copy()))
                         store.set_devices(ov, core)
                         if core:
                             store.wake.set()              # rdzeń zmieniony → przelicz plan od razu

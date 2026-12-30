@@ -84,8 +84,8 @@ def _recv(sock) -> str:
                 return b"".join(parts).decode("utf-8", "replace")
 
 
-def ws_calls(url: str, token: str, commands: list[str], timeout: float = 20.0) -> list:
-    """Łączy się, uwierzytelnia i wykonuje kolejno polecenia bez parametrów; zwraca listę wyników."""
+def ws_calls(url: str, token: str, commands: list[str | dict], timeout: float = 20.0) -> list:
+    """Łączy się, uwierzytelnia i wykonuje kolejno polecenia (nazwa albo {"type": …, parametry}); zwraca listę wyników."""
     u = urllib.parse.urlparse(url)
     port = u.port or (443 if u.scheme == "wss" else 80)
     raw = socket.create_connection((u.hostname, port), timeout=timeout)
@@ -113,12 +113,12 @@ def ws_calls(url: str, token: str, commands: list[str], timeout: float = 20.0) -
             raise WSError("WebSocket: uwierzytelnienie nieudane")
         out = []
         for i, cmd in enumerate(commands, start=1):
-            _send(conn, json.dumps({"id": i, "type": cmd}))
+            _send(conn, json.dumps({**(cmd if isinstance(cmd, dict) else {"type": cmd}), "id": i}))
             while True:
                 msg = json.loads(_recv(conn))
                 if msg.get("id") == i and msg.get("type") == "result":
                     if not msg.get("success"):
-                        raise WSError(f"WebSocket {cmd}: {msg.get('error')}")
+                        raise WSError(f"WebSocket {cmd['type'] if isinstance(cmd, dict) else cmd}: {msg.get('error')}")
                     out.append(msg.get("result"))
                     break
         return out

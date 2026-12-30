@@ -41,6 +41,8 @@ async function open(b, size, lang, step) {
     x.status.zamiary = {wyjazd: null, pelna: {o: "17:00", proc: 100, codziennie: true}, sprzety: {}, zlecenia: [{rodzaj: "pralka", start: day + "T13:00"}]};
     x.wynik.zamiary = {pelna: i % 3 ? {o: "17:00", proc: 100, bedzie_proc: [100, 71][i % 2], koszt_p: 40 + i} : null,
       sprzety: ["zmywarka", "pralka", "suszarka"].map((r) => ({rodzaj: r, kwh: 1, h: 2, skad: "domyslne", noc: false, start: day + "T13:00", koszt_p: i, teraz_p: i % 2 ? 30 : i, godziny: [[day + "T13:00", i], [day + "T14:00", 9]]}))};
+    // obwody: ostrzeżenie pojawia się na Teraz i znika
+    x.wynik.obwody = {podwojne: i % 3 ? null : {obwody_kwh: 90, dom_kwh: 70, co: "Oven", w_czym: "Kitchen"}, ostrzezenia: Array.from({length: i % 3}, (_, k) => ({encja: "sensor.x" + k, co: "stoi", tekst: {pl: "Lodówka nie pobiera prądu od 05:17. Sprawdź, czy działa i czy jest podłączona.", en: "Fridge has used no electricity since 05:17."}}))};
     // ocena dnia: te same dni (nowy dochodzi raz na dobę), za to inne powody i długość tekstu
     x.wynik.powtorka = {dni: [0, 1, 2].map((k) => [["nic", "slonce_mniej", "bateria"][(k + i) % 3], k]).map(([powod, k]) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
       ocena: {slowo: ["bardzo_dobra", "slaba", "dobra"][k], strata_p: 40, powod, powod_p: 30, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
@@ -119,6 +121,14 @@ async function sheets(b, name) {
   const tick = (w, start, run) => p.evaluate(start).then(() => p.waitForTimeout(700)).then(() => p.evaluate(async (run) => { const b = document.querySelector("#sheet .body"); b.scrollTop = 80; const y = b.scrollTop;
     await new Promise((r) => setTimeout(r, 300)); await eval(run); return document.querySelector("#sheet .body").scrollTop - y; }, run)).then((d) => { if (Math.abs(d) > LIMIT) no(w, `odświeżenie ${d} pkt`); });
   await tick("sprawdzanie", "openCheck('falownik')", "checkTick()"); await p.evaluate(() => { clearTimeout(S.sheet.t); closeSheet(); });
+  // obwody: zaznaczanie, rodzaj i „część innego” przerysowują długą listę – to, co pod palcem, zostaje na miejscu
+  await p.evaluate(() => openCircuits(null)); await p.waitForTimeout(700);
+  for (const q of ["[data-obk]", "[data-obp]", "[data-obon]"]) { const d = await p.evaluate(async (q) => { const e = [...document.querySelectorAll("#sheet " + q)].at(-1); if (!e) return null; e.scrollIntoView({block: "center"});
+      await new Promise((r) => setTimeout(r, 200)); const t = e.getBoundingClientRect().top, b = document.querySelector("#sheet .body"), key = e.getAttribute(q.slice(1, -1));
+      if (e.type === "checkbox") e.click(); else { e.selectedIndex = e.options.length - 1; e.dispatchEvent(new Event("change")); }
+      const n = document.querySelector(`#sheet [${q.slice(1, -1)}="${key}"]`), y = document.querySelector("#sheet .body"); return n ? {d: Math.round(n.getBoundingClientRect().top - t), edge: y.scrollTop >= y.scrollHeight - y.clientHeight - 2} : {d: 0}; }, q);
+    if (!d) no("obwody", "brak pola " + q); else if (Math.abs(d.d) > LIMIT && !d.edge) no("obwody", `${q} ${d.d} pkt`); }
+  await p.evaluate(() => closeSheet());
   await p.evaluate(() => { openWizard(); }); await p.waitForTimeout(1200);
   for (let k = 1; k <= 5; k++) await tick("kreator " + k, k > 1 ? `document.querySelector('#sheet .body').scrollTop=999;wzGo(${k})` : "0", k === 2 ? "wzTick()" : "renderWizard()");
   console.log(`${name}: dodawanie i edycja urządzeń sprawdzone`); await p.close();

@@ -256,6 +256,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "porownanie": porownanie,
         "ogrzewanie": HE.overview(getattr(res, "heat_states", {}), dev_list),
         "uzycie": _usage(act, res.now),
+        "obwody": o if (o := getattr(res, "obwody", None)) and "ostrzezenia" in o else None,      # ostrzeżenia obwodów i podwójne liczenie
         "falownik_teraz": getattr(res, "inverter_view", None),
         "ostrzezenia": bi(lambda lg: [tx(k, lg, **v) for k, v in res.warning_keys]),
         "ostrzezenia_klucze": [k for k, _ in res.warning_keys],        # do diagnostyki: informacja czy uwaga

@@ -80,6 +80,7 @@ class Store:
         self.prices: dict = {}                     # prawdziwe ceny półgodzinne: czas → [zakup, eksport] (ceny.json)
         self.sim: dict | None = None               # trwające liczenie: {co, proc}
         self.intents: dict = {}                    # zamiary domowników (zamiary.json): wyjazd, bateria na godzinę, zmywarka i pralka
+        self.obwody: dict = {}                     # obwody domu (obwody.json): koszty dni, przebiegi zmywarki i pralki
         self.sale_info: dict | None = None         # czy z tego falownika da się sprzedawać
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
@@ -153,7 +154,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump"), ("zamiary.json", "intents"), ("taryfy.json", "tariffs"), ("ceny.json", "prices")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump"), ("zamiary.json", "intents"), ("obwody.json", "obwody"), ("taryfy.json", "tariffs"), ("ceny.json", "prices")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -194,7 +195,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "taryfy.json", "ceny.json")
+                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "obwody.json", "taryfy.json", "ceny.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -231,7 +232,7 @@ class Store:
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "limit_dzienny": 4}
-            self.verify, self.clock, self.guard, self.intents, self.tariffs, self.prices = {}, {}, {}, {}, {}, {}
+            self.verify, self.clock, self.guard, self.intents, self.tariffs, self.prices, self.obwody = {}, {}, {}, {}, {}, {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self.wcount = {}
             self._load()
@@ -542,6 +543,28 @@ class Store:
                 self.intents = new
                 self._save("zamiary.json", new)
             return True
+
+    def obwody_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.obwody))
+
+    def obwody_update(self, **kw) -> None:
+        with self.lock:
+            self.obwody.update(json.loads(json.dumps(kw)))
+            self._save("obwody.json", self.obwody)
+
+    def obwody_days(self, days: dict, fresh: str, rows: list[dict]) -> None:
+        """Koszty obwodów w dniach. Dni od „fresh” liczone od nowa; starsze tylko uzupełniamy (nowy obwód), bo zapisane są już ostateczne."""
+        with self.lock:
+            all_ = self.obwody.setdefault("dni", {})
+            for d, vals in days.items():
+                old = all_.get(d, {})
+                new = any(k not in old for k in vals)                 # doszedł obwód: „reszta” tego dnia jest inna, więc liczymy cały dzień
+                all_[d] = {**old, **vals} if d >= fresh or new else old
+            for d in sorted(all_)[:-400]:
+                del all_[d]
+            self.obwody["lista"] = rows
+            self._save("obwody.json", self.obwody)
 
     def eddi_copy(self) -> dict:
         with self.lock:

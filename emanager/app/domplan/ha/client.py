@@ -230,6 +230,21 @@ class HAClient:
                 out.setdefault("bateria_procent", []).append(s["stat_soc"])
         return out
 
+    def energy_devices(self) -> list[dict]:
+        """„Pojedyncze urządzenia” z panelu Energia HA: {energia, moc, nazwa, nad} – nazwy i podrzędność nadane już przez użytkownika. Tylko odczyt."""
+        from .ws import ws_calls
+        prefs = ws_calls(self.ws_url(), self.token, ["energy/get_prefs"], timeout=self.timeout)[0] or {}
+        return [{"energia": d.get("stat_consumption"), "moc": d.get("stat_rate"), "nazwa": d.get("name"), "nad": d.get("included_in_stat")}
+                for d in prefs.get("device_consumption") or [] if isinstance(d, dict)]
+
+    def statistics(self, ids: list[str], start: datetime, end: datetime, period: str) -> dict[str, list[dict]]:
+        """Gotowe statystyki HA (średnia mocy w W, przyrost licznika w kWh) dla „5minute” albo „hour”. Tylko odczyt."""
+        from .ws import ws_calls
+        cmd = {"type": "recorder/statistics_during_period", "start_time": start.astimezone(timezone.utc).isoformat(), "end_time": end.astimezone(timezone.utc).isoformat(),
+               "statistic_ids": ids, "period": period, "types": ["mean", "change"], "units": {"power": "W", "energy": "kWh"}}
+        res = ws_calls(self.ws_url(), self.token, [cmd], timeout=max(60.0, self.timeout))[0] or {}
+        return {i: res.get(i) or [] for i in ids}
+
     def platforms(self, domains: list[str]) -> dict[str, str]:
         """encja → integracja, dla wskazanych integracji (np. Zaptec z Marketplace). Nazwy encji bywają po polsku
         i bez nazwy marki („sensor.garaz_ladowarka_moc_ladowania”), a integracja zawsze jest ta sama. Tylko odczyt."""

@@ -37,6 +37,7 @@ from .learning import correct_load, learn, window_start
 from .client import HAClient
 from .config import LiveConfig
 from . import falowniki as FA
+from . import obwody as OBW
 
 FUTURE_SLOTS = 144        # 3 dni prognozy (jak w symulacji)
 MIN_DAYS = 10             # minimum historii: 7 dni testu prognoz + 3 dni przed nimi (HA domyślnie trzyma 10 dni)
@@ -133,6 +134,8 @@ class LiveResult:
     osobno: dict = field(default_factory=dict)          # {ev|dhw|dom: [(czas, kWh)]}
     polozenie: tuple | None = None                      # szerokość, długość, strefa czasowa
     taper: tuple = ()                                   # prawie pełna bateria ładuje się wolniej: ((od %, W), …), zmierzone (capacity.taper)
+    tz: object = None
+    obwody: dict | None = None                          # pomiary obwodów domu z tego przebiegu (obwody.gather); po after_run: ostrzeżenia
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -213,10 +216,21 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             cache.put(e, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[e], tz), units.get(e)), sub), need[e])
         if E.outdoor_temp:
             cache.put(E.outdoor_temp, sub, D.slot_mean(D.to_local(hist[E.outdoor_temp], tz), sub, np.nan), need[E.outdoor_temp])
+    obw = None
+    try:                                      # obwody domu: tylko odczyt; bez nich plan liczy jak dotąd
+        from . import obwody as OB
+        obw = OB.gather(client, cache, devices or [], starts, now, tz, cache.get(E.load_power, starts), cache.get(E.pv_power, starts), own)
+        slot_ids += (obw or {}).get("keys", [])
+    except Exception as e:  # noqa: BLE001
+        warn.append(("w.obwody", {"e": str(e)[:120]}))
+        slot_ids += [OB.key(r["encja"]) for r in OB.rows_of(devices or [])]
     cache.prune(starts[0], set(slot_ids))     # klucze dodatków (% baterii, energia baterii) chroni mapa ról
     cache.save()
     load, pv = cache.get(E.load_power, starts), cache.get(E.pv_power, starts)
-    house = D.without_devices(load, [cache.get(e, starts) for e in own])
+    own_kwh = [cache.get(e, starts) for e in own]
+    house = D.without_devices(load, own_kwh + (OB.own_series(obw["rows"], obw["excl"], devices or []) if obw else []))
+    if obw:                                   # wyjątkowy dzień jednego obwodu (świąteczne gotowanie) nie zmienia prognozy
+        house, _ = OB.without_exceptions(house, starts, obw["rows"], obw["excl"])
     # Recorder w HA domyślnie trzyma tylko 10 dni. Bierzemy wyłącznie dni z prawdziwymi danymi
     # (nie dopisujemy „typowych” dni, których nie było – zafałszowałyby test prognoz).
     real = np.flatnonzero(~np.isnan(load))
@@ -666,7 +680,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam,
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -1560,9 +1574,15 @@ class Runner:
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy()},
-                         intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy())
+                         intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy(), measured=lambda rodzaj: OBW.typowy(self.store.obwody_copy(), rodzaj))
             if r.intents_state is not None:
                 self.store.set_intents(r.intents_state, was=zam)
+            try:                                                  # koszty obwodów, przebiegi, ostrzeżenia – nie mogą zatrzymać planu
+                from . import obwody as OB
+                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz)
+            except Exception as e:  # noqa: BLE001
+                r.obwody = None
+                self.log({"pl": f"[eManager] obwody domu – błąd: {e}", "en": f"[eManager] home circuits – error: {e}"})
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))

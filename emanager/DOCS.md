@@ -385,6 +385,28 @@ Tesla), heat pumps, smart plugs and grid meters are added with **Add device / Do
 from **Found in your home**. Any device with a **power** reading appears automatically on the **Energy now**
 diagram.
 
+#### Home circuits / *Obwody domu*
+
+Meters on single circuits or appliances. eManager recognises them **by their Home Assistant integration**, so it doesn't
+matter what the sensors are called or which language Home Assistant uses: Emporia Vue (cloud), ESPHome (including a local Emporia), Shelly, Sonoff,
+Refoss, TP-Link Tapo/Kasa, Tuya, Meross, Zigbee (ZHA, Zigbee2MQTT, deCONZ), Z-Wave, Matter, HomeWizard, Sense, SPAN, IoTaWatt, Smappee, eGauge and others.
+Names and "part of" already set in Home Assistant's Energy dashboard (*individual devices*) are taken over.
+
+1. In **Devices**, open **Circuit meters / Mierniki obwodów** (or **Add device → Home circuits**). Nothing is added by itself.
+2. Tick the circuits and choose what each one is. The suggestion comes from the name; correct it if it is wrong.
+3. If a circuit contains another one (an oven on the kitchen circuit), set **Part of another circuit** on the smaller one.
+4. Something missing? Type its name in **My circuit is not on the list**: this searches every power and energy sensor you have.
+
+| You get | How it works |
+|---|---|
+| **Reports → Where the electricity goes** | cost and kWh per circuit for 7 days, 30 days or a year; tap a row for each day. Solar costs 0, grid power costs that half-hour's price, battery power costs what it was charged at, including losses. The rest of the house is shown too |
+| **A steadier plan** | an exceptional day of cooking, laundry or dishwashing is trimmed to the top of your normal range before the usage forecast learns from it. A habit (the same weekday, or three such days in a week) is kept. Weather-dependent circuits are never trimmed |
+| **Warnings** (on Now and on the phone) | a fridge or freezer that has used nothing for 6 hours; something always-on that uses clearly more for two days running; an oven or hob on for longer than ever before. The first ones are possible after about 9 days of data |
+
+Whole-house and "balance" sensors are never added up. A car, Eddi or heat pump with its own meter in Devices **and** a circuit is counted
+once. If the circuits together use more than the house, Devices says so and suggests which one is part of which.
+Circuits are read only: they never switch anything and never take part in decisions about surplus sun or selling.
+
 #### Panasonic Aquarea heat pumps (HeishaMon)
 
 Needs the [HeishaMon integration](https://github.com/kamaradclimber/heishamon-homeassistant) (HACS) in Home Assistant.
@@ -989,6 +1011,7 @@ app), tick what you want, and press **Send test**.
 | Evening plan | every evening at your chosen time: tonight's charge, tomorrow's sun and tomorrow's cost |
 | Morning check | once a morning after the cheap window: when the battery was full (or how far it got), whether it charged slower than usual, and any forced charging in the last 24 h |
 | Oil below threshold | once a day (after 9:00) while the tank is below your threshold |
+| Circuits | the fridge stopped, something always-on uses clearly more, or the oven was left on; once per event (needs *Home circuits*) |
 | Weekly summary | Mondays at 8:00: cost and self-sufficiency of the last 7 days |
 | Calculation error | at most once a day |
 | Automatic inverter changes | depends on **How often about automatic changes**: *every change straight away* (default), *grouped, at most hourly* (one message listing the last hour's changes), *daily summary* (at the evening time) or *problems only*. Problems – a loop, an unconfirmed write, Control paused – always come straight away |

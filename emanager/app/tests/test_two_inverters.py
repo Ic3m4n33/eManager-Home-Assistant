@@ -224,8 +224,8 @@ def test_whole_minute_loop_with_two_inverters():
 def _reg(n, dev, entry, **k):
     """Falownik Solis z integracji solis_modbus, nazwy encji po polsku i nic niemówiące."""
     out = []
-    for i, (key, unit, dom) in enumerate((("solis_modbus_inverter_total_dc_output", "W", "sensor"), ("solis_modbus_inverter_battery_soc", "%", "sensor"),
-                                          ("solis_modbus_inverter_battery_power", "W", "sensor"))):
+    for i, (key, unit, dom) in enumerate((("total_dc_output", "W", "sensor"), ("battery_soc", "%", "sensor"),
+                                          ("battery_power", "W", "sensor"))):
         out.append({"id": f"{dom}.czujnik_{n}_{i}", "nazwa": f"czujnik {i}", "stan": "5", "jednostka": unit, "domena": dom, "klasa": "battery" if unit == "%" else "power",
                     "platforma": "solis_modbus", "klucz": key, "uid": f"{n}_{key}", "urzadzenie": dev, "wpis": entry, "nazwa_urz": f"Falownik {n}", "producent": "Solis", "model": "S6"})
     return out

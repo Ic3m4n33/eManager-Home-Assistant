@@ -303,6 +303,15 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .nphone .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ---------- Historia (Raporty) ---------- */
 .hhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.obw{padding:12px 14px;border-radius:14px;background:var(--fill2);margin:0 0 8px}
+.obw>label{display:flex;align-items:center;gap:12px;cursor:pointer;margin:0;font-weight:400}
+.obw>label input{width:22px;height:22px;min-height:0;padding:0;margin:0;accent-color:var(--blue);flex:none}
+.obw .nm{min-width:0;flex:1}.obw .nm b,.obw .nm span{display:block;overflow-wrap:anywhere}.obw .now{flex:none;font-variant-numeric:tabular-nums;font-weight:600}
+.obw .set{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px 14px;margin-top:12px}.obw .set label{display:block;font-size:13px;color:var(--text2);margin:0 0 4px}.obw .set .field{border:0;padding:0;margin:0;min-width:0}.obw .set input,.obw .set select{width:100%;background:var(--card)}
+.orow{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:9px 10px;margin:0 -10px;width:calc(100% + 20px);border-radius:12px;cursor:pointer}.orow:hover,.orow[aria-expanded=true]{background:var(--fill2)}
+.orow .l{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.orow .l>span:first-child{min-width:0;overflow-wrap:anywhere}.orow b{flex:none;font-variant-numeric:tabular-nums}
+.orow .bar{height:8px;border-radius:4px;background:var(--fill);margin-top:6px;overflow:hidden}.orow .bar i{display:block;height:100%;border-radius:4px;background:var(--blue)}.orow.sub{padding-left:30px}.orow.sub .bar i{opacity:.55}.orow.rest .bar i{background:var(--gray)}
+.oday{padding:0 0 12px}.oday .spc i{background:var(--blue)}.oday .spc span{height:96px}.oday .spc{gap:2px}.oday .spc em{min-height:13px;white-space:nowrap}
 .hnav{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;margin:20px 0 2px}
 .hnav .icon-btn{width:40px;height:40px}
 .hnav .icon-btn:disabled{opacity:.28;cursor:default}
@@ -1060,6 +1069,20 @@ const T = {
   ib_tinv:"Temperatura falownika", ib_tbat:"Temperatura baterii", ib_vbat:"Napięcie baterii", ib_abat:"Prąd baterii",
   conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
   nt_none:"Nie znaleziono telefonów – zainstaluj aplikację Home Assistant na telefonie i zaloguj się.", nt_pick:"Zaznacz co najmniej jeden telefon.", nt_sent_n:"Wysłano na {n} – sprawdź telefony.",
+  ob_found_t:"Mierniki obwodów", ob_found_d:"Rozpoznane obwody: {n} ({m}). Podpisz je, a zobaczysz, na co idzie prąd i ile to kosztuje.", ob_found_btn:"Sprawdź i podpisz", ob_n:"Podpisane obwody", ob_kinds:"Urządzenia i pomieszczenia",
+  ob_dbl_l:"Liczenie", ob_dbl_ok:"Każdy obwód raz", ob_dbl_chip:"Coś liczy się podwójnie", ob_lead:"Zaznacz obwody i napisz, co jest czym. eManager tylko je czyta, niczego nie włącza ani nie wyłącza.",
+  ob_why:"Co to daje", ob_w1:"W Raportach zobaczysz, ile kosztuje każdy obwód, z uwzględnieniem ceny z danej godziny, słońca i baterii.", ob_w2:"Jedno wielkie gotowanie albo pranie nie zmieni planu ładowania na kolejne dni.",
+  ob_w3:"Dostaniesz ostrzeżenie, gdy lodówka stanie, weźmie wyraźnie więcej niż zwykle albo piekarnik zostanie włączony wyjątkowo długo.", ob_w4:"Prąd auta, grzania wody i pompy ciepła liczy się raz, także gdy mają własny miernik w Urządzeniach.",
+  ob_none:"Nie rozpoznałem żadnego miernika obwodów. Jeśli go masz, znajdź poniżej jego czujnik mocy.", ob_name:"Nazwa", ob_kind:"Co to jest", ob_part:"Część innego obwodu", ob_part_no:"Nie, to osobny obwód", ob_part_h:"Na przykład piekarnik podłączony do obwodu kuchni. Dzięki temu nie policzę go dwa razy.",
+  ob_est:"To szacunek, a nie pomiar.", ob_cnt:"Ten miernik podaje tylko licznik kWh.", ob_gone:"brak odczytu", ob_more:"Nie ma na liście mojego obwodu", ob_more_h:"Wpisz nazwę z Home Assistanta. Szukam wśród wszystkich czujników mocy (W, kW) i energii (kWh), także z mierników, których nie znam.",
+  ob_find:"Szukaj czujnika", ob_find_ph:"np. kuchnia, piekarnik, circuit 5", ob_nohit:"Nie ma takiego czujnika mocy ani energii. Sprawdź w Home Assistant, czy nie jest wyłączony.", ob_many:"I jeszcze {n}. Wpisz więcej, żeby zawęzić.", ob_add:"Dodaj", ob_sel:"Wybrane: {n}",
+  ob_dbl:"Razem obwody wzięły {a} kWh, a cały dom {b} kWh w ciągu 7 dni, więc coś liczy się dwa razy.", ob_dbl_p:"Wygląda na to, że „{co}” jest częścią obwodu „{w}”. Ustaw to przy „{co}”.", ob_dbl_q:"Sprawdź, czy któryś obwód nie jest częścią innego albo miernikiem całego domu.",
+  ob_h_lodowka:"Ostrzegę, gdy przestanie pobierać prąd albo przez dwie doby weźmie wyraźnie więcej niż zwykle.", ob_h_stale:"Ostrzegę, gdy przez dwie doby weźmie wyraźnie więcej niż zwykle.", ob_h_cykl:"Mierzę każdy przebieg: ile kWh i jak długo. Wyjątkowy dzień nie zmieni planu na kolejne.",
+  ob_h_wlaczone:"Ostrzegę, gdy będzie włączone dłużej niż kiedykolwiek wcześniej. Wyjątkowy dzień nie zmieni planu na kolejne.", ob_h_czyste:"Wyjątkowy dzień nie zmieni planu na kolejne.", ob_h_pogoda:"Zależy od pogody, więc każdy dzień liczy się do prognozy. Pokażę koszt.", ob_h_zwykle:"Pokażę zużycie i koszt.",
+  ob_h_wlasne:"Policzę raz, nawet gdy to urządzenie ma też własny miernik w Urządzeniach. Jego prąd nie jest traktowany jak zwyczaj domu.", ob_h_pompa:"Policzę raz, nawet gdy pompa ma też własny miernik w Urządzeniach.", ob_h_pomin:"Nie dodaję tego do sumy obwodów, bo zawiera inne albo nie jest zużyciem.",
+  or_t:"Na co idzie prąd", or_lead:"Dotknij wiersza, żeby zobaczyć dzień po dniu.", or_7:"7 dni", or_30:"30 dni", or_365:"Rok", or_p:"Koszt", or_kwh:"Zużycie", or_rest:"Reszta domu (bez podpisanego obwodu)", or_auto:"Samochód", or_woda:"Grzanie wody", or_pompa:"Pompa ciepła",
+  or_wait:"Pierwsze liczby pojawią się po najbliższym przeliczeniu planu.", or_in:"w tym", or_sh:"{p}% całości", or_from:"Dane od {d}.", or_note:"Koszt liczę z ceny z danej półgodziny. Prąd ze słońca kosztuje 0, a prąd z baterii tyle, za ile ją naładowano, razem ze stratami. Opłata za dzień nie jest doliczona.", or_avg:"średnio dziennie",
+  nt_obwody:"Obwody: lodówka stanęła, coś bierze wyraźnie więcej albo zostało włączone",
   nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Alarm baterii (rozbieżność z planem)", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"Błąd liczenia planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
   n_tonight:"Dziś w nocy", 
@@ -1479,6 +1502,20 @@ const T = {
   ib_tinv:"Inverter temperature", ib_tbat:"Battery temperature", ib_vbat:"Battery voltage", ib_abat:"Battery current",
   conn_l:"Connection load", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
   nt_none:"No phones found – install the Home Assistant app on your phone and sign in.", nt_pick:"Tick at least one phone.", nt_sent_n:"Sent to {n} – check your phones.",
+  ob_found_t:"Circuit meters", ob_found_d:"Circuits recognised: {n} ({m}). Label them to see what uses the electricity and what it costs.", ob_found_btn:"Check and label", ob_n:"Labelled circuits", ob_kinds:"Appliances and rooms",
+  ob_dbl_l:"Counting", ob_dbl_ok:"Each circuit once", ob_dbl_chip:"Something is counted twice", ob_lead:"Tick the circuits and say what each one is. eManager only reads them, it never switches anything on or off.",
+  ob_why:"What you get", ob_w1:"Reports shows what each circuit costs, using that hour's price, the sun and the battery.", ob_w2:"One big cooking or laundry day doesn't change the charging plan for the following days.",
+  ob_w3:"You get a warning when the fridge stops, uses clearly more than usual, or the oven is on for unusually long.", ob_w4:"Electricity for the car, hot water and heat pump is counted once, even when they have their own meter in Devices.",
+  ob_none:"I didn't recognise any circuit meter. If you have one, find its power sensor below.", ob_name:"Name", ob_kind:"What it is", ob_part:"Part of another circuit", ob_part_no:"No, a separate circuit", ob_part_h:"For example an oven wired to the kitchen circuit. This way it isn't counted twice.",
+  ob_est:"This is an estimate, not a measurement.", ob_cnt:"This meter only gives a kWh counter.", ob_gone:"no reading", ob_more:"My circuit is not on the list", ob_more_h:"Type its name from Home Assistant. I search all power (W, kW) and energy (kWh) sensors, including meters I don't know.",
+  ob_find:"Find a sensor", ob_find_ph:"e.g. kitchen, oven, circuit 5", ob_nohit:"No such power or energy sensor. Check in Home Assistant whether it is disabled.", ob_many:"And {n} more. Type more to narrow it down.", ob_add:"Add", ob_sel:"Selected: {n}",
+  ob_dbl:"Together the circuits used {a} kWh and the whole house {b} kWh over 7 days, so something is counted twice.", ob_dbl_p:"It looks like “{co}” is part of the “{w}” circuit. Set that on “{co}”.", ob_dbl_q:"Check whether a circuit is part of another one, or is a whole-house meter.",
+  ob_h_lodowka:"I'll warn you when it stops using electricity, or uses clearly more than usual for two days.", ob_h_stale:"I'll warn you when it uses clearly more than usual for two days.", ob_h_cykl:"I measure every run: how many kWh and how long. An exceptional day won't change the plan for the next ones.",
+  ob_h_wlaczone:"I'll warn you when it has been on longer than ever before. An exceptional day won't change the plan for the next ones.", ob_h_czyste:"An exceptional day won't change the plan for the next ones.", ob_h_pogoda:"Depends on the weather, so every day counts towards the forecast. I'll show the cost.", ob_h_zwykle:"I'll show usage and cost.",
+  ob_h_wlasne:"Counted once, even if this device also has its own meter in Devices. Its electricity isn't treated as a household habit.", ob_h_pompa:"Counted once, even if the heat pump also has its own meter in Devices.", ob_h_pomin:"Not added to the circuit total, because it contains others or isn't usage.",
+  or_t:"Where the electricity goes", or_lead:"Tap a row to see it day by day.", or_7:"7 days", or_30:"30 days", or_365:"Year", or_p:"Cost", or_kwh:"Usage", or_rest:"Rest of the house (no labelled circuit)", or_auto:"Car", or_woda:"Water heating", or_pompa:"Heat pump",
+  or_wait:"The first numbers appear after the next plan calculation.", or_in:"of which", or_sh:"{p}% of the total", or_from:"Data since {d}.", or_note:"Cost uses the price of each half-hour. Solar costs 0, and battery power costs what it was charged at, including losses. The daily charge is not included.", or_avg:"daily average",
+  nt_obwody:"Circuits: the fridge stopped, something uses clearly more or was left on",
   nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"Battery alarm (doesn't match the plan)", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"Plan calculation error",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
   n_tonight:"Tonight", 
@@ -2139,7 +2176,9 @@ function viewNow() {
   const keys = d.ostrzezenia_klucze || [], wl = (L(d.ostrzezenia) || []).map((t, i) => [t, keys[i]]).filter(([, k]) => k === "w.no_temp" || k === "w.solcast_missing");
   const warns = wl.length ? `<section class="card s12">${wl.map(([t, k]) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(t)}</span>
     <button class="btn ghost" data-nfix="${k}" data-txt="${esc(t)}">${esc(tr("dg_fix"))}</button></div>`).join("")}</section>` : "";
-  return `<div class="grid">${warns}
+  const oa = (d.obwody || {}).ostrzezenia || [];            // obwody: lodówka stanęła, coś zostało włączone… (tylko tutaj)
+  const obw = `<section class="card s12" id="obwCard"${oa.length ? "" : ' style="display:none"'}>${oa.map((a) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(L(a.tekst))}</span></div>`).join("")}</section>`;
+  return `<div class="grid">${warns}${obw}
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
       <div class="meta">${invChip}
@@ -3396,6 +3435,37 @@ function historyCard() {
 }
 const spDay = (d) => ((S.HR || {}).dni || []).find((x) => x.data === d);
 const spName = (d) => cap1(pday(d).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"}));
+// „Na co idzie prąd”: koszt i zużycie podpisanych obwodów; okres i jednostka do wyboru, dotknięcie wiersza rozwija dni (w widoku roku miesiące)
+function obRows() {
+  const o = S.HR && S.HR.obwody; if (!o) return null;
+  const per = S.obP || 30, t0 = pday(S.HR.dzis), from = ymd(per > 31 ? new Date(t0.getFullYear(), t0.getMonth() - 11, 1) : new Date(t0.getFullYear(), t0.getMonth(), t0.getDate() - per + 1)), days = Object.keys(o.dni).filter((d) => d >= from && d <= S.HR.dzis).sort();
+  const u = S.obU === "kwh" ? 0 : 1, by = {}; let sum = 0;
+  const names = Object.fromEntries(o.lista.map((r) => [r.encja, r]));
+  for (const d of days) for (const [k, v] of Object.entries(o.dni[d])) { by[k] = (by[k] || 0) + v[u]; if (!(names[k] && names[k].nad)) sum += v[u]; }
+  const name = (k) => k[0] === "@" ? tr("or_" + (k === "@reszta" ? "rest" : k.slice(1))) : (names[k] || {}).nazwa || k, size = (a, b) => by[b] - by[a];
+  const kids = (p, lv) => Object.keys(by).filter((k) => (names[k] || {}).nad === p).sort(size).flatMap((k) => [{k, name: name(k), v: by[k], lv}, ...kids(k, lv + 1)]);
+  const top = Object.keys(by).filter((k) => !(names[k] || {}).nad).sort(size);
+  return {o, days, u, sum, per, from, rows: top.flatMap((k) => [{k, name: name(k), v: by[k], lv: 0}, ...kids(k, 1)])};
+}
+const obFmt = (v, u) => u ? money(v) : num(v, v < 10 ? 2 : v < 100 ? 1 : 0) + " kWh";
+function obDays(R, k) {
+  const g = {}; for (const d of R.days) { const x = R.o.dni[d][k], q = R.per > 31 ? d.slice(0, 7) : d; (g[q] = g[q] || []).push(x ? x[R.u] : null); }
+  const pts = Object.entries(g).map(([q, a]) => [q, a.some((x) => x !== null) ? a.reduce((s, x) => s + (x || 0), 0) : null]), max = Math.max(...pts.map(([, v]) => v || 0), 1e-9), n = pts.length, every = Math.ceil(n / 10);
+  const lab = (q) => q.length === 7 ? pday(q + "-01").toLocaleDateString(loc(), {month: "short"}) : pday(q).getDate(), full = (q) => q.length === 7 ? cap1(pday(q + "-01").toLocaleDateString(loc(), {month: "long", year: "numeric"})) : spName(q);
+  const all = pts.filter(([, v]) => v !== null), avg = all.reduce((s, [, v]) => s + v, 0) / Math.max(1, R.days.filter((d) => R.o.dni[d][k]).length), sel = pts.find(([q]) => q === S.obDay);
+  return `<div class="oday"><div class="spc">${pts.map(([q, v], i) => `<button data-obday="${q}" class="${S.obDay === q ? "sel" : ""}" aria-label="${esc(full(q))}: ${esc(v === null ? "—" : obFmt(v, R.u))}" data-t="${esc(full(q))}: ${esc(v === null ? "—" : obFmt(v, R.u))}"><span><i style="height:${v === null ? 0 : Math.max(2, 100 * v / max).toFixed(1)}%"></i></span><em>${(n - 1 - i) % every ? "" : lab(q)}</em></button>`).join("")}</div>
+    <div class="hsel"><span id="obInfo" data-def="${esc(sel ? full(sel[0]) + ": " + (sel[1] === null ? "—" : obFmt(sel[1], R.u)) : cap1(tr("or_avg")) + ": " + obFmt(avg, R.u))}">${esc(sel ? full(sel[0]) + ": " + (sel[1] === null ? "—" : obFmt(sel[1], R.u)) : cap1(tr("or_avg")) + ": " + obFmt(avg, R.u))}</span></div></div>`;
+}
+function obCardR() {
+  const R = obRows(); if (!R) return "";
+  const seg = (attr, list, cur) => `<div class="seg2" role="group">${list.map(([v, k]) => `<button ${attr}="${v}" aria-selected="${v === cur}" aria-pressed="${v === cur}">${esc(tr(k))}</button>`).join("")}</div>`;
+  const max = Math.max(...R.rows.map((r) => r.v), 1e-9), first = Object.keys(R.o.dni).sort()[0];
+  return `<section class="card s12" id="obCard"><h2>${icon("plug", 18)} ${esc(tr("or_t"))}</h2><p class="lead">${esc(tr(R.rows.length ? "or_lead" : "or_wait"))}</p>
+    ${R.rows.length ? `<div style="display:flex;gap:8px 18px;flex-wrap:wrap;margin:0 0 10px">${seg("data-obper", [[7, "or_7"], [30, "or_30"], [365, "or_365"]], R.per)}${seg("data-obunit", [["p", "or_p"], ["kwh", "or_kwh"]], R.u ? "p" : "kwh")}</div>
+    ${R.rows.map((r) => `<button class="orow${r.lv ? " sub" : ""}${r.k === "@reszta" ? " rest" : ""}" data-obrow="${esc(r.k)}" aria-expanded="${S.obSel === r.k}"><span class="l"><span>${r.lv ? `<span class="muted">${esc(tr("or_in"))}</span> ` : ""}${esc(r.name)} <span class="muted small">${R.sum > 0 ? esc(tr("or_sh", {p: num(100 * r.v / R.sum, 0)})) : ""}</span></span><b>${esc(obFmt(r.v, R.u))}</b></span>
+      <span class="bar" style="display:block"><i style="width:${(100 * r.v / max).toFixed(1)}%"></i></span></button>${S.obSel === r.k ? obDays(R, r.k) : ""}`).join("")}
+    <p class="muted small" style="margin:10px 0 0">${first && first > R.from ? esc(tr("or_from", {d: pday(first).toLocaleDateString(loc(), {day: "numeric", month: "long"})})) + " " : ""}${esc(tr("or_note"))}</p>` : ""}</section>`;
+}
 function viewReports() {
   const r = S.data.raporty;
   if (!r) return `<div class="card empty"><p class="muted">${esc(tr("r_wait"))}</p></div>`;
@@ -3438,7 +3508,7 @@ function viewReports() {
           <div style="height:8px;border-radius:4px;background:${v === best ? "var(--green)" : "var(--gray)"};width:${(100 * v / max).toFixed(0)}%;margin-top:4px"></div></div>
           <b style="text-align:right">${num(v, 1)} ${cur().minor}</b></div>`).join("")}
         <p class="muted small" style="margin:8px 0 0">${esc(tr("r_heat_note", {e: Math.round(h.sprawnosc_kotla * 100)}))}</p></section>`; })() : "";
-  return `<div class="grid">${historyCard()}${batt}${solar}${heat}${tarCard()}${yearCard()}</div>`;
+  return `<div class="grid">${historyCard()}${obCardR()}${batt}${solar}${heat}${tarCard()}${yearCard()}</div>`;
 }
 // Porównanie taryf na prawdziwych dniach i kalkulator roku (dane: api/taryfy). Wpisywane wartości mieszkają w S.tf i S.yr.
 async function ensureTA(force) {
@@ -3569,6 +3639,12 @@ function bindReports() {
       tip.hidden = false; const W = w.clientWidth, c = b.offsetLeft + b.offsetWidth / 2, tw = tip.offsetWidth, g = b.offsetWidth / 2 + 6;
       tip.style.left = Math.max(0, Math.min(W - tw, c > W / 2 ? c - tw - g : c + g)) + "px"; };
     w.onpointerleave = hide; });
+  q("[data-obper]", (b) => { S.obP = +b.dataset.obper; S.obDay = null; });
+  q("[data-obunit]", (b) => { S.obU = b.dataset.obunit; });
+  q("[data-obrow]", (b) => { S.obSel = S.obSel === b.dataset.obrow ? null : b.dataset.obrow; S.obDay = null; });
+  q("[data-obday]", (b) => { S.obDay = S.obDay === b.dataset.obday ? null : b.dataset.obday; });
+  document.querySelectorAll(".oday").forEach((w) => { const t = w.querySelector("#obInfo");       // mysz: dzień pod kursorem, bez przerysowania
+    w.onpointermove = (e) => { const b = e.pointerType === "mouse" && e.target.closest("[data-obday]"); t.textContent = b ? b.dataset.t : t.dataset.def; }; w.onpointerleave = () => { t.textContent = t.dataset.def; }; });
   q("[data-hday]", (b) => { S.rView = "dzien"; S.hOff.dzien = Math.round((pday(b.dataset.hday) - pday(S.HR.dzis)) / 864e5); S.hSel = null; if (b.closest(".hsel").previousElementSibling?.classList.contains("spw")) window.scrollTo({top: 0}); });
   ensureHR();
 }
@@ -3791,7 +3867,7 @@ let rsz, rszW = window.innerWidth; window.addEventListener("resize", () => { if 
 // =====================================================================
 const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)", "#1d1d1f"], olej: ["var(--orange)", "#fff"],
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
-  pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
+  pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], obwody: ["var(--blue)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
   falownik2: ["var(--green)", "#fff"], domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
 // odczyty, które na żywo pokazuje zakładka Teraz – karta urządzenia ich nie powtarza
 const ON_NOW = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc"], pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc"], licznik: ["moc_sieci"]};
@@ -3836,6 +3912,10 @@ function viewDevices() {
         + (p.tanie_okno && p.taryfa.some((r) => r.od === p.tanie_okno[0] && r.do === p.tanie_okno[1]) ? "" : cell(tr("t_cheap_s"), esc(!p.tanie_okno ? "—" : p.tanie_okno[0] === p.tanie_okno[1] ? tr("no_cheap") : p.tanie_okno.join("–"))))
         + cell(tr("t_standing_s"), p.oplata_stala_pensy ? `${num(p.oplata_stala_pensy, 2)} ${cur().minor}` : esc(tr("st_unset")), !p.oplata_stala_pensy)
         + cell(tr("t_fuse_s"), p.bezpiecznik_a ? num(p.bezpiecznik_a, 0) + " A" : esc(tr("st_unset")), !p.bezpiecznik_a);
+    } else if (d.kategoria === "obwody") {
+      const l = d.parametry.lista || [], dbl = (S.data && S.data.obwody || {}).podwojne;
+      vals = cell(tr("ob_n"), l.length) + `<div class="full"><div class="label">${esc(tr("ob_kinds"))}</div><div class="v" style="font-size:14px;white-space:normal">${esc(l.slice(0, 6).map((r) => r.nazwa).join(", ") + (l.length > 6 ? "…" : ""))}</div></div>`
+        + `<div class="full"><div class="label">${esc(tr("ob_dbl_l"))}</div><div class="v" style="font-size:14px;white-space:normal${dbl ? ";color:var(--orange)" : ""}">${esc(tr(dbl ? "ob_dbl_chip" : "ob_dbl_ok"))}</div></div>`;
     } else {
       vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r] && !(ON_NOW[d.kategoria] || []).includes(r)).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
@@ -3865,9 +3945,13 @@ function viewDevices() {
       <div style="min-width:0;flex:1"><div class="nm">${esc(L(c.marki[p.marka]))}</div><div class="muted small">${esc(L(c.label))}</div></div></div>
       <div class="vals">${vals}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${p.kategoria === "falownik2" ? "" : `<button class="btn" data-prop-add="${i}">${icon("plus", 15)}${esc(tr("found_add"))}</button>`}
       <button class="btn${p.kategoria === "falownik2" ? "" : " ghost"}" data-prop-edit="${i}">${esc(tr("found_check"))}</button><button class="link" data-prop-hide="${i}" style="margin-left:auto">${esc(tr("found_hide"))}</button></div></div>`; };
+  const oz = !propsHidden().includes("obwody:auto") && S.dev.obwody_znalezione;           // mierniki obwodów: zawsze do sprawdzenia i podpisania, nic nie dodaje się samo
+  const obCard = oz ? `<div class="card dev s12" style="cursor:default"><div class="top"><div class="ic" style="background:var(--blue);color:#fff">${icon("plug", 24)}</div>
+      <div style="min-width:0;flex:1"><div class="nm">${esc(tr("ob_found_t"))}</div><div class="muted small">${esc(tr("ob_found_d", {n: oz.ile, m: oz.mierniki.join(", ")}))}</div><div class="muted small">${esc(oz.nazwy.join(", ") + (oz.ile > oz.nazwy.length ? "…" : ""))}</div></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="obOpen">${esc(tr("ob_found_btn"))}</button><button class="link" id="obHide" style="margin-left:auto">${esc(tr("found_hide"))}</button></div></div>` : "";
   const found = props.length ? `<div class="sect s12" style="display:flex;justify-content:space-between;align-items:center;gap:12px">${esc(tr("found_t"))}
       ${props.length > 1 ? `<button class="link" id="propAll">${esc(tr("found_all", {n: props.length}))}</button>` : ""}</div>
-    <p class="muted s12" style="margin:-6px 0 0">${esc(tr("found_lead"))}</p>${props.map(propCard).join("")}` : "";
+    <p class="muted s12" style="margin:-6px 0 0">${esc(tr("found_lead"))}</p>${props.map(propCard).join("")}${obCard}` : obCard ? `<div class="sect s12">${esc(tr("found_t"))}</div>${obCard}` : "";
   return `<div class="grid"><section class="card s12" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
       <div><h2>${esc(tr("dev_title"))}</h2><p class="lead" style="margin:0">${esc(tr("dev_lead"))}</p></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="wzOpen">${icon("check", 16)}${esc(tr("wz_run"))}</button><button class="btn" id="devAdd">${icon("plus", 16)}${esc(tr("dev_add"))}</button></div></section>
@@ -3993,7 +4077,7 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("zamiary")}${hasCat("dostawca") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("zamiary")}${hasCat("dostawca") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
@@ -4029,6 +4113,8 @@ function bindDevices() {
     openSheet(JSON.parse(JSON.stringify(d))); });
   const wo = $("#wzOpen"); if (wo) wo.onclick = openWizard;                       // kreator także dla już skonfigurowanych
   { const b = $("#devAdd"); if (b) b.onclick = () => openSheet(null); }
+  { const b = $("#obOpen"); if (b) b.onclick = () => openCircuits(null); }
+  { const b = $("#obHide"); if (b) b.onclick = () => { store.set("emanager-ukryte", JSON.stringify([...propsHidden(), "obwody:auto"])); render(); }; }
 }
 
 // ----- Arkusz: dodawanie / edycja urządzenia -----
@@ -4048,7 +4134,60 @@ async function linkNext() {
   d.marka = u.marka; d.nazwa = (sh.link.name || "").trim(); sh.unit = u.id;
   await detect(true, true); sh.link.busy = false; sh.step = "encje"; renderSheet();
 }
+// Obwody domu: lista rozpoznanych mierników do zaznaczenia i podpisania. Stan w S.sheet (rows), więc odświeżenie niczego nie kasuje
+async function openCircuits(dev) {
+  dev = dev || (S.dev.urzadzenia || []).find((x) => x.kategoria === "obwody") || null;
+  const d = dev ? JSON.parse(JSON.stringify(dev)) : {kategoria: "obwody", marka: "auto", nazwa: "", encje: {}, parametry: {lista: []}};
+  const sh = S.sheet = {step: "obw", dev: d, cand: {}, rows: null, q: ""}; renderSheet();
+  let r; try { r = await getJSON("api/obwody"); } catch (e) { r = {znalezione: [], pozostale: [], rodzaje: [], podwojne: null}; }
+  if (S.sheet !== sh) return;
+  const have = Object.fromEntries((d.parametry.lista || []).map((x) => [x.encja, x])), known = new Set(r.znalezione.map((x) => x.encja)), fresh = !d.id;
+  sh.api = r;
+  sh.rows = r.znalezione.map((x) => ({...x, ...(have[x.encja] || {}), on: !!have[x.encja] || (fresh && x.polecany)}))
+    .concat((d.parametry.lista || []).filter((x) => !known.has(x.encja)).map((x) => ({...x, on: true, miernik: "Home Assistant", urzadzenie: "", stan: null, jednostka: ""})));
+  sh.orig = circuitsOut(sh); renderSheet();
+}
+function circuitsOut(sh) { return JSON.stringify((sh.rows || []).filter((x) => x.on).map(({encja, nazwa, rodzaj, nad}) => ({encja, nazwa, rodzaj, nad: nad || null}))); }
+function circuitTyp(k) { return ((S.sheet.api || {}).rodzaje || []).find((x) => x.k === k) || {typ: "zwykle"}; }
+function circuitHint(k) { const t = circuitTyp(k).typ;
+  return tr("ob_h_" + (["lodowka", "zamrazarka"].includes(k) ? "lodowka" : ["piekarnik", "plyta"].includes(k) ? "wlaczone" : k === "pompa" ? "pompa" : t === "reczne" || k === "kuchnia" ? "czyste" : t)); }
+function circuitHits(sh) {
+  const w = sh.q.toLowerCase().split(/\s+/).filter(Boolean); if (w.join("").length < 2) return "";
+  const have = new Set(sh.rows.map((x) => x.encja)), hit = sh.api.pozostale.filter((x) => { const t = [x.nazwa, x.encja, x.urzadzenie, x.miernik].join(" ").toLowerCase(); return !have.has(x.encja) && w.every((y) => t.includes(y)); });
+  return hit.length ? hit.slice(0, 8).map((x) => `<div class="pfound"><div style="min-width:0;flex:1"><b style="overflow-wrap:anywhere">${esc(x.nazwa)}</b><div class="small muted" style="overflow-wrap:anywhere">${esc(x.encja)} · ${esc(fmtState(x) ?? tr("ob_gone"))}</div></div>
+    <button type="button" class="btn ghost" data-obadd="${esc(x.encja)}">${esc(tr("ob_add"))}</button></div>`).join("") + (hit.length > 8 ? `<p class="small muted">${esc(tr("ob_many", {n: hit.length - 8}))}</p>` : "") : `<p class="small muted">${esc(tr("ob_nohit"))}</p>`;
+}
+function circuitsBody(sh) {
+  if (!sh.rows) return `<div class="wz-spin"><div class="spin"></div></div>`;
+  const kinds = sh.api.rodzaje, on = sh.rows.filter((x) => x.on), sums = (x) => circuitTyp(x.rodzaj).typ !== "pomin", dbl = sh.api.podwojne;
+  const row = (x) => { const i = sh.rows.indexOf(x), val = fmtState(x), up = on.filter((y) => y !== x && sums(y) && y.nad !== x.encja);
+    const sub = [x.urzadzenie && x.urzadzenie !== x.nazwa ? x.urzadzenie : "", x.encja].filter(Boolean).join(" · ");
+    return `<div class="obw"><label><input type="checkbox" data-obon="${i}" ${x.on ? "checked" : ""}><span class="nm"><b>${esc(x.nazwa)}</b><span class="small muted">${esc(sub)}</span></span><span class="now"${val === null ? ' style="color:var(--orange);font-weight:400"' : ""}>${esc(val ?? tr("ob_gone"))}</span></label>
+      ${x.on ? `<div class="set"><div class="field"><label for="obn${i}">${esc(tr("ob_name"))}</label><input id="obn${i}" data-obn="${i}" maxlength="60" value="${esc(x.nazwa)}"></div>
+        <div class="field"><label for="obk${i}">${esc(tr("ob_kind"))}</label><select id="obk${i}" data-obk="${i}">${kinds.map((k) => `<option value="${k.k}" ${k.k === x.rodzaj ? "selected" : ""}>${esc(k[LANG])}</option>`).join("")}</select></div>
+        ${sums(x) && up.length ? `<div class="field"><label for="obp${i}">${esc(tr("ob_part"))}</label><select id="obp${i}" data-obp="${i}"><option value="">${esc(tr("ob_part_no"))}</option>${up.map((y) => `<option value="${esc(y.encja)}" ${y.encja === x.nad ? "selected" : ""}>${esc(y.nazwa)}</option>`).join("")}</select></div>` : ""}</div>
+        <p class="small muted" style="margin:8px 0 0">${esc([circuitHint(x.rodzaj), x.szacunek ? tr("ob_est") : "", x.licznik ? tr("ob_cnt") : ""].filter(Boolean).join(" "))}</p>` : ""}</div>`; };
+  const meters = [...new Set(sh.rows.map((x) => x.miernik))];
+  return `${sh.err ? `<div class="formerr">${esc(L(sh.err))}</div>` : ""}<p style="margin:0 0 10px">${esc(tr("ob_lead"))}</p>
+    ${dbl ? `<div class="invbox wybierz">${icon("warn", 18)}<div style="flex:1;min-width:0"><p>${esc(tr("ob_dbl", {a: num(dbl.obwody_kwh, 0), b: num(dbl.dom_kwh, 0)}))} ${esc(dbl.co ? tr("ob_dbl_p", {co: dbl.co, w: dbl.w_czym}) : tr("ob_dbl_q"))}</p></div></div>` : ""}
+    <details class="how"><summary>${esc(tr("ob_why"))}</summary><ul class="small" style="margin:6px 0 10px;padding-left:20px">${[1, 2, 3, 4].map((k) => `<li>${esc(tr("ob_w" + k))}</li>`).join("")}</ul></details>
+    ${sh.rows.length ? "" : `<p class="muted">${esc(tr("ob_none"))}</p>`}
+    ${meters.map((m) => `<h3 class="rsec" style="margin:16px 0 8px">${esc(m)}</h3>${sh.rows.filter((x) => x.miernik === m).map(row).join("")}`).join("")}
+    ${on.length > 1 ? `<p class="small muted" style="margin:4px 0 0">${esc(tr("ob_part"))}: ${esc(tr("ob_part_h"))}</p>` : ""}
+    <div class="field"><label for="obq">${esc(tr("ob_more"))}</label><div class="h">${esc(tr("ob_more_h"))}</div><input id="obq" type="search" autocomplete="off" aria-label="${esc(tr("ob_find"))}" placeholder="${esc(tr("ob_find_ph"))}" value="${esc(sh.q)}"><div id="obHits" style="margin-top:8px">${circuitHits(sh)}</div></div>`;
+}
+function bindCircuits(sh) {
+  if (!sh.rows) return;
+  const all = (q, f) => document.querySelectorAll("#sheet " + q).forEach(f);
+  all("[data-obon]", (el) => el.onchange = () => { const x = sh.rows[+el.dataset.obon]; x.on = el.checked; if (!x.on) sh.rows.forEach((y) => { if (y.nad === x.encja) y.nad = null; }); renderSheet(); });
+  all("[data-obn]", (el) => { el.oninput = () => { sh.rows[+el.dataset.obn].nazwa = el.value; el.closest(".obw").querySelector(".nm b").textContent = el.value; }; });
+  all("[data-obk]", (el) => el.onchange = () => { if (S.drawing) return; const x = sh.rows[+el.dataset.obk]; x.rodzaj = el.value; if (circuitTyp(x.rodzaj).typ === "pomin") { x.nad = null; sh.rows.forEach((y) => { if (y.nad === x.encja) y.nad = null; }); } renderSheet(); });
+  all("[data-obp]", (el) => el.onchange = () => { if (S.drawing) return; sh.rows[+el.dataset.obp].nad = el.value || null; renderSheet(); });
+  const hits = () => all("[data-obadd]", (b) => b.onclick = () => { const x = sh.api.pozostale.find((y) => y.encja === b.dataset.obadd); sh.rows.push({...x, on: true, nad: null, licznik: /Wh$/.test(x.jednostka || "")}); sh.q = ""; renderSheet(); });
+  hits(); const q = $("#obq"); if (q) q.oninput = () => { sh.q = q.value; $("#obHits").innerHTML = circuitHits(sh); hits(); };
+}
 async function openSheet(dev, focusId) {
+  if (dev && dev.kategoria === "obwody") return openCircuits(dev);
   S.sheet = dev ? {step: "encje", dev, cand: {}} : {step: "kat", dev: {kategoria: null, marka: null, nazwa: "", encje: {}, parametry: {}}, cand: {}};
   renderSheet();
   if (!S.ents) { try { S.ents = await getJSON("api/encje"); } catch (e) { S.ents = []; } }
@@ -4349,6 +4488,10 @@ function renderSheet() {
     body = `<p class="muted small" style="margin:0 0 10px">${esc(tr("choose_core"))}</p><div class="pick">${cores.map(catBtn).join("")}</div>
       <p class="muted small" style="margin:14px 0 10px">${esc(tr("choose_more"))}</p><div class="pick">${rest.map(catBtn).join("")}</div>`;
     foot = `<button class="btn ghost" data-act="close">${esc(tr("cancel"))}</button>`;
+  } else if (sh.step === "obw") {
+    title = L(c.label); body = circuitsBody(sh);
+    foot = (d.id ? `<button class="btn danger" data-act="del" style="margin-right:auto">${esc(sh.sure ? tr("del_sure") : tr("del"))}</button>` : sh.rows ? `<span class="small muted" style="margin-right:auto;align-self:center">${esc(tr("ob_sel", {n: sh.rows.filter((x) => x.on).length}))}</span>` : "")
+      + `<button class="btn ghost" data-act="close">${esc(tr("cancel"))}</button><button class="btn" data-act="save" ${sh.busy || !sh.rows || !sh.rows.some((x) => x.on) ? "disabled" : ""}>${esc(sh.busy ? tr("saving_btn") : tr("save"))}</button>`;
   } else if (sh.step === "marka") {
     title = tr("choose_brand");
     body = `<div class="pick">${Object.entries(c.marki).map(([k, n]) => `<button data-brand="${k}"><b>${esc(L(n))}</b></button>`).join("")}</div>`;
@@ -4468,7 +4611,7 @@ function renderSheet() {
       + `<button class="btn" data-act="save" ${sh.busy ? "disabled" : ""}>${esc(sh.busy ? tr("saving_btn") : tr("save"))}</button>`;
   }
   const still = $("#sheet .sheet") ? " still" : "";      // otwarty arkusz przy przerysowaniu nie wjeżdża od nowa
-  const wide = sh.step === "encje" ? " wide" : "";
+  const wide = ["encje", "obw"].includes(sh.step) ? " wide" : "";
   S.drawing = true;                                 // pole z kursorem zgłasza „change” w trakcie podmiany – ignorujemy je
   try { const ae = document.activeElement; if (ae && $("#sheet").contains(ae)) ae.blur(); } finally { S.drawing = false; }
   keepSheet(sh.step + (d.kategoria || "") , () => { $("#sheet").innerHTML = `<div class="sheet-bg${still}" id="sbg"><div class="sheet${wide}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
@@ -4479,6 +4622,7 @@ function renderSheet() {
 }
 function readForm() {
   const d = S.sheet.dev;
+  if (S.sheet.step === "obw") { d.parametry = {lista: JSON.parse(circuitsOut(S.sheet))}; return; }
   document.querySelectorAll("#sheet [data-role]").forEach((el) => d.encje[el.dataset.role] = el.value || null);
   document.querySelectorAll("#sheet [data-param]").forEach((el) => d.parametry[el.dataset.param] = el.value === "" ? null : Number(el.value));
   document.querySelectorAll("#sheet [data-flag]").forEach((el) => d.parametry[el.dataset.flag] = el.checked);
@@ -4554,11 +4698,13 @@ function bindSheet() {
   document.querySelectorAll("#sheet [data-cat]").forEach((b) => b.onclick = () => {
     const k = b.dataset.cat, core = (S.dev.urzadzenia || []).find((x) => x.rdzen && x.kategoria === k);
     if (k === "falownik" && core) return openLink(JSON.parse(JSON.stringify(core)));
+    if (k === "obwody") return openCircuits(null);                     // jedna lista obwodów w domu: ponowne „Dodaj” otwiera tę samą
     if (core) return openSheet(JSON.parse(JSON.stringify(core)));      // falownik/pogoda/taryfa już są – edytuj, nie dubluj
     d.kategoria = k; sh.step = "marka"; renderSheet(); });
   document.querySelectorAll("#sheet [data-brand]").forEach((b) => b.onclick = async () => { d.marka = b.dataset.brand; d.encje = {}; sh.step = "encje";
     renderSheet(); await detect(true); renderSheet(); });
   if (sh.step === "lacze" && S.conn) bindConn(sh.link, () => { if (S.sheet === sh && sh.step === "lacze") renderSheet(); }, async () => {});
+  if (sh.step === "obw") bindCircuits(sh);
   bindPickers();                                    // pola wyboru encji (lista z wyszukiwarką)
   const db = $("#db"); if (db) db.onchange = async () => { readForm(); S.sheet.unit = null; if (!d.id || d.kategoria === "falownik") { d.encje = {}; await detect(true, true); } renderSheet(); };
   document.querySelectorAll("#sheet .invbox [data-unit]").forEach((b) => b.onclick = async () => { readForm(); d.marka = b.dataset.ub; const x = $("#db"); if (x) x.value = d.marka; S.sheet.unit = b.dataset.unit; await detect(true, true); renderSheet(); });
@@ -4628,7 +4774,7 @@ function bindSheet() {
       if (!r.ok) { sh.err = r.blad; return renderSheet(); }
       closeSheet(); await Promise.all([loadDevices(), loadAmps()]); if (S.tab === "ustawienia") await loadDiag();   // Diagnostyka od razu po poprawce
       render(); toastOk(r.przelicz ? tr("saved_recalc") : tr("saved"));
-      if (r.id && S.tab === "urzadzenia" && d.kategoria !== "taryfa") openCheck(r.id);      // od razu: czy odczyty działają?
+      if (r.id && S.tab === "urzadzenia" && !["taryfa", "obwody"].includes(d.kategoria)) openCheck(r.id);      // od razu: czy odczyty działają?
       if (r.przelicz) { S.status = Object.assign({}, S.status, {trwa: true}); renderHeader(); setTimeout(loadState, 4000); } }
   });
 }
@@ -4636,6 +4782,7 @@ document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && S.shee
 // Czy w arkuszu są niezapisane zmiany (porównanie z tym, co było przy otwarciu)
 function sheetDirty() {
   const sh = S.sheet; if (!sh || ["kat", "spr"].includes(sh.step)) return false;
+  if (sh.step === "obw") return !!sh.rows && circuitsOut(sh) !== sh.orig;
   if (sh.step === "wiz") return true;                           // Esc nie zamyka kreatora w połowie (jest przycisk ×)
   if (!sh.dev.id) return true;                                  // nowe urządzenie w trakcie dodawania – nie gubimy pracy
   if (sh.step !== "encje" || !sh.orig) return false;
