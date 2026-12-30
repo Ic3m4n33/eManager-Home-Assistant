@@ -25,7 +25,7 @@ SEL = "select.eddi"
 
 
 class Dom(World):
-    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny", box=None):
+    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny", box=None, dwa=False):
         R = random.Random(seed)
         self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
         self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
@@ -39,6 +39,10 @@ class Dom(World):
         self.now, self.cfg.main_fuse_a = DAY + 6 * 60 * M, FUSE
         self.v[SEL] = "Stopped"
         car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw", "bateria_auta": "sensor.carsoc"}, "parametry": {"slonce": True, **(auto or {})}}
+        drugie = {**car, "id": "auto2", "encje": {"limit_pradu": "number.car2", "stan": "sensor.carst2", "moc": "sensor.carw2"}, "parametry": {"slonce": True}}
+        self.dwa, self.plug2 = dwa, sorted(R.uniform(7, 24) for _ in range(2)) if dwa else (99, 99)
+        if dwa:
+            self.v["number.car2"] = "0"
         self.box, self.swoje, self.widac = box, {"tryb": "Eco", "on": "off", "lim": 32}, None                 # ładowarka przez własną integrację (box)
         if box in ("zappi", "ohme"):
             car["marka"], car["encje"]["tryb"] = box, "select.car"
@@ -52,7 +56,7 @@ class Dom(World):
         self.hp.st[self.hp.ids["temp_zewn_pompy"]]["state"] = str(R.randint(-14, 9))
         self.cool, self.hp_first = R.uniform(.05, .5), {k: self.hp.get(k) for k in ("SET5", "SET11")}
         monkeypatch.setattr(SW, "registry", lambda c: self.hp.reg)
-        monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, eddi, self.hp.dev])
+        monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, *([drugie] if dwa else []), eddi, self.hp.dev])
         self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "pompa": {"tryb": pump, "min_pokoj": 19, "min_woda": 42}, "tryby": tryby or {}, "nadwyzka": {"tryb": share, "kolejnosc": order, "prog_baterii": prog}})
         self.car_dev, self.car_soc, self.boost, self.price = car, R.uniform(15, 70) if auto else None, None, price
         self.first, self.rows, self.money, self.warm = dict(self.v), [], 0.0, []
@@ -102,6 +106,8 @@ class Dom(World):
             wolne = pv - base - (min(3000, max(0, pv - base)) if self.soc < 100 else 0)
             amp = {"Fast": 32, "max_charge": 32, "Eco+": int(max(0, wolne) / 230), "Stopped": 0, "paused": 0}.get(self.swoje["tryb"], 0)
         car = amp * 230 if self.car and amp >= 6 and (self.car_soc or 0) < 100 else 0.0
+        self.car2 = a2 * 230 if self.dwa and (a2 := float(self.v["number.car2"])) >= 6 and self.plug2[0] <= h % 24 < self.plug2[1] else 0.0
+        car += self.car2
         left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
         if self.cheap(h):
             bat = 3000 if self.soc < 100 else 0
@@ -125,7 +131,11 @@ class Dom(World):
         # ładowarka i grzałka mają własne połączenie: działają także, gdy znika falownik
         out["number.car"] = {"state": self.v["number.car"], "attributes": {"max": 32}}
         out[SEL] = {"state": self.v[SEL], "attributes": {"options": ["Normal", "Stopped"]}}
-        for k, w in (("sensor.carw", car), ("sensor.eddiw", water)):
+        if self.dwa:
+            out["number.car2"] = {"state": self.v["number.car2"], "attributes": {"max": 32}}
+            out["sensor.carst2"] = {"state": "Charging" if self.plug2[0] <= self.hour() % 24 < self.plug2[1] else "Disconnected", "attributes": {}}
+            out["sensor.carw2"] = {"state": str(round(self.car2)), "attributes": {"unit_of_measurement": "W"}}
+        for k, w in (("sensor.carw", car - self.car2), ("sensor.eddiw", water)):
             out[k] = {"state": str(round(w)), "attributes": {"unit_of_measurement": "W"}}
         out["sensor.tank"] = {"state": str(38 + 3 * self.tank), "attributes": {"unit_of_measurement": "°C"}}
         if self.car_soc is not None:
@@ -139,7 +149,7 @@ class Dom(World):
         return out | {e: {**x, "entity_id": e} for e, x in self.hp.st.items()}
 
     def set_number(self, e, v, confirmed=False):
-        if self.dead and e == "number.car":
+        if self.dead and e.startswith("number.car"):
             self.log.append((self.now, e, float(v)))
             self.v[e] = str(float(v))
             return
@@ -186,6 +196,8 @@ class Dom(World):
             if w.press and h >= w.press:
                 from domplan.ha import ev as EV
                 EV.charge_now(w.store, True, w.now)
+                if w.dwa:
+                    EV.charge_now(w.store, True, w.now, "auto2")
                 w.press = None
             if w.crash and h >= w.crash:
                 w.crash = None
@@ -218,17 +230,19 @@ def streak(rows, bad):
     return best
 
 
-def check(w):
+def check(w, starty=12):
     from_battery = lambda r: min(r[3] + r[4], max(0.0, -r[5] - max(0.0, r[2] - r[1]) - max(0.0, -r[6])))      # noqa: E731
     kwh = sum(from_battery(r) for r in w.rows) / 60000
-    assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
-    assert streak(w.rows, lambda r: r[6] > FUSE * 230) <= 1, "bezpiecznik"
+    # gdy falownik nie odpowiada, eManager nie może wstrzymać baterii: auto na prośbę „Ładuj teraz” idzie wtedy najmniejszym prądem (6 A)
+    slepo = lambda r: w.gone[0] <= (r[0] - DAY).total_seconds() / 3600 <= w.gone[1] + .05 and r[3] <= 6 * 230 * (1 + w.dwa)      # noqa: E731
+    assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300 and not slepo(r)) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
+    assert streak(w.rows, lambda r: r[6] > w.cfg.main_fuse_a * 230) <= 1, "bezpiecznik"
     assert streak(w.rows, lambda r: r[7] and r[4] > 100) <= 1, "grzałka w czasie sprzedaży"
     assert streak(w.rows, lambda r: r[7] and r[3] > 100 and not w.store.ev_copy().get("teraz_do")) <= 1, "auto samo ładuje się w czasie sprzedaży"
     heat = [t for t, e, _ in w.log if e == SEL]
     assert len(heat) <= 14 and all(sum(t <= x < t + 60 * M for x in heat) <= 5 for t in heat), "grzałka przełącza się w kółko"
     starts = [t for (t, *_, ), a, b in zip(w.rows[1:], w.rows, w.rows[1:]) if a[3] == 0 < b[3]]
-    assert len(starts) <= 12, f"auto rusza {len(starts)} razy"
+    assert len(starts) <= starty, f"auto rusza {len(starts)} razy"
     assert [float(w.v[e]) for e in WIN] == [0, 0, 0, 0] and all(float(w.v[k]) == float(w.first[k]) for k in (w.held, AMP)), "ustawienia nie wróciły"
     p = w.hp
     assert p.get("SET1") == "on" and p.get("SET9") == "Heat+DHW" and {k for _, k, _ in p.calls} <= {"SET5", "SET11"}, "pompa: tylko temperatury"
@@ -299,3 +313,11 @@ def test_own_brand_charger_in_the_house(monkeypatch, box, seed):
     w.run(w.now + 3 * M)
     if ile:
         assert w.swoje["tryb"] == w.box_first["tryb"] and w.swoje["lim"] == 32
+
+
+@pytest.mark.parametrize("seed", range(16))
+def test_two_cars_in_the_house(monkeypatch, seed):
+    """Dwa auta, grzałka, pompa, sprzedaż i jeden bezpiecznik 40 A: te same zasady co przy jednym."""
+    w = Dom(monkeypatch, 300 + seed, ("proba", "sterowanie")[seed % 2], ("oplacalnosc", "auto", "woda")[seed % 3], exp=(5.0, 14.5)[seed // 2 % 2], dwa=True)
+    w.day()
+    check(w, 24)

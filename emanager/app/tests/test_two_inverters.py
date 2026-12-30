@@ -231,8 +231,9 @@ def _reg(n, dev, entry, **k):
     return out
 
 
-def test_second_inverter_is_found_and_the_main_one_is_never_offered_again():
+def test_second_inverter_is_found_and_the_main_one_is_never_offered_again(monkeypatch):
     es = _reg(1, "d1", "e1") + _reg(2, "d2", "e2")
+    monkeypatch.setattr("domplan.ha.drivers.REG", {e["id"]: e for e in es + _reg(3, "d3", "e3")})
     main = {"id": "falownik", "kategoria": "falownik", "rdzen": True, "marka": "solis_modbus", "encje": {"moc_pv": "sensor.czujnik_1_0", "bateria_procent": "sensor.czujnik_1_1"}}
     r = DV.detect("falownik2", "solis_modbus", es, {"sensor.czujnik_1_0", "sensor.czujnik_1_1"})
     assert r["stan"] == "ok" and r["encje"]["moc_pv"] == "sensor.czujnik_2_0" and r["encje"]["bateria_procent"] == "sensor.czujnik_2_1" and not r["encje"]["dom_drugi"]
