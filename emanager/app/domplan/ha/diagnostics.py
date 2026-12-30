@@ -82,28 +82,6 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     from .drivers import can_write, controller
     inv_ok = can_write(getattr(cfg, "inverter_brand", None))
     own = controller(getattr(cfg, "inverter_brand", None)) is not None    # GivEnergy, Deye, Huawei…: własny sterownik, bez „Zastosuj”
-    ap = c.get("przycisk", True) and inv_ok and not own
-    add("info", _b("Tryb pracy", "Mode"),
-        _b("Sterowanie – eManager sam ustawia ładowanie baterii z sieci według planu, z bezpiecznikami – każdy zapis "
-           "w Dzienniku zmian."
-           if mode == "sterowanie" and inv_ok and own else
-           "Sterowanie – eManager sam ustawia okno ładowania i prąd TOU według planu (powrót do taniego okna, w słoneczne "
-           "dni wcześniejszy koniec okna), z bezpiecznikami – każdy zapis w Dzienniku zmian."
-           if mode == "sterowanie" and inv_ok else
-           "Sterowanie – ładowarka i ciepła woda. Tego falownika eManager nie ustawia, tylko doradza."
-           if mode == "sterowanie" else
-           ("Monitor" if mode == "doradca" else "Próba – eManager zapisuje w dzienniku, co by zmienił")
-           + (". Ustawienia falownika zmienia tylko po „Zastosuj” i potwierdzeniu." if ap else ". Żadnych zapisów do falownika."),
-           "Control – eManager sets grid charging of the battery to follow the plan itself, with safeguards – every "
-           "write in the Change log."
-           if mode == "sterowanie" and inv_ok and own else
-           "Control – eManager sets the charge window and TOU current to follow the plan itself (back to the cheap window, "
-           "an earlier end on sunny days), with safeguards – every write in the Change log."
-           if mode == "sterowanie" and inv_ok else
-           "Control – the EV charger and hot water. eManager doesn't set this inverter, it only advises."
-           if mode == "sterowanie" else
-           ("Monitor" if mode == "doradca" else "Trial – eManager logs what it would change")
-           + (". Changes inverter settings only when you press Apply and confirm." if ap else ". No writes to the inverter.")))
     # zegar falownika – według niego rusza tanie ładowanie
     ck = store.clock_copy().get("stan") if hasattr(store, "clock_copy") else None
     if ck:
@@ -233,7 +211,7 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
     elif snap.get("czas"):
         last = next((h for h in reversed(hist) if h.get("ok")), {})
         add("ok", _b("Ostatnie przeliczenie", "Last calculation"),
-            _b(f"{snap['czas'][11:16]}, trwało {last.get('czas_s', '?')} s.", f"{snap['czas'][11:16]}, took {last.get('czas_s', '?')} s."))
+            _b(f"Działa – trwało {last.get('czas_s', '?')} s.", f"Working – took {last.get('czas_s', '?')} s."))
     cut = (now - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M")
     bad = [h for h in hist if not h.get("ok") and str(h.get("czas", "")) >= cut]
     if bad:
