@@ -4,7 +4,8 @@ Każda funkcja osobno ma swoje testy. Tu pilnujemy zasad, których nie wolno zł
   1. bateria domu nie grzeje wody i nie ładuje auta,
   2. pobór z sieci nie przekracza głównego bezpiecznika,
   3. w czasie sprzedaży z baterii żaden odbiornik nie zabiera tego prądu,
-  4. nic nie przełącza się w kółko, a na koniec dnia falownik ma ustawienia sprzed dnia.
+  4. pompa ciepła nigdy nie jest wyłączana, dom i woda nie schodzą poniżej najniższych temperatur, a jej ustawienia wracają,
+  5. nic nie przełącza się w kółko, a na koniec dnia falownik ma ustawienia sprzed dnia.
 Nowa funkcja, która coś włącza lub zapisuje, musi zostać dodana do tego domu.
 """
 import math
@@ -13,6 +14,9 @@ from datetime import datetime, timedelta
 
 import pytest
 from test_battery_export_house import AMP, WIN, World
+from test_pump_control import Pump
+
+from domplan.ha import sterowniki as SW
 
 M = timedelta(minutes=1)
 DAY = datetime(2026, 12, 29)                              # data z World (bloki sprzedaży); słońce jest letnie
@@ -21,7 +25,7 @@ SEL = "select.eddi"
 
 
 class Dom(World):
-    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None):
+    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny"):
         R = random.Random(seed)
         self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
         self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
@@ -36,10 +40,14 @@ class Dom(World):
         self.v[SEL] = "Stopped"
         car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw", "bateria_auta": "sensor.carsoc"}, "parametry": {"slonce": True, **(auto or {})}}
         eddi = {"id": "eddi", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"tryb_pracy": SEL, "moc": "sensor.eddiw", "temperatura": "sensor.tank"}, "parametry": {}}
-        monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, eddi])
-        self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "tryby": tryby or {}, "nadwyzka": {"tryb": share, "kolejnosc": order, "prog_baterii": prog}})
+        self.hp, self.room, self.dhw, self.dhw_on = Pump("kotlownia"), R.uniform(19.2, 21.5), R.uniform(43, 50), False
+        self.hp.st[self.hp.ids["temp_zewn_pompy"]]["state"] = str(R.randint(-14, 9))
+        self.cool, self.hp_first = R.uniform(.05, .5), {k: self.hp.get(k) for k in ("SET5", "SET11")}
+        monkeypatch.setattr(SW, "registry", lambda c: self.hp.reg)
+        monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, eddi, self.hp.dev])
+        self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "pompa": {"tryb": pump, "min_pokoj": 19, "min_woda": 42}, "tryby": tryby or {}, "nadwyzka": {"tryb": share, "kolejnosc": order, "prog_baterii": prog}})
         self.car_dev, self.car_soc, self.boost, self.price = car, R.uniform(15, 70) if auto else None, None, price
-        self.first, self.rows, self.money = dict(self.v), [], 0.0
+        self.first, self.rows, self.money, self.warm = dict(self.v), [], 0.0, []
 
     # --- fizyka ---
     def hour(self, t=None):
@@ -56,12 +64,29 @@ class Dom(World):
     def cheap(self, h):
         return 1 <= h % 24 < 8
 
+    def hp_w(self):
+        """Pompa: przesunięcie krzywej o −3 to około 30% mniej prądu; niższy cel wody = na razie jej nie grzeje."""
+        return (1100 + 130 * float(self.hp.get("SET5")) + 700 * self.dhw_on) * (self.hp.get("SET1") == "on")
+
+    def heat(self):
+        """Minuta w domu: przy zwykłej krzywej dom trzyma temperaturę, przy niższej powoli stygnie."""
+        shift = float(self.hp.get("SET5"))
+        self.room += self.cool / 60 * shift / 3 if shift < 0 else min(.01, max(0, 21 - self.room) / 60)
+        goal = float(self.hp.get("SET11"))
+        self.dhw_on = self.dhw < (goal if self.dhw_on else goal - 5)      # grzeje dopiero 5° poniżej celu, potem aż do celu
+        self.dhw += .3 if self.dhw_on else -.03
+        self.hp.st["sensor.salon"]["state"], self.hp.st[self.hp.ids["temperatura"]]["state"] = f"{self.room:.2f}", str(round(self.dhw))
+
+    def pump_call(self, dom, srv, data, confirmed=False):
+        self.hp.now = self.now
+        self.hp.pump_call(dom, srv, data, confirmed)
+
     def flows(self):
         return self.full()[:4]
 
     def full(self):
         h = self.hour()
-        pv, base = self.sun(h), 400 + 2500 * (int(h * 60) in self.spikes)
+        pv, base = self.sun(h), 400 + self.hp_w() + 2500 * (int(h * 60) in self.spikes)
         amp = float(self.v["number.car"])
         car = amp * 230 if self.car and amp >= 6 and (self.car_soc or 0) < 100 else 0.0
         left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
@@ -93,7 +118,8 @@ class Dom(World):
         if self.car_soc is not None:
             out["sensor.carsoc"] = {"state": str(round(self.car_soc, 1)), "attributes": {}}
         out["sensor.carst"] = {"state": "Charging" if self.car else "Disconnected", "attributes": {}}
-        return out
+        self.hp.st[self.hp.ids["moc"]]["state"] = str(round(self.hp_w()))
+        return out | {e: {**x, "entity_id": e} for e, x in self.hp.st.items()}
 
     def set_number(self, e, v, confirmed=False):
         if self.dead and e == "number.car":
@@ -151,6 +177,9 @@ class Dom(World):
             self.tank += water / 60000
             if self.car_soc is not None:
                 self.car_soc += car / 60000 * .9 / 60 * 100
+            self.heat()
+            eased = (float(self.hp.get("SET5")) < 0, float(self.hp.get("SET11")) < 50)
+            self.warm.append((self.room, self.dhw, *eased, self.rows and self.rows[-1][7]))
             self.rows.append((self.now, pv, load - car - water, car, water, bat, grid, self.selling and self.sell_on()))
             self.money += (max(0, grid) * (15 if self.cheap(self.hour()) else 30) - max(0, -grid) * self.exp - car * 15 - water * 13.8 - bat * 15) / 60000
         return self
@@ -176,6 +205,11 @@ def check(w):
     starts = [t for (t, *_, ), a, b in zip(w.rows[1:], w.rows, w.rows[1:]) if a[3] == 0 < b[3]]
     assert len(starts) <= 12, f"auto rusza {len(starts)} razy"
     assert [float(w.v[e]) for e in WIN] == [0, 0, 0, 0] and all(float(w.v[k]) == float(w.first[k]) for k in (w.held, AMP)), "ustawienia nie wróciły"
+    p = w.hp
+    assert p.get("SET1") == "on" and p.get("SET9") == "Heat+DHW" and {k for _, k, _ in p.calls} <= {"SET5", "SET11"}, "pompa: tylko temperatury"
+    assert {k: float(p.get(k)) for k in w.hp_first} == {k: float(v) for k, v in w.hp_first.items()}, "ustawienia pompy nie wróciły"
+    assert len(p.calls) <= 16, "za dużo zapisów do pompy"
+    assert not [1 for room, tank, heat, water, _ in w.warm if heat and room < 18.9 or water and tank < 41], "za zimno przy obniżonych ustawieniach"
 
 
 @pytest.mark.parametrize("share", ["proba", "sterowanie"])
@@ -183,6 +217,19 @@ def check(w):
 def test_a_day_in_the_house(monkeypatch, seed, share):
     order = ("oplacalnosc", "auto", "woda")[seed % 3]
     check(Dom(monkeypatch, seed, share, order, exp=(5.0, 14.5, 20.0)[seed // 3 % 3]).day())
+
+
+def test_pump_leaves_more_power_for_the_sale(monkeypatch):
+    """Ta sama sprzedaż z pompą w trybie Komfort i Inteligentny: więcej prądu do sieci, a rano pompa ma swoje ustawienia."""
+    def one(mode):
+        w = Dom(monkeypatch, 3, exp=20.0, faults=False, pump=mode)
+        w.block, w.soc, w.room, w.cool, w.plug = ("17:00", "19:00", 50), 95, 21.0, .2, (23.9, 24)
+        w.hp.st[w.hp.ids["temp_zewn_pompy"]]["state"] = "5"
+        check(w.day())
+        return w, sum(max(0, -r[6]) for r in w.rows if r[7]) / 60000
+    (a, comfort), (b, smart) = one("komfort"), one("inteligentny")
+    print(f"sprzedane: komfort {comfort:.2f} kWh, inteligentny {smart:.2f} kWh, dom {min(x[0] for x in b.warm):.1f}°C, pomiar {b.store.pump_copy().get('spadki')}")
+    assert not a.hp.calls and b.hp.calls and smart > comfort + .3 and b.store.pump_copy()["spadki"][0] > 200
 
 
 @pytest.mark.parametrize("share", ["proba", "sterowanie"])

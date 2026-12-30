@@ -1050,6 +1050,11 @@ def involvement(dev: dict, control: dict) -> str:
     kat, mode, on = dev.get("kategoria"), control.get("tryb"), control.get("urzadzenia") or {}
     able = (can_write(dev.get("marka")) and bool((dev.get("encje") or {}).get("bateria_procent")) if kat == "falownik"
             else ev_device([dev]) is not None if kat == "ev" else eddi_device([dev]) is not None if kat == "ciepla_woda" else False)
+    if kat == "pompa_ciepla":                                  # pompa ma własny tryb (pompa_ster.py)
+        from .pompa_ster import normal, pump_device
+        pump = normal(control.get("pompa"))["tryb"]
+        if pump_device([dev]):
+            return "steruje" if pump == "reczny" or pump == "inteligentny" and mode == "sterowanie" else "proba" if pump == "inteligentny" and mode == "proba" else "moze"
     if able and on.get(kat) and mode in ("sterowanie", "proba"):
         return "steruje" if mode == "sterowanie" else "proba"
     if CATALOG[kat]["core"] or CATALOG[kat]["planned"]:

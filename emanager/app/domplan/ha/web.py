@@ -469,6 +469,9 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 dev = next((d for d in (store.devices_copy() or {}).get("dodatkowe", []) if d["id"] == want and d["kategoria"] == "pompa_ciepla"), None)
                 if runner is None or dev is None:
                     return self._json({"blad": "brak"}, 404)
+                if (q.get("ster") or [""])[0]:           # tylko karta sterowania (bez historii)
+                    from . import pompa_ster as PS
+                    return self._json(PS.view(runner.client, store, dev, ha_states(max_age=5) or {}))
                 try:
                     return self._json(PO.view(dev, runner.client, datetime.now(timezone.utc), runner.local_now(), back))
                 except Exception:  # noqa: BLE001 – HA nie oddał historii
@@ -648,6 +651,27 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if what == "plan":
                     store.wake.set()                  # przelicz i zapisz teraz, nie za kilka minut
                 return self._json({"ok": True})
+            if path == "/api/pompa":                 # tryb ręczny pompy: jedna wartość, zapis PO potwierdzeniu
+                from . import pompa_ster as PS
+                try:
+                    body = self._body()
+                    if runner is None:
+                        raise PS.PumpError("Brak połączenia z Home Assistant.", "No Home Assistant connection.", 503)
+                    if isinstance(body.get("ustawienia"), dict):          # tryb i granice; zapisy robi potem strażnik
+                        c = store.control_copy()
+                        store.set_control({**c, "pompa": PS.normal({**(c.get("pompa") or {}), **body["ustawienia"]})})
+                        return self._json({"ok": True})
+                    if body.get("potwierdzam") is not True:
+                        raise PS.PumpError("Brak potwierdzenia.", "Not confirmed.")
+                    dev = next((d for d in (store.devices_copy() or {}).get("dodatkowe", []) if d["id"] == body.get("id") and d["kategoria"] == "pompa_ciepla"), None)
+                    if dev is None:
+                        raise PS.PumpError("Nie ma takiej pompy.", "There is no such pump.", 404)
+                    with runner._step:                # nie w połowie kroku strażnika
+                        return self._json(PS.set_manual(runner.client, store, dev, runner.client.states(), str(body.get("klucz")), body.get("wartosc"), runner.local_now()))
+                except (PS.PumpError, DV.DeviceError) as e:
+                    return self._json({"ok": False, "blad": e.msg}, getattr(e, "code", 400))
+                except Exception as e:  # noqa: BLE001 – HA nie odpowiada: nic nie zapisujemy
+                    return self._json({"ok": False, "blad": {"pl": f"Nie udało się zapisać: {e}", "en": f"Couldn't write: {e}"}}, 502)
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”
                 from . import ev as EV
                 body = self._body()
@@ -733,6 +757,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 from . import sprzedaz as SP
                 from . import rozdzielacz as RZ
                 from . import tryby as TR
+                from . import pompa_ster as PS
                 sale, was = SP.normal(body.get("sprzedaz") or store.control.get("sprzedaz")), SP.normal(store.control.get("sprzedaz"))
                 if sale["tryb"] == "sterowanie" and was["tryb"] != "sterowanie" and body.get("potwierdzam_sprzedaz") is not True:
                     return self._json({"ok": False, "blad": {"pl": "Sprzedaż z baterii trzeba potwierdzić.",
@@ -745,6 +770,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                                    "interwal_min": iv if iv in INTERVALS else None,
                                    "przycisk": body.get("przycisk", True) is not False, "sprzedaz": sale,
                                    "tryby": TR.normal(body.get("tryby") or store.control.get("tryby")),
+                                   "pompa": PS.normal(body.get("pompa") or store.control.get("pompa")),
                                    "nadwyzka": RZ.normal(body.get("nadwyzka") or store.control.get("nadwyzka")),
                                    "limit_dzienny": lim if lim in (2, 4, 6) else 4})
                 store.wake.set()                      # nowy odstęp / tryb – przelicz od razu

@@ -371,7 +371,20 @@ Needs the [HeishaMon integration](https://github.com/kamaradclimber/heishamon-ho
 eManager then offers the pump under **Found in your home** and fills in its power, temperatures, mode and what it is heating.
 Readings your pump doesn't have stay empty. **Indoor temperature** is optional and you pick it yourself: any room sensor or
 thermostat. Tap the pump's tile on **Now** for 24-hour charts and all readings; the charts come from Home Assistant's own history.
-eManager only reads the pump, it doesn't change its settings.
+
+The same window has the pump's **control mode** (test feature; checked only on a simulated pump so far). eManager finds the
+entities it writes to by the integration's own fixed identifiers, so you can rename them freely and never have to pick them.
+
+- **Comfort** (default): the pump does its own thing, eManager changes nothing.
+- **Smart**: while the battery sells power, eManager lowers the heating by 3°C on the curve (5°C with a direct water temperature,
+  1°C with a room thermostat) and the hot water target to your lowest temperature, then puts your settings back. Works in
+  *Control*; in *Trial* it only logs what it would do.
+- **Manual**: you set the heating, hot water and quiet mode yourself, and only what you confirm is written.
+
+Limits that always apply: eManager never switches the pump off or changes its operating mode; heating is not lowered without an
+indoor sensor, near your lowest house temperature, or in frost close to the outdoor temperature at which the pump's electric heater starts;
+defrosting, forced hot water and sterilisation come first; at most 4 changes a day, 3 hours each. If you change a setting
+meanwhile, yours stays. After a restart eManager still remembers what to put back.
 
 #### EV chargers popular in the UK
 

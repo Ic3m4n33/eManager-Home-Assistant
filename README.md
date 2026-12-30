@@ -29,7 +29,7 @@
 
 - **Inverters:** Solis, SolaX, Deye / Sunsynk, GivEnergy, Huawei SUN2000, Fox ESS, SolarEdge, Sigenergy. Tesla Powerwall is read only. For any other inverter you can pick the entities yourself.
 - **Tariffs:** fixed periods, or Octopus Energy including Agile
-- **Also:** Solcast, myenergi Eddi, EV chargers, and Panasonic heat pumps through HeishaMon (readings only)
+- **Also:** Solcast, myenergi Eddi, EV chargers, and Panasonic heat pumps through HeishaMon
 
 I can only test on my own Solis system, so the other brands need testers.
 
