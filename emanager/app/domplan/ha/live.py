@@ -1559,6 +1559,11 @@ class Runner:
                     self.store.snapshot(), now, self.notice, flow=f, selling=sale, przydzial=share)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
+        try:                                                  # pompa ciepła: przed sprzedażą, żeby zdążyła zwolnić prąd
+            from . import pompa_ster as PS
+            PS.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, now, PS.zamiar(self.store, now), self.notice)
+        except Exception as e:  # noqa: BLE001 – pompa nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] pompa ciepła – błąd: {e}", "en": f"[eManager] heat pump – error: {e}"})
         selling = True                                        # błąd sprzedaży: ładowanie też czeka minutę
         try:                                                  # sprzedaż z baterii; dopóki trwa, sterownik ładowania czeka
             from . import eddi as ED

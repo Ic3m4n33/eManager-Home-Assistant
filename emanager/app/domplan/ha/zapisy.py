@@ -113,7 +113,7 @@ def settle(store, writes: list[dict], want: dict | None, snap: dict | None, now:
 
 # ---- licznik ------------------------------------------------------------------------------------------------
 def stats(store, now: datetime, brand: str | None = None) -> dict:
-    """Zapisy do falownika: dziś, średnio na dobę z ostatnich 30 dni i próg ostrzeżenia. Ładowarka i grzałka się nie liczą.
+    """Zapisy do falownika: dziś, średnio na dobę z ostatnich 30 dni i próg ostrzeżenia. Ładowarka, grzałka i pompa ciepła się nie liczą.
     Dziennik ma 500 wpisów, więc przy wielu zapisach średnia obejmuje mniej dni („dni”)."""
     days: dict[str, int] = {}
     first = None
@@ -122,7 +122,7 @@ def stats(store, now: datetime, brand: str | None = None) -> dict:
         if not t or t < now - timedelta(days=30):
             continue
         first = min(first or t, t)
-        if w.get("urzadzenie") in ("ev", "eddi") or w.get("zrodlo") not in ("auto", "przycisk"):
+        if w.get("urzadzenie") in ("ev", "eddi", "pompa") or w.get("zrodlo") not in ("auto", "przycisk"):
             continue
         n = sum(1 for r in w.get("zmiany") or [] if r.get("stan") in OK_STATES)
         days[t.date().isoformat()] = days.get(t.date().isoformat(), 0) + n

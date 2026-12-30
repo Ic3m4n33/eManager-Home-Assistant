@@ -342,6 +342,15 @@ class HAClient:
             raise HAError(f"Zła encja dla {domain}.{service}: {eid}")
         self._req("POST", f"/api/services/{domain}/{service}", body=data)
 
+    # ---- Sterowanie pompą ciepła (pompa_ster.py): tylko temperatury zadane i cicha praca. Bez włączników, więc pompy nie da się stąd wyłączyć.
+    PUMP_CALLS = {("number", "set_value"), ("select", "select_option")}
+
+    def pump_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
+        eid = str(data.get("entity_id") or "")
+        if not confirmed or (domain, service) not in self.PUMP_CALLS or "/" in eid or eid.split(".", 1)[0] != domain:
+            raise HAError(f"Tej akcji eManager nie używa do sterowania pompą: {domain}.{service} {eid}")
+        self._req("POST", f"/api/services/{domain}/{service}", body=data)
+
     def logbook(self, message: str, entity_id: str | None = None) -> None:
         """Wpis w dzienniku HA (Logbook) – ślad zmiany widoczny też w historii encji. Nic nie steruje."""
         body = {"name": "eManager", "message": message}

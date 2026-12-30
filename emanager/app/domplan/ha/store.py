@@ -29,6 +29,11 @@ def sale_settings(x) -> dict:
     return normal(x)
 
 
+def pump_settings(x) -> dict:
+    from .pompa_ster import normal
+    return normal(x)
+
+
 class Store:
     def __init__(self, folder: str | Path | None = None):
         self.dir = Path(folder) if folder else None
@@ -51,12 +56,14 @@ class Store:
         self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                               "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
                               "sprzedaz": sale_settings(None),   # sprzedaż z baterii do sieci: domyślnie wyłączona
+                              "pompa": pump_settings(None),      # pompa ciepła: domyślnie „komfort”, eManager nic nie zmienia
                               "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
         self.clock: dict = {}                      # zegar falownika (zegar.json): noce, stan, kiedy zgłoszono
         self.guard: dict = {}                      # ustawienia falownika zmienione poza eManager (pilnuj.json, pilnuj.py)
         self.sale: dict = {}                       # sprzedaż z baterii (sprzedaz.json): co trwa i co przywrócić
+        self.pump: dict = {}                       # sterowanie pompą ciepła (pompa_ster.json): co trwa i co przywrócić
         self.sale_info: dict | None = None         # czy z tego falownika da się sprzedawać
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
@@ -111,6 +118,7 @@ class Store:
                                     "przycisk": c.get("przycisk", True) is not False,
                                     "od_zapisu": c.get("od_zapisu"),
                                     "sprzedaz": sale_settings(c.get("sprzedaz")),
+                                    "pompa": pump_settings(c.get("pompa")),
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
                     # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
@@ -128,7 +136,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -413,7 +421,7 @@ class Store:
             d = str(w.get("czas", ""))[:10]
             if not d:
                 continue
-            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi"):
+            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi", "pompa"):
                 inv[d] += sum(1 for r in w.get("zmiany") or [] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
             elif w.get("zrodlo") == "zewnetrzna":
                 ext[d] += len(w.get("zmiany") or [])
@@ -471,6 +479,15 @@ class Store:
         with self.lock:
             self.sale.update(json.loads(json.dumps(kw)))
             self._save("sprzedaz.json", self.sale)
+
+    def pump_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.pump))
+
+    def pump_update(self, **kw) -> None:
+        with self.lock:
+            self.pump.update(json.loads(json.dumps(kw)))
+            self._save("pompa_ster.json", self.pump)
 
     def eddi_copy(self) -> dict:
         with self.lock:

@@ -4,6 +4,7 @@
 **One decision about surplus sun, safer car charging**
 
 - **Surplus sun (test feature, Trial by default):** every minute eManager works out where each watt comes from and goes to, then compares in pence where surplus sun is worth most: the battery, the car, hot water or the grid. It explains the choice in a full sentence on Now. In Trial it only shows what it would choose; switch it to Decides in Settings → Mode to let the car and the Eddi follow it. You can also put the car or the water first.
+- **Heat pump control: Panasonic through HeishaMon (test feature, off by default):** tap the pump on Now and choose Comfort (the pump does its own thing), Smart (the pump uses less while the battery sells power) or Manual (you set it yourself). You choose the lowest house and hot water temperatures; eManager never switches the pump off and always puts your settings back. It finds the control entities itself, also after you rename them. Checked only on a simulated pump, so please send your log.
 - **Car charging:** a departure time no longer blocks *Charge now*, solar charging or a cheap window that starts before midnight; it only ends the cheap window it falls in. Power sent to the grid no longer uses up the car's share of the main fuse. When the grid reading is missing, the car's limit is worked out cautiously instead of allowing full power.
 
 ## 0.37.10
