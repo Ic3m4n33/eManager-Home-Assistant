@@ -69,10 +69,12 @@ class HotWaterSpec:
     oil_price_per_litre: float = 1.0   # £/L
     oil_kwh_per_litre: float = 10.35   # kerosene, approx.
     boiler_eff: float = 0.70           # hot-water-only boiler efficiency (realistic, not rated)
+    from_grid: bool = True             # may the plan switch the immersion on from the grid
+    other_p: float | None = None       # home without oil: what a kWh of heat costs when the sun doesn't give it
 
     @property
     def oil_pence_per_kwh_heat(self) -> float:
-        return self.oil_price_per_litre * 100 / self.oil_kwh_per_litre / self.boiler_eff
+        return self.other_p if self.other_p is not None else self.oil_price_per_litre * 100 / self.oil_kwh_per_litre / self.boiler_eff
 
 
 @dataclass

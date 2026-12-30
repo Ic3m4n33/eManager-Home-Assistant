@@ -338,7 +338,8 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
             sun = p.export_kwh if p.state is not BatteryState.EXPORT else min(p.export_kwh, max(0.0, p.slot.pv_kwh - p.slot.load_kwh))
             if sun > 0:                                # prąd sprzedawany z baterii to nie nadwyżka słońca
                 chunks.append((p.slot.export_p, i, "export", sun))
-            chunks.append((p.slot.import_p, i, "grid", slot_cap))
+            if hw.from_grid:
+                chunks.append((p.slot.import_p, i, "grid", slot_cap))
         chunks.sort(key=lambda c: c[0])
 
         need = hw.daily_need_kwh
@@ -369,7 +370,8 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
 
         if need > 1e-9:  # the rest comes from oil, just before it is needed
             p = plans[idxs[-1]]
-            p.heat_source = HeatSource.OIL if p.heat_kwh == 0 else p.heat_source
+            other = HeatSource.GRID if hw.other_p is not None else HeatSource.OIL
+            p.heat_source = other if p.heat_kwh == 0 else p.heat_source
             p.heat_kwh += need
             p.heat_cost_p += need * oil_p
             p.oil_cost_p += need * oil_p

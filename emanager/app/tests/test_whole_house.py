@@ -27,7 +27,7 @@ SEL = "select.eddi"
 class Dom(World):
     def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, pump="inteligentny"):
         R = random.Random(seed)
-        self.R, self.exp, self.peak, self.tank = R, exp, R.choice([1200, 3500, 5000]), 0.0
+        self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
         self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
         self.plug = sorted(R.uniform(7, 22) for _ in range(2)) if R.random() < .8 else (0, 24)
         self.press = R.uniform(9, 21) if R.random() < .4 else None
@@ -98,7 +98,7 @@ class Dom(World):
         else:
             bat = -min(-left, cap) if self.soc > 10 else 0
         spare = left - bat
-        water = min(3000, max(0.0, spare)) if self.v[SEL] == "Normal" and self.tank < 9 else 0.0
+        water = min(3000, max(0.0, spare)) if self.v[SEL] == "Normal" and self.tank < self.tank_max else 0.0
         return base + car + water, car, bat, base + car + water + bat - pv, pv, water
 
     def states(self):
@@ -215,3 +215,16 @@ def test_pump_leaves_more_power_for_the_sale(monkeypatch):
     (a, comfort), (b, smart) = one("komfort"), one("inteligentny")
     print(f"sprzedane: komfort {comfort:.2f} kWh, inteligentny {smart:.2f} kWh, dom {min(x[0] for x in b.warm):.1f}°C, pomiar {b.store.pump_copy().get('spadki')}")
     assert not a.hp.calls and b.hp.calls and smart > comfort + .3 and b.store.pump_copy()["spadki"][0] > 200
+
+
+@pytest.mark.parametrize("share", ["proba", "sterowanie"])
+@pytest.mark.parametrize("sale", [("13:00", "15:00", 50), ("16:00", "18:00", 50)])
+def test_the_heater_and_the_car_stand_still_while_the_battery_sells(monkeypatch, share, sale):
+    """Dokładnie ten błąd, od którego zaczęła się przebudowa: słoneczny dzień, grzałka grzeje, auto czeka, a bateria zaczyna sprzedawać."""
+    w = Dom(monkeypatch, 1, share, faults=False)
+    w.peak, w.clouds, w.spikes, w.press, w.tank_max, w.soc, w.block, w.plug = 5000, [], set(), None, 99, 95.0, sale, (12, 20)
+    w.day()
+    sold = [r for r in w.rows if r[7]]
+    before = [r for r in w.rows if r[0].hour == int(sale[0][:2]) - 1]
+    assert len(sold) > 60 and any(r[4] > 100 or r[3] > 100 for r in before), "ten dzień miał sprawdzić sprzedaż przy grzejącej wodzie lub aucie"
+    check(w)

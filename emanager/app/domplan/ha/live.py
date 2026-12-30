@@ -133,10 +133,11 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None) -> LiveResult:
+             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, devices: list[dict] | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
+    devices: urządzenia z ustawień; auto i grzałka mają własne pomiary, więc nie uczą prognozy zużycia domu;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -167,6 +168,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # kawałkami po 2 dni; kolejne: ostatnie ~30 min).
     cache = SlotCache(cache_path)
     slot_ids = [E.load_power, E.pv_power] + ([E.outdoor_temp] if E.outdoor_temp else [])
+    own = sorted({e for x in devices or [] if x.get("kategoria") in ("ev", "ciepla_woda") and (e := (x.get("encje") or {}).get("moc")) and e not in slot_ids})
+    slot_ids += own
     # zmiana encji (np. nowe połączenie z falownikiem) → historia przechodzi na nową encję, nie zaczyna się od zera
     for role, eid in (("zuzycie_domu", E.load_power), ("moc_pv", E.pv_power), ("temperatura", E.outdoor_temp)):
         cache.follow(role, eid)
@@ -187,11 +190,14 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                   need[E.load_power])
         cache.put(E.pv_power, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[E.pv_power], tz), units.get(E.pv_power)), sub),
                   need[E.pv_power])
+        for e in own:
+            cache.put(e, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[e], tz), units.get(e)), sub), need[e])
         if E.outdoor_temp:
             cache.put(E.outdoor_temp, sub, D.slot_mean(D.to_local(hist[E.outdoor_temp], tz), sub, np.nan), need[E.outdoor_temp])
     cache.prune(starts[0], set(slot_ids))     # klucze dodatków (% baterii, energia baterii) chroni mapa ról
     cache.save()
     load, pv = cache.get(E.load_power, starts), cache.get(E.pv_power, starts)
+    house = D.without_devices(load, [cache.get(e, starts) for e in own])
     # Recorder w HA domyślnie trzyma tylko 10 dni. Bierzemy wyłącznie dni z prawdziwymi danymi
     # (nie dopisujemy „typowych” dni, których nie było – zafałszowałyby test prognoz).
     real = np.flatnonzero(~np.isnan(load))
@@ -201,17 +207,18 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if avail < days:
         warn.append(("w.recorder_short", {"avail": int(avail), "days": days}))
         cut = len(load) - avail * D.SLOTS_PER_DAY
-        load, pv, starts = load[cut:], pv[cut:], starts[cut:]
+        load, pv, starts, house = load[cut:], pv[cut:], starts[cut:], house[cut:]
         h_start, days = starts[0], avail
     load_raw, pv_raw = load.copy(), pv.copy()       # prawdziwe pomiary (bez uzupełnień) – do porównań w GUI
     since = window_start(now)
     tail = next((i for i, s in enumerate(starts) if s >= since), len(starts))
     actual = [(starts[i], None if np.isnan(load_raw[i]) else float(load_raw[i]),
                None if np.isnan(pv_raw[i]) else float(pv_raw[i])) for i in range(tail, len(starts))]
+    actual_house = [(t, None if np.isnan(house[tail + i]) else float(house[tail + i]), p) for i, (t, _, p) in enumerate(actual)]
     gaps = int(np.isnan(load).sum())
     if gaps > len(load) * 0.3:
         warn.append(("w.gaps", {"gaps": gaps}))
-    load, pv = D.fill_typical(load), D.fill_typical(pv)
+    load, pv = D.fill_typical(house), D.fill_typical(pv)
     if E.outdoor_temp:
         temps = cache.get(E.outdoor_temp, starts)
         temps = _ffill(temps[-len(starts):], 8.0)
@@ -289,7 +296,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         sources = [PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts})]
     elif PV.uncovered(sources, {t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp) * k_sky for t in fut_starts[:48]}):
         warn.append(("w.no_solar_data", {}))          # plan liczy te godziny bez słońca (bezpiecznie: więcej z taniej nocy)
-    learned = learn(archive or {}, actual, now, [s.id for s in sources])   # czego nauczył się na własnych błędach
+    learned = learn(archive or {}, actual_house, now, [s.id for s in sources])   # czego nauczył się na własnych błędach
     pv_fc, pv_p10, pv_p90, pv_used = PV.combine(sources, learned.pv_mode, fut_starts)
     if external:      # historia zachmurzenia nie ma znaczenia, gdy słońce liczy Solcast / inna integracja
         warn[:] = [w for w in warn if w[0] != "w.cloud_hist"]
@@ -381,7 +388,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     pcfg = PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
                          export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
                          extra_entry_penalty=adapter.extra_entry_penalty)
-    hw = HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre)
+    # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
+    # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
+    heater = any(x.get("kategoria") == "ciepla_woda" and (x.get("encje") or {}).get("tryb_pracy") for x in devices or [])
+    hw = HotWaterSpec(daily_need_kwh=HotWaterSpec.daily_need_kwh if heater else 0.0, oil_price_per_litre=cfg.oil_price_per_litre, from_grid=False,
+                      other_p=None if E.oil_litres else min(s.import_p for s in fc[:48]))
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
@@ -1400,7 +1411,8 @@ class Runner:
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
-                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell())
+                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
+                         devices=self._devices())
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))
@@ -1441,6 +1453,10 @@ class Runner:
             self.store.running = False
             self._busy.release()
         return True
+
+    def _devices(self) -> list[dict]:
+        from . import devices as DV
+        return DV.all_devices(self.cfg, self.store.devices_copy())
 
     def _sell(self) -> dict | None:
         """Czy plan może liczyć na sprzedaż z baterii (sprzedaz.py). Błąd = nie może."""
