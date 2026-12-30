@@ -14,7 +14,7 @@ const WHERE = {"moc domu": ["1.37 kW", "teraz"], "moc sieci": ["4.73 kW", "teraz
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
-  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "zysk pompy": ["about 37p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
+  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
 
 async function run(b, size) {
   const p = await b.newPage({viewport: {width: SIZES[size][0], height: SIZES[size][1]}, locale: "en-GB"});

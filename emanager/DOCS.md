@@ -372,7 +372,7 @@ eManager then offers the pump under **Found in your home** and fills in its powe
 Readings your pump doesn't have stay empty. **Indoor temperature** is optional and you pick it yourself: any room sensor or
 thermostat. Tap the pump's tile on **Now** for 24-hour charts and all readings; the charts come from Home Assistant's own history.
 
-The same window has the pump's **control mode** (test feature; checked only on a simulated pump so far). eManager finds the
+The same window has the pump's **control mode**. eManager finds the
 entities it writes to by the integration's own fixed identifiers, so you can rename them freely and never have to pick them.
 
 - **Comfort** (default): the pump does its own thing, eManager changes nothing.
@@ -484,7 +484,7 @@ plus what eManager decided and why (house, solar above the house, grid and heate
 **Workday** integration (Settings → Devices & services → Add integration → Workday; it knows weekends and bank
 holidays). Read only for now; the next version uses it to decide whether the car charges at night or from the sun.
 
-#### Selling from the battery to the grid (test feature)
+#### Selling from the battery to the grid
 
 **Settings → Mode → Selling from the battery to the grid.** Off by default.
 
