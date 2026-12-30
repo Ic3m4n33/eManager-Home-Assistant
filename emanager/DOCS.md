@@ -405,6 +405,9 @@ Names and "part of" already set in Home Assistant's Energy dashboard (*individua
 | **A steadier plan** | an exceptional day of cooking, laundry or dishwashing is trimmed to the top of your normal range before the usage forecast learns from it. A habit (the same weekday, or three such days in a week) is kept. Weather-dependent circuits are never trimmed |
 | **Warnings** (on Now and on the phone) | a fridge or freezer that has used nothing for 6 hours; something always-on that uses clearly more for two days running; an oven or hob on for longer than ever before. The first ones are possible after about 9 days of data |
 
+One circuit often has two sensors: power (W) and a daily counter (kWh). Tick one; ticking the other swaps them. Untick a circuit and it leaves
+Reports at once, past days included; what no other circuit covers goes back to *Rest of the house*. Tick it again and its history returns.
+
 Whole-house and "balance" sensors are never added up. A car, Eddi or heat pump with its own meter in Devices **and** a circuit is counted
 once. If the circuits together use more than the house, Devices says so and suggests which one is part of which.
 Circuits are read only: they never switch anything and never take part in decisions about surplus sun or selling.

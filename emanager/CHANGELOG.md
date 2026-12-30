@@ -1,5 +1,15 @@
 # Changelog
 
+## Next version
+**A removed device is gone everywhere, at once**
+
+- **Reports, Where the electricity goes:** a circuit you untick disappears from every day, past days included. Electricity that no other circuit covers goes back to *Rest of the house*, so each day still adds up. Days saved by 0.38.0 and 0.38.1 are corrected by the update itself. Tick the circuit again and its history is back.
+- **Power and daily counter of one circuit:** only the power sensor is suggested now. Tick one and the other is unticked, keeping its name. If both were ticked before, they are counted once and Devices says so.
+- **Any device added, renamed or removed:** the plan, warnings and notifications are recalculated straight away instead of at the next half hour.
+- **Removed or replaced car charger (Zappi, Ohme, Wallbox, Hypervolt):** it gets back the settings it had before eManager. "Charge now" doesn't stay behind.
+- **Removed immersion diverter:** its last state and the learnt tank size are forgotten.
+- **Removed circuits:** measured dishwasher and washing machine runs are no longer used in the cheapest-hour hint.
+
 ## 0.38.1
 **Information that 0.38.0 removed is back**
 

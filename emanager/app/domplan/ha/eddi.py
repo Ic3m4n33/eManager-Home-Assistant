@@ -151,6 +151,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ciepla_woda")
     d = eddi_device(devices)
+    if not any(x.get("kategoria") == "ciepla_woda" for x in devices) and store.eddi_copy():
+        store.eddi_forget()                               # grzałka usunięta z Urządzeń: ani jej stan, ani wyuczony zbiornik nie przechodzą na następną
     if mode not in ("sterowanie", "proba") or not on or not d:
         return None
     dry = mode == "proba"

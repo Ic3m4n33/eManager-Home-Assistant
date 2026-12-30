@@ -1080,7 +1080,7 @@ const T = {
   ib_chg:"ładuje", ib_dis:"oddaje", ib_idle:"spoczynek", conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
   nt_none:"Nie znaleziono telefonów – zainstaluj aplikację Home Assistant na telefonie i zaloguj się.", nt_pick:"Zaznacz co najmniej jeden telefon.", nt_sent_n:"Wysłano na {n} – sprawdź telefony.",
   ob_found_t:"Mierniki obwodów", ob_found_d:"Rozpoznane obwody: {n} ({m}). Podpisz je, a zobaczysz, na co idzie prąd i ile to kosztuje.", ob_found_btn:"Sprawdź i podpisz", ob_n:"Podpisane obwody", ob_kinds:"Urządzenia i pomieszczenia",
-  ob_dbl_l:"Liczenie", ob_dbl_ok:"Każdy obwód raz", ob_dbl_chip:"Coś liczy się podwójnie", ob_lead:"Zaznacz obwody i napisz, co jest czym. eManager tylko je czyta, niczego nie włącza ani nie wyłącza.",
+  ob_dbl_l:"Liczenie", ob_dbl_ok:"Każdy obwód raz", ob_once:"Liczę raz, choć zaznaczono moc i licznik: {n}", ob_dbl_s:"„{co}” i „{w}” pokazują to samo zużycie. Jeśli to jeden obwód, odznacz jeden z nich.", ob_both:"To ten sam obwód, co zaznaczony też „{n}”: moc i licznik kWh. Odznacz jeden z nich.", ob_pair:"To ten sam obwód, co odznaczony przed chwilą „{n}”: moc i licznik kWh. Wystarczy jeden, inaczej ten sam prąd liczyłby się dwa razy.", ob_dbl_chip:"Coś liczy się podwójnie", ob_lead:"Zaznacz obwody i napisz, co jest czym. eManager tylko je czyta, niczego nie włącza ani nie wyłącza.",
   ob_why:"Co to daje", ob_w1:"W Raportach zobaczysz, ile kosztuje każdy obwód, z uwzględnieniem ceny z danej godziny, słońca i baterii.", ob_w2:"Jedno wielkie gotowanie albo pranie nie zmieni planu ładowania na kolejne dni.",
   ob_w3:"Dostaniesz ostrzeżenie, gdy lodówka stanie, weźmie wyraźnie więcej niż zwykle albo piekarnik zostanie włączony wyjątkowo długo.", ob_w4:"Prąd auta, grzania wody i pompy ciepła liczy się raz, także gdy mają własny miernik w Urządzeniach.",
   ob_none:"Nie rozpoznałem żadnego miernika obwodów. Jeśli go masz, znajdź poniżej jego czujnik mocy.", ob_name:"Nazwa", ob_kind:"Co to jest", ob_part:"Część innego obwodu", ob_part_no:"Nie, to osobny obwód", ob_part_h:"Na przykład piekarnik podłączony do obwodu kuchni. Dzięki temu nie policzę go dwa razy.",
@@ -1529,7 +1529,7 @@ const T = {
   ib_chg:"charging", ib_dis:"discharging", ib_idle:"idle", conn_l:"Connection load", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
   nt_none:"No phones found – install the Home Assistant app on your phone and sign in.", nt_pick:"Tick at least one phone.", nt_sent_n:"Sent to {n} – check your phones.",
   ob_found_t:"Circuit meters", ob_found_d:"Circuits recognised: {n} ({m}). Label them to see what uses the electricity and what it costs.", ob_found_btn:"Check and label", ob_n:"Labelled circuits", ob_kinds:"Appliances and rooms",
-  ob_dbl_l:"Counting", ob_dbl_ok:"Each circuit once", ob_dbl_chip:"Something is counted twice", ob_lead:"Tick the circuits and say what each one is. eManager only reads them, it never switches anything on or off.",
+  ob_dbl_l:"Counting", ob_dbl_ok:"Each circuit once", ob_once:"Counted once, although both power and counter are ticked: {n}", ob_dbl_s:"“{co}” and “{w}” show the same usage. If it is one circuit, untick one of them.", ob_both:"This is the same circuit as “{n}”, which is ticked too: power and kWh counter. Untick one of them.", ob_pair:"This is the same circuit as “{n}”, which was just unticked: power and kWh counter. One is enough, otherwise the same electricity would count twice.", ob_dbl_chip:"Something is counted twice", ob_lead:"Tick the circuits and say what each one is. eManager only reads them, it never switches anything on or off.",
   ob_why:"What you get", ob_w1:"Reports shows what each circuit costs, using that hour's price, the sun and the battery.", ob_w2:"One big cooking or laundry day doesn't change the charging plan for the following days.",
   ob_w3:"You get a warning when the fridge stops, uses clearly more than usual, or the oven is on for unusually long.", ob_w4:"Electricity for the car, hot water and heat pump is counted once, even when they have their own meter in Devices.",
   ob_none:"I didn't recognise any circuit meter. If you have one, find its power sensor below.", ob_name:"Name", ob_kind:"What it is", ob_part:"Part of another circuit", ob_part_no:"No, a separate circuit", ob_part_h:"For example an oven wired to the kitchen circuit. This way it isn't counted twice.",
@@ -4024,9 +4024,9 @@ function viewDevices() {
         + cell(tr("t_standing_s"), p.oplata_stala_pensy ? `${num(p.oplata_stala_pensy, 2)} ${cur().minor}` : esc(tr("st_unset")), !p.oplata_stala_pensy)
         + cell(tr("t_fuse_s"), p.bezpiecznik_a ? num(p.bezpiecznik_a, 0) + " A" : esc(tr("st_unset")), !p.bezpiecznik_a);
     } else if (d.kategoria === "obwody") {
-      const l = d.parametry.lista || [], dbl = (S.data && S.data.obwody || {}).podwojne;
+      const l = d.parametry.lista || [], od = S.data && S.data.obwody || {}, dbl = od.podwojne, once = od.raz || [];
       vals = cell(tr("ob_n"), l.length) + `<div class="full"><div class="label">${esc(tr("ob_kinds"))}</div><div class="v" style="font-size:14px;white-space:normal">${esc(l.slice(0, 6).map((r) => r.nazwa).join(", ") + (l.length > 6 ? "…" : ""))}</div></div>`
-        + `<div class="full"><div class="label">${esc(tr("ob_dbl_l"))}</div><div class="v" style="font-size:14px;white-space:normal${dbl ? ";color:var(--orange)" : ""}">${esc(tr(dbl ? "ob_dbl_chip" : "ob_dbl_ok"))}</div></div>`;
+        + `<div class="full"><div class="label">${esc(tr("ob_dbl_l"))}</div><div class="v" style="font-size:14px;white-space:normal${dbl ? ";color:var(--orange)" : ""}">${esc(dbl ? tr("ob_dbl_chip") : once.length ? tr("ob_once", {n: once.join(", ")}) : tr("ob_dbl_ok"))}</div></div>`;
     } else {
       vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r] && !(ON_NOW[d.kategoria] || []).includes(r)).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
@@ -4252,10 +4252,10 @@ async function openCircuits(dev) {
   const sh = S.sheet = {step: "obw", dev: d, cand: {}, rows: null, q: ""}; renderSheet();
   let r; try { r = await getJSON("api/obwody"); } catch (e) { r = {znalezione: [], pozostale: [], rodzaje: [], podwojne: null}; }
   if (S.sheet !== sh) return;
-  const have = Object.fromEntries((d.parametry.lista || []).map((x) => [x.encja, x])), known = new Set(r.znalezione.map((x) => x.encja)), fresh = !d.id;
+  const have = Object.fromEntries((d.parametry.lista || []).map((x) => [x.encja, x])), known = new Set(r.znalezione.map((x) => x.encja)), rest = Object.fromEntries((r.pozostale || []).map((x) => [x.encja, x])), fresh = !d.id;
   sh.api = r;
   sh.rows = r.znalezione.map((x) => ({...x, ...(have[x.encja] || {}), on: !!have[x.encja] || (fresh && x.polecany)}))
-    .concat((d.parametry.lista || []).filter((x) => !known.has(x.encja)).map((x) => ({...x, on: true, miernik: "Home Assistant", urzadzenie: "", stan: null, jednostka: ""})));
+    .concat((d.parametry.lista || []).filter((x) => !known.has(x.encja)).map((x) => ({miernik: "Home Assistant", urzadzenie: "", stan: null, jednostka: "", ...(rest[x.encja] || {}), ...x, on: true, licznik: /Wh$/.test((rest[x.encja] || {}).jednostka || "")})));
   sh.orig = circuitsOut(sh); renderSheet();
 }
 function circuitsOut(sh) { return JSON.stringify((sh.rows || []).filter((x) => x.on).map(({encja, nazwa, rodzaj, nad}) => ({encja, nazwa, rodzaj, nad: nad || null}))); }
@@ -4273,28 +4273,36 @@ function circuitsBody(sh) {
   const kinds = sh.api.rodzaje, on = sh.rows.filter((x) => x.on), sums = (x) => circuitTyp(x.rodzaj).typ !== "pomin", dbl = sh.api.podwojne;
   const row = (x) => { const i = sh.rows.indexOf(x), val = fmtState(x), up = on.filter((y) => y !== x && sums(y) && y.nad !== x.encja);
     const sub = [x.urzadzenie && x.urzadzenie !== x.nazwa ? x.urzadzenie : "", x.encja].filter(Boolean).join(" · ");
+    const two = x.para && on.find((y) => y !== x && y.para === x.para), same = two ? tr("ob_both", {n: two.nazwa}) : x.zamiast ? tr("ob_pair", {n: x.zamiast}) : "";
     return `<div class="obw"><label><input type="checkbox" data-obon="${i}" ${x.on ? "checked" : ""}><span class="nm"><b>${esc(x.nazwa)}</b><span class="small muted">${esc(sub)}</span></span><span class="now"${val === null ? ' style="color:var(--orange);font-weight:400"' : ""}>${esc(val ?? tr("ob_gone"))}</span></label>
       ${x.on ? `<div class="set"><div class="field"><label for="obn${i}">${esc(tr("ob_name"))}</label><input id="obn${i}" data-obn="${i}" maxlength="60" value="${esc(x.nazwa)}"></div>
         <div class="field"><label for="obk${i}">${esc(tr("ob_kind"))}</label><select id="obk${i}" data-obk="${i}">${kinds.map((k) => `<option value="${k.k}" ${k.k === x.rodzaj ? "selected" : ""}>${esc(k[LANG])}</option>`).join("")}</select></div>
         ${sums(x) && up.length ? `<div class="field"><label for="obp${i}">${esc(tr("ob_part"))}</label><select id="obp${i}" data-obp="${i}"><option value="">${esc(tr("ob_part_no"))}</option>${up.map((y) => `<option value="${esc(y.encja)}" ${y.encja === x.nad ? "selected" : ""}>${esc(y.nazwa)}</option>`).join("")}</select></div>` : ""}</div>
-        <p class="small muted" style="margin:8px 0 0">${esc([circuitHint(x.rodzaj), x.szacunek ? tr("ob_est") : "", x.licznik ? tr("ob_cnt") : ""].filter(Boolean).join(" "))}</p>` : ""}</div>`; };
+        <p class="small muted" style="margin:8px 0 0">${esc([circuitHint(x.rodzaj), x.szacunek ? tr("ob_est") : "", x.licznik ? tr("ob_cnt") : ""].filter(Boolean).join(" "))}</p>${same ? `<p class="small" style="margin:6px 0 0;color:var(--orange)">${esc(same)}</p>` : ""}` : ""}</div>`; };
   const meters = [...new Set(sh.rows.map((x) => x.miernik))];
   return `${sh.err ? `<div class="formerr">${esc(L(sh.err))}</div>` : ""}<p style="margin:0 0 10px">${esc(tr("ob_lead"))}</p>
-    ${dbl ? `<div class="invbox wybierz">${icon("warn", 18)}<div style="flex:1;min-width:0"><p>${esc(tr("ob_dbl", {a: num(dbl.obwody_kwh, 0), b: num(dbl.dom_kwh, 0)}))} ${esc(dbl.co ? tr("ob_dbl_p", {co: dbl.co, w: dbl.w_czym}) : tr("ob_dbl_q"))}</p></div></div>` : ""}
+    ${dbl ? `<div class="invbox wybierz">${icon("warn", 18)}<div style="flex:1;min-width:0"><p>${dbl.to_samo ? esc(tr("ob_dbl_s", {co: dbl.co, w: dbl.w_czym})) : `${esc(tr("ob_dbl", {a: num(dbl.obwody_kwh, 0), b: num(dbl.dom_kwh, 0)}))} ${esc(dbl.co ? tr("ob_dbl_p", {co: dbl.co, w: dbl.w_czym}) : tr("ob_dbl_q"))}`}</p></div></div>` : ""}
     <details class="how"><summary>${esc(tr("ob_why"))}</summary><ul class="small" style="margin:6px 0 10px;padding-left:20px">${[1, 2, 3, 4].map((k) => `<li>${esc(tr("ob_w" + k))}</li>`).join("")}</ul></details>
     ${sh.rows.length ? "" : `<p class="muted">${esc(tr("ob_none"))}</p>`}
     ${meters.map((m) => `<h3 class="rsec" style="margin:16px 0 8px">${esc(m)}</h3>${sh.rows.filter((x) => x.miernik === m).map(row).join("")}`).join("")}
     ${on.length > 1 ? `<p class="small muted" style="margin:4px 0 0">${esc(tr("ob_part"))}: ${esc(tr("ob_part_h"))}</p>` : ""}
     <div class="field"><label for="obq">${esc(tr("ob_more"))}</label><div class="h">${esc(tr("ob_more_h"))}</div><input id="obq" type="search" autocomplete="off" aria-label="${esc(tr("ob_find"))}" placeholder="${esc(tr("ob_find_ph"))}" value="${esc(sh.q)}"><div id="obHits" style="margin-top:8px">${circuitHits(sh)}</div></div>`;
 }
+// moc i licznik kWh jednego obwodu: zaznaczenie jednego odznacza drugie i przejmuje jego podpis
+function circuitPair(sh, x) {
+  x.zamiast = null; if (!x.para) return;
+  sh.rows.filter((y) => y !== x && y.on && y.para === x.para).forEach((y) => {
+    y.on = false; y.zamiast = null; Object.assign(x, {nazwa: y.nazwa, rodzaj: y.rodzaj, nad: y.nad === x.encja ? null : y.nad, zamiast: y.encja});
+    sh.rows.forEach((z) => { if (z !== x && z.nad === y.encja) z.nad = x.encja; }); });
+}
 function bindCircuits(sh) {
   if (!sh.rows) return;
   const all = (q, f) => document.querySelectorAll("#sheet " + q).forEach(f);
-  all("[data-obon]", (el) => el.onchange = () => { const x = sh.rows[+el.dataset.obon]; x.on = el.checked; if (!x.on) sh.rows.forEach((y) => { if (y.nad === x.encja) y.nad = null; }); renderSheet(); });
+  all("[data-obon]", (el) => el.onchange = () => { const x = sh.rows[+el.dataset.obon]; x.on = el.checked; if (x.on) circuitPair(sh, x); else sh.rows.forEach((y) => { if (y.nad === x.encja) y.nad = null; }); renderSheet(); });
   all("[data-obn]", (el) => { el.oninput = () => { sh.rows[+el.dataset.obn].nazwa = el.value; el.closest(".obw").querySelector(".nm b").textContent = el.value; }; });
   all("[data-obk]", (el) => el.onchange = () => { if (S.drawing) return; const x = sh.rows[+el.dataset.obk]; x.rodzaj = el.value; if (circuitTyp(x.rodzaj).typ === "pomin") { x.nad = null; sh.rows.forEach((y) => { if (y.nad === x.encja) y.nad = null; }); } renderSheet(); });
   all("[data-obp]", (el) => el.onchange = () => { if (S.drawing) return; sh.rows[+el.dataset.obp].nad = el.value || null; renderSheet(); });
-  const hits = () => all("[data-obadd]", (b) => b.onclick = () => { const x = sh.api.pozostale.find((y) => y.encja === b.dataset.obadd); sh.rows.push({...x, on: true, nad: null, licznik: /Wh$/.test(x.jednostka || "")}); sh.q = ""; renderSheet(); });
+  const hits = () => all("[data-obadd]", (b) => b.onclick = () => { const x = sh.api.pozostale.find((y) => y.encja === b.dataset.obadd); const n = {...x, on: true, nad: null, licznik: /Wh$/.test(x.jednostka || "")}; sh.rows.push(n); circuitPair(sh, n); sh.q = ""; renderSheet(); });
   hits(); const q = $("#obq"); if (q) q.oninput = () => { sh.q = q.value; $("#obHits").innerHTML = circuitHits(sh); hits(); };
 }
 async function openSheet(dev, focusId) {

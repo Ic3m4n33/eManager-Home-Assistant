@@ -1608,7 +1608,7 @@ class Runner:
                 self.store.set_intents(r.intents_state, was=zam)
             try:                                                  # koszty obwodów, przebiegi, ostrzeżenia – nie mogą zatrzymać planu
                 from . import obwody as OB
-                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz)
+                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz, failed=any(k == "w.obwody" for k, _ in r.warning_keys))
             except Exception as e:  # noqa: BLE001
                 r.obwody = None
                 self.log({"pl": f"[eManager] obwody domu – błąd: {e}", "en": f"[eManager] home circuits – error: {e}"})

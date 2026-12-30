@@ -174,11 +174,24 @@ def _porzadek(store, cars: list[dict]) -> None:
         store.ev_update(dev=ids[0], auta={k: v for k, v in a.items() if k in ids})
 
 
+def _zwolnij_usuniete(client, store, states: dict, now: datetime, ids: set) -> None:
+    """Ładowarka usunięta z Urządzeń: dostaje z powrotem swoje ustawienia, a jej „Ładuj teraz” nie przechodzi na następną."""
+    e = store.ev_copy()
+    if (e.get("marka") or {}).get("id", None) not in (None, *ids):
+        _oddaj(client, store, None, states, e, now)
+    for k, a in (e.get("auta") or {}).items():
+        if k not in ids and a.get("marka"):
+            _oddaj(client, Kolejne(store, k), None, states, a, now)
+    if not ids and (e.get("teraz_do") or e.get("auta") or e.get("dev")):
+        store.ev_update(teraz_do=None, auta={}, dev=None)
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False,
          przydzial: dict | None = None) -> dict | None:
     """Jeden krok dla wszystkich ładowarek (co minutę). Każda następna widzi na liczniku to, co przed chwilą dostały poprzednie,
     więc razem nie przekroczą bezpiecznika ani nie podzielą dwa razy tego samego słońca. Zwraca wynik pierwszej."""
     cars = auta(devices)
+    _zwolnij_usuniete(client, store, states, now, {c["id"] for c in cars})
     if len(cars) < 2:
         if cars and store.ev_copy().get("auta"):
             _porzadek(store, cars)
@@ -219,7 +232,12 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ev")
     ev = store.ev_copy()
     d = ev_device(devices)
-    if ev.get("marka") and (mode != "sterowanie" or not on or not d):
+    was = (ev.get("marka") or {}).get("urz")
+    if d and was and was["id"] == d["id"] and (was["marka"], was["encje"]) != (d.get("marka"), d.get("encje")):      # pod tą samą nazwą jest już inna ładowarka
+        _oddaj(client, store, None, states, ev, now)
+        store.ev_update(marka=None)
+        ev = store.ev_copy()
+    if ev.get("marka") and d and (mode != "sterowanie" or not on):
         _oddaj(client, store, next((x for x in devices if x.get("id") == ev["marka"].get("id")), None), states, ev, now)
     if mode not in ("sterowanie", "proba") or not on or not d:
         _release_hold(client, store, cfg, ev, now, notice)          # bezpiecznie: nic nie trzymamy
@@ -425,7 +443,8 @@ def _krok_marki(client, store, d, states, ev, now, notice, dry, target, slonce, 
     nowa = prosba and ev.get("teraz_do") and (not stop or datetime.fromisoformat(ev["teraz_do"]) - timedelta(hours=NOW_HOURS) >= datetime.fromisoformat(stop))
     if czemu := LA.wolno_wyslac(ev, kom, now, bool(nowa), obniza=target < (cur or 0)):
         return {"stan": why, "prad": cur, "czeka": czemu}
-    M = {**LA.zanotuj(ev, kom, now, LA.zapamietaj(d, states)), "id": d.get("id")}
+    M = {**LA.zanotuj(ev, kom, now, LA.zapamietaj(d, states)), "id": d.get("id"),
+         "urz": {k: d.get(k) for k in ("id", "kategoria", "marka", "encje")}}         # komu oddać ustawienia, także po usunięciu albo wymianie ładowarki
     try:
         for dom, svc, x in kom:
             client.charger_call(dom, svc, x, confirmed=True)
@@ -468,6 +487,7 @@ def _po_petli(client, store, cfg, d, states, now, flow) -> None:
 
 def _oddaj(client, store, d, states, ev, now) -> None:
     """Koniec sterowania: ładowarka wraca do ustawień, które miała wcześniej."""
+    d = (ev.get("marka") or {}).get("urz") or d
     kom = LA.oddaj(d, states, ev)
     if kom and LA.prad(d, states) is None:
         return                                                       # bez odczytu spróbujemy za minutę
