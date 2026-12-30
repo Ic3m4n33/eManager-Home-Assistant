@@ -20,7 +20,7 @@ DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": Tr
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
 CZEST = ("kazda", "godzina", "dzien", "problemy")
-PROBLEM_KEYS = ("zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ceny_brak", "zewn")
+PROBLEM_KEYS = ("zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ev_lacznosc", "ev_glucha", "ceny_brak", "zewn")
 SUM_MAX = 8              # tyle zmian wypisujemy w podsumowaniu, reszta jako „+N”
 
 

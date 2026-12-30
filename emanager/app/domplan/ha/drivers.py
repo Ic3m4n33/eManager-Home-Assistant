@@ -345,8 +345,8 @@ _OCPP = {
 }
 
 # --- Ładowarki samochodu popularne w UK ---
-# Integracje chmurowe nie przyjmują limitu 0 A (Wallbox, Hypervolt, Zaptec min. 6 A) albo nie mają limitu w amperach
-# (Zappi, Ohme, Pod Point – tryby / harmonogramy). Zappi, Ohme, Wallbox i Hypervolt steruje ladowarki.py, pozostałe tylko czytamy.
+# Integracje chmurowe nie przyjmują limitu 0 A (Wallbox, Hypervolt) albo nie mają limitu w amperach
+# (Zappi, Ohme, Pod Point – tryby / harmonogramy). Zappi, Ohme, Wallbox, Hypervolt i Zaptec steruje ladowarki.py, pozostałe tylko czytamy.
 _EV_READONLY = ["limit_pradu", "sterowanie"]
 # myenergi Zappi (Marketplace: CJNE/ha-myenergi): sensor.myenergi_zappi_<numer>_power_ct_internal_load, …_plug_status…
 _EV_ZAPPI = {
@@ -411,10 +411,10 @@ _EV_TESLA = {
 # …_laczna_moc_ladowania_sesji, number.<nazwa>_maksymalny_prad_ladowarki, switch.<nazwa>_ladowanie
 _EV_ZAPTEC = {
     "moc": ["charge_power$", "moc_ladowania$"],
-    "stan": ["charger_mode", "tryb_ladowarki"],
-    "energia_sesji": ["session_total_charge", "laczna_moc_ladowania_sesji", "session_energy"],   # bieżąca sesja przed „zakończoną”
-    "limit_pradu": ["charger_max_current", "available_current", "maksymalny_prad_ladowarki"],
-    "sterowanie": ["_charging$", "_ladowanie$"],
+    "stan": ["charger_operation_mode", "charger_mode", "tryb_ladowarki"],
+    "energia_sesji": ["total_charge_power_session", "session_total_charge", "laczna_moc_ladowania_sesji", "session_energy"],   # bieżąca sesja przed „zakończoną”
+    "limit_pradu": ["charger_max_current", "maksymalny_prad_ladowarki"],      # „Available current” instalacji eManager znajduje sam (ladowarki.py)
+    "sterowanie": ["charger_operation_mode", "_charging$", "_ladowanie$"],
 }
 
 DRIVERS = {
@@ -455,14 +455,14 @@ DRIVERS = {
              "words": ["heishamon", "aquarea", "panasonic_heat_pump"], "patterns": _HP_HEISHAMON, "zapis": False,
              "znaki": {"pl": "Integracja HeishaMon (HACS). eManager czyta pompę i może nią sterować: tryb wybierasz po dotknięciu pompy na zakładce Teraz. Encje do sterowania znajduje sam.",
                        "en": "HeishaMon integration (HACS). eManager reads the pump and can control it: tap the pump on Now to choose the mode. It finds the control entities itself."}},
-    "zaptec_go": {"kat": "ev", "label": {"pl": "Zaptec Go", "en": "Zaptec Go"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
+    "zaptec_go": {"kat": "ev", "label": {"pl": "Zaptec Go", "en": "Zaptec Go"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": True,
               "brak": ["podlaczony", "tryb", "bateria_auta"],
-              "znaki": {"pl": "Integracja Zaptec (Marketplace, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "Zaptec integration (Marketplace, cloud). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
-    "zaptec_go2": {"kat": "ev", "label": {"pl": "Zaptec Go 2", "en": "Zaptec Go 2"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": False,
+              "znaki": {"pl": "Integracja Zaptec (Marketplace, chmura). eManager wstrzymuje i wznawia ładowanie oraz ustawia prąd. Prąd podnosi najwyżej co 15 minut, tak jak zaleca Zaptec. Konto Zaptec musi mieć rolę Owner albo Service, a w Zaptec Portal trzeba wyłączyć tryb stand-alone i Zaptec Sense. Dokładniejsze sterowanie, także bez internetu, daje OCPP.",
+                        "en": "Zaptec integration (Marketplace, cloud). eManager pauses and resumes charging and sets the current. It raises the current at most every 15 minutes, as Zaptec recommends. The Zaptec account needs the Owner or Service role, and stand-alone mode and Zaptec Sense must be off in the Zaptec Portal. OCPP gives finer control that also works without the internet."}},
+    "zaptec_go2": {"kat": "ev", "label": {"pl": "Zaptec Go 2", "en": "Zaptec Go 2"}, "words": ["zaptec", "zap_"], "patterns": _EV_ZAPTEC, "zapis": True,
               "brak": ["podlaczony", "tryb", "bateria_auta"],
-              "znaki": {"pl": "Integracja Zaptec (Marketplace, chmura). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "Zaptec integration (Marketplace, cloud). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+              "znaki": {"pl": "Integracja Zaptec (Marketplace, chmura). eManager wstrzymuje i wznawia ładowanie oraz ustawia prąd. Prąd podnosi najwyżej co 15 minut, tak jak zaleca Zaptec. Konto Zaptec musi mieć rolę Owner albo Service, a w Zaptec Portal trzeba wyłączyć tryb stand-alone i Zaptec Sense. Dokładniejsze sterowanie, także bez internetu, daje OCPP.",
+                        "en": "Zaptec integration (Marketplace, cloud). eManager pauses and resumes charging and sets the current. It raises the current at most every 15 minutes, as Zaptec recommends. The Zaptec account needs the Owner or Service role, and stand-alone mode and Zaptec Sense must be off in the Zaptec Portal. OCPP gives finer control that also works without the internet."}},
     "solis_solax_modbus": {"integracja": ['solax_modbus'], "label": {"pl": "Solis – Solax Modbus (RS485 → Ethernet)", "en": "Solis – Solax Modbus (RS485 → Ethernet)"},
                            "words": ["solax", "solis"], "patterns": _SOLAX_MODBUS,
                            "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},

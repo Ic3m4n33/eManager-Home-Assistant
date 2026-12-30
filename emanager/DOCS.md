@@ -474,18 +474,30 @@ power, status, car connected, mode and session energy by itself (most appear und
 | **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | **reads and controls**: current and pause |
 | **Pod Point** (Solo 3) | Pod Point (Marketplace: mattrayner/pod-point-home-assistant-component) | reads and advises – no live power: pick a circuit monitor (e.g. Emporia) as **Power**, so add it with **Add device** |
 | **Tesla Wall Connector** | built-in Tesla Wall Connector integration | reads and advises |
-| **Zaptec Go / Go 2** (cloud) | Zaptec (Marketplace: custom-components/zaptec) | reads and advises |
+| **Zaptec Go / Go 2** (cloud) | Zaptec (Marketplace: custom-components/zaptec) | **reads and controls**: current and pause |
 | **Any OCPP charger** – Zaptec, Wallbox, Easee, GivEnergy, Hypervolt 3 and others that speak OCPP 1.6J | OCPP (Marketplace) | **reads and controls** |
 
 **How eManager controls each charger.**
 - **OCPP** is local and the most precise: eManager sets the current every minute, 0 A means pause.
 - **Wallbox and Hypervolt**: eManager sets the current (from 6 A) and uses the integration's own pause switch.
 - **Zappi**: *Fast* for the grid hours, *Eco+* for the sun (the Zappi follows the surplus itself), *Stopped* to wait.
+- **Zaptec through its cloud**: eManager pauses and resumes with the integration's *Charging* switch and sets the current of the installation, which is
+  what Zaptec recommends (with several chargers in one installation it sets the charger's own maximum instead). Zaptec advises against changing the current
+  more often than every 15 minutes, so eManager raises it at most that often. It lowers it at once when the main fuse needs it. On surplus sun it uses 80% of
+  the surplus, so a small cloud doesn't call for a change. A newly plugged-in car can charge for a minute or two before eManager sees it and pauses it.
+  *You need:* the Owner or Service role on the Zaptec account, and stand-alone mode and Zaptec Sense switched off in the Zaptec Portal.
 - **Ohme** can't be given a current. eManager charges at full power only when that fits within your main fuse, otherwise it pauses.
 
-These four answer through the maker's cloud, so a change can take about a minute. eManager repeats a command only when it had no
+All except OCPP answer through the maker's cloud, so a change can take about a minute. eManager repeats a command only when it had no
 effect, waits 10 minutes before starting again after a pause, and tells you when the charger doesn't react. Before its first command
 it remembers the charger's own settings and puts them back when you switch control off.
+
+**The same Zaptec over OCPP and through the cloud.** You can add both. eManager recognises that it is one charger (by its serial number), then controls and
+counts only the OCPP one, so the charger never gets conflicting commands. If you go back to the Zaptec cloud, remove the OCPP charger in **Devices**.
+
+**When the charger stops answering** (the maker's cloud, your internet, the charger's Wi-Fi or OCPP), eManager can't stop it, so it assumes the car keeps
+charging as before. The home battery doesn't feed the car. After 5 minutes you get a notification, and if the car and the battery's grid charging together
+wouldn't fit on the main fuse, the battery charges more slowly and the heat pump eases off. When the charger answers again, the earlier settings come back.
 
 eManager recognises the entities by the integration's fixed keys, so names and language don't matter. If something is missing,
 the form says exactly what and takes you to the list to pick it from.

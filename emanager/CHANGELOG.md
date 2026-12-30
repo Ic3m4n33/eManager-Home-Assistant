@@ -1,5 +1,12 @@
 # Changelog
 
+## Next version (not released)
+
+- **Zaptec Go / Go 2 through the Zaptec cloud** can now be controlled, not only read: pause, resume and current, in Comfort and Smart mode. The current goes up at most every 15 minutes, as Zaptec recommends, and down at once when the main fuse needs it.
+- **The same Zaptec over OCPP and the cloud:** eManager recognises it, and only OCPP controls and counts it.
+- **When a car charger stops answering**, over the cloud or OCPP, the home battery doesn't feed the car, battery charging makes room on the main fuse, and you get a notification.
+- **OCPP:** when the charger refuses a current change, you are told, and eManager retries every 5 minutes instead of every minute.
+
 ## 0.38.0
 **One decision about surplus sun, safer car charging**
 
