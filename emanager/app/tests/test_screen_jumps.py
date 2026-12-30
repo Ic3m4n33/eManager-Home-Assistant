@@ -41,3 +41,10 @@ def test_night_hours_are_not_repeated(server):
     r = subprocess.run([NODE, str(HERE / "night_hours.js"), server], capture_output=True, text=True, timeout=280,
                        env={**os.environ, "PLAYWRIGHT": MODULE})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not READY, reason="brak node z Playwright (ustaw PLAYWRIGHT) – powtórzone informacje NIE zostały sprawdzone")
+def test_each_fact_is_on_one_tab_only(server):
+    r = subprocess.run([NODE, str(HERE / "no_repeats.js"), server], capture_output=True, text=True, timeout=280,
+                       env={**os.environ, "PLAYWRIGHT": MODULE})
+    assert r.returncode == 0, r.stdout + r.stderr

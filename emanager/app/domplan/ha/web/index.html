@@ -98,6 +98,7 @@ a.btn{text-decoration:none}
 .small{font-size:13px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
 .row:first-of-type{border-top:0}
+.nset{margin:18px 0 6px}.nset>.label{display:flex;align-items:center;gap:6px}
 .nfacts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-top:10px}
 .nfacts>div{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--fill2);min-width:0}
 .nfacts span{font-size:11.5px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -280,7 +281,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .conn-bar i{display:block;height:100%;border-radius:5px;transition:width .6s ease,background .6s ease}
 /* ---------- Falownik i bateria (pod obciążeniem przyłącza) ---------- */
 /* symetrycznie: kafelki w rzędzie zawsze równej szerokości i na całą szerokość (ostatni rząd też się rozciąga) */
-.ibox{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ibox{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;margin-top:14px}
 .ib{flex:1 1 130px;background:var(--fill2);border-radius:12px;padding:10px 12px;min-width:0}
 .ib-l{font-size:12.5px;color:var(--text2)}
 .ib-v{font-size:18px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;margin-top:2px}
@@ -621,8 +622,9 @@ html{background:var(--bg)}
   #flowBox .h3s{align-self:stretch} #flowBox .h3l{padding-top:18px}
   #flowBox .h3dev{margin-top:10px}
   #flowBox .h3side{display:flex;grid-area:e;flex-direction:column;margin-top:10px;width:100%}
-  #flowBox .h3l-t{display:none}   /* obok stoi duży kafelek „Bateria” z temperaturami */
-  #flowBox .h3say{grid-area:y} #flowBox .h3d{grid-area:m;height:100%;min-height:485px} #flowBox .h3s:not(.h3dev){grid-area:s;margin-top:0;grid-template-columns:1fr 1fr}
+  #flowBox .h3l[data-a="batt"]{display:none}   /* obok stoi duży kafelek „Bateria” – ta sama informacja tylko raz */
+  #flowBox .h3l[data-a="grid"]{grid-column:1/-1}
+  #flowBox .h3say{grid-area:y} #flowBox .h3d{grid-area:m;height:100%;min-height:485px} #flowBox .h3s:not(.h3dev){grid-area:s;margin-top:0;min-height:0 !important;grid-template-columns:1fr 1fr}
   #flowBox .h3dev{grid-area:d;grid-template-columns:1fr 1fr} #flowBox .h3dev .h3l:last-child:nth-child(odd){grid-column:1/-1} #flowBox #flowExtra{grid-area:x}
 }.h3dev[hidden]{display:none}
 .h3l{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--fill2);min-width:0}
@@ -713,17 +715,16 @@ const T = {
   d_hold:"Energia w baterii czeka na droższe godziny – teraz dom bierze prąd z sieci.",
   d_export:"Bateria oddaje energię do sieci, bo opłaca się ją teraz sprzedać.",
   d_off:"Bateria nie pracuje.",
-  target:"do {v}%", until:"do {t}", why:"Dlaczego?",
+  target:"do {v}%", why:"Dlaczego?",
   inv_same:"Falownik: {s} – zgodnie z planem", inv_diff:"Falownik: {s} – plan: {p}",
   inv_chip_h:"Stan falownika odczytany z jego ustawień i porównany z planem eManager.", inv_status_h:"Status pracy z integracji falownika (na żywo).",
-  battery:"Bateria", saving:"Oszczędność",
-  sun:"Słońce", use:"Zużycie domu",
-  hours:"Najbliższe 24 godziny", hours_lead:"Poziom baterii godzina po godzinie. Koszt bez opłaty stałej.", h24_cost:"Koszt prądu", h24_grid:"Z sieci",
+  battery:"Bateria", 
+  sun:"Słońce", 
   inv_now_t:"Zmień teraz", inv_before:"Zmień przed {t}", inv_before_lead:"Ustawienia falownika nie wykonają planu na noc. Naciśnij „Zastosuj” albo ustaw to w falowniku sam.",
   ap_go:"Zastosuj w falowniku", ap_hint:"Najpierw odczyta każdą wartość – co już jest ustawione, pominie.", ap_q:"Zapisać to w falowniku teraz?",
   ap_yes:"Potwierdź zapis", ap_no:"Anuluj", ap_busy:"Zapisuję…", ap_done:"Zmiany w falowniku", ap_checking:"Sprawdzam, czy falownik je przyjął…",
   ap_s_juz:"już ustawione – bez zapisu", ap_s_wyslane:"wysłane – sprawdzam", ap_s_potwierdzone:"potwierdzone", ap_s_niepotwierdzone:"brak potwierdzenia",
-  ap_s_blad:"błąd", ap_s_zewnetrzna:"zmienione poza eManager", ap_last:"Ostatnia zmiana: {t}",
+  ap_s_blad:"błąd", ap_s_zewnetrzna:"zmienione poza eManager", 
   wr_title:"Zmiany w falowniku", wr_lead:"Każda zmiana ustawień falownika: z przycisku „Zastosuj” i zrobiona poza eManager (aplikacja, HA). Także w dzienniku Home Assistant i w czujniku sensor.emanager_last_inverter_change.",
   wr_none:"Na razie żadnych zmian.", wr_today:"Dziś zapisów do falownika: {n}", wr_avg:"średnio {a} na dobę (ostatnie dni: {d})", wr_many:"To dużo – pamięć falownika ma ograniczoną liczbę zapisów. Sprawdź poniżej, co się tak często zmienia.", wr_src_przycisk:"Zastosuj", wr_src_reczne:"ustawione ręcznie", wr_src_zewnetrzna:"poza eManager",
   ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w}, skończy je wcześniej, gdy wyjdzie taniej, i dobierze prąd TOU (0 A w słoneczne noce) – zawsze według planu. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
@@ -732,10 +733,10 @@ const T = {
   ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_sprzedaz:"wstrzymane na czas sprzedaży z baterii", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Wróć do taniego okna",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
-  ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C", hp_flow:"zasilanie", hp_water:"woda", hp_heats:"grzeje", hp_cools:"chłodzi", hp_dhw:"grzeje wodę", hp_runs:"pracuje", hp_waits:"czeka", hp_defrost:"odszrania się", pw_open:"Wykresy i odczyty pompy", pc_hist:"Historia", pw_24:"Ostatnie 24 godziny", pw_now:"Wróć do teraz", pw_el:"Prąd", pw_heat:"Ciepło", pw_flow:"Zasilanie", pw_water:"Ciepła woda", pw_out:"Na zewnątrz", pw_room:"W domu", pw_c_power:"Prąd i oddawane ciepło", pw_c_temp:"Temperatury", pw_strip:"Pompa:", pw_fail:"Nie udało się wczytać historii pompy z Home Assistant. Zamknij to okno i spróbuj jeszcze raz.", pw_none:"Home Assistant nie ma historii z tego okresu.", pw_all:"Wszystkie odczyty teraz", pc_t:"Sterowanie", pc_komfort:"Komfort", pc_inteligentny:"Inteligentny", pc_reczny:"Ręczny", pc_komfort_d:"Pompa robi swoje. eManager niczego w niej nie zmienia, nawet gdy bateria sprzedaje prąd.", pc_inteligentny_d:"Gdy bateria sprzedaje prąd, eManager lekko obniża temperatury zadane, żeby pompa brała mniej. Potem wpisuje z powrotem Twoje ustawienia. Nigdy nie wyłącza pompy.", pc_reczny_d:"Sam ustawiasz pompę. eManager wpisuje tylko to, co tu zatwierdzisz.", pc_less:"Bierze o {w} mniej niż przed zmianą.", pc_need:"W trybie Monitor eManager niczego nie zmienia. Włącz Próbę albo Sterowanie w Ustawieniach.",
+  ew_grzeje:"grzeje", ew_stop:"wstrzymana", ew_nagrzana:"woda nagrzana", ew_boost:"boost", ew_temp:"woda {t}°C", hp_flow:"zasilanie", hp_water:"woda", hp_heats:"grzeje", hp_cools:"chłodzi", hp_dhw:"grzeje wodę", hp_runs:"pracuje", hp_waits:"czeka", hp_defrost:"odszrania się", pw_open:"Wykresy i odczyty pompy", pc_hist:"Historia", pw_24:"Ostatnie 24 godziny", pw_now:"Wróć do teraz", pw_el:"Prąd", pw_heat:"Ciepło", pw_flow:"Zasilanie", pw_water:"Ciepła woda", pw_out:"Na zewnątrz", pw_room:"W domu", pw_c_power:"Prąd i oddawane ciepło", pw_c_temp:"Temperatury", pw_strip:"Pompa:", pw_fail:"Nie udało się wczytać historii pompy z Home Assistant. Zamknij to okno i spróbuj jeszcze raz.", pw_none:"Home Assistant nie ma historii z tego okresu.", pw_all:"Wszystkie odczyty teraz", pc_t:"Sterowanie", pc_state:"Teraz:", pc_does:"Co robi:", pc_not:"Czego nie robi:", pc_komfort:"Komfort", pc_inteligentny:"Inteligentny", pc_reczny:"Ręczny", pc_komfort_d:"Pompa pracuje według własnych ustawień, tak jakby eManagera nie było. eManager tylko pokazuje jej odczyty.", pc_komfort_n:"Niczego w pompie nie zmienia, nawet gdy bateria sprzedaje prąd.", pc_inteligentny_d:"Tylko gdy bateria sprzedaje prąd, na najwyżej 3 godziny: obniża krzywą grzania o 3°C (przy stałej temperaturze wody w ogrzewaniu o 5°C, a przy termostacie pokojowym o 1°C), a ciepłą wodę do najniższej temperatury, którą ustawisz niżej. Zaraz po sprzedaży wpisuje z powrotem Twoje ustawienia. Poza sprzedażą pompa pracuje tak jak w trybie Komfort.", pc_inteligentny_n:"Nie wyłącza pompy i nie zmienia jej trybu pracy. Nie rusza ogrzewania na mrozie ani gdy w domu jest już blisko najniższej temperatury. Nie robi więcej niż 4 takich zmian na dobę.", pc_reczny_d:"Wpisuje do pompy dokładnie to, co wybierzesz niżej, i dopiero gdy naciśniesz Ustaw. Tak zostaje, dopóki znowu tego nie zmienisz.", pc_reczny_n:"Niczego nie zmienia sam, także w czasie sprzedaży z baterii. Pompę włączasz i wyłączasz na jej własnym sterowniku.", pc_less:"Bierze o {w} mniej niż przed zmianą.", pc_need:"W trybie Monitor eManager niczego nie zmienia. Włącz Próbę albo Sterowanie w Ustawieniach.",
   pc_room:"Najniższa temperatura w domu", pc_room_d:"Gdy dom zbliży się do tej temperatury, ogrzewanie od razu wraca do Twoich ustawień.", pc_water:"Najniższa temperatura ciepłej wody", pc_water_d:"Poniżej tej temperatury pompa zawsze może grzać wodę.", pc_sens:"Wybierz czujnik temperatury w domu, najlepiej z najchłodniejszego pokoju. Bez niego eManager obniża tylko temperaturę wody, a ogrzewania nie rusza.", pc_sens_b:"Wybierz czujnik",
   pc_f_krzywa:"Krzywa grzania", pc_f_woda:"Woda w ogrzewaniu", pc_f_pokoj:"Temperatura w domu", pc_f_zbiornik:"Ciepła woda", pc_f_cisza:"Cicha praca", pc_h_krzywa:"Przesunięcie od {a} do +{b}°C: w górę cieplej, w dół chłodniej", pc_h_woda:"Od {a} do {b}°C", pc_h_pokoj:"Od {a} do {b}°C", pc_h_zbiornik:"Od {a} do {b}°C", pc_h_cisza:"3 to najcichsza praca i najmniejsza moc", pc_q_Off:"Wył.", pc_q_1:"1", pc_q_2:"2", pc_q_3:"3", pc_q_Scheduled:"Harmonogram", pc_zone:"strefa {n}", pc_set:"Ustaw {v}", pc_sent:"Wysłane do pompy", pc_nomanual:"Pompa nie podaje teraz ustawień, które można zmienić.", hp_off:"wyłączona", hp_house:"dom", hp_tank:"ciepła woda", hp_m_heat:"ogrzewanie", hp_m_cool:"chłodzenie", hp_m_dhw:"ciepła woda",
-  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_sprzedaz:"wstrzymana na czas sprzedaży z baterii", wd_kolej:"wstrzymana – to słońce bardziej opłaca się gdzie indziej", wd_live:"dom {d} · słońce ponad dom {s} · sieć {g} · grzałka {h}", wd_imp:"pobór {v}", wd_exp:"oddawanie {v}",
+  wd_title:"Ciepła woda", wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_sprzedaz:"wstrzymana na czas sprzedaży z baterii", wd_kolej:"wstrzymana – to słońce bardziej opłaca się gdzie indziej",
   ct_yes:"Włącz Sterowanie",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
   cd_on_ctrl:"okno ładowania i prąd TOU – automatycznie", cd_on_ctrl_p:"ładowanie z sieci według planu – automatycznie", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", 
@@ -744,20 +745,19 @@ const T = {
   nt_freq:"Jak często o zmianach automatycznych", nt_freq_h:"Problemy (pętla, niepotwierdzony zapis, wstrzymanie Sterowania) zawsze od razu.",
   nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
-  inv_before_worth:"Oszczędzi (najbliższe 48 h)",
   zc_t:"Zmiana w falowniku poza eManagerem", zc_seen:"Zauważona {t}", zc_q:"eManager wróci do planu około {t}", zc_plan:"Plan chce {v}. eManager zmieni to sam, gdy drugie przeliczenie da ten sam wynik.", zc_q2:"eManager wróci do planu po drugim przeliczeniu",
   zc_keep:"Zostaw moje", zc_back:"Wróć do planu teraz", zc_ok:"OK", zc_restore:"Przywróć {v}", zc_restore_q:"Zapisać {v} w falowniku?", zc_calc:"Sprawdzam, czy pasuje do planu…",
   zc_wraca:"Wracam do planu: {v}. Zapis nastąpi zaraz po przeliczeniu.", zc_zostaje:"Twoje ustawienie zostaje. eManager wróci do planu: {t}.", zc_pasuje:"Pasuje do planu, więc zostaje.", zc_liczy:"Plan liczy już z nową wartością. Jeśli to pomyłka, przywróć poprzednią.",
   zc_roznica:"Plan chce {v}. W tym trybie eManager sam tego nie zmieni.", zc_mala:"Plan chce {v}, ale różnica w kosztach jest mała, więc eManager sam tego nie zmieni.", zc_reka:"Plan chce {v}. Tej zmiany eManager nie robi sam.",
   zc_info:"eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", zc_spor:"Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
   zl_t:"Zmiana jest już zaplanowana", zl_auto:"eManager zrobi to sam {o}. Potrzebne od: {t}.", zl_hand:"eManager przypomni o tym {o}. Potrzebne od: {t}.", zl_after:"{d} po {t}",
-  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.", inv_ok_now:"Na razie nic nie trzeba zmieniać", inv_ok_later:"Plan różni się od obecnych ustawień później: {n}. To {p} mniej przez 48 godzin.",
+  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.", inv_ok_now:"Na razie nic nie trzeba zmieniać", inv_ok_later:"Plan różni się od obecnych ustawień później: {n}.",
   inv_change:"Te ustawienia warto zmienić", inv_note:"eManager nie zmienia niczego sam – naciśnij „Zastosuj” albo ustaw to w falowniku.",
     oil_days:"Olej wystarczy na", oil_collect:"zbieram dane ({n}/3 dni)", oil_connect:"Połącz czujnik oleju", days:"dni", none:"—",
 
   plan_title:"Plan na 48 godzin", plan_lead:"Co będzie robić bateria i skąd dom weźmie prąd.", 
   c_batt:"Bateria", c_price:"Cena prądu",
-  lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_cheap:"tani prąd",
+  lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", 
   
   src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa tylko wtedy, gdy jest wyraźnie dokładniejsza.",
   src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"ocena za {n}/{m} dni", src_best:"najdokładniejsza",
@@ -778,16 +778,16 @@ const T = {
   
   s_charge:"Bateria ładuje się z sieci w taniej taryfie.", s_normal:"Dom korzysta ze słońca i baterii.",
   s_hold:"Bateria czeka na droższe godziny.", s_export:"Nadwyżka idzie do sieci.", s_off:"Bateria nie pracuje.",
-  cheap:"tani prąd", pricey:"drogi prąd",
+  pricey:"drogi prąd",
   eng:"Szczegóły dla inżyniera – tabela półgodzin",
-  fn_t:"Falownik teraz", fn_lead:"Co jest ustawione w falowniku w tej chwili, z jakimi liczbami liczy plan eManager (i skąd je ma) oraz co eManager może zmienić.",
+  fn_t:"Falownik teraz", fn_lead:"Ustawienia falownika i liczby planu, których nie ma na innych zakładkach.",
   fn_in_inv:"Ustawione w falowniku", fn_in_plan:"Z tym liczy plan eManager",
   fn_okno_ladowania:"Okno ładowania z sieci", fn_prad_ladowania_tou:"Prąd ładowania (TOU)", fn_prad_rozladowania_tou:"Prąd rozładowania (TOU)",
   fn_max_prad_rozladowania:"Maks. prąd rozładowania", fn_tryby:"Tryby pracy", fn_min_soc_falownika:"Minimalny poziom baterii",
   fn_wymuszenie_soc_falownika:"Wymuszone ładowanie poniżej", fn_bms_limit_ladowania:"BMS – limit ładowania", fn_bms_limit_rozladowania:"BMS – limit rozładowania",
   fn_zdrowie_baterii:"Zdrowie baterii (SoH)", fn_temperatura_baterii:"Temperatura baterii", fn_temperatura_baterii_2:"Temperatura drugiej baterii",
   fn_none:"nie podłączono", fn_unavail:"brak odczytu",
-  fn_cap:"Pojemność baterii", fn_cap_sub:"użytkowa {u} kWh (powyżej minimum)", fn_min:"Minimalny poziom",
+  fn_min:"Minimalny poziom",
   am_t:"Jak szybko ładować i rozładowywać baterię", am_l:"Mniejsza wartość = wolniej, większa = szybciej. Wpisz ją i potwierdź, a eManager ustawi falownik i od razu przeliczy plan.",
   am_prad_ladowania_tou:"Ładowanie z sieci w tanich godzinach", am_max_prad_rozladowania:"Zasilanie domu z baterii", am_prad_rozladowania_tou:"Rozładowanie w godzinach ustawionych w falowniku",
   am_range:"teraz {n}, zakres {a}–{b} {u}", am_unset:"bez limitu", am_inv:"Co potrafi Twój falownik", am_inv_l:"To niczego nie zmienia w falowniku. Dzięki temu eManager liczy z prawdziwą mocą.", am_inv_out:"Oddaje na dom, najwyżej (W)", am_inv_out_h:"moc z tabliczki albo najwyższa, jaką widzisz", am_inv_in:"Ładuje baterię z sieci, najwyżej (W)", am_inv_in_h:"puste = tyle, ile oddaje na dom; zwykle trochę mniej", am_inv_save:"Zapisz", am_set:"Ustawienia w falowniku", am_same:"Falownik ma już te wartości. Wpisz inną, a przycisk się włączy.", am_real:"Tyle naprawdę dostaniesz", am_real_l:"Decyduje najsłabsze ogniwo: ustawiona wartość, bateria albo falownik. Gdy hamuje falownik lub bateria, większa wartość nic nie zmieni.", am_r_ch:"Ładowanie z sieci", am_r_dis:"Zasilanie domu z baterii", am_by_set:"decyduje wartość, którą ustawiasz", am_by_bms:"więcej nie przyjmie bateria", am_by_bms_dis:"więcej nie odda bateria", am_by_ac:"więcej nie da falownik", am_g_set:"Twoje ustawienie", am_g_bms:"bateria", am_g_ac:"falownik", am_ac_def:"Moc falownika ({k} kW) to wartość domyślna. Wpisz moc swojego falownika, żeby plan i ta karta liczyły dobrze.", am_ac_set:"Wpisz moc falownika", am_na:"nie można teraz zmienić", am_up:"To więcej niż teraz, a zakres z integracji jest wspólny dla wielu modeli. Sprawdź najwyższą wartość w danych swojej baterii i falownika.", am_wait:"Wysłane. Falownik jeszcze nie potwierdził – wynik pojawi się w zakładce Zmiany.", am_kw:"≈ {k} kW", am_go:"Ustaw w falowniku", am_max:"Najszybciej", am_q:"Zapisać w falowniku?", am_ok:"Zapisane w falowniku.", am_bad:"Falownik nie potwierdził zmiany – sprawdź zakładkę Zmiany.",
@@ -796,15 +796,14 @@ const T = {
   fn_ch:"Moc ładowania", fn_dis:"Moc rozładowania", fn_ac:"Wyjście AC falownika", fn_exp:"Limit eksportu",
   fn_eff:"Sprawność baterii (w obie strony)", fn_eff_sub:"zmierzona z Twoich danych albo domyślna", fn_wear:"Koszt zużycia baterii", fn_off:"wyłączony",
   fn_src_falownik:"z falownika", fn_src_ustawienie:"z Twoich ustawień", fn_src_domyslne:"domyślne – sprawdź, czy pasuje", fn_src_bms:"obniżone przez BMS (np. zimno)",
-  fn_writes:"Co eManager może zmienić w falowniku",
+  fn_writes:"Encje, które eManager może zmienić",
   fn_writes_mon:"Tryb Monitor: nic. eManager tylko doradza – każdą zmianę robisz sam.",
   fn_writes_trial:"Tryb Próba: nic samo z siebie. Zmienia wyłącznie po naciśnięciu „Zastosuj” i potwierdzeniu.", fn_writes_trial_p:"Tryb Próba: nic. Zapisuje w dzienniku, co Sterowanie by zmieniło.",
   fn_writes_ctl:"Tryb Sterowanie: sam ustawia okno ładowania (i prąd TOU, jeśli włączone), tylko gdy trzeba i gdy to się opłaca, bez przełączania w kółko. Każda zmiana trafia do zakładki Zmiany.", fn_writes_ctl_p:"Tryb Sterowanie: sam ustawia ładowanie baterii z sieci według planu, tylko gdy coś trzeba zmienić. Każda zmiana trafia do zakładki Zmiany.",
-  fn_writes_ents:"Encje, które może zmienić:",
   u_t:"Twoje zużycie prądu", u_wait:"Zbieram pomiary – pierwszy pełny dzień pojawi się jutro.",
   u_lead_roboczy:"Dziś dzień roboczy – porównanie z typowym dniem roboczym z ostatniego tygodnia.",
   u_lead_wolny:"Dziś dzień wolny – porównanie z typowym weekendem/świętem z ostatniego tygodnia.",
-  u_today:"Dziś do teraz", u_as_usual:"jak zwykle (typowo {t} kWh do tej pory)", u_more:"{v}% więcej niż zwykle ({t} kWh)", u_less:"{v}% mniej niż zwykle ({t} kWh)",
+  u_today:"Dziś do teraz", u_vs:"wobec typowego dnia o tej porze", 
   
   u_work_off:"Robocze / wolne", u_work_off_foot:"kWh na dobę, średnio", u_peak:"Najwięcej prądu", u_peak_foot:"godzina, w której dom zwykle zużywa najwięcej",
   u_by_hour:"Godzina po godzinie", u_typ_l:"typowo", u_today_l:"dziś", u_typ_s:"typowo", u_today_s:"dziś",
@@ -818,10 +817,8 @@ const T = {
   
   
   
-  y_night:"Dziś w nocy", y_full:"Ładowanie do {v}%", y_partial:"Ładowanie tylko do {v}%", y_none:"Bez ładowania z sieci",
+  y_night:"Dziś w nocy", y_vs_full:"Ładowanie do pełna kosztowałoby {v} więcej.", y_full:"Ładujemy baterię z sieci", y_partial:"Ładujemy tylko część baterii", y_none:"Bez ładowania z sieci",
   y_full_d:"Jutro słońce da ok. {pv} kWh, a dom zużyje ok. {use} kWh. Brakujący prąd taniej kupić w nocy.", y_partial_d:"Resztę dołoży jutro słońce: ok. {pv} kWh przy zużyciu ok. {use} kWh.", y_none_d:"Jutro wystarczy słońce: ok. {pv} kWh przy zużyciu ok. {use} kWh.", y_nonight:"Bez taniego okna", y_nonight_d:"Cena nie ma tańszych godzin, na które warto czekać.",
-  y_gain:"Co to daje", y_cheaper:"{v} taniej", y_cheaper_d:"Tyle mniej zapłacisz przez 48 godzin niż przy obecnych ustawieniach falownika.", y_same:"Nic nie zmieniamy", y_same_d:"Obecne ustawienia falownika są już najlepsze.",
-  y_bad:"Gdy pogoda się pomyli", y_worse:"{v} drożej", y_worse_d:"O tyle wzrośnie koszt 48 godzin w zły dzień: pochmurno i większe zużycie.",
   why_title:"Dlaczego taki plan", 
   opt_lead:"Koszt 48 godzin w wielu możliwych wersjach pogody, po odjęciu wartości prądu, który zostaje w baterii. Dlatego różni się od kwoty w Planie. eManager bierze pod uwagę obie kwoty: średnią i zły dzień.", opt_way:"Sposób", opt_night:"Rano w baterii", opt_exp:"Średnio", opt_base:"Na czym to policzono",
   options:"Porównane sposoby", 
@@ -833,7 +830,7 @@ const T = {
   o_current_settings:"Nic nie zmieniamy – falownik działa tak jak teraz.",
   o_no_grid_charge:"Bateria ładuje się tylko ze słońca.",
   o_plan_early:"Okno ładowania kończy się zaraz po naładowaniu – do końca taniej taryfy dom bierze prąd z baterii, a słońce ma miejsce, żeby ją potem dobić.",
-  scen:"Sprawdzone warianty pogody", scen_lead:"Każdy sposób sprawdzono na trzech wersjach poniżej i {n} innych prawdopodobnych.", 
+  scen:"Sprawdzone warianty pogody", scen_lead3:"Każdy sposób sprawdzono na trzech wersjach poniżej i {n} innych prawdopodobnych.", scen_lead:"Każdy sposób sprawdzono na typowym dniu opisanym wyżej, dwóch wersjach poniżej i {n} innych prawdopodobnych.", 
   
   gloss:"Słowniczek",
   g:[["Tryb Monitor","eManager tylko czyta dane z Home Assistant i podpowiada. Niczego nie zmienia w falowniku, baterii ani Eddi. Tryb zmienisz w Ustawieniach (ikona zębatki)."],
@@ -844,10 +841,9 @@ const T = {
      ["Sprzedaż do sieci","Bateria oddaje energię do sieci za opłatą eksportową."],
      ["Zły dzień","Średni koszt z 20% najdroższych wersji pogody i zużycia."],
      ["Zapisy do falownika","Każda zmiana ustawień to zapis w pamięci falownika. Pamięć ma ograniczoną liczbę zapisów, więc eManager zmienia ustawienia tylko wtedy, gdy to się opłaca."]],
-  fc_title:"Jak dobre są prognozy", fc_lead:"Sprawdzane codziennie na ostatnich 7 dniach: prognoza porównana z tym, co naprawdę zmierzył falownik.",
   g_bardzo_dobra:"Bardzo dobra", g_dobra:"Dobra", g_przecietna:"Przeciętna", g_slaba:"Słaba",
   err_slot:"średni błąd {v} kWh na pół godziny", err_day:"średni błąd {v} L na dzień", method:"Metoda",
-  fc_today:"Dziś: prognoza a rzeczywistość", fc_today_lead:"Linia przerywana = prognoza z wyprzedzeniem, ciągła = pomiar.",
+  fc_today:"Dziś: prognoza słońca a pomiar", fc_today_lead:"Linia przerywana = prognoza z wyprzedzeniem, ciągła = pomiar.",
   
   fc_wait:"Porównanie pojawi się po kilku godzinach pracy – eManager musi najpierw zebrać prognozy z wyprzedzeniem.",
   
@@ -879,25 +875,25 @@ const T = {
   fl_t:"Energia teraz", fl_lead:"Na żywo", fl_live:"Na żywo · {t}", fl_sun:"Słońce", fl_grid:"Sieć", fl_home:"Dom", fl_batt:"Bateria",
   fl_import:"pobór", fl_export:"oddawanie", fl_charge:"ładowanie", fl_discharge:"rozładowanie", fl_idle:"bez ruchu",
   h3_drag:"Przeciągnij, aby obrócić dom",
-  h3s_sun_batt:"Słońce daje {v} – wystarcza na dom i ładuje baterię.", h3s_sun_all:"Słońce daje {v} – cały dom jedzie na słońcu.",
-  h3s_sun_part:"Słońce daje {v}, resztę ({r}) {s}.", h3s_from_batt:"dokłada bateria", h3s_from_grid:"bierze z sieci",
-  h3s_grid_charge:"Sieć ładuje baterię {v} i zasila dom {h}.", h3s_batt:"Dom jedzie na baterii – {v}, z sieci nic.",
-  h3s_grid:"Dom bierze z sieci {v}.", h3s_quiet:"Cisza – prawie nic nie płynie.", h3_from_grid:"Z sieci", h3_to_grid:"Do sieci", h3_charges:"ładuje", h3_gives:"oddaje",
+  h3s_sun_batt:"Słońca wystarcza na dom i ładowanie baterii.", h3s_sun_all:"Cały dom jedzie na słońcu.",
+  h3s_part_batt:"Część prądu daje słońce, resztę dokłada bateria.", h3s_part_grid:"Część prądu daje słońce, resztę dom bierze z sieci.",
+  h3s_grid_charge:"Sieć ładuje baterię i zasila dom.", h3s_batt:"Dom jedzie na baterii, z sieci nic nie bierze.",
+  h3s_grid:"Dom bierze prąd z sieci.", h3s_quiet:"Cisza – prawie nic nie płynie.", h3_from_grid:"Z sieci", h3_to_grid:"Do sieci", h3_charges:"ładuje", h3_gives:"oddaje",
   fl_approx:"Przybliżone (≈): kierunek baterii z tego, czy jej % rośnie. Wskaż „Moc baterii” i „Moc sieci” w karcie Falownik i bateria, a schemat pokaże dokładne wartości.",
   fl_bal_ok:"Odczyty się zgadzają: słońce + sieć = dom + bateria (różnica {v} to straty falownika).",
   fl_bal_ok2:"Odczyty się zgadzają w granicach dokładności czujników (różnica {v}).",
   fl_bal_bad:"Odczyty się nie zgadzają (różnica {v}) – sprawdź czujniki mocy w karcie Falownik i bateria.",
  
-  c_standing:"w tym opłata stała {v}", t_standing:"Opłata stała (p za dzień)", t_standing_h:"Z rachunku – dolicza się do kosztu dnia (nie wpływa na plan).",
+  c_standing:"w tym opłata stała", t_standing:"Opłata stała (p za dzień)", t_standing_h:"Z rachunku – dolicza się do kosztu dnia (nie wpływa na plan).",
   alarm:"⚠ {e} – od {t} (bateria {v}). Sprawdź falownik.",
   "a.discharge_on_charge":"Bateria się rozładowuje, choć plan zakłada ładowanie z sieci",
   "a.discharge_on_hold":"Bateria się rozładowuje, choć miała być wstrzymana",
   "a.grid_charge_unplanned":"Bateria ładuje się z sieci poza planem",
   c_day:"Cały dzień (prognoza)", c_sofar:"Do tej pory", c_until:"do godz. {t}", c_more:"Historia w Raportach", c_tomorrow:"Jutro (prognoza)", cn_l:"Teraz:",
-  cn_pay:"płacisz ok. {v} na godzinę – z sieci {w} po {p} p/kWh", cn_earn:"zarabiasz ok. {v} na godzinę – do sieci {w} po {p} p/kWh", cn_zero:"sieć prawie nie pracuje – teraz nic nie płacisz",
-  c_t:"Koszt prądu dzisiaj", c_end:"Na koniec dnia (prognoza)", c_imp:"Pobrane z sieci", c_exp:"Oddane do sieci",
+  cn_pay:"płacisz ok. {v} na godzinę, po {p} p/kWh", cn_earn:"zarabiasz ok. {v} na godzinę, po {p} p/kWh", cn_zero:"sieć prawie nie pracuje – teraz nic nie płacisz",
+  c_t:"Koszt prądu dzisiaj", c_end:"Na koniec dnia (prognoza)", 
   c_wait:"Zbieram dzisiejsze pomiary…",
-  how_t:"Jak to ustawić", how_t_chosen:"Co ustawić w falowniku", 
+  how_t:"Jak to ustawić", 
   how_same:"Teraz nic nie trzeba zmieniać w falowniku – ta opcja różni się od obecnych ustawień dopiero później. Kiedy przyjdzie pora, eManager pokaże to na zakładce Teraz.",
 
 
@@ -915,13 +911,13 @@ const T = {
   h_week_chart:"Słońce, zużycie domu, pobór i oddanie do sieci (średnia moc w każdej półgodzinie), poziom baterii i koszt dnia. Dotknij dnia, by zobaczyć szczegóły.", h_month_chart:"Słońce i zużycie domu każdego dnia (kWh), pobór i oddanie do sieci, średni poziom baterii i koszt. Dotknij dnia, by zobaczyć szczegóły.", h_year_chart:"Słupki: koszt całego miesiąca. Linie: średnio na dzień – słońce, zużycie domu, pobór i oddanie do sieci (kWh) oraz poziom baterii. Dotknij miesiąca, by go otworzyć.", h_filter:"Pokaż / ukryj na wykresie", h_soc_avg:"Bateria – średnio (%)",
   h_l_day:"koszt dnia", h_l_today:"dziś – do teraz", h_l_month:"koszt miesiąca", h_l_month_now:"ten miesiąc – do teraz",
   h_cost:"Koszt prądu", h_imp:"Kupione z sieci", h_exp:"Oddane do sieci", h_pv:"Ze słońca", h_use:"Zużycie domu", h_self:"Samowystarczalność",
-  h_self_f:"prądu z własnego słońca", h_per_day:"dziennie", h_split:"prąd {e} + opłata stała {s}",
-  h_days:"Dni z pomiarami: {n} z {m}.", h_standing:"Koszt zawiera opłatę stałą {p} p/dzień – jak na rachunku.",
+  h_self_f:"prądu z własnego słońca", h_per_day:"dziennie", 
+  h_days:"Dni z pomiarami: {n} z {m}.", h_standing:"Koszt zawiera opłatę stałą – jak na rachunku.",
   h_no_standing:"Opłata stała nie jest ustawiona – dodaj ją w Urządzenia → Taryfa, a koszt będzie zgodny z rachunkiem.",
-  h_partial:"Dzisiejszy dzień liczony do teraz.", h_no_day:"Brak pomiarów z tego dnia.",
+  h_partial:"Dzisiejszy dzień liczony do teraz.", h_cost_now:"Koszt dzisiejszego dnia jest na zakładce Teraz.", h_no_day:"Brak pomiarów z tego dnia.",
   h_no_halves:"Brak szczegółów co pół godziny dla tego dnia (przechowywane są przez 62 dni).", h_no_data:"Brak pomiarów w tym okresie.",
   h_open_day:"Pokaż dzień ›",
-  h_fc:"Prognoza na cały miesiąc:", sp_pct:"{v}% najlepszych dni", sp_best:"Wobec najlepszych dni", rb_cap:"Pojemność", rb_set:"zmierzona; ustawiona {s} kWh", rb_health:"Kondycja", rb_health_d:"względem najlepszego pomiaru", rb_soh:"SoH", rb_soh_d:"zdrowie wg falownika", rb_eff:"Sprawność", rb_eff_d:"energia oddana ÷ włożona", rb_cyc:"Cykle dziennie", rb_cyc_d:"ostatnie 7 dni; razem {t} ({n} dni)", r_est:"szacunek na cały miesiąc ({d} z {n} dni)",
+  h_fc:"Prognoza na cały miesiąc:", sp_pct:"{v}% najlepszych dni", sp_best:"Wobec najlepszych dni", rb_cap:"Pojemność", rb_set:"zmierzona", rb_health:"Kondycja", rb_health_d:"względem najlepszego pomiaru", rb_soh:"SoH", rb_soh_d:"zdrowie wg falownika", rb_eff:"Sprawność", rb_eff_d:"energia oddana ÷ włożona", rb_cyc:"Cykle dziennie", rb_cyc_d:"ostatnie 7 dni; razem {t} ({n} dni)", r_est:"szacunek na cały miesiąc ({d} z {n} dni)",
   r_more:"Dziennie o {v}% drożej niż w miesiącu {m}.", r_less:"Dziennie o {v}% taniej niż w miesiącu {m}.",
   r_eff:"Sprawność baterii (zmierzona)", r_eff_wait:"mierzę – potrzeba 2 ładowań i 2 rozładowań o ≥ 25 punktów %",
 
@@ -933,7 +929,7 @@ const T = {
   r_solar_note:"Pochmurne dni zawsze dają mniej – o stanie paneli mówią najlepsze dni.",
   r_heat:"Ciepło: olej kontra prąd", r_heat_lead:"Ile kosztuje 1 kWh ciepła – im krótszy pasek, tym taniej.",
   r_h_oil:"Olej (kocioł)", r_h_imm_c:"Grzałka – tani prąd", r_h_imm_p:"Grzałka – drogi prąd", r_h_hp_c:"Pompa ciepła (COP {c}) – tani prąd", r_h_hp_p:"Pompa ciepła (COP {c}) – drogi prąd",
-  r_heat_note:"Olej {p} p/L, sprawność kotła {e}%. Nadwyżka słońca do grzałki (Eddi) kosztuje tyle, ile utracony eksport: {x} p/kWh.",
+  r_heat_note:"Ceny z Urządzeń, sprawność kotła {e}%. Nadwyżka słońca do grzałki (Eddi) kosztuje tyle, ile utracony eksport.",
   nt_t:"Powiadomienia na telefon", nt_lead:"Przez aplikację Home Assistant na telefonie. eManager wysyła tylko to, co warto wiedzieć – każdy rodzaj raz.",
   nt_svc:"Telefony", nt_svc_h:"Zaznacz wszystkie, które mają dostawać powiadomienia (aplikacja Home Assistant na każdym telefonie).", nt_off:"— wyłączone —",
   t_fuse:"Główny bezpiecznik (A)", t_fuse_h:"Wartość bezpiecznika przy liczniku (zwykle 60, 80 lub 100 A). Na „Teraz” widać, ile z niego używasz – pasek robi się pomarańczowy od 80% i czerwony od 95%.",
@@ -943,16 +939,16 @@ const T = {
 
   st_s5c:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (okno ładowania i prąd TOU), z bezpiecznikami", st_s5c_p:"Zmieniać ustawienia falownika – w trybie Sterowanie sam (ładowanie z sieci według planu), z bezpiecznikami",
   st_s5a:"Zmieniać ustawienia falownika – tylko po „Zastosuj” i potwierdzeniu",
-  st_last:"Ostatnie przeliczenie", st_next:"Następne przeliczenie", st_data:"Zapisane dane", st_data_v:"{n} dni · półgodziny z {h} dni",
+  st_data:"Zapisane dane", st_data_v:"{n} dni · półgodziny z {h} dni",
   st_exp:"Pobierz dane", st_exp_l:"Twoje dane z eManagera – do kopii zapasowej albo do porównania z innym narzędziem. Token Home Assistant nigdy nie jest dołączany.",
   st_exp_all:"Wszystko (JSON)", st_exp_all_d:"konfiguracja, urządzenia, plan z uzasadnieniem, przeliczenia, dziennik, dni i półgodziny",
   st_exp_days:"Historia dzień po dniu (CSV)", st_exp_days_d:"koszt, pobór, eksport, słońce, zużycie, bateria – otwiera się w Excelu",
   st_exp_half:"Półgodziny (CSV)", st_exp_half_d:"zużycie domu, słońce i % baterii co 30 minut z ostatnich 62 dni",
   st_bkp:"Kopia zapasowa", st_bkp_l:"Pobierz całą historię, nauczone dane i ustawienia do jednego pliku — i wgraj je na innej instalacji (np. przy przejściu na wersję z GitHuba). Bez terminala.",
   st_bkp_dl:"Pobierz backup", st_bkp_rs:"Przywróć z pliku", st_dbg:"Log debugowania", st_bkp_confirm:"Przywrócić kopię? Obecne dane i ustawienia tej instalacji zostaną zastąpione.",
-  st_bkp_ok:"Przywrócono kopię ({n} plików). Odświeżam…", st_bkp_err:"Nie udało się wczytać kopii.", st_home:"Dom i taryfa", st_measured:"zmierzone {v} kWh", st_unset:"nie ustawiono",
+  st_bkp_ok:"Przywrócono kopię ({n} plików). Odświeżam…", st_bkp_err:"Nie udało się wczytać kopii.", st_home:"Dom i taryfa", st_unset:"nie ustawiono",
   st_edit:"Zmień", st_devices:"Urządzenia i encje",
-  st_devices_l:"Z jakich encji Home Assistant korzysta eManager i co teraz pokazują.", st_missing:"brak – wymagane",
+  st_devices_l:"Z jakich encji Home Assistant korzysta eManager.", st_missing:"brak – wymagane",
   st_notif:"Powiadomienia", st_safe:"Co eManager może zrobić w Home Assistant",
   st_s1:"Czytać stany i historię encji", st_s2:"Publikować własne czujniki (sensor.emanager_…)", st_s3:"Wysyłać powiadomienia na wybrane telefony",
   st_s4:"Czytać prognozę pogody i słońca", st_s5:"Zmieniać ustawienia falownika, Eddi lub ładowarki – zablokowane w trybach Monitor i Próba",
@@ -1002,15 +998,12 @@ const T = {
   dup_used:"Ta sama encja jest też w polu: {r}. Sprawdź, czy to nie pomyłka.", cb_more:"…i {n} więcej – wpisz kilka liter, by zawęzić.",
   no_probe:"brak czujnika", ib_load:"Obciążenie falownika", ib_out:"oddaje", ib_in:"pobiera z sieci", ib_backup:"backup {w}", ib_nolimit:"wpisz limit w Urządzeniach, żeby zobaczyć %",
   ib_tinv:"Temperatura falownika", ib_tbat:"Temperatura baterii", ib_vbat:"Napięcie baterii", ib_abat:"Prąd baterii",
-  ib_chg:"ładuje", ib_dis:"oddaje", ib_idle:"spoczynek", conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
+  conn_l:"Obciążenie przyłącza", conn_v_lo:"poniżej 1 A z {m} A", conn_v:"{a} A z {m} A",
   nt_none:"Nie znaleziono telefonów – zainstaluj aplikację Home Assistant na telefonie i zaloguj się.", nt_pick:"Zaznacz co najmniej jeden telefon.", nt_sent_n:"Wysłano na {n} – sprawdź telefony.",
   nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Alarm baterii (rozbieżność z planem)", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"Błąd liczenia planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
-  n_tonight:"Dziś w nocy", n_full:"Ładowanie baterii do pełna", n_partial:"Ładowanie tylko do {v}%", n_none:"Bez ładowania z sieci",
-  n_full_d:"Jutro mało słońca: ok. {pv} kWh przy zużyciu ok. {use} kWh – bateria naładuje się tanim prądem.",
-  n_partial_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – resztę baterii naładuje słońce za darmo.",
-  n_none_d:"Jutro słonecznie: ok. {pv} kWh przy zużyciu ok. {use} kWh – słońce naładuje baterię, prąd z sieci niepotrzebny.",
-  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_sell:"Oddaje do sieci", n_c_sell_tm:"Oddaje do sieci jutro", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Jutro ok. {pv} kWh słońca przy zużyciu ok. {use} kWh. Według planu {v}% wystarczy do następnego taniego prądu.", n_c_grid:"Do baterii", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
+  n_tonight:"Dziś w nocy", 
+  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Jutro ok. {pv} kWh słońca przy zużyciu ok. {use} kWh. To, co naładujemy, wystarczy do następnego taniego prądu.", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
   n_risk:"W pochmurny dzień wyszłoby ok. {v} drożej niż ładowanie do pełna – świadome, małe ryzyko.",
   writes_t:"Zapisy do falownika", writes_lead:"Każda zmiana ustawień to zapis w pamięci falownika, a pamięć ma ograniczoną liczbę zapisów. eManager zapisuje tylko to, co naprawdę zmienia działanie falownika.",
   writes_need:"Potrzebne teraz", writes_skip:"Pominięte, bo nic by nie zmieniły", writes_none:"Brak – nic nie trzeba zapisywać.",
@@ -1027,7 +1020,7 @@ const T = {
   
   learn_use_err:"Średni błąd zużycia: {a} → {b} kWh na pół godziny po poprawce.", learn_days:"{n} dni danych",
   tune_t:"Autostrojenie", tune_lead:"Co noc eManager powtarza minione dni z każdym podejściem do ryzyka i wybiera to, które naprawdę wyszłoby najtaniej.",
-  tune_wait:"Potrzeba co najmniej 3 pełnych dni porównania.", tune_pick:"Wybrane przez autostrojenie", tune_setting:"Używane teraz",
+  tune_wait:"Potrzeba co najmniej 3 pełnych dni porównania.", 
   cmp_capture_l:"możliwej oszczędności", cmp_same_fixed:"tyle samo co ładowanie zawsze do 100%", cmp_more_fixed:"{p} dziennie drożej niż ładowanie zawsze do 100%", cmp_less_fixed:"{p} dziennie taniej niż ładowanie zawsze do 100%", cmp_regret:"{p} dziennie drożej niż plan idealny", 
   fcq_t:"Jakość prognoz",
   sc_title:"Status konfiguracji", sc_req:"Potrzebne do planu", sc_opt:"Opcjonalne — lepszy plan", sc_ok:"gotowe", sc_todo:"do ustawienia", sc_add:"Dodaj", sc_set:"Ustaw",
@@ -1036,8 +1029,8 @@ const T = {
   tab_urzadzenia:"Urządzenia", set_ustawienia:"Tryb pracy", set_urzadzenia:"Urządzenia", set_powiadomienia:"Powiadomienia", set_diagnostyka:"Diagnostyka", set_aplikacja:"Aplikacja", dg_tab:"Stan", look_t:"Język i wygląd", lang_d:"Ekrany na tym urządzeniu i powiadomienia.", cur_t:"Waluta", cur_d:"Symbol w całej aplikacji i w raportach. To ta sama waluta co przy taryfie.", look_th:"Motyw", look_th_d:"Tylko na tym urządzeniu.", th_auto:"Automatyczny", th_light:"Jasny", th_dark:"Ciemny", set_zmiany:"Dziennik zmian", set_historia:"Historia",
   dev_title:"Urządzenia", dev_lead:"Wszystko, co eManager widzi w Home Assistant. Dotknij urządzenia, żeby zmienić jego ustawienia.",
   dev_add:"Dodaj urządzenie", dev_core:"Podstawa planu", dev_power:"Moc baterii i falownika", d_cap:"Pojemność baterii", d_pv:"Panele łącznie", t_cheap_s:"Tanie okno", t_standing_s:"Opłata za dzień", t_fuse_s:"Główny bezpiecznik", dev_extra:"Inne urządzenia",
-  dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.",
-  in_plan:"W planie", ud_steruje:"eManager steruje", ud_proba:"Próba – tylko zapis w dzienniku", ud_moze:"Może sterować – wyłączone", ud_podglad:"Podgląd", pp_home:"W domu", pp_away:"Poza domem", no_loc:"Brak lokalizacji", rooms_l:"Pokoje", rooms_t:"Średnia temperatura", rooms_h:"Teraz grzeje", nt_gone:"Nie ma go już w Home Assistant – pewnie zmienił nazwę. Zaznacz nowy.", no_data:"Brak danych", not_set:"Nie ustawiono",
+  dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.", dev_reads:"Podłączone odczyty",
+  in_plan:"W planie", ud_steruje:"eManager steruje", ud_proba:"Próba – tylko zapis w dzienniku", ud_moze:"Może sterować – wyłączone", ud_podglad:"Podgląd", pp_home:"W domu", pp_away:"Poza domem", no_loc:"Brak lokalizacji", nt_gone:"Nie ma go już w Home Assistant – pewnie zmienił nazwę. Zaznacz nowy.", no_data:"Brak danych", not_set:"Nie ustawiono",
   choose_cat:"Co chcesz dodać?", choose_core:"Podstawa planu", cn_t:"Dodaj falownik", cn_1:"Jak łączysz się z falownikiem?", cn_1l:"To integracje z Twojego Home Assistant, w których widzę falownik.", cn_0:"Nie widzę w Home Assistant żadnej integracji z falownikiem.", cn_n:"Falowniki: {n}", cn_more:"Inne integracje z pomiarem mocy", cn_miss:"Brakuje Twojej? Dodaj ją w Home Assistant: Ustawienia → Urządzenia i usługi albo Ustawienia → Marketplace.", cn_again:"Szukaj ponownie", cn_2:"Który falownik?", cn_3:"Jak go nazwać?", cn_ph:"np. Falownik na dachu", cn_next:"Pokaż odczyty", cn_chg:"Zmień połączenie lub falownik", cn_rep:"Na razie eManager prowadzi jeden falownik. Jeśli wybierzesz inny, po zapisaniu zastąpi: {n}.", inv_on:"Działa", inv_all:"Cała instalacja", inv_via:"integracja {i}", inv_off:"Nie odpowiada", inv_from:"Odczyty pochodzą tylko z falownika: {n} (integracja {i}).", inv_pick:"Falowniki w tej integracji: {n}. Wybierz, który dodać.", inv_dead:"Falownik {n} jest w Home Assistant, ale teraz nie odpowiada. Sprawdź jego połączenie.", inv_none:"W Home Assistant nie ma integracji {i}, więc niczego nie wstawiłem. Dodaj ją w Home Assistant albo wybierz inną markę.", inv_other:"Te falowniki są podłączone:", choose_more:"Dodatkowe urządzenia", choose_brand:"Jaka marka?", connect:"Połączenie z Home Assistant",
   connect_lead:"eManager sam dopasował encje. Sprawdź i popraw, jeśli trzeba.", redetect:"Wykryj ponownie",
   t_cheap_h:"Wypełnia się samo z najtańszej stawki. Okres może przechodzić przez północ, np. 08:00–01:00.", t_cheap_auto:"Wykryte z taryfy – najtańsza stawka.",
@@ -1081,17 +1074,16 @@ const T = {
   d_hold:"Battery energy is saved for pricier hours – the house uses the grid for now.",
   d_export:"The battery sends energy to the grid because selling pays now.",
   d_off:"The battery is not working.",
-  target:"to {v}%", until:"until {t}", why:"Why?",
+  target:"to {v}%", why:"Why?",
   inv_same:"Inverter: {s} – as planned", inv_diff:"Inverter: {s} – plan: {p}",
   inv_chip_h:"The inverter's state, read from its settings and compared with eManager's plan.", inv_status_h:"Working status from the inverter integration (live).",
-  battery:"Battery", saving:"Saving",
-  sun:"Solar", use:"House use",
-  hours:"Next 24 hours", hours_lead:"Battery level hour by hour. Cost is without the standing charge.", h24_cost:"Electricity cost", h24_grid:"From the grid",
+  battery:"Battery", 
+  sun:"Solar", 
   inv_now_t:"Change now", inv_before:"Change before {t}", inv_before_lead:"The inverter's settings won't carry out tonight's plan. Press Apply, or set it on the inverter yourself.",
   ap_go:"Apply on the inverter", ap_hint:"It reads each value first and skips anything already set.", ap_q:"Write this to the inverter now?",
   ap_yes:"Confirm", ap_no:"Cancel", ap_busy:"Writing…", ap_done:"Changes on the inverter", ap_checking:"Checking that the inverter took them…",
   ap_s_juz:"already set – not written", ap_s_wyslane:"sent – checking", ap_s_potwierdzone:"confirmed", ap_s_niepotwierdzone:"not confirmed",
-  ap_s_blad:"error", ap_s_zewnetrzna:"changed outside eManager", ap_last:"Last change: {t}",
+  ap_s_blad:"error", ap_s_zewnetrzna:"changed outside eManager", 
   wr_title:"Changes on the inverter", wr_lead:"Every change to the inverter's settings: from the Apply button and made outside eManager (inverter app, HA). Also in the Home Assistant logbook and in sensor.emanager_last_inverter_change.",
   wr_none:"No changes yet.", wr_today:"Writes to the inverter today: {n}", wr_avg:"average {a} a day (last days: {d})", wr_many:"That's a lot – inverter memory takes a limited number of writes. Check below what changes so often.", wr_src_przycisk:"Apply", wr_src_reczne:"set by hand", wr_src_zewnetrzna:"outside eManager",
   ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w}, end it early when that is cheaper, and set the TOU current (0 A on sunny nights) by itself, always following the plan. Every change is checked, logged on the Changes tab and sent to your phone.",
@@ -1100,10 +1092,10 @@ const T = {
   ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_sprzedaz:"paused while the battery sells to the grid", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"Back to the cheap window",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
-  ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C", hp_flow:"flow", hp_water:"water", hp_heats:"heating", hp_cools:"cooling", hp_dhw:"heating water", hp_runs:"running", hp_waits:"idle", hp_defrost:"defrosting", pw_open:"Heat pump charts and readings", pc_hist:"History", pw_24:"Last 24 hours", pw_now:"Back to now", pw_el:"Electricity", pw_heat:"Heat", pw_flow:"Flow", pw_water:"Hot water", pw_out:"Outdoors", pw_room:"Indoors", pw_c_power:"Electricity and heat output", pw_c_temp:"Temperatures", pw_strip:"Pump:", pw_fail:"Couldn't load the pump's history from Home Assistant. Close this window and try again.", pw_none:"Home Assistant has no history for this period.", pw_all:"All readings now", pc_t:"Control", pc_komfort:"Comfort", pc_inteligentny:"Smart", pc_reczny:"Manual", pc_komfort_d:"The pump does its own thing. eManager changes nothing in it, even while the battery sells power.", pc_inteligentny_d:"While the battery sells power, eManager lowers the set temperatures slightly so the pump uses less. Then it puts your settings back. It never switches the pump off.", pc_reczny_d:"You set the pump yourself. eManager only writes what you confirm here.", pc_less:"It uses {w} less than before the change.", pc_need:"In Monitor mode eManager changes nothing. Switch on Trial or Control in Settings.",
+  ew_grzeje:"heating", ew_stop:"paused", ew_nagrzana:"water hot", ew_boost:"boost", ew_temp:"water {t}°C", hp_flow:"flow", hp_water:"water", hp_heats:"heating", hp_cools:"cooling", hp_dhw:"heating water", hp_runs:"running", hp_waits:"idle", hp_defrost:"defrosting", pw_open:"Heat pump charts and readings", pc_hist:"History", pw_24:"Last 24 hours", pw_now:"Back to now", pw_el:"Electricity", pw_heat:"Heat", pw_flow:"Flow", pw_water:"Hot water", pw_out:"Outdoors", pw_room:"Indoors", pw_c_power:"Electricity and heat output", pw_c_temp:"Temperatures", pw_strip:"Pump:", pw_fail:"Couldn't load the pump's history from Home Assistant. Close this window and try again.", pw_none:"Home Assistant has no history for this period.", pw_all:"All readings now", pc_t:"Control", pc_state:"Now:", pc_does:"What it does:", pc_not:"What it never does:", pc_komfort:"Comfort", pc_inteligentny:"Smart", pc_reczny:"Manual", pc_komfort_d:"The pump follows its own settings, as if eManager weren't there. eManager only shows its readings.", pc_komfort_n:"It changes nothing in the pump, even while the battery sells power.", pc_inteligentny_d:"Only while the battery sells power, for 3 hours at most: it lowers the heating curve by 3°C (5°C with a fixed heating water temperature, 1°C with a room thermostat) and hot water to the lowest temperature you set below. Right after the sale it puts your settings back. Outside a sale the pump runs as in Comfort.", pc_inteligentny_n:"It never switches the pump off or changes its operating mode. It leaves the heating alone in frost and when the house is already close to its lowest temperature. It makes no more than 4 such changes a day.", pc_reczny_d:"It writes to the pump exactly what you choose below, and only when you press Set. It stays that way until you change it again.", pc_reczny_n:"It changes nothing by itself, not even during a battery sale. You switch the pump on and off on its own controller.", pc_less:"It uses {w} less than before the change.", pc_need:"In Monitor mode eManager changes nothing. Switch on Trial or Control in Settings.",
   pc_room:"Lowest house temperature", pc_room_d:"When the house gets close to this temperature, heating goes back to your settings at once.", pc_water:"Lowest hot water temperature", pc_water_d:"Below this temperature the pump may always heat water.", pc_sens:"Choose an indoor temperature sensor, ideally in the coldest room. Without it eManager only lowers the water temperature and leaves the heating alone.", pc_sens_b:"Choose a sensor",
   pc_f_krzywa:"Heating curve", pc_f_woda:"Heating water", pc_f_pokoj:"House temperature", pc_f_zbiornik:"Hot water", pc_f_cisza:"Quiet mode", pc_h_krzywa:"Shift from {a} to +{b}°C: up is warmer, down is cooler", pc_h_woda:"{a} to {b}°C", pc_h_pokoj:"{a} to {b}°C", pc_h_zbiornik:"{a} to {b}°C", pc_h_cisza:"3 is the quietest, with the least power", pc_q_Off:"Off", pc_q_1:"1", pc_q_2:"2", pc_q_3:"3", pc_q_Scheduled:"Scheduled", pc_zone:"zone {n}", pc_set:"Set {v}", pc_sent:"Sent to the pump", pc_nomanual:"The pump isn't reporting any settings that can be changed now.", hp_off:"off", hp_house:"house", hp_tank:"hot water", hp_m_heat:"heating mode", hp_m_cool:"cooling mode", hp_m_dhw:"hot water",
-  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_sprzedaz:"paused while the battery sells to the grid", wd_kolej:"paused – this sun is worth more elsewhere", wd_live:"house {d} · solar above house {s} · grid {g} · heater {h}", wd_imp:"import {v}", wd_exp:"export {v}",
+  wd_title:"Hot water", wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_sprzedaz:"paused while the battery sells to the grid", wd_kolej:"paused – this sun is worth more elsewhere",
   ct_yes:"Switch Control on",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
   cd_on_ctrl:"charge window and TOU current – automatic", cd_on_ctrl_p:"grid charging to the plan – automatic", mode_ctrl:"Control · window and TOU current automatic", 
@@ -1112,20 +1104,19 @@ const T = {
   nt_freq:"How often about automatic changes", nt_freq_h:"Problems (a loop, an unconfirmed write, Control paused) always straight away.",
   nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
-  inv_before_worth:"Saves (next 48 h)",
   zc_t:"Inverter changed outside eManager", zc_seen:"Noticed {t}", zc_q:"eManager goes back to the plan at about {t}", zc_plan:"The plan wants {v}. eManager changes it itself once a second calculation gives the same result.", zc_q2:"eManager goes back to the plan after a second calculation",
   zc_keep:"Keep mine", zc_back:"Back to the plan now", zc_ok:"OK", zc_restore:"Restore {v}", zc_restore_q:"Write {v} to the inverter?", zc_calc:"Checking it against the plan…",
   zc_wraca:"Going back to the plan: {v}. It is written right after the calculation.", zc_zostaje:"Your setting stays. eManager goes back to the plan: {t}.", zc_pasuje:"It fits the plan, so it stays.", zc_liczy:"The plan already uses the new value. If it was a mistake, restore the old one.",
   zc_roznica:"The plan wants {v}. In this mode eManager won't change it itself.", zc_mala:"The plan wants {v}, but the cost difference is small, so eManager won't change it itself.", zc_reka:"The plan wants {v}. eManager doesn't make this change itself.",
   zc_info:"eManager doesn't correct this itself. Check that it's what you want.", zc_spor:"Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app.",
   zl_t:"A change is already planned", zl_auto:"eManager will do it itself {o}. Needed from: {t}.", zl_hand:"eManager will remind you {o}. Needed from: {t}.", zl_after:"{d} after {t}",
-  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.", inv_ok_now:"Nothing to change yet", inv_ok_later:"The plan differs from the current settings later: {n}. That saves {p} over 48 hours.",
+  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.", inv_ok_now:"Nothing to change yet", inv_ok_later:"The plan differs from the current settings later: {n}.",
   inv_change:"Worth changing", inv_note:"eManager doesn't change anything by itself – press Apply, or set it on the inverter yourself.",
     oil_days:"Oil lasts", oil_collect:"collecting data ({n}/3 days)", oil_connect:"Connect an oil sensor", days:"days", none:"—",
 
   plan_title:"Plan for 48 hours", plan_lead:"What the battery will do and where the house gets its power.", 
   c_batt:"Battery", c_price:"Electricity price",
-  lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_cheap:"cheap rate",
+  lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", 
   
   src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one only when it is clearly more accurate.",
   src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"rating after {n}/{m} days", src_best:"most accurate",
@@ -1146,16 +1137,16 @@ const T = {
   
   s_charge:"The battery charges from the grid on the cheap rate.", s_normal:"The house runs on solar and battery.",
   s_hold:"The battery waits for pricier hours.", s_export:"Surplus goes to the grid.", s_off:"The battery is off.",
-  cheap:"cheap rate", pricey:"peak rate",
+  pricey:"peak rate",
   eng:"Engineering detail – half-hour table",
-  fn_t:"Inverter now", fn_lead:"What is set in the inverter right now, which numbers eManager's plan uses (and where each comes from), and what eManager may change.",
+  fn_t:"Inverter now", fn_lead:"Inverter settings and plan numbers that no other tab shows.",
   fn_in_inv:"Set in the inverter", fn_in_plan:"What eManager's plan uses",
   fn_okno_ladowania:"Grid charge window", fn_prad_ladowania_tou:"Charge current (TOU)", fn_prad_rozladowania_tou:"Discharge current (TOU)",
   fn_max_prad_rozladowania:"Max discharge current", fn_tryby:"Working modes", fn_min_soc_falownika:"Battery minimum level",
   fn_wymuszenie_soc_falownika:"Force charge below", fn_bms_limit_ladowania:"BMS – charge limit", fn_bms_limit_rozladowania:"BMS – discharge limit",
   fn_zdrowie_baterii:"Battery health (SoH)", fn_temperatura_baterii:"Battery temperature", fn_temperatura_baterii_2:"Second battery temperature",
   fn_none:"not connected", fn_unavail:"no reading",
-  fn_cap:"Battery capacity", fn_cap_sub:"usable {u} kWh (above the minimum)", fn_min:"Minimum level",
+  fn_min:"Minimum level",
   am_t:"How fast the battery charges and discharges", am_l:"A lower value is slower, a higher one is faster. Enter it and confirm: eManager sets the inverter and updates the plan straight away.",
   am_prad_ladowania_tou:"Charging from the grid in cheap hours", am_max_prad_rozladowania:"Powering the house from the battery", am_prad_rozladowania_tou:"Discharging in the hours set on the inverter",
   am_range:"now {n}, range {a}–{b} {u}", am_unset:"no limit", am_inv:"What your inverter can do", am_inv_l:"This changes nothing on the inverter. It lets eManager calculate with the real power.", am_inv_out:"Delivers to the house, at most (W)", am_inv_out_h:"from its label, or the highest you have seen", am_inv_in:"Charges the battery from the grid, at most (W)", am_inv_in_h:"empty = same as its output; usually a little less", am_inv_save:"Save", am_set:"Settings on the inverter", am_same:"The inverter already has these values. Enter a different one and the button turns on.", am_real:"What you will really get", am_real_l:"The weakest link decides: the value you set, the battery or the inverter. If the inverter or battery holds it back, a higher value changes nothing.", am_r_ch:"Charging from the grid", am_r_dis:"Powering the house from the battery", am_by_set:"decided by the value you set", am_by_bms:"the battery won't take more", am_by_bms_dis:"the battery won't give more", am_by_ac:"the inverter can't give more", am_g_set:"your setting", am_g_bms:"battery", am_g_ac:"inverter", am_ac_def:"The inverter power ({k} kW) is a default. Enter your inverter's power so the plan and this card are right.", am_ac_set:"Enter inverter power", am_na:"can't be changed right now", am_up:"This is more than now, and the integration's range is shared by many models. Check the highest value in your battery's and inverter's data sheet.", am_wait:"Sent. The inverter hasn't confirmed it yet – the result will appear on the Changes tab.", am_kw:"≈ {k} kW", am_go:"Set on the inverter", am_max:"Fastest", am_q:"Write to the inverter?", am_ok:"Written to the inverter.", am_bad:"The inverter didn't confirm the change – check the Changes tab.",
@@ -1164,15 +1155,14 @@ const T = {
   fn_ch:"Charge power", fn_dis:"Discharge power", fn_ac:"Inverter AC output", fn_exp:"Export limit",
   fn_eff:"Battery efficiency (round trip)", fn_eff_sub:"measured from your data, or the default", fn_wear:"Battery wear cost", fn_off:"off",
   fn_src_falownik:"from the inverter", fn_src_ustawienie:"from your settings", fn_src_domyslne:"default – check it fits", fn_src_bms:"lowered by the BMS (e.g. cold)",
-  fn_writes:"What eManager may change in the inverter",
+  fn_writes:"Entities eManager may change",
   fn_writes_mon:"Monitor mode: nothing. eManager only advises – you make every change yourself.",
   fn_writes_trial:"Trial mode: nothing on its own. It changes settings only when you press Apply and confirm.", fn_writes_trial_p:"Trial mode: nothing. It logs what Control would change.",
   fn_writes_ctl:"Control mode: sets the charge window itself (and the TOU current, if enabled), only when needed and worth it, without flip-flopping. Every change appears on the Changes tab.", fn_writes_ctl_p:"Control mode: sets grid charging of the battery to the plan by itself, only when something needs changing. Every change appears on the Changes tab.",
-  fn_writes_ents:"Entities it may change:",
   u_t:"Your electricity use", u_wait:"Collecting readings – the first full day appears tomorrow.",
   u_lead_roboczy:"Today is a workday – compared with a typical workday from the last week.",
   u_lead_wolny:"Today is a day off – compared with a typical weekend/bank holiday from the last week.",
-  u_today:"Today so far", u_as_usual:"as usual (typically {t} kWh by now)", u_more:"{v}% more than usual ({t} kWh)", u_less:"{v}% less than usual ({t} kWh)",
+  u_today:"Today so far", u_vs:"against a typical day by this time", 
   
   u_work_off:"Workday / day off", u_work_off_foot:"kWh a day, on average", u_peak:"Busiest hour", u_peak_foot:"when the house usually uses the most",
   u_by_hour:"Hour by hour", u_typ_l:"typical", u_today_l:"today", u_typ_s:"typical", u_today_s:"today",
@@ -1186,10 +1176,8 @@ const T = {
   
   
   
-  y_night:"Tonight", y_full:"Charge to {v}%", y_partial:"Charge only to {v}%", y_none:"No grid charging",
+  y_night:"Tonight", y_vs_full:"Charging to full would cost {v} more.", y_full:"Charging the battery from the grid", y_partial:"Charging only part of the battery", y_none:"No grid charging",
   y_full_d:"Tomorrow the sun gives about {pv} kWh and the house uses about {use} kWh. The missing power is cheaper to buy at night.", y_partial_d:"Tomorrow's sun adds the rest: about {pv} kWh against about {use} kWh of use.", y_none_d:"Tomorrow's sun is enough: about {pv} kWh against about {use} kWh of use.", y_nonight:"No cheap window", y_nonight_d:"The price has no cheaper hours worth waiting for.",
-  y_gain:"What it gives you", y_cheaper:"{v} cheaper", y_cheaper_d:"What you save over 48 hours compared with your current inverter settings.", y_same:"No changes needed", y_same_d:"Your current inverter settings are already the best.",
-  y_bad:"If the forecast is wrong", y_worse:"{v} more", y_worse_d:"How much the 48-hour cost rises on a bad day: dull weather and higher use.",
   why_title:"Why this plan", 
   opt_lead:"The 48-hour cost across many possible versions of the weather, minus the value of the energy left in the battery. That is why it differs from the amount in Plan. eManager weighs both amounts: the average and the bad day.", opt_way:"Way", opt_night:"Battery by morning", opt_exp:"Average", opt_base:"What this is based on",
   options:"Ways compared", 
@@ -1201,7 +1189,7 @@ const T = {
   o_current_settings:"Change nothing – the inverter works as it does now.",
   o_no_grid_charge:"The battery charges from solar only.",
   o_plan_early:"The charge window ends as soon as charging is done – until the cheap rate ends the house runs on the battery, and the sun has room to top it up later.",
-  scen:"Weather variants checked", scen_lead:"Every way was tested on the three versions below and {n} other likely ones.", 
+  scen:"Weather variants checked", scen_lead3:"Every way was tested on the three versions below and {n} other likely ones.", scen_lead:"Every way was tested on the typical day described above, the two versions below and {n} other likely ones.", 
   
   gloss:"Glossary",
   g:[["Monitor mode","eManager only reads Home Assistant and suggests. It never changes the inverter, battery or Eddi. Change the mode in Settings (gear icon)."],
@@ -1212,10 +1200,9 @@ const T = {
      ["Export","The battery sends energy to the grid for the export rate."],
      ["Bad day","The average cost of the 20% most expensive versions of weather and use."],
      ["Inverter writes","Each settings change is a write to inverter memory, which has a limited life, so eManager only changes settings when it pays."]],
-  fc_title:"How good the forecasts are", fc_lead:"Checked daily on the last 7 days: forecast compared with what the inverter actually measured.",
   g_bardzo_dobra:"Very good", g_dobra:"Good", g_przecietna:"Fair", g_slaba:"Poor",
   err_slot:"average error {v} kWh per half-hour", err_day:"average error {v} L per day", method:"Method",
-  fc_today:"Today: forecast vs actual", fc_today_lead:"Dashed = forecast made in advance, solid = measured.",
+  fc_today:"Today: solar forecast vs measured", fc_today_lead:"Dashed = forecast made in advance, solid = measured.",
   
   fc_wait:"The comparison appears after a few hours – eManager first collects forecasts made in advance.",
   
@@ -1247,25 +1234,25 @@ const T = {
   fl_t:"Energy now", fl_lead:"Live", fl_live:"Live · {t}", fl_sun:"Solar", fl_grid:"Grid", fl_home:"Home", fl_batt:"Battery",
   fl_import:"importing", fl_export:"exporting", fl_charge:"charging", fl_discharge:"discharging", fl_idle:"idle",
   h3_drag:"Drag to turn the house",
-  h3s_sun_batt:"The sun gives {v} – enough for the house and charging the battery.", h3s_sun_all:"The sun gives {v} – the whole house runs on sunshine.",
-  h3s_sun_part:"The sun gives {v}; the rest ({r}) {s}.", h3s_from_batt:"comes from the battery", h3s_from_grid:"comes from the grid",
-  h3s_grid_charge:"The grid charges the battery at {v} and runs the house at {h}.", h3s_batt:"The house runs on the battery – {v}, nothing from the grid.",
-  h3s_grid:"The house takes {v} from the grid.", h3s_quiet:"Quiet – almost nothing is flowing.", h3_from_grid:"From grid", h3_to_grid:"To grid", h3_charges:"charging", h3_gives:"giving",
+  h3s_sun_batt:"The sun covers the house and charges the battery.", h3s_sun_all:"The whole house runs on sunshine.",
+  h3s_part_batt:"The sun covers part of the use; the battery adds the rest.", h3s_part_grid:"The sun covers part of the use; the rest comes from the grid.",
+  h3s_grid_charge:"The grid charges the battery and runs the house.", h3s_batt:"The house runs on the battery, with nothing from the grid.",
+  h3s_grid:"The house runs on the grid.", h3s_quiet:"Quiet – almost nothing is flowing.", h3_from_grid:"From grid", h3_to_grid:"To grid", h3_charges:"charging", h3_gives:"giving",
   fl_approx:"Approximate (≈): battery direction from whether its % is rising. Pick “Battery power” and “Grid power” in the Inverter and battery card for exact values.",
   fl_bal_ok:"Readings add up: solar + grid = home + battery (the {v} difference is inverter losses).",
   fl_bal_ok2:"Readings add up within the sensors' accuracy (difference {v}).",
   fl_bal_bad:"Readings don't add up (difference {v}) – check the power sensors in the Inverter and battery card.",
  
-  c_standing:"incl. standing charge {v}", t_standing:"Standing charge (p per day)", t_standing_h:"From your bill – added to the day's cost (doesn't affect the plan).",
+  c_standing:"incl. standing charge", t_standing:"Standing charge (p per day)", t_standing_h:"From your bill – added to the day's cost (doesn't affect the plan).",
   alarm:"⚠ {e} – since {t} (battery {v}). Check the inverter.",
   "a.discharge_on_charge":"The battery is discharging although the plan says charge from the grid",
   "a.discharge_on_hold":"The battery is discharging although it should be on hold",
   "a.grid_charge_unplanned":"The battery is charging from the grid outside the plan",
   c_day:"Whole day (forecast)", c_sofar:"So far", c_until:"until {t}", c_more:"History in Reports", c_tomorrow:"Tomorrow (forecast)", cn_l:"Now:",
-  cn_pay:"paying about {v} an hour – {w} from the grid at {p} p/kWh", cn_earn:"earning about {v} an hour – {w} to the grid at {p} p/kWh", cn_zero:"the grid is barely used – you're paying nothing right now",
-  c_t:"Electricity cost today", c_end:"By end of day (forecast)", c_imp:"Imported from grid", c_exp:"Exported to grid",
+  cn_pay:"paying about {v} an hour, at {p} p/kWh", cn_earn:"earning about {v} an hour, at {p} p/kWh", cn_zero:"the grid is barely used – you're paying nothing right now",
+  c_t:"Electricity cost today", c_end:"By end of day (forecast)", 
   c_wait:"Collecting today's measurements…",
-  how_t:"How to set this", how_t_chosen:"What to set on the inverter", 
+  how_t:"How to set this", 
   how_same:"Nothing needs changing on the inverter right now – this option only differs from your current settings later. When the time comes, eManager shows it on the Now tab.",
 
 
@@ -1283,13 +1270,13 @@ const T = {
   h_week_chart:"Solar, house use, grid import and export (average power in each half hour), battery level and the cost of each day. Tap a day for details.", h_month_chart:"Solar and house use each day (kWh), grid import and export, average battery level and cost. Tap a day for details.", h_year_chart:"Bars: cost of the whole month. Lines: average per day – solar, house use, grid import and export (kWh) and battery level. Tap a month to open it.", h_filter:"Show / hide on the chart", h_soc_avg:"Battery – average (%)",
   h_l_day:"cost of the day", h_l_today:"today – so far", h_l_month:"cost of the month", h_l_month_now:"this month – so far",
   h_cost:"Electricity cost", h_imp:"Bought from grid", h_exp:"Sent to grid", h_pv:"From solar", h_use:"House use", h_self:"Self-sufficiency",
-  h_self_f:"of your power from your own solar", h_per_day:"a day", h_split:"energy {e} + standing {s}",
-  h_days:"Days with data: {n} of {m}.", h_standing:"Cost includes the standing charge of {p} p/day – as on your bill.",
+  h_self_f:"of your power from your own solar", h_per_day:"a day", 
+  h_days:"Days with data: {n} of {m}.", h_standing:"Cost includes the standing charge – as on your bill.",
   h_no_standing:"Standing charge not set – add it in Devices → Tariff so the cost matches your bill.",
-  h_partial:"Today is counted up to now.", h_no_day:"No measurements for this day.",
+  h_partial:"Today is counted up to now.", h_cost_now:"Today's cost is on the Now tab.", h_no_day:"No measurements for this day.",
   h_no_halves:"No half-hour details for this day (they are kept for 62 days).", h_no_data:"No measurements in this period.",
   h_open_day:"Show day ›",
-  h_fc:"Forecast for the whole month:", sp_pct:"{v}% of the best days", sp_best:"Against the best days", rb_cap:"Capacity", rb_set:"measured; set to {s} kWh", rb_health:"Condition", rb_health_d:"against the best measurement", rb_soh:"SoH", rb_soh_d:"health from the inverter", rb_eff:"Efficiency", rb_eff_d:"energy out ÷ energy in", rb_cyc:"Cycles per day", rb_cyc_d:"last 7 days; {t} in total ({n} days)", r_est:"estimate for the whole month ({d} of {n} days)",
+  h_fc:"Forecast for the whole month:", sp_pct:"{v}% of the best days", sp_best:"Against the best days", rb_cap:"Capacity", rb_set:"measured", rb_health:"Condition", rb_health_d:"against the best measurement", rb_soh:"SoH", rb_soh_d:"health from the inverter", rb_eff:"Efficiency", rb_eff_d:"energy out ÷ energy in", rb_cyc:"Cycles per day", rb_cyc_d:"last 7 days; {t} in total ({n} days)", r_est:"estimate for the whole month ({d} of {n} days)",
   r_more:"{v}% more per day than in {m}.", r_less:"{v}% less per day than in {m}.",
   r_eff:"Battery efficiency (measured)", r_eff_wait:"measuring – needs 2 charges and 2 discharges of ≥ 25 % points",
 
@@ -1301,7 +1288,7 @@ const T = {
   r_solar_note:"Cloudy days always give less – the best days show the state of the panels.",
   r_heat:"Heat: oil vs electricity", r_heat_lead:"What 1 kWh of heat costs – the shorter the bar, the cheaper.",
   r_h_oil:"Oil (boiler)", r_h_imm_c:"Immersion – cheap rate", r_h_imm_p:"Immersion – peak rate", r_h_hp_c:"Heat pump (COP {c}) – cheap rate", r_h_hp_p:"Heat pump (COP {c}) – peak rate",
-  r_heat_note:"Oil {p} p/L, boiler efficiency {e}%. Spare solar to the immersion (Eddi) costs what you'd lose in export: {x} p/kWh.",
+  r_heat_note:"Prices from Devices, boiler efficiency {e}%. Spare solar to the immersion (Eddi) costs what you'd lose in export.",
   nt_t:"Phone notifications", nt_lead:"Through the Home Assistant app on your phone. eManager only sends what's worth knowing – each kind once.",
   nt_svc:"Phones", nt_svc_h:"Tick every phone that should get notifications (the Home Assistant app on each phone).", nt_off:"— off —",
   t_fuse:"Main fuse (A)", t_fuse_h:"The rating of the main fuse at your meter (usually 60, 80 or 100 A). The Now tab shows how much of it you are using – the bar turns orange from 80% and red from 95%.",
@@ -1309,16 +1296,16 @@ const T = {
 
 
 
-  st_last:"Last calculation", st_next:"Next calculation", st_data:"Stored data", st_data_v:"{n} days · half-hours for {h} days",
+  st_data:"Stored data", st_data_v:"{n} days · half-hours for {h} days",
   st_exp:"Download your data", st_exp_l:"Your eManager data – as a backup, or to compare with another tool. Your Home Assistant token is never included.",
   st_exp_all:"Everything (JSON)", st_exp_all_d:"settings, devices, the plan and its reasons, calculation runs, log, days and half-hours",
   st_exp_days:"History by day (CSV)", st_exp_days_d:"cost, bought, exported, solar, use, battery – opens in Excel",
   st_exp_half:"Half-hours (CSV)", st_exp_half_d:"house use, solar and battery % every 30 minutes for the last 62 days",
   st_bkp:"Backup", st_bkp_l:"Download all your history, learned data and settings as one file — and load it on another install (for example when moving to the GitHub version). No terminal.",
   st_bkp_dl:"Download backup", st_bkp_rs:"Restore from file", st_dbg:"Debug log", st_bkp_confirm:"Restore this backup? The current data and settings on this install will be replaced.",
-  st_bkp_ok:"Backup restored ({n} files). Refreshing…", st_bkp_err:"Couldn't read the backup.", st_home:"Home and tariff", st_measured:"measured {v} kWh", st_unset:"not set",
+  st_bkp_ok:"Backup restored ({n} files). Refreshing…", st_bkp_err:"Couldn't read the backup.", st_home:"Home and tariff", st_unset:"not set",
   st_edit:"Edit", st_devices:"Devices and entities",
-  st_devices_l:"Which Home Assistant entities eManager uses, and what they show right now.", st_missing:"missing – required",
+  st_devices_l:"Which Home Assistant entities eManager uses.", st_missing:"missing – required",
   st_notif:"Notifications", st_safe:"What eManager may do in Home Assistant",
   st_s1:"Read entity states and history", st_s2:"Publish its own sensors (sensor.emanager_…)", st_s3:"Send notifications to the phones you chose",
   st_s4:"Read the weather and solar forecast", st_s5:"Change inverter, Eddi or charger settings – blocked in Monitor and Trial modes",
@@ -1370,15 +1357,12 @@ const T = {
   dup_used:"The same entity is also used for: {r}. Check this isn't a mistake.", cb_more:"…and {n} more – type a few letters to narrow it down.",
   no_probe:"no probe", ib_load:"Inverter load", ib_out:"supplies", ib_in:"takes from the grid", ib_backup:"backup {w}", ib_nolimit:"set its limit in Devices to see %",
   ib_tinv:"Inverter temperature", ib_tbat:"Battery temperature", ib_vbat:"Battery voltage", ib_abat:"Battery current",
-  ib_chg:"charging", ib_dis:"discharging", ib_idle:"idle", conn_l:"Connection load", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
+  conn_l:"Connection load", conn_v_lo:"under 1 A of {m} A", conn_v:"{a} A of {m} A",
   nt_none:"No phones found – install the Home Assistant app on your phone and sign in.", nt_pick:"Tick at least one phone.", nt_sent_n:"Sent to {n} – check your phones.",
   nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"Battery alarm (doesn't match the plan)", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"Plan calculation error",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
-  n_tonight:"Tonight", n_full:"Charging the battery to full", n_partial:"Charging only to {v}%", n_none:"No grid charging",
-  n_full_d:"Little sun tomorrow: about {pv} kWh against about {use} kWh of use – the battery fills on the cheap rate.",
-  n_partial_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the rest of the battery for free.",
-  n_none_d:"Sunny tomorrow: about {pv} kWh against about {use} kWh of use – the sun fills the battery, no grid power needed.",
-  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_sell:"Sells to grid", n_c_sell_tm:"Sells to grid tomorrow", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"Tomorrow about {pv} kWh of sun against about {use} kWh of use. According to the plan {v}% is enough until the next cheap rate.", n_c_grid:"Into the battery", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
+  n_tonight:"Tonight", 
+  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"Tomorrow about {pv} kWh of sun against about {use} kWh of use. What we charge lasts until the next cheap rate.", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_safe:"Even on a dull day this plan won't cost more.",
   n_risk:"On a dull day it would cost about {v} more than charging to full – a deliberate, small risk.",
   writes_t:"Inverter writes", writes_lead:"Every settings change is a write to inverter memory, which has a limited number of writes. eManager only writes what actually changes how the inverter behaves.",
   writes_need:"Needed now", writes_skip:"Skipped because they would change nothing", writes_none:"None – nothing needs writing.",
@@ -1395,7 +1379,7 @@ const T = {
   
   learn_use_err:"Average usage error: {a} → {b} kWh per half-hour after correction.", learn_days:"{n} days of data",
   tune_t:"Self-tuning", tune_lead:"Every night eManager replays past days with each risk attitude and picks the one that would really have been cheapest.",
-  tune_wait:"Needs at least 3 full days of comparison.", tune_pick:"Chosen by self-tuning", tune_setting:"In use now",
+  tune_wait:"Needs at least 3 full days of comparison.", 
   cmp_capture_l:"of the possible saving", cmp_same_fixed:"the same as always charging to 100%", cmp_more_fixed:"{p} a day more than always charging to 100%", cmp_less_fixed:"{p} a day less than always charging to 100%", cmp_regret:"{p} a day more than the perfect plan", 
   fcq_t:"Forecast quality",
   sc_title:"Setup status", sc_req:"Needed for the plan", sc_opt:"Optional — better plan", sc_ok:"ready", sc_todo:"to set up", sc_add:"Add", sc_set:"Set",
@@ -1404,8 +1388,8 @@ const T = {
   tab_urzadzenia:"Devices", set_ustawienia:"Mode", set_urzadzenia:"Devices", set_powiadomienia:"Notifications", set_diagnostyka:"Diagnostics", set_aplikacja:"App", dg_tab:"Status", look_t:"Language and appearance", lang_d:"Screens on this device, and notifications.", cur_t:"Currency", cur_d:"Symbol across the app and reports. Same currency as your tariff.", look_th:"Theme", look_th_d:"On this device only.", th_auto:"Automatic", th_light:"Light", th_dark:"Dark", set_zmiany:"Change log", set_historia:"History",
   dev_title:"Devices", dev_lead:"Everything eManager sees in Home Assistant. Tap a device to change its settings.",
   dev_add:"Add device", dev_core:"The basics", dev_power:"Battery and inverter power", d_cap:"Battery capacity", d_pv:"Solar size", t_cheap_s:"Cheap window", t_standing_s:"Daily charge", t_fuse_s:"Main fuse", dev_extra:"Other devices",
-  dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.",
-  in_plan:"In the plan", ud_steruje:"eManager controls it", ud_proba:"Trial – log only", ud_moze:"Can control – switched off", ud_podglad:"View only", pp_home:"Home", pp_away:"Away", no_loc:"No location", rooms_l:"Rooms", rooms_t:"Average temperature", rooms_h:"Heating now", nt_gone:"No longer in Home Assistant – probably renamed. Tick the new one.", no_data:"No data", not_set:"Not set",
+  dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.", dev_reads:"Connected readings",
+  in_plan:"In the plan", ud_steruje:"eManager controls it", ud_proba:"Trial – log only", ud_moze:"Can control – switched off", ud_podglad:"View only", pp_home:"Home", pp_away:"Away", no_loc:"No location", nt_gone:"No longer in Home Assistant – probably renamed. Tick the new one.", no_data:"No data", not_set:"Not set",
   choose_cat:"What would you like to add?", choose_core:"The basics", cn_t:"Add an inverter", cn_1:"How is your inverter connected?", cn_1l:"These are the integrations in your Home Assistant where I can see an inverter.", cn_0:"I can't see any integration with an inverter in Home Assistant.", cn_n:"Inverters: {n}", cn_more:"Other integrations that measure power", cn_miss:"Is yours missing? Add it in Home Assistant: Settings → Devices & services, or Settings → Marketplace.", cn_again:"Search again", cn_2:"Which inverter?", cn_3:"What should it be called?", cn_ph:"e.g. Roof inverter", cn_next:"Show readings", cn_chg:"Change connection or inverter", cn_rep:"eManager runs one inverter. If you choose another, saving it will replace: {n}.", inv_on:"Working", inv_all:"Whole system", inv_via:"{i} integration", inv_off:"Not responding", inv_from:"Readings come only from this inverter: {n} ({i} integration).", inv_pick:"This integration has {n} inverters. Choose which one to add.", inv_dead:"{n} is in Home Assistant but isn't responding right now. Check its connection.", inv_none:"Home Assistant has no {i} integration, so nothing was filled in. Add it in Home Assistant or choose another brand.", inv_other:"These inverters are connected:", choose_more:"More devices", choose_brand:"Which brand?", connect:"Connection to Home Assistant",
   connect_lead:"eManager matched the entities itself. Check them and correct if needed.", redetect:"Detect again",
   t_cheap_h:"Fills in by itself from the cheapest rate. A period can cross midnight, e.g. 08:00–01:00.", t_cheap_auto:"Detected from the tariff – the cheapest rate.",
@@ -1971,9 +1955,6 @@ function invLogCard() {
 function isFault(st) { return !!st && /fault|error|alarm|fail|protect|błąd|blad|awari|usterk|ochron|zabezp/i.test(String(st)); }
 function viewNow() {
   const d = S.data, n = d.teraz, k = n.stan, ref = parseT(d.czas);
-  const meta = [];
-  if (n.cel !== null && n.cel !== undefined && (k === "charge" || k === "export")) meta.push(tr("target", {v: num(n.cel)}));
-  if (n.do) meta.push(tr("until", {t: n.do}));
   // Pełna bateria (≥ 98 %) w oknie ładowania TOU faktycznie stoi – to to samo, co „normalnie”/„wstrzymanie”.
   const full = n.bateria >= 98 && ((n.falownik === "charge" && ["normal", "hold"].includes(k)) || (k === "charge" && ["normal", "hold"].includes(n.falownik)));
   const same = n.falownik === k || full;
@@ -1984,16 +1965,6 @@ function viewNow() {
   const invChip = (same ? "" : `<span class="chip" title="${esc(tr("inv_chip_h"))}" style="background:color-mix(in srgb,${same ? "var(--green)" : "var(--orange)"} 14%,transparent);color:${same ? "var(--green)" : "var(--orange)"}">${icon(same ? "check" : "info", 15)}${esc(invTxt)}</span>`)
     + `<span class="chip" id="invStatus" title="${esc(tr("inv_status_h"))}" style="background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);${isFault(n.status_falownika) ? "" : "display:none"}">${icon("warn", 14)}<span>${esc(n.status_falownika || "")}</span></span>`;
   const save = d.oszczednosc_p;
-  // Najbliższe 24 godziny (co godzinę)
-  const hrs = d.plan.filter((p, i) => i % 2 === 0).slice(0, 24).map((p) => { const t = parseT(p.t);
-    return `<div class="c ${p.tanie ? "cheap" : ""}" title="${hm(t)} · ${num(p.bateria)}% · ${esc(tr("st_" + p.stan))}"><span class="p">${num(p.bateria)}%</span>
-      <div class="w"><i style="height:${Math.max(3, p.bateria)}%;background:${st(p.stan).c}"></i></div><div class="l"></div><span class="t${t.getHours() === 0 ? " tom" : ""}">${hm(t)}</span></div>`; }).join("");
-  // sumy tej samej doby planu: słońce, dom, pobór i koszt (import × cena − eksport × cena)
-  const day = d.plan.slice(0, 48), tot = (g) => day.reduce((a, p) => a + g(p), 0);
-  const KWH = ` <span class="small muted">kWh</span>`;
-  const h24 = [[tr("sun"), num(tot((p) => p.pv), 1) + KWH], [tr("use"), num(tot((p) => p.zu), 1) + KWH], [tr("h24_grid"), num(tot((p) => p.import), 1) + KWH],
-    [tr("h24_cost"), money(tot((p) => p.import * p.cena - p.eksport * p.cena_eks))]];
-  if (save && save > 0.5) h24.push([`${tr("saving")} (48 h)`, money(save)]);
   // ładowarka i grzałka obok siebie; gdy jest tylko jedna – na całą szerokość
   const ctl = [evCard(), eddiCard()].filter(Boolean); if (ctl.length === 2) ctl.forEach((c, i) => { ctl[i] = c.replace("card s12", "card s6"); });
   ctl.unshift(sunCard());
@@ -2018,12 +1989,7 @@ function viewNow() {
     ? `<div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange);display:grid;place-items:center">${icon("warn", 22)}</div>
        <div><h2 style="margin:0">${esc(pz.czas <= d.czas ? tr("inv_now_t") : tr("inv_before", {t: hm(parseT(pz.czas))}))}</h2><div class="muted small">${esc(tr(autoFix ? "inv_auto_lead" : "inv_before_lead"))}</div></div></div>`
       + `<div style="margin-top:10px">${pz.zmiany.map(row).join("")}</div>`
-      + (save && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("inv_before_worth"))}</span><b>${money(save)}</b></div>` : "")
     : "";
-  const lw = (S.status || {}).ostatni_zapis, lwT = lw && parseT(lw.czas);
-  const lastRow = lw && lwT && Date.now() - lwT.getTime() < 86400000
-    ? `<div class="row" style="margin-top:12px;border-top:1px solid var(--sep)"><span class="muted small">${esc(tr("ap_last", {t: `${dayWord(lwT, new Date())} ${hm(lwT)}`}))}</span>
-       <span class="small" style="text-align:right">${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))}${lw.wynik === "zewnetrzna" ? "" : ` · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span>`}</span></div>` : "";
   const AP_KEYS = ["chg.window", "chg.tou_current", "chg.tou_zero", "chg.hold", "chg.discharge_restore"];
   const apBox = applyBox(d, apOn() && !asked.size && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
   const dw = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
@@ -2037,10 +2003,8 @@ function viewNow() {
   const inv = (before ? before : !ch.length && (later || zc) ? later : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
-       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b> <span class="muted small">${esc(laterDiff ? tr("inv_ok_later", {n: L(d.nastepna_zmiana), p: money(save)}) : tr("inv_ok_lead"))}</span></span></div>`
-      + lastRow) + apBox;
-  // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
-  const invFirst = !!(before || ch.length), invBox = inv ? `<div class="bsub">${inv}</div>` : "";
+       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b> <span class="muted small">${esc(laterDiff ? tr("inv_ok_later", {n: L(d.nastepna_zmiana)}) : tr("inv_ok_lead"))}</span></span></div>`) + apBox;
+  const invBox = inv ? `<div class="bsub">${inv}</div>` : "";
   // tylko uwagi, z którymi da się coś zrobić; reszta („historia: 23 z 30 dni” itp.) jest w Diagnostyce
   const keys = d.ostrzezenia_klucze || [], wl = (L(d.ostrzezenia) || []).map((t, i) => [t, keys[i]]).filter(([, k]) => k === "w.no_temp" || k === "w.solcast_missing");
   const warns = wl.length ? `<section class="card s12">${wl.map(([t, k]) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(t)}</span>
@@ -2048,18 +2012,13 @@ function viewNow() {
   return `<div class="grid">${warns}
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
-      <div class="meta">${meta.length ? `<span class="chip" style="background:color-mix(in srgb,${st(k).c} 16%,transparent);color:${st(k).c}">${esc(meta.join(" · "))}</span>` : ""}${invChip}
+      <div class="meta">${invChip}
       <button class="chip link" data-go="dlaczego" style="background:var(--fill2)">${icon("q", 15)}${esc(tr("why"))}</button></div></div></div>
-      ${zc}${invFirst ? invBox : ""}${nightBody(d)}${invFirst ? "" : invBox}</section>
+      ${zc}${invBox}</section>
     <section class="card s12" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
     ${ctl.join("")}
-    <section class="card s12"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
-      <div><h2>${esc(tr("hours"))}</h2><p class="lead" style="margin:0">${esc(tr("hours_lead"))}</p></div>
-      <div class="h24sum">${h24.map(([l, v]) => `<div><div class="label">${esc(l)}</div><div class="big" style="font-size:24px">${v}</div></div>`).join("")}</div></div>
-      <div class="h24">${hrs}</div>
-      <div class="legend">${[...new Set(d.plan.filter((p, i) => i % 2 === 0).slice(0, 24).map((p) => p.stan))].map((k) => `<span><i style="background:${st(k).c}"></i>${esc(tr("lg_" + k))}</span>`).join("")}<span><i style="background:var(--green);height:3px;border-radius:2px;vertical-align:3px"></i>${esc(tr("lg_cheap"))}</span></div></section>
     ${costCard(d)}</div>`;
 }
 
@@ -2072,12 +2031,10 @@ function viewNow() {
 function costCard(d) {
   const c = d.koszt_dzis;
   const cell = (l, v, sub) => `<div><div class="label">${esc(l)}</div><div class="big">${v}</div><div class="muted small">${sub ? esc(sub) : ""}</div></div>`;
-  const kwh = (v) => `${num(v, 1)} <span class="small muted">kWh</span>`;
   const body = !c ? `<p class="muted">${esc(tr("c_wait"))}</p>` : `<div class="cday">
       ${cell(tr("c_sofar"), money(c.do_teraz_p), tr("c_until", {t: c.do_godz}))}
-      ${cell(tr("c_day"), money(c.koniec_dnia_p), c.oplata_stala_p ? tr("c_standing", {v: money(c.oplata_stala_p)}) : "")}
-      ${c.jutro_p !== null && c.jutro_p !== undefined ? cell(tr("c_tomorrow"), money(c.jutro_p)) : ""}
-      ${cell(tr("c_imp"), kwh(c.import_kwh))}${cell(tr("c_exp"), kwh(c.eksport_kwh))}</div>
+      ${cell(tr("c_day"), money(c.koniec_dnia_p), c.oplata_stala_p ? tr("c_standing") : "")}
+      ${c.jutro_p !== null && c.jutro_p !== undefined ? cell(tr("c_tomorrow"), money(c.jutro_p)) : ""}</div>
     <div id="costNow" class="banner" style="margin:14px 0 0;background:var(--fill2);display:none"></div>`;
   return `<section class="card s12"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap"><h2>${esc(tr("c_t"))}</h2>
     <button class="link" data-go="raporty">${esc(tr("c_more"))} →</button></div>${body}</section>`;
@@ -2088,7 +2045,7 @@ function costNow(f) {
   const el = $("#costNow"); if (!el || f.koszt_teraz_ph === null || f.koszt_teraz_ph === undefined) return;
   const v = f.koszt_teraz_ph, g = f.siec || 0;
   const txt = Math.abs(g) < 30 ? tr("cn_zero")
-    : v >= 0 ? tr("cn_pay", {v: money(v), w: kw(g), p: num(f.cena_teraz, 1)}) : tr("cn_earn", {v: money(-v), w: kw(-g), p: num(f.eksport_cena, 1)});
+    : v >= 0 ? tr("cn_pay", {v: money(v), p: num(f.cena_teraz, 1)}) : tr("cn_earn", {v: money(-v), p: num(f.eksport_cena, 1)});
   el.style.display = ""; el.innerHTML = `${icon(v >= 0 && Math.abs(g) >= 30 ? "pound" : "check", 18)}<div class="small"><b>${esc(tr("cn_l"))}</b> ${esc(txt)}${f.przyblizone ? " ≈" : ""}</div>`;
 }
 
@@ -2332,8 +2289,7 @@ function liveInvTiles(f) {
   // przy makiecie 3D temperatura jest na kafelku „Bateria”; tu tylko, gdy zamiast niej jest płaski schemat
   if (!H3D && (f.temp_baterii || []).length) t.push(tile(tr("ib_tbat"), battTempTxt(f), "", f.temp_baterii.some(battTempWarn)));
   if (f.napiecie_baterii_v != null) t.push(tile(tr("ib_vbat"), num(f.napiecie_baterii_v, 1) + " V", ""));
-  if (f.prad_baterii_a != null) { const b = f.bateria || 0;
-    t.push(tile(tr("ib_abat"), num(Math.abs(f.prad_baterii_a), 1) + " A", tr(b > 30 ? "ib_chg" : b < -30 ? "ib_dis" : "ib_idle"))); }
+  if (f.prad_baterii_a != null) { t.push(tile(tr("ib_abat"), num(Math.abs(f.prad_baterii_a), 1) + " A", "")); }
 
   return t.join("");
 }
@@ -2412,7 +2368,7 @@ function draw3d(f, edges) {
     if (!H3D_MOD) { wait3d(box); load3d(); return; }
     box.style.display = "block"; box.style.minHeight = "240px";
     box.innerHTML = `<p class="h3say" id="h3say"></p><div class="h3d" id="h3d"></div>
-      <div class="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div><div id="flowExtra"></div>`;
+      <div class="h3s" data-hold="h3s">${labels3d(flowNodes(f).N)}</div><div class="h3s h3dev" id="h3dev"></div><div class="h3side" id="h3side"></div><div id="flowExtra"></div>`;
     const host = $("#h3d");
     try { const h = {host, box, born: Date.now()}; h.api = H3D_MOD.mount(host, () => lost3d(h)); H3D = h; }
     catch (e) { box.innerHTML = ""; return retry3d(e); }
@@ -2423,6 +2379,7 @@ function draw3d(f, edges) {
 // grzanie wody (Eddi): zamiast w makiecie – na karcie obok: moc, stan i temperatura wody w zbiorniku
 function waterSub(x) {
   if (x.kategoria !== "ciepla_woda") return "";
+  if ((S.status || {}).eddi && S.status.eddi.stan && S.status.eddi.stan !== "nieznany_tryb" && modeNow() !== "doradca") return x.temp != null ? tr("ew_temp", {t: num(x.temp, 0)}) : "";   // co robi grzałka i dlaczego, mówi karta „Ciepła woda”
   const raw = String(x.stan || "").toLowerCase();
   const st = (x.w || 0) > 15 ? tr("ew_grzeje")
     : /max|reached|hot|osiągn/.test(raw) ? tr("ew_nagrzana")
@@ -2487,8 +2444,9 @@ function pumpCtrl(sh) {
       ${ch ? `<button class="btn pcgo" data-pcw="${f.klucz}" ${sh.saving ? "disabled" : ""}>${esc(tr("pc_set", {v: pcTxt(f, v)}))}</button>` : ""}</div>`; }).join("");
   return `<h3>${esc(tr("pc_t"))} <span class="chip" style="font-size:12px;font-weight:500;vertical-align:2px">${esc(tr("sp_beta"))}</span></h3>
     <div class="seg2" role="tablist">${PC_MODES.map((k) => `<button role="tab" data-pcm="${k}" aria-selected="${s.tryb === k}" ${sh.saving ? "disabled" : ""}>${esc(tr("pc_" + k))}</button>`).join("")}</div>
-    <p class="muted small" style="margin:10px 0 0">${esc(tr("pc_" + s.tryb + "_d"))}</p>
-    ${smart && c.powod ? `<p class="small" role="status" style="margin:10px 0 0">${esc(L(c.powod))}${c.zmniejszone_w ? " " + esc(tr("pc_less", {w: kw(c.zmniejszone_w)})) : ""}</p>` : ""}
+    <p class="small" style="margin:10px 0 0"><b>${esc(tr("pc_does"))}</b> <span class="muted">${esc(tr("pc_" + s.tryb + "_d"))}</span></p>
+    <p class="small" style="margin:6px 0 0"><b>${esc(tr("pc_not"))}</b> <span class="muted">${esc(tr("pc_" + s.tryb + "_n"))}</span></p>
+    ${smart && c.powod ? `<p class="small" role="status" style="margin:10px 0 0"><b>${esc(tr("pc_state"))}</b> ${esc(L(c.powod))}${c.zmniejszone_w ? " " + esc(tr("pc_less", {w: kw(c.zmniejszone_w)})) : ""}</p>` : ""}
     ${smart && !c.powod && glob === "doradca" ? `<p class="small" style="margin:10px 0 0">${esc(tr("pc_need"))}</p>` : ""}
     ${smart ? sel("pcRoom", "pc_room", "pc_room_d", c.zakres.pokoj[0], c.zakres.pokoj[1], .5, s.min_pokoj) + (c.czujnik ? "" : `<div class="ctlask"><p class="small" style="margin:0 0 10px">${esc(tr("pc_sens"))}</p><button class="btn ghost" id="pcSens">${esc(tr("pc_sens_b"))}</button></div>`)
       + sel("pcWater", "pc_water", "pc_water_d", c.zakres.woda[0], c.zakres.woda[1], 1, s.min_woda) : ""}
@@ -2524,7 +2482,7 @@ function renderPump() {
   const live = rows.map((r) => `<div class="row"><span>${esc(L(S.dev.katalog.odczyty[r].label))}</span><b>${esc(roleVal(r, S.dev.stany[dev.encje[r]]) ?? "—")}</b></div>`).join("");
   const old = $("#sheet .body"), top = old ? old.scrollTop : 0, still = old ? " still" : "";
   $("#sheet").innerHTML = `<div class="sheet-bg${still}" id="sbg"><div class="sheet wide" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2><button class="icon-btn" data-hpx aria-label="${esc(tr("cancel"))}">${icon("x", 18)}</button></header>
-    <div class="body hpw"${sh.busy && D ? ' style="opacity:.6"' : ""}>${x.id ? `<p class="lead">${esc([x.w == null ? "" : kw(x.w), pumpSub(x)].filter(Boolean).join(" · "))}</p>` : ""}${pumpCtrl(sh)}${sh.ster ? `<h3>${esc(tr("pc_hist"))}</h3>` : ""}${nav}${mid}${live ? `<h3>${esc(tr("pw_all"))}</h3>${live}` : ""}</div></div></div>`;
+    <div class="body hpw"${sh.busy && D ? ' style="opacity:.6"' : ""}>${pumpCtrl(sh)}${sh.ster ? `<h3>${esc(tr("pc_hist"))}</h3>` : ""}${nav}${mid}${live ? `<h3>${esc(tr("pw_all"))}</h3>${live}` : ""}</div></div></div>`;
   $("#sheet .body").scrollTop = top; document.body.style.overflow = "hidden";
   $("#sbg").onclick = (e) => { if (e.target.id === "sbg") closeSheet(); }; $("[data-hpx]").onclick = closeSheet; bindPumpCtrl(sh, dev);
   document.querySelectorAll("[data-hpn]").forEach((b) => b.onclick = () => openPump(sh.pompa, b.dataset.hpn === "0" ? 0 : sh.back + Number(b.dataset.hpn)));
@@ -2563,21 +2521,13 @@ function set3d(f, edges) {
   const sd = $("#h3side"); if (sd) { const h = side3d(f); if (sd.dataset.h !== h) { sd.innerHTML = h; sd.dataset.h = h; } }
   const say = $("#h3say"); if (say) { const h = say3d(f); if (say.dataset.h !== h) { say.innerHTML = h; say.dataset.h = h; } }
 }
-// etykiety z mocą w makiecie – tylko przy elementach, przez które coś płynie (reszta w pasku pod makietą)
+// etykiety w makiecie: ikona i nazwa tam, gdzie coś płynie; liczby są tylko w polach obok
 function tags3d(N, f, edges) {
   const on = new Set(); (edges || []).forEach(([a, b, w]) => { if (w > 15) { on.add(a); on.add(b); } });
-  const out = {};
-  // etykieta jak w „Home energy”: ikona w kółku + wartość + drobny opis (np. „pobór”, „ładuje”)
-  const tag = (ic, c, v, s, name) => ({t: [name, v, s].filter(Boolean).join(" "), c,
-    h: `<i>${icon(ic, 14)}</i><b>${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ""}`});
-  const g = f.siec || 0, b = f.bateria || 0;
-  if (on.has("sun") && N.sun) out.sun = tag("sun", N.sun.col, N.sun.val, "", tr("fl_sun"));
-  if (on.has("grid") && N.grid) out.grid = tag("pylon", N.grid.col, kw(Math.abs(g)), tr(g > 0 ? "fl_import" : "fl_export"), tr("fl_grid"));
-  if (on.has("batt") && N.batt) out.batt = tag("batt", N.batt.col, `${num(f.soc ?? 0)}%`, (b > 0 ? "+" : "−") + kw(Math.abs(b)), tr("fl_batt"));
-  if (on.has("home") && N.home) out.home = tag("home", N.home.col, N.home.val, "", tr("fl_home"));
+  const out = {}, tag = (ic, c, name) => ({t: name, c, h: `<i>${icon(ic, 14)}</i><b>${esc(name)}</b>`});
+  [["sun", "sun", "fl_sun"], ["grid", "pylon", "fl_grid"], ["batt", "batt", "fl_batt"], ["home", "home", "fl_home"]].forEach(([k, ic, l]) => { if (on.has(k) && N[k]) out[k] = tag(ic, N[k].col, tr(l)); });
   (f.urzadzenia || []).forEach((x) => { const n = N["d_" + x.id]; if (n && on.has("d_" + x.id) && x.kategoria !== "ciepla_woda")
-    out["d_" + x.id] = tag(n.ic, {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col, n.val,
-      x.temp != null ? `${n.lab} · ${num(x.temp, 0)}°C` : n.lab, n.lab); });   // przy wodzie: temperatura w zbiorniku
+    out["d_" + x.id] = tag(n.ic, {ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col, n.lab); });
   return out;
 }
 // kolumna obok makiety (szeroki ekran): duży wskaźnik baterii
@@ -2591,13 +2541,11 @@ function side3d(f) {
 // jedno zdanie nad makietą: co się teraz dzieje (szkic 7)
 function say3d(f) {
   const pv = Math.max(0, f.pv || 0), dom = Math.max(0, f.dom || 0), b = f.bateria || 0, g = f.siec || 0;
-  const k = (v, c) => `<b style="color:${c}">${esc(kw(v))}</b>`;
-  if (pv > 50 && pv >= dom && b > 50) return tr("h3s_sun_batt", {v: k(pv, "var(--yellow)")});
-  if (pv > 50 && pv >= dom) return tr("h3s_sun_all", {v: k(pv, "var(--yellow)")});
-  if (pv > 50) return tr("h3s_sun_part", {v: k(pv, "var(--yellow)"), r: k(dom - pv, b < -50 ? "var(--green)" : "var(--red)"), s: tr(b < -50 ? "h3s_from_batt" : "h3s_from_grid")});
-  if (g > 50 && b > 50) return tr("h3s_grid_charge", {v: k(b, "var(--red)"), h: esc(kw(Math.max(0, g - b)))});
-  if (b < -50 && g <= 50) return tr("h3s_batt", {v: k(-b, "var(--green)")});
-  if (g > 50) return tr("h3s_grid", {v: k(g, "var(--red)")});
+  if (pv > 50 && pv >= dom) return tr(b > 50 ? "h3s_sun_batt" : "h3s_sun_all");
+  if (pv > 50) return tr(b < -50 ? "h3s_part_batt" : "h3s_part_grid");
+  if (g > 50 && b > 50) return tr("h3s_grid_charge");
+  if (b < -50 && g <= 50) return tr("h3s_batt");
+  if (g > 50) return tr("h3s_grid");
   return tr("h3s_quiet");
 }
 function extra3d(f) {
@@ -2630,15 +2578,10 @@ async function pollFlow() {
 }
 setInterval(pollFlow, 5000);
 
-// Karta „Dziś w nocy”: czy ładować baterię z sieci, skoro jutro może być słonecznie
-// „Dziś w nocy” – część jednej karty baterii na zakładce Teraz (bez osobnej karty)
-function nightBody(d) {
+// Plan: godziny ładowania ustawione w falowniku i ostrzeżenia o najbliższej nocy. Powody są w Dlaczego, kroki i liczby pod spodem.
+function nightSet(d) {
   const n = d.noc; if (!n) return "";
   const ref = parseT(d.czas), a = parseT(n.od), b = parseT(n.do);
-  const k = n.rodzaj, col = k === "full" ? "var(--blue)" : k === "none" ? "var(--yellow)" : "var(--teal)";
-  const title = k === "full" ? tr("n_full") : k === "none" ? tr("n_none") : tr("n_partial", {v: num(n.cel_proc)});
-  const desc = tr(k === "partial" && n.slonce_proc !== null && n.slonce_proc !== undefined && n.slonce_proc < 0.5 ? "n_partial_d0" : "n_" + k + "_d", {v: num(n.cel_proc), pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
-  // fakty o nocy jako równe pola (etykieta + wartość) – ta sama szerokość i wysokość, symetrycznie
   const cheapTxt = `${hm(a)}–${hm(b)}`, chips = [];
   const lw = (S.status || {}).ostatni_zapis, lr = lw && (lw.zmiany || []).find((r) => r.rola === "okno");
   let iw = n.falownik_okno; const mine = lr && lw.zrodlo === "zewnetrzna";
@@ -2650,30 +2593,12 @@ function nightBody(d) {
   const inW = (t) => { const x = hm(t); return iw[0] <= iw[1] ? x >= iw[0] && x < iw[1] : x >= iw[0] || x < iw[1]; };
   const kept = iw && mine && !outsideList().some((x) => x.klucz === "okno") && modeNow() === "sterowanie" && (d.plan || []).some((p) => { const t = parseT(p.t); return p.stan === "charge" && t >= a && t < b && !inW(t); })
     ? `<p class="sunline" style="color:var(--orange)">${icon("info", 15)}<span>${esc(tr("n_yours", {w: cheapTxt}))}</span></p>` : "";
-  // najbliższe godziny, w których bateria odda prąd do sieci (tylko gdy eManager naprawdę to zrobi)
-  const sl = d.sprzedaz && d.sprzedaz.aktywna ? (d.sprzedaz.bloki || []) : [];
-  if (sl.length) { let e = sl[0].do; for (const x of sl) if (x.od === e) e = x.do;
-    chips.push([tr(sl[0].od.slice(0, 10) !== String(d.czas).slice(0, 10) ? "n_c_sell_tm" : "n_c_sell"), `${hm(parseT(sl[0].od))}–${hm(parseT(e))}`]); }
-  if (n.z_sieci_kwh > 0.05) chips.push([tr("n_c_grid"), `${num(n.z_sieci_kwh, 1)} kWh`]);
-  if (n.pv_zakres) chips.push([tr("n_c_range"), `${num(n.pv_zakres[0], 1)}–${num(n.pv_zakres[1], 1)} kWh`]);
-  if (n.zdazy && n.pelna_o) chips.push([tr(k === "partial" ? "n_c_ready" : "n_c_full"), n.pelna_o]);               // kiedy bateria będzie pełna
-  // ile % baterii jutro naładuje samo słońce (nadwyżka ponad zużycie domu)
-  const sun = n.slonce_proc !== undefined && n.slonce_proc !== null
-    // jedno zdanie z liczbą w środku (wartość nie „ucieka” na drugi koniec karty); 0% → wprost: dom zużyje całe słońce
-    ? `<p class="sunline">${icon("sun", 15)}<span>${n.slonce_proc < 0.5 ? esc(tr("n_sun_zero"))
-        : tr("n_sun_v", {v: `<b>${num(n.slonce_proc)}%</b>`})}${n.slonce_zakres_proc && n.slonce_zakres_proc[1] > n.slonce_zakres_proc[0] && n.slonce_proc >= 0.5
-      ? ` <span class="small muted">(${esc(tr("n_sun_rng", {lo: num(n.slonce_zakres_proc[0]), hi: num(n.slonce_zakres_proc[1])}))})</span>` : ""}</span></p>` : "";
-  const save = n.oszczednosc_p, dull = n.pochmurno_roznica_p;
   // nie zdąży w tanim oknie przy rzeczywistej mocy ładowania – powiedz wprost
   const fill = n.zdazy === false ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("n_nofill", {p: num(n.koniec_proc), kw: num(n.moc_kw, 1), t: hm(b)}))}
     ${esc(tr(n.moc_zmierzona ? "n_kw_meas" : "n_kw_set"))}</span></p>` : "";
-  const facts = kept + fill + sun + (k !== "full" && save !== null && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("saving"))} <span class="small">(${esc(tr("n_vs_full"))})</span></span><b style="white-space:nowrap">${money(save)}</b></div>` : "")
-    + (k !== "full" && dull !== null ? `<div class="row"><span class="muted small" style="flex:1">${esc(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}))}</span></div>` : "");
-  return `<div class="bsub"><div class="label" style="color:${col}">${icon(k === "none" ? "sun" : "moon", 15)} ${esc(tr("n_tonight"))}</div>
-    <div class="bsub-t">${esc(title)} <span class="muted" style="font-weight:500">· ${num(n.start_proc)}% → ${num(n.cel_proc)}%</span></div>
-    <p class="muted small" style="margin:2px 0 0">${esc(desc)}</p>
-    <div class="nfacts" style="--n:${chips.length}">${chips.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-    ${facts ? `<div style="margin-top:8px">${facts}</div>` : ""}</div>`;
+  if (!chips.length && !kept && !fill) return "";
+  return `<div class="nset"><div class="label">${icon("moon", 15)} ${esc(tr("n_tonight"))}</div>
+    ${chips.length ? `<div class="nfacts" style="--n:${chips.length}">${chips.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : ""}${kept}${fill}</div>`;
 }
 
 // =====================================================================
@@ -2694,10 +2619,7 @@ function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kateg
 function eddiCard() {
   const e = (S.status || {}).eddi || {}, md = modeNow();
   if (!e.stan || e.stan === "nieznany_tryb" || md === "doradca") return "";
-  const w = (v) => v == null ? "—" : (Math.abs(v) >= 1000 ? num(v / 1000, 2) + " kW" : Math.round(v) + " W");
-  const g = e.siec_w == null ? "—" : tr(e.siec_w > 0 ? "wd_imp" : "wd_exp", {v: w(Math.abs(e.siec_w))});
-  const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)}) +
-    (e.teraz_w != null || e.siec_w != null ? " · " + tr("wd_live", {d: w(e.dom_w), s: w(e.teraz_w), g, h: w(e.grzalka_w)}) : "");
+  const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)});      // moce są w „Energia teraz”
   return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
 }
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
@@ -2738,7 +2660,7 @@ function evCard() {
   const txt = tr("ev_" + e.stan, {a: num(e.prad || 0), t: until, w: cwTxtCtl().split("–")[0], c: num(e.cel || 0), s: num(e.soc || 0)});
   const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0">${esc(tr("ev_back"))}</button>`
     : (e.stan === "czeka" || e.stan === "po_wyjezdzie") ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
-  return `<section class="card s12"><div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+  return `<section class="card s12"><div data-hold="evbox" style="align-content:flex-start;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
     <div style="display:flex;gap:12px;align-items:flex-start">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 // Nadwyżka słońca: decyzja rozdzielacza pełnym zdaniem (Teraz) i jej ustawienia (Ustawienia → Tryb)
@@ -2901,7 +2823,7 @@ async function loadSettings() {
   const jobs = [];
   if (!S.dev) jobs.push(loadDevices());
   if (!S.notif) jobs.push(getJSON("api/powiadomienia").then((j) => { S.notif = j; }).catch(() => { S.notif = {uslugi: [], ustawienia: {}}; }));
-  jobs.push(loadCtrl(), loadDiag());
+  jobs.push(loadCtrl(), loadDiag(), loadAmps());
   await Promise.all(jobs);
 }
 // „Falownik teraz”: co jest ustawione w falowniku, z czym liczy plan (i skąd ta liczba) oraz co eManager może zmienić
@@ -2914,27 +2836,25 @@ function invNowCard(d) {
     const n = Number(o.stan);
     return esc(isNaN(n) ? String(o.stan) : num(n, n % 1 ? 1 : 0) + (o.jednostka ? " " + o.jednostka : ""));
   };
-  const inv = F.odczyty.map((o) => row(tr("fn_" + o.rola), shown(o), o.encja || "")).join("");
+  // okno ładowania jest w Planie, prądy w Urządzeniach, temperatury na Teraz, a kondycja baterii w Raportach
+  const amps = ampHas(), W = {prad_ladowania_tou: amps, prad_rozladowania_tou: amps, max_prad_rozladowania: amps, okno_ladowania: true, zdrowie_baterii: true, temperatura_baterii: true, temperatura_baterii_2: true};
+  const inv = F.odczyty.filter((o) => !W[o.rola]).map((o) => row(tr("fn_" + o.rola), shown(o), o.encja || "")).join("");
   const P = F.plan, srcl = (k) => tr("fn_src_" + k);
   const plan = [
-    row(tr("fn_cap"), esc(`${num(P.pojemnosc_kwh, 2)} kWh`), tr("fn_cap_sub", {u: num(P.uzytkowa_kwh, 1)})),
     row(tr("fn_min"), esc(`${num(P.min_proc)}%`), srcl(P.min_zrodlo)),
-    row(tr("fn_ch"), esc(`${num(P.ladowanie_w)} W`), srcl(P.ladowanie_zrodlo)),
-    P.z_sieci_w ? row(tr("fn_chg"), esc(`${num(P.z_sieci_w)} W`), srcl(P.z_sieci_zrodlo)) : "",
-    row(tr("fn_dis"), esc(`${num(P.rozladowanie_w)} W`), srcl(P.rozladowanie_zrodlo)),
-    row(tr("fn_ac"), esc(`${num(P.wyjscie_ac_w)} W`), srcl(P.wyjscie_zrodlo)),
+    amps ? "" : row(tr("fn_ch"), esc(`${num(P.ladowanie_w)} W`), srcl(P.ladowanie_zrodlo)),
+    P.z_sieci_w && !amps ? row(tr("fn_chg"), esc(`${num(P.z_sieci_w)} W`), srcl(P.z_sieci_zrodlo)) : "",
+    amps ? "" : row(tr("fn_dis"), esc(`${num(P.rozladowanie_w)} W`), srcl(P.rozladowanie_zrodlo)),
+    amps ? "" : row(tr("fn_ac"), esc(`${num(P.wyjscie_ac_w)} W`), srcl(P.wyjscie_zrodlo)),
     row(tr("fn_exp"), esc(`${num(P.eksport_w)} W`), srcl(P.eksport_zrodlo)),
-    row(tr("fn_eff"), esc(`${num(P.sprawnosc_proc)}%`), tr("fn_eff_sub")),
+    ((d.raporty || {}).bateria || {}).sprawnosc ? "" : row(tr("fn_eff"), esc(`${num(P.sprawnosc_proc)}%`), tr("fn_eff_sub")),
     row(tr("fn_wear"), P.zuzycie_p_kwh ? esc(`${num(P.zuzycie_p_kwh, 2)} ${cur().minor}/kWh`) : `<span class="muted">${esc(tr("fn_off"))}</span>`, ""),
   ].join("");
-  const mode = modeNow();
   const wr = (F.zapis || []).map((z) => `<code class="small">${esc(z.encja)}</code>`).join(" ");
   return `<section class="card s12"><h2 class="sh">${icon("batt", 18)}${esc(tr("fn_t"))}</h2><p class="lead" style="margin-top:0">${esc(tr("fn_lead"))}</p>
     <div class="grid"><div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_inv"))}</div>${inv}</div>
       <div class="s6"><div class="label" style="margin-bottom:6px">${esc(tr("fn_in_plan"))}</div>${plan}</div></div>
-    <div class="label" style="margin:14px 0 6px">${esc(tr("fn_writes"))}</div>
-    <p class="small" style="margin:0">${esc(tr(!canInv() ? "cd_ro" : tp("fn_writes_" + (mode === "sterowanie" ? "ctl" : mode === "proba" ? "trial" : "mon"))))}</p>
-    ${wr && canInv() ? `<p class="small muted" style="margin:6px 0 0">${esc(tr("fn_writes_ents"))} ${wr}</p>` : ""}</section>`;
+    ${wr && canInv() ? `<div class="label" style="margin:14px 0 6px">${esc(tr("fn_writes"))}</div><p class="small muted" style="margin:0">${wr}</p>` : ""}</section>`;
 }
 
 // „notify.mobile_app_pixel_8” → „Pixel 8” (pełna nazwa usługi w podpowiedzi)
@@ -2977,8 +2897,6 @@ function setCards() {
   const days = S.HR ? S.HR.dni.length : null;
   const app = `<section class="card s6"><h2 class="sh">${icon("info", 18)}eManager</h2>
     ${row(tr("st_ver"), esc(d.wersja || "—"))}
-    ${row(tr("st_last"), d.czas ? esc(`${hm(parseT(d.czas))} · ${ago(parseT(d.czas))}`) : "—")}
-    ${row(tr("st_next"), s.nastepny ? esc(hm(new Date(s.nastepny))) : "—")}
     ${row(tr("st_data"), days === null ? "…" : esc(tr("st_data_v", {n: days, h: Object.keys(S.HR.polgodziny || {}).length})))}
     </section>`;
   // 1b) Eksport: wszystko (JSON) i historia do arkusza (CSV) – np. do porównania z innym narzędziem
@@ -2997,7 +2915,7 @@ function setCards() {
     const c = K.kategorie[x.kategoria], [bg, fg] = CAT_COLOR[x.kategoria] || ["var(--fill)", "var(--text)"];
     const brand = (c.marki || {})[x.marka];
     const rows = c.roles.map((r) => { const R = K.odczyty[r], id = x.encje[r];
-      const v = id ? (roleVal(r, st[id]) ?? tr("no_data")) : "";
+      const v = id && roleVal(r, st[id]) === null ? tr("no_data") : "";        // tu tylko: skąd czytamy; same odczyty są na swoich zakładkach
       // długa wartość (np. lista trybów falownika) idzie do osobnej linii pod encją – nie wychodzi poza kartę
       const long = String(v).length > 16;
       return `<div class="sent${long ? " long" : ""}"><span class="l">${esc(L(R.label))}</span>${id ? `<span class="e" title="${esc(id)}">${esc(id)}</span><span class="v" title="${esc(v)}">${esc(v)}</span>`
@@ -3214,7 +3132,7 @@ function historyCard() {
   const labKWh = {pv: tr("h_pv_kwh"), zu: tr("h_use_kwh"), imp: tr("h_imp_kwh"), exp: tr("h_exp_kwh"), soc: tr("h_soc_avg"), koszt: tr("h_cost_s")};
   const labDay = {pv: tr("h_pv_d"), zu: tr("h_use_d"), imp: tr("h_imp_d"), exp: tr("h_exp_d"), soc: tr("h_soc_avg"), koszt: tr("h_cost_m")};
   const dayTitle = (d, r) => cap1(pday(d).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"}))
-    + (r ? ` – ${money(r.koszt_p)} · ${tr("h_pv")} ${num(r.pv_kwh, 1)} kWh · ${tr("h_use")} ${num(r.zu_kwh, 1)} kWh` : "");
+    + (r ? ` – ${d === today ? "" : money(r.koszt_p) + " · "}${tr("h_pv")} ${num(r.pv_kwh, 1)} kWh · ${tr("h_use")} ${num(r.zu_kwh, 1)} kWh` : "");
   // pobór i oddanie co pół godziny: z liczników falownika, a bez nich zużycie − słońce + zmiana baterii (kWh z % i pojemności);
   // drobne wahania (pomiar % co 1%) = 0. Szacunek nie może dać więcej niż suma dnia z licznika – inaczej wykres przeczy kafelkom.
   const bkwh = H.pojemnosc_kwh || 0;
@@ -3246,7 +3164,7 @@ function historyCard() {
     // tydzień: te same półgodziny co doba, siedem dni obok siebie
     const days = Array.from({length: 7}, (_, i) => addD(p.od, i)), pv = [], zu = [], soc = [], imp = [], exp = [], koszt = Array(336).fill(null);
     days.forEach((d, i) => { const h = HP[d], gh = gridHalves(d); for (let k = 0; k < 48; k++) { pv.push(h ? kw(h.pv[k]) : null); zu.push(h ? kw(h.zu[k]) : null);
-      soc.push(h && h.soc ? h.soc[k] : null); imp.push(gh.imp[k]); exp.push(gh.exp[k]); } if (byDay[d]) koszt[i * 48] = byDay[d].koszt_p; });
+      soc.push(h && h.soc ? h.soc[k] : null); imp.push(gh.imp[k]); exp.push(gh.exp[k]); } if (byDay[d] && d !== today) koszt[i * 48] = byDay[d].koszt_p; });
     const ti = days.indexOf(today);
     cap = tr("h_week_chart");
     const hm = (k) => `${String(Math.floor(k / 2)).padStart(2, "0")}:${k % 2 ? "30" : "00"}`;
@@ -3255,7 +3173,7 @@ function historyCard() {
       cols: days.map((d, i) => ({a: i * 48, b: i * 48 + 48, key: d, sel: S.hSel === d, title: dayTitle(d, byDay[d])})).filter((c) => byDay[c.key])});
   } else if (view === "miesiac") {
     const n = Math.round((pday(p.do) - pday(p.od)) / 864e5) + 1, days = Array.from({length: n}, (_, i) => addD(p.od, i));
-    const g = (d, k) => byDay[d] && (d !== today || k === "koszt_p") ? byDay[d][k] : null;      // dziś jeszcze trwa: bez punktu na liniach
+    const g = (d, k) => byDay[d] && d !== today ? byDay[d][k] : null;      // dziś jeszcze trwa: bez punktu na liniach, a koszt dnia jest na Teraz
     cap = tr("h_month_chart");
     chart = hChart({n, xlab: (k) => cap1(pday(days[k]).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"})) + (days[k] === today ? " · " + tr("h_l_today") : ""), pv: days.map((d) => g(d, "pv_kwh")), zu: days.map((d) => g(d, "zu_kwh")), soc: days.map((d) => d === today ? null : avgSoc(d)), koszt: days.map((d) => g(d, "koszt_p")), imp: days.map((d) => g(d, "import_kwh")), exp: days.map((d) => g(d, "eksport_kwh")),
       partial: days.indexOf(today), unit: "kWh", labels: labKWh, aria: cap,
@@ -3275,7 +3193,7 @@ function historyCard() {
   }
   if ((view === "tydzien" || view === "miesiac") && S.hSel && byDay[S.hSel] && S.hSel >= p.od && S.hSel <= p.do) { const r = byDay[S.hSel];
     selLine = `<div class="hsel"><span><b>${esc(cap1(pday(r.data).toLocaleDateString(loc(), {weekday: "long", day: "numeric", month: "long"})))}</b>
-      · ${esc(money(r.koszt_p))} · ${esc(tr("h_imp"))} ${num(r.import_kwh, 1)} kWh · ${esc(tr("h_pv"))} ${num(r.pv_kwh, 1)} kWh${r.samowystarczalnosc === null || r.samowystarczalnosc === undefined ? "" : ` · ${esc(tr("h_self"))} ${r.samowystarczalnosc}%`}</span>
+      ${r.data === today ? "" : `· ${esc(money(r.koszt_p))} `}· ${esc(tr("h_imp"))} ${num(r.import_kwh, 1)} kWh · ${esc(tr("h_pv"))} ${num(r.pv_kwh, 1)} kWh${r.samowystarczalnosc === null || r.samowystarczalnosc === undefined ? "" : ` · ${esc(tr("h_self"))} ${r.samowystarczalnosc}%`}</span>
       <button class="link" data-hday="${r.data}">${esc(tr("h_open_day"))}</button></div>`; }
   // kafelki: sumy okresu, pod spodem średnio na dzień (tylko pełne dni) albo rozbicie kosztu (doba)
   const one = view === "dzien", r1 = byDay[p.od];
@@ -3283,7 +3201,7 @@ function historyCard() {
   const tile = (l, v, f, color) => `<div class="htile"><div class="label">${esc(l)}</div><div class="v"${color ? ` style="color:${color}"` : ""}>${v}</div><div class="f">${f || "&nbsp;"}</div></div>`;
   const kwhF = (k) => one ? "" : esc(perDay(avg(k), (v) => num(v, 1) + " kWh"));
   const tiles = (one ? !r1 : !sm.n) ? "" : `<div class="htiles">
-    ${tile(tr("h_cost"), esc(money(sm.cost)), one ? (H.oplata_p ? esc(tr("h_split", {e: money(r1.energia_p), s: money(H.oplata_p)})) : "") : esc(perDay(avg("cost"), money)))}
+    ${one && p.od === today ? "" : tile(tr("h_cost"), esc(money(sm.cost)), one ? "" : esc(perDay(avg("cost"), money)))}
     ${tile(tr("h_imp"), num(sm.imp, 1) + " kWh", kwhF("imp"))}
     ${tile(tr("h_exp"), num(sm.exp, 1) + " kWh", kwhF("exp"))}
     ${tile(tr("h_pv"), num(sm.pv, 1) + " kWh", kwhF("pv"))}
@@ -3293,7 +3211,7 @@ function historyCard() {
   const notes = [];
   if (!one) { const a = p.od > first ? p.od : first, b = p.do < today ? p.do : today;
     const m = b >= a ? Math.round((pday(b) - pday(a)) / 864e5) + 1 : 0; if (m) notes.push(tr("h_days", {n: inP.length, m})); }
-  if (!one || r1) notes.push(H.oplata_p ? tr("h_standing", {p: num(H.oplata_p, 1)}) : tr("h_no_standing"));
+  if (one && p.od === today) notes.push(tr("h_cost_now")); else if (!one || r1) notes.push(H.oplata_p ? tr("h_standing") : tr("h_no_standing"));
   if (hasToday) notes.push(tr("h_partial"));
   const src = one ? (r1 ? [r1] : []) : inP;                     // skąd pobór i oddanie: licznik falownika czy model
   if (src.length) notes.push(src.every((x) => x.z_licznika) ? tr("h_meter") : src.some((x) => x.z_licznika) ? tr("h_meter_part", {n: src.filter((x) => !x.z_licznika).length}) : tr("h_est"));
@@ -3318,7 +3236,7 @@ function viewReports() {
   const b = r.bateria;
   const bc = (l, v, col, sub) => `<div><div class="label">${esc(l)}</div><div class="big"${col ? ` style="color:${col}"` : ""}>${v}</div><div class="muted small">${sub ? esc(sub) : ""}</div></div>`;
   const soh = S.flow && S.flow.soh != null ? S.flow.soh : null;
-  const bcs = [b.pojemnosc_teraz ? bc(tr("rb_cap"), `${num(b.pojemnosc_teraz, 1)} <span class="small muted">kWh</span>`, "", tr("rb_set", {s: num(b.pojemnosc_ustawiona, 1)})) : "",
+  const bcs = [b.pojemnosc_teraz ? bc(tr("rb_cap"), `${num(b.pojemnosc_teraz, 1)} <span class="small muted">kWh</span>`, "", tr("rb_set")) : "",
     b.zdrowie_proc ? bc(tr("rb_health"), b.zdrowie_proc + "%", b.zdrowie_proc >= 90 ? "var(--green)" : "var(--orange)", tr("rb_health_d")) : "",
     soh !== null ? bc(tr("rb_soh"), num(soh) + "%", soh >= 90 ? "var(--green)" : soh >= 80 ? "var(--orange)" : "var(--red)", tr("rb_soh_d")) : "",
     b.sprawnosc ? bc(tr("rb_eff"), num(b.sprawnosc * 100) + "%", "", tr("rb_eff_d")) : "",
@@ -3336,7 +3254,7 @@ function viewReports() {
     <button class="icon-btn" data-spnav="1" ${spOff < 0 ? "" : "disabled"} aria-label="${esc(tr("h_next"))}">${icon("chev", 18)}</button></div>`;
   const sel = pd.find(([d]) => d === S.spSel), sr = sel && spDay(sel[0]);
   const spChart = `<div class="spw"><div class="spc">${pd.map(([d, v]) => `<button data-sb="${d}" data-v="${v}" class="${S.spSel === d ? "sel" : ""}" aria-label="${esc(spName(d))}: ${v}%"><span><i style="height:${Math.max(2, v)}%"></i></span><em>${pday(d).getDate()}</em></button>`).join("")}</div><div class="htip" hidden></div></div>
-    ${sel ? `<div class="hsel"><span><b>${esc(spName(sel[0]))}</b> · ${esc(tr("sp_pct", {v: sel[1]}))}${sr ? ` · ${esc(tr("h_pv"))} ${num(sr.pv_kwh, 1)} kWh · ${esc(tr("h_use"))} ${num(sr.zu_kwh, 1)} kWh` : ""}</span>
+    ${sel ? `<div class="hsel"><span><b>${esc(spName(sel[0]))}</b> · ${esc(tr("sp_pct", {v: sel[1]}))}</span>
       ${sr ? `<button class="link" data-hday="${sel[0]}">${esc(tr("h_open_day"))}</button>` : ""}</div>` : ""}`;
   const solar = `<section class="card s12"><h2>${icon("sun", 18)} ${esc(tr("r_solar"))}</h2>
       ${sp.najlepsze_14 !== null ? `<div class="big" style="margin-top:6px">${sp.najlepsze_14}%</div><div class="muted small">${esc(tr("r_solar_best"))}</div>` : `<p class="muted">${esc(tr("r_solar_wait"))}</p>`}
@@ -3352,7 +3270,7 @@ function viewReports() {
         ${rows.map(([k, v]) => `<div style="display:grid;grid-template-columns:1fr 90px;gap:8px;align-items:center;margin:8px 0"><div><div class="small">${esc(tr(k, {c: h.cop}))}</div>
           <div style="height:8px;border-radius:4px;background:${v === best ? "var(--green)" : "var(--gray)"};width:${(100 * v / max).toFixed(0)}%;margin-top:4px"></div></div>
           <b style="text-align:right">${num(v, 1)} ${cur().minor}</b></div>`).join("")}
-        <p class="muted small" style="margin:8px 0 0">${esc(tr("r_heat_note", {p: num(h.olej_cena_l * 100, 1), e: Math.round(h.sprawnosc_kotla * 100), x: num(h.eksport_p, 1)}))}</p></section>`; })() : "";
+        <p class="muted small" style="margin:8px 0 0">${esc(tr("r_heat_note", {e: Math.round(h.sprawnosc_kotla * 100)}))}</p></section>`; })() : "";
   return `<div class="grid">${historyCard()}${batt}${solar}${heat}</div>`;
 }
 function bindReports() {
@@ -3385,8 +3303,8 @@ function bindReports() {
   q("[data-sb]", (b) => { S.spSel = S.spSel === b.dataset.sb ? null : b.dataset.sb; });
   document.querySelectorAll(".spw").forEach((w) => { const tip = w.querySelector(".htip"), hide = () => { tip.hidden = true; };
     w.onpointermove = (e) => { const b = e.pointerType === "mouse" && e.target.closest("[data-sb]"); if (!b) return hide();
-      const x = spDay(b.dataset.sb), line = (c, l, v) => `<span><i style="background:${c}"></i>${esc(l)}<em>${esc(v)}</em></span>`;
-      tip.innerHTML = `<b>${esc(spName(b.dataset.sb))}</b>${line("var(--yellow)", tr("sp_best"), b.dataset.v + "%")}${x ? line("var(--yellow)", tr("h_pv"), num(x.pv_kwh, 1) + " kWh") + line("var(--usage)", tr("h_use"), num(x.zu_kwh, 1) + " kWh") : ""}`;
+      const line = (c, l, v) => `<span><i style="background:${c}"></i>${esc(l)}<em>${esc(v)}</em></span>`;
+      tip.innerHTML = `<b>${esc(spName(b.dataset.sb))}</b>${line("var(--yellow)", tr("sp_best"), b.dataset.v + "%")}`;
       tip.hidden = false; const W = w.clientWidth, c = b.offsetLeft + b.offsetWidth / 2, tw = tip.offsetWidth, g = b.offsetWidth / 2 + 6;
       tip.style.left = Math.max(0, Math.min(W - tw, c > W / 2 ? c - tw - g : c + g)) + "px"; };
     w.onpointerleave = hide; });
@@ -3456,7 +3374,7 @@ function viewPlan() {
   const rows = plan.map((p) => { const t = parseT(p.t); return `<tr><td>${esc(dayWord(t, ref))} ${hm(t)}</td><td><span style="color:${st(p.stan).c}">●</span> ${esc(tr("st_" + p.stan))}</td>
     <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td>${hasBand ? `<td>${num(p.pv_lo, 2)}–${num(p.pv_hi, 2)}</td>` : ""}<td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${z(p.import)}</td><td>${z(p.eksport)}</td><td>${num(p.cena, 2)}</td></tr>`; }).join("");
   const th = [tr("dt_time"), tr("c_batt"), "%", "PV kWh", ...(hasBand ? [tr("p_pvrng")] : []), tr("dt_use") + " kWh", tr("lg_band"), tr("dt_grid"), tr("dt_exp"), tr("pkwh")];
-  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}
+  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}${nightSet(d)}
       <div style="--n:${anyOut ? 3 : 2}">${heads}${steps}</div></section>
     <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p>
       <div class="legend" style="margin:0 0 14px">${lg}</div><div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div>
@@ -3534,6 +3452,8 @@ const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)",
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
   pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
   domownicy: ["var(--indigo, var(--purple))", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
+// odczyty, które na żywo pokazuje zakładka Teraz – karta urządzenia ich nie powtarza
+const ON_NOW = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc"], pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc"], licznik: ["moc_sieci"]};
 const KEY_ROLES = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
   olej: ["olej_litry"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc", "podlaczony", "energia_sesji"],
   pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc", "przelacznik"], licznik: ["moc_sieci", "energia_import", "energia_eksport"],
@@ -3572,19 +3492,18 @@ function viewDevices() {
     if (d.kategoria === "taryfa") {
       const p = d.parametry; vals = `<div class="full"><div class="label">${esc(tr("t_used"))}</div><div class="v">${esc(tariffUsedTxt(p))}</div></div>` + p.taryfa.map((r) => `<div><div class="label">${esc((r.od === r.do ? tr("all_day") : r.od + "–" + r.do) + (whenKey(r) !== "all|all" ? " · " + whenName(whenKey(r)) : ""))}</div><div class="v">${num(r.pensy, 2)} ${cur().minor}</div></div>`).join("")
         + `<div><div class="label">${esc(tr("t_export"))}</div><div class="v">${num(p.eksport_pensy, 2)} ${cur().minor}</div></div>`
-        + cell(tr("t_cheap_s"), esc(!p.tanie_okno ? "—" : p.tanie_okno[0] === p.tanie_okno[1] ? tr("no_cheap") : p.tanie_okno.join("–")))
+        + (p.tanie_okno && p.taryfa.some((r) => r.od === p.tanie_okno[0] && r.do === p.tanie_okno[1]) ? "" : cell(tr("t_cheap_s"), esc(!p.tanie_okno ? "—" : p.tanie_okno[0] === p.tanie_okno[1] ? tr("no_cheap") : p.tanie_okno.join("–"))))
         + cell(tr("t_standing_s"), p.oplata_stala_pensy ? `${num(p.oplata_stala_pensy, 2)} ${cur().minor}` : esc(tr("st_unset")), !p.oplata_stala_pensy)
         + cell(tr("t_fuse_s"), p.bezpiecznik_a ? num(p.bezpiecznik_a, 0) + " A" : esc(tr("st_unset")), !p.bezpiecznik_a);
     } else {
-      vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r]).map((r) => { const f = roleVal(r, st[d.encje[r]]);
+      vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r] && !(ON_NOW[d.kategoria] || []).includes(r)).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
-      if (d.kategoria === "falownik") { const q = d.parametry || {}, m = S.dev.pojemnosc;
-        vals += cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh${m ? ` <span class="muted small" style="font-weight:400">(${esc(tr("st_measured", {v: num(m.kwh, 1)}))})</span>` : ""}`)
+      if (d.kategoria === "falownik") { const q = d.parametry || {};
+        vals += cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh`)
           + cell(tr("d_pv"), q.moc_paneli_kwp ? num(q.moc_paneli_kwp, 2) + " kWp" : "—"); }
       if (d.kategoria === "olej" && vals) vals += cell(tr("st_oil"), (d.parametry || {}).cena_oleju_za_litr ? `${num(d.parametry.cena_oleju_za_litr * 100, 1)} ${cur().minor}/L` : "—");
-      const he = d.kategoria === "ogrzewanie" && (S.data || {}).ogrzewanie;
-      if (he && he.pokoi) vals = [["rooms_l", he.pokoi], ["rooms_t", he.srednia_temp != null ? num(he.srednia_temp, 1) + " °C" : "—"], ["rooms_h", he.grzeje]]
-        .map(([k, v]) => `<div><div class="label">${esc(tr(k))}</div><div class="v">${esc(v)}</div></div>`).join("");
+      const on = Object.values(d.encje || {}).filter(Boolean).length;           // moce, poziomy i temperatury są na Teraz i w Ogrzewaniu
+      if (!vals && on) vals = `<div><div class="label">${esc(tr("dev_reads"))}</div><div class="v">${on}</div></div>`;
       if (!vals) vals = `<div><div class="label">${esc(tr("not_set"))}</div><div class="v">—</div></div>`;
     }
     const U = d.udzial || "podglad", uc = {steruje: "--green", proba: "--orange", moze: "--blue"}[U] || "--gray";
@@ -4358,33 +4277,33 @@ function softClose() {
 function toastOk(msg) { keepPlace(() => $("#banner").insertAdjacentHTML("afterbegin", `<div class="banner" style="background:color-mix(in srgb,var(--green) 14%,var(--card))">${icon("check", 20)}<div>${esc(msg)}</div></div>`)); setTimeout(() => keepPlace(renderBanner), 4000); }
 
 
-function riskText(d) {
-  const r = d.ryzyko || {}; if (!r.uzyte) return "";
-  return r.ustawienie === "auto" ? tr("risk_auto_now", {v: tr("risk_" + r.uzyte)}) : tr("risk_" + r.uzyte);
-}
-
 // =====================================================================
 //  ZAKŁADKA: DLACZEGO
 // =====================================================================
 // „Jak z tej opcji skorzystać” – eManager tylko doradza, więc mówi, co ustawić w falowniku samemu
 function howTo(x) {
   const line = (t) => `<div class="row"><span class="muted">${esc(t)}</span></div>`;
-  if (x.klucz === "current_settings") return "";                 // opis obok już mówi: nic nie zmieniamy
+  if (x.klucz === "current_settings" || x.wybrana) return "";     // nic nie zmieniamy albo zmiana jest już na Teraz
   const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
     : [line(tr("how_same"))];
   if (x.zapisy_p > 0.05) items.push(`<div class="row"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
-  return `<details class="how" data-id="how-${x.klucz}"><summary>${esc(tr(x.wybrana ? "how_t_chosen" : "how_t"))}</summary><div style="margin-top:4px">${items.join("")}</div></details>`;
+  return `<details class="how" data-id="how-${x.klucz}"><summary>${esc(tr("how_t"))}</summary><div style="margin-top:4px">${items.join("")}</div></details>`;
 }
 function viewWhy() {
   const d = S.data, dc = d.decyzja, opts = dc.opcje.slice().sort((a, b) => (b.wybrana - a.wybrana) || (a.oczekiwany_p - b.oczekiwany_p));
-  const ch = opts.find((x) => x.wybrana) || opts[0], nc = d.noc, sv = d.oszczednosc_p, tariff0 = !nc;
-  // trzy równe karty: co w nocy i dlaczego · co to daje · co, gdy prognoza się pomyli
-  const card = (ic, col, l, t, txt) => `<section class="card s4"><div class="label" style="display:flex;align-items:center;gap:6px;color:${col}">${icon(ic, 16)}${esc(l)}</div><div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(t)}</div><div class="muted small">${esc(txt)}</div></section>`;
-  const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, Math.round(ch.najgorszy_p) - Math.round(ch.oczekiwany_p));
-  const top = (tariff0 ? card("moon", "var(--blue)", tr("y_night"), tr("y_nonight"), tr("y_nonight_d"))
-      : card(nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", tr("y_night"), tr("y_" + nc.rodzaj, nv), tr("y_" + nc.rodzaj + "_d", nv)))
-    + (sv && sv > 0.5 ? card("pound", "var(--green)", tr("y_gain"), tr("y_cheaper", {v: money(sv)}), tr("y_cheaper_d")) : card("check", "var(--green)", tr("y_gain"), tr("y_same"), tr("y_same_d")))
-    + card("cloud", "var(--orange)", tr("y_bad"), tr("y_worse", {v: money(risk)}), tr("y_worse_d"));
+  const ch = opts.find((x) => x.wybrana) || opts[0], nc = d.noc;
+  // powód decyzji na noc; koszty wszystkich sposobów (także „co by było bez zmian” i zły dzień) są raz – w tabeli pod spodem
+  let top;
+  if (!nc) top = [tr("y_nonight"), tr("y_nonight_d"), "moon", "var(--blue)", []];
+  else {
+    const nv = {pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, sp = nc.slonce_proc, sr = nc.slonce_zakres_proc, more = [], sv = nc.oszczednosc_p, dull = nc.pochmurno_roznica_p;
+    if (sp !== null && sp !== undefined && sp >= 0.5) more.push(tr("n_sun_v", {v: num(sp) + "%"}) + (sr && sr[1] > sr[0] ? ` (${tr("n_sun_rng", {lo: num(sr[0]), hi: num(sr[1])})})` : ""));
+    if (nc.rodzaj !== "full" && sv !== null && sv > 0.5) more.push(tr("y_vs_full", {v: money(sv)}));
+    if (nc.rodzaj !== "full" && dull !== null && dull !== undefined) more.push(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}));
+    top = [tr("y_" + nc.rodzaj), tr(nc.rodzaj === "partial" && sp !== null && sp !== undefined && sp < 0.5 ? "n_partial_d0" : "y_" + nc.rodzaj + "_d", nv), nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", more];
+  }
+  const night = `<section class="card s12"><div class="label" style="display:flex;align-items:center;gap:6px;color:${top[3]}">${icon(top[2], 16)}${esc(tr("y_night"))}</div>
+    <div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(top[0])}</div><div class="muted">${esc(top[1])}</div>${top[4].map((t) => `<p class="sunline">${icon("info", 15)}<span>${esc(t)}</span></p>`).join("")}</section>`;
   // porównanie: jeden wiersz na sposób, liczby w równych kolumnach; różnica względem wybranego
   const chip = (c, t) => `<span class="chip" style="background:color-mix(in srgb,${c} 16%,transparent);color:${c}">${t}</span>`;
   const diff = (x) => { if (x.wybrana) return chip("var(--green)", icon("check", 13) + esc(tr("chosen")));
@@ -4396,14 +4315,14 @@ function viewWhy() {
       <div class="x">${howTo(x)}</div></div>`).join("");
   // z powodów mózgu tylko te, których nie ma w tabeli (tańszy sposób przegrał, kończy się olej)
   const ks = dc.powody_klucze || [], notes = (L(dc.powody) || []).filter((t, i) => ["not_worth", "not_worth_writes", "oil_low"].includes(ks[i]));
-  const sc = dc.warianty.map((w) => `<div class="htile"><div class="label" style="display:flex;align-items:center;gap:6px">${icon(w.klucz === "sunny" ? "sun" : w.klucz === "dull" ? "cloud" : "gauge", 16)}${esc(cap1(L(w.nazwa)))}</div>
+  const sc = dc.warianty.filter((w) => !nc || ["sunny", "dull"].includes(w.klucz)).map((w) => `<div class="htile"><div class="label" style="display:flex;align-items:center;gap:6px">${icon(w.klucz === "sunny" ? "sun" : w.klucz === "dull" ? "cloud" : "gauge", 16)}${esc(cap1(L(w.nazwa)))}</div>
       <div class="row"><span class="muted small">${esc(tr("dt_pv"))}</span><b>${num(w.pv_kwh, 1)} kWh</b></div><div class="row" style="padding-bottom:0"><span class="muted small">${esc(tr("dt_use"))}</span><b>${num(w.zu_kwh, 1)} kWh</b></div></div>`).join("");
   const g = tr("g").map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");
-  return `<div class="grid"><h2 class="s12" style="margin:6px 4px -4px;font-size:21px">${esc(tr("why_title"))}</h2>${top}
+  return `<div class="grid"><h2 class="s12" style="margin:6px 4px -4px;font-size:21px">${esc(tr("why_title"))}</h2>${night}
     <section class="card s12"><h2>${esc(tr("options"))}</h2><p class="lead">${esc(tr("opt_lead"))}</p>
       <div class="cmpr head"><span>${esc(tr("opt_way"))}</span><span class="r">${esc(tr("opt_night"))}</span><span class="r">${esc(tr("opt_exp"))}</span><span class="r">${esc(cap1(tr("worst")))}</span></div>${rows}
       ${notes.map((t) => `<p class="sunline">${icon("info", 15)}<span>${esc(t)}</span></p>`).join("")}
-      <details><summary>${esc(tr("opt_base"))}</summary><p class="muted small" style="margin:10px 0 0">${esc(tr("scen_lead", {n: Math.max(0, ((dc.opcje || [])[0] || {}).przyszlosci - 3 || 0)}))}</p><div class="htiles w3">${sc}</div></details>
+      <details><summary>${esc(tr("opt_base"))}</summary><p class="muted small" style="margin:10px 0 0">${esc(tr(nc ? "scen_lead" : "scen_lead3", {n: Math.max(0, ((dc.opcje || [])[0] || {}).przyszlosci - 3 || 0)}))}</p><div class="htiles w3">${sc}</div></details>
       <details><summary>${esc(tr("gloss"))}</summary><dl class="gloss" style="margin:0">${g}</dl></details></section></div>`;
 }
 
@@ -4427,8 +4346,7 @@ function usageCard(d) {
       ${td !== null ? `<div style="position:relative;width:60%;margin:0 auto;height:${(120 * td / hmax).toFixed(0)}px;border-radius:3px;background:var(--usage);${h === nowH ? "opacity:.6" : ""}"></div>` : ""}</div>`; }).join("");
   const pk = u.szczyt_h;
   return `<section class="card s12"><h2>${esc(tr("u_t"))}</h2><p class="lead">${esc(tr("u_lead_" + u.rodzaj))}</p>
-    <div class="htiles w3" style="margin-top:4px">${tile(tr("u_today"), `${num(u.dzis_kwh, 1)} <span class="small muted">kWh</span>`,
-        diff === null ? "" : tr(Math.abs(diff) < 10 ? "u_as_usual" : diff > 0 ? "u_more" : "u_less", {v: Math.abs(diff), t: num(u.typowo_do_teraz_kwh, 1)}), dcol)}
+    <div class="htiles w3" style="margin-top:4px">${tile(tr("u_today"), diff === null ? "—" : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${Math.abs(diff)}%`, tr("u_vs"), dcol)}
       ${tile(tr("u_work_off"), `${u.sr_robocze !== null ? num(u.sr_robocze, 1) : "—"} / ${u.sr_wolne !== null ? num(u.sr_wolne, 1) : "—"}`, tr("u_work_off_foot"))}
       ${tile(tr("u_peak"), pk !== null ? `${String(pk).padStart(2, "0")}:00` : "—", tr("u_peak_foot"))}</div>
     <div class="label" style="margin-top:16px">${esc(tr("u_by_hour"))}</div>
@@ -4517,10 +4435,8 @@ function viewLearn() {
   // --- autostrojenie
   const at = rp && rp.autostrojenie;
   const tune = `<section class="card s12"><h2>${esc(tr("tune_t"))}</h2><p class="lead">${esc(tr("tune_lead"))}</p>
-    ${at ? `<div class="row"><span class="muted">${esc(tr("tune_pick"))}</span><b>${esc(tr("risk_" + at.ryzyko))}</b></div>`
-      + Object.entries(at.suma_p).map(([k, v]) => `<div class="row"><span class="muted">${esc(tr("risk_" + k))}</span><span>${money(v)}</span></div>`).join("")
-      : `<p class="muted">${esc(tr("tune_wait"))}</p>`}
-    <div class="row"><span class="muted">${esc(tr("tune_setting"))}</span><span>${esc(riskText(d))}</span></div></section>`;
+    ${at ? Object.entries(at.suma_p).map(([k, v]) => `<div class="row"><span class="muted">${esc(tr("risk_" + k))}</span><span>${money(v)}</span></div>`).join("")
+      : `<p class="muted">${esc(tr("tune_wait"))}</p>`}</section>`;
   return `<div class="grid"><section class="card s12"><h2>${esc(tr("cmp_t"))}</h2><p class="lead">${esc(tr("cmp_lead"))}</p>${cmp}</section>
     ${cmpCharts(d)}${usageCard(d)}
     <details class="card s12 fold"><summary>${esc(tr("u_tech"))}</summary><p class="muted small">${esc(tr("l_lead"))}</p>
@@ -4532,15 +4448,15 @@ function viewLearn() {
 // =====================================================================
 const GRADE_C = {bardzo_dobra: "var(--green)", dobra: "var(--green)", przecietna: "var(--orange)", slaba: "var(--red)"};
 function viewForecasts() {
-  const d = S.data, f = d.prognozy, order = ["load", "solar", "oil"];
+  const d = S.data, f = d.prognozy, order = ["oil"];                 // błąd prognozy słońca i zużycia jest wyżej, na dniach obok siebie
   const tiles = order.filter((k) => f[k]).map((k) => { const x = f[k];
     const err = x.jednostka === "kWh" && (x.blad === null || x.blad === undefined) ? tr("collecting")
       : x.jednostka === "kWh" ? tr("err_slot", {v: num(x.blad, 2)}) + (x.blad_proc !== null ? ` (${x.blad_proc}%)` : "")
       : x.jednostka ? tr("err_day", {v: num(x.blad, 1)}) : "";
-    return `<section class="card ${order.filter((q) => f[q]).length === 2 ? "s6" : "s4"}"><div class="label">${icon(k === "solar" ? "sun" : k === "oil" ? "drop" : "plug", 16)} ${esc(L(x.nazwa))}</div>
+    return `<section class="card s12"><div class="label">${icon(k === "solar" ? "sun" : k === "oil" ? "drop" : "plug", 16)} ${esc(L(x.nazwa))}</div>
       ${x.ocena ? `<div class="big" style="color:${GRADE_C[x.ocena]};font-size:26px;margin-top:8px">${esc(tr("g_" + x.ocena))}</div>` : `<div class="big" style="font-size:22px;margin-top:8px">${esc(err || tr("none"))}</div>`}
       <div class="muted small" style="margin-top:6px">${x.ocena ? esc(err) + "<br>" : ""}${esc(tr("method"))}: ${esc(L(x.metoda))}</div></section>`; }).join("");
-  return `<div class="grid"><section class="card s12" style="padding-bottom:6px"><h2>${esc(tr("fc_title"))}</h2><p class="lead">${esc(tr("fc_lead"))}</p></section>${tiles}
+  return `<div class="grid">${tiles}
     <section class="card s12"><h2>${esc(tr("fc_today"))}</h2><p class="lead">${esc(tr("fc_today_lead"))}</p><div id="today"></div></section></div>`;
 }
 function drawToday() {
@@ -4548,15 +4464,14 @@ function drawToday() {
   const rows = (S.data.porownanie && S.data.porownanie.dzis) || [];
   if (rows.length < 2) { box.innerHTML = `<p class="muted">${esc(tr("fc_wait"))}</p>`; return; }
   const W = Math.max(300, box.clientWidth), H = 190, L = 40, R = 10, T0 = 12, B = 24, n = rows.length;
-  const max = Math.max(0.2, ...rows.flatMap((r) => [r.pv_prog, r.pv, r.zu_prog, r.zu])) * 1.12;
+  const max = Math.max(0.2, ...rows.flatMap((r) => [r.pv_prog, r.pv])) * 1.12;
   const x = (k) => L + (k + .5) * (W - L - R) / n, y = (v) => T0 + (H - T0 - B) * (1 - v / max);
   const pl = (key) => rows.map((r, k) => `${x(k).toFixed(1)},${y(r[key]).toFixed(1)}`).join(" ");
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block">`;
   [0, max / 2, max].forEach((v) => { s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--sep)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text3)">${num(v, 1)}</text>`; });
   s += `<polyline points="${pl("pv_prog")}" fill="none" stroke="var(--yellow)" stroke-width="2" stroke-dasharray="5 4"/><polyline points="${pl("pv")}" fill="none" stroke="var(--yellow)" stroke-width="2.4"/>`;
-  s += `<polyline points="${pl("zu_prog")}" fill="none" stroke="var(--usage)" stroke-width="2" stroke-dasharray="5 4"/><polyline points="${pl("zu")}" fill="none" stroke="var(--usage)" stroke-width="2.4"/>`;
   rows.forEach((r, k) => { if (r.t.endsWith(":00") && Number(r.t.slice(0, 2)) % 3 === 0) s += `<text x="${x(k)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--text3)">${r.t}</text>`; });
-  box.innerHTML = s + "</svg>" + `<div class="legend"><span><i style="background:var(--yellow)"></i>${esc(tr("dt_pv"))}</span><span><i style="background:var(--usage)"></i>${esc(tr("dt_use"))}</span><span>- - - ${esc(tr("forecast"))}</span><span>—— ${esc(tr("measured"))}</span></div>`;
+  box.innerHTML = s + "</svg>" + `<div class="legend"><span><i style="background:var(--yellow)"></i>${esc(tr("dt_pv"))}</span><span>- - - ${esc(tr("forecast"))}</span><span>—— ${esc(tr("measured"))}</span></div>`;
 }
 
 // =====================================================================
