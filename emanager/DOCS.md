@@ -182,6 +182,7 @@ the change on the Changes tab as *set by hand*. It is an upper limit – the inv
 | **SolarEdge** | storage charge and discharge limit (W) | only while the battery is in *Remote Control* |
 | **Sigenergy** | ESS max charging and discharging limit (kW) | enable the two entities in Home Assistant first |
 | **Tesla Powerwall** | – | the local integration can't change it |
+| **LuxPower / EG4, Growatt, Victron, Fronius, Tesla cloud, Enphase, AlphaESS, Anker, EP Cube, Hanchu** | – | change it in the inverter's app; enter here only what the inverter can do |
 
 **What you will really get.** A higher current changes nothing if something else limits more. The card takes the lowest of
 three limits – the value set in the inverter, what the battery accepts now (its BMS, if connected) and the inverter's AC
@@ -279,6 +280,17 @@ later clears the old readings first.
 | **SolarEdge – SolarEdge Modbus Multi** | SolarEdge Modbus Multi (Marketplace: WillCodeForCats) | `solaredge_b1_state_of_energy`, `…_b1_dc_power`, `…_m1_ac_power`, plus two Template helpers (below) |
 | **Sigenergy (SigenStor, Hybrid)** | Sigenergy ESS (Marketplace: TypQxQ/Sigenergy-Local-Modbus, local) or the Sigenergy cloud | `sigen_plant_battery_state_of_charge`, `…_plant_pv_power`, `…_plant_consumed_power`, `…_plant_battery_power`, `…_plant_grid_active_power` |
 | **Tesla Powerwall** | built-in Powerwall integration | `powerwall_charge`, `powerwall_solar_power`, `powerwall_load_power`, `powerwall_battery_power`, `powerwall_site_power`, `powerwall_backup_reserve` |
+| **LuxPower / EG4** | LuxPower Inverter Modbus (Marketplace: ant0nkr) or EG4 Web Monitor (joyfulhouse) | found by the integration, any entity names |
+| **Growatt** | Growatt Modbus (Marketplace: 0xAHA, local); the built-in Growatt Server is read only | found by the integration; helpers for the cloud version below |
+| **Victron (Venus GX, ESS)** | built-in Victron GX, or Victron MQTT (Marketplace); Victron over Modbus is read only | found by the integration; three phases need the helpers below |
+| **Fronius GEN24** | built-in Fronius, or Fronius Modbus (Marketplace) | found by the integration |
+| **Tesla Powerwall over the internet** | built-in Tesla Fleet, Teslemetry or Tessie | found by the integration; cars in the same integration are ignored |
+| **Enphase IQ Battery** | built-in Enphase Envoy | found by the integration; enable *Balanced net power consumption* |
+| **AlphaESS** | AlphaESS Modbus (Marketplace: senalse, local); Alpha ESS cloud is read only | found by the integration |
+| **Anker SOLIX X1** | Anker X1 (Marketplace: afewyards, local) | found by the integration; house load needs a helper (below) |
+| **Canadian Solar EP Cube** | EP Cube (Marketplace: SkiLtY) | found by the integration |
+| **Hanchu ESS** | Hanchuess (Marketplace: upton68) | found by the integration |
+| **Kostal Plenticore, Fox ESS cloud** | built-in Kostal Plenticore, FoxESS Cloud (Marketplace: macxq) | read only |
 
 **Control for every detected integration.** You choose the mode (Monitor, Trial or Control) for any inverter. In
 **Control** eManager takes the same decision from the plan for every brand – the next grid charge (from, to, up to
@@ -296,6 +308,28 @@ what %) – and sets it the way that integration works:
 | **Sigenergy** | Remote EMS *Command Charging (Grid First)* during the window, then hands control back |
 | **SolarEdge Modbus Multi** | *Storage Control: Remote Control* with *Charge from Solar Power and Grid* during the window, then the previous mode |
 | **Tesla Powerwall** | nothing – the local integration can't change charging; eManager reads and advises |
+| **LuxPower / EG4** | AC charge windows 1 and 2, the target and the *AC Charge* switch. Selling: the *Forced discharge* window |
+| **Growatt Modbus** | periods 1 and 2 on *Battery First* with grid charging, and the target on SPH models. MIN, MOD and MID charge to the level set on the inverter. Selling: a *Grid First* period |
+| **Victron (ESS)** | the first *Scheduled charging* slot: start, duration, target. Selling: *Grid setpoint* and *Minimum SOC* |
+| **Fronius, built-in** | the battery power limits (below 0% means charge from the grid) and *Battery grid charging*. Selling: the charge limit and the battery reserve |
+| **Fronius Modbus** | the mode *Charge from grid*, then *Block discharging*, then *Auto*. Selling: *Discharge to grid* |
+| **Tesla Fleet, Teslemetry, Tessie** | the backup reserve and *Allow charging from grid*. No selling |
+| **Enphase** | *Charge from grid* and the *Backup* mode. No selling |
+| **AlphaESS Modbus** | *Force Charging* and *Force Discharging* with power, level and time |
+| **Anker SOLIX X1** | *Modbus Control* and *Battery Setpoint* |
+| **EP Cube** | the actions *Force charge* and *Force export*. Selling needs the *Dynamic* tariff set up in the EP Cube app |
+| **Hanchu** | the action *Fast charge / Fast discharge* with a duration |
+| **Growatt Server, AlphaESS cloud, Fox ESS cloud, Kostal** | nothing – read and advise only; the inverter's card says why |
+
+**Inverters without charge hours** (Fronius, Tesla, Enphase, AlphaESS, Anker, EP Cube, Hanchu) charge on command, so Home
+Assistant has to be running. eManager starts the charge when the planned hours begin. At the target it keeps the battery
+from discharging until those hours end, so that the car and the house use cheap power from the grid. Then it puts your
+earlier settings back: also when the plan changes, when you leave Control and when the add-on stops. If you change
+one of these settings during the charge, yours stays. LuxPower / EG4, Growatt and Victron keep the hours themselves and
+charge even when Home Assistant is off.
+
+These brands were built from each integration's published code and checked on simulated inverters, not on real
+ones. Start in Trial and compare what eManager would write with what you expect.
 
 The same safeguards apply to every brand: only the inverter you picked is touched, only values that differ are
 written, every write is read back, and after two unconfirmed writes in a day control pauses until tomorrow.
@@ -353,7 +387,18 @@ eManager finds it by itself (`house_consumption`). Its history starts the day yo
 *Power solar generation* `{{ (states('sensor.solaredge_i1_dc_power') | float(0) + states('sensor.solaredge_b1_dc_power') | float(0)) | round(0) }}`
 and *Power consumption* `{{ (states('sensor.solaredge_i1_ac_power') | float(0) - states('sensor.solaredge_m1_ac_power') | float(0)) | round(0) }}`.
 
-Other inverters (Growatt, Sofar, Lux, Victron…): choose **Other** and pick the entities yourself – the plan works the
+**Growatt cloud, Fox ESS cloud, Fronius Modbus: one signed value.** These integrations give battery (or grid) power as two
+sensors, one for each direction. Add a Template helper (unit **W**, class **Power**) that subtracts them, for example
+`{{ states('sensor.CHARGE') | float(0) - states('sensor.DISCHARGE') | float(0) }}` for the battery and
+`{{ states('sensor.IMPORT') | float(0) - states('sensor.EXPORT') | float(0) }}` for the grid, and choose it in Devices.
+
+**Victron with three phases.** Add two helpers of the type *Combine the state of several sensors* → *Sum*: one for the three
+*grid power* sensors and one for the three *consumption* sensors.
+
+**Anker X1: house load.** A Template helper: solar + battery + grid, with signs so that power flowing into the house is
+positive: `{{ states('sensor.PV') | float(0) + states('sensor.BATTERY') | float(0) + states('sensor.METER') | float(0) }}`.
+
+Other inverters: choose **Other** and pick the entities yourself – the plan works the
 same, only the automatic filling is missing.
 
 Signs differ between integrations. With Solax Modbus, `measured_power` is **plus = export, minus = import**,

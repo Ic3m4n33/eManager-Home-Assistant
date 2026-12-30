@@ -290,6 +290,137 @@ _POWERWALL = {
 }
 _NO_CONTROL = _TOU_ROLES + ["prad_ladowania_tou", "prad_rozladowania_tou", "max_prad_rozladowania", "wymuszenie_soc_falownika"]
 
+# --- Kolejne marki (sterowanie w marki.py). Klucze z kodu integracji; „brak” = tego odczytu integracja nie ma. ---
+_BEZ_SZCZEGOLOW = _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"]
+
+
+def _bez(patterns: dict) -> list[str]:
+    """Odczyty, których ta integracja nie podaje: nie zgadujemy ich po słowach i nie pokazujemy w formularzu."""
+    dodatkowe = ["energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "napiecie_baterii", "zdrowie_baterii", "temperatura_baterii",
+                 "min_soc_falownika", "status_falownika", "temperatura_falownika", "moc_ac_falownika", "moc_backup"]
+    return _BEZ_SZCZEGOLOW + [r for r in dodatkowe if r not in patterns]
+
+
+# LuxPower: HACS „LuxPower Inverter (Modbus)” (ant0nkr, domena lxp_modbus; klucz to koniec unique_id) i „EG4 Web Monitor” (joyfulhouse)
+_LUXPOWER = {
+    "bateria_procent": ["battery_soc", "state_of_charge"],
+    "moc_pv": ["pv_total_power", "pv_power"],
+    "zuzycie_domu": ["consumption_power", "load_power"],
+    "moc_baterii": ["battery_flow", "battery_power"],
+    "moc_sieci_falownik": ["grid_flow", "grid_power"],
+}
+# Growatt lokalnie: HACS „Growatt Modbus” (0xAHA, domena growatt_modbus)
+_GROWATT_MODBUS = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["pv_total_power"],
+    "zuzycie_domu": ["house_consumption"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power"],
+}
+# Growatt przez chmurę (integracja wbudowana): MIN/TLX i MIX/SPH mają różne klucze. Pobór i oddawanie są osobno, bez jednej mocy ze znakiem.
+_GROWATT_CLOUD = {
+    "bateria_procent": ["tlx_statement_of_charge", "mix_statement_of_charge"],
+    "moc_pv": ["tlx_internal_wattage", "mix_wattage_pv_all"],
+    "zuzycie_domu": ["tlx_pac_to_local_load", "mix_load_consumption"],
+    "energia_import_dzis": ["tlx_import_from_grid_today", "mix_import_from_grid_today"],
+    "energia_eksport_dzis": ["tlx_export_to_grid_today", "mix_export_to_grid_today"],
+    "napiecie_baterii": ["mix_battery_voltage"],
+}
+# Victron: wbudowana „Victron GX”, HACS „Victron MQTT” (te same klucze) i HACS „Victron” po Modbus (tylko odczyt).
+# Moc sieci i zużycie są podane osobno dla faz; przy jednej fazie inverters.prepare nazywa je „…_total”.
+_VICTRON = {
+    "bateria_procent": ["system_dc_battery_soc", "system_battery_soc"],
+    "moc_pv": ["system_dc_pv_power"],
+    "zuzycie_domu": ["system_consumption_power_total", "system_ac_loads_total"],
+    "moc_baterii": ["system_dc_battery_power", "system_battery_power"],
+    "moc_sieci_falownik": ["system_grid_power_total"],
+    "min_soc_falownika": ["system_ess_min_soc_limit"],
+}
+_FRONIUS = {
+    "bateria_procent": ["state_of_charge"],
+    "moc_pv": ["power_photovoltaics"],
+    "zuzycie_domu": ["power_load_consumed", "power_load"],
+    "moc_baterii": ["power_battery"],
+    "moc_sieci_falownik": ["power_grid"],
+    "min_soc_falownika": ["battery_minimum_reserve"],
+}
+_FRONIUS_MODBUS = {   # HACS: callifo / redpomodoro „Fronius Modbus”
+    "bateria_procent": ["soc"],
+    "moc_pv": ["pv_power"],
+    "zuzycie_domu": ["load"],
+    "moc_baterii": ["storage_power"],
+    "moc_sieci_falownik": ["meter_power", "m1_power"],
+    "min_soc_falownika": ["soc_minimum", "minimum_reserve"],
+}
+# Tesla przez internet: wbudowane „Tesla Fleet”, „Teslemetry” i „Tessie” mają te same klucze; auta są w tej samej integracji
+_TESLA_CLOUD = {
+    "bateria_procent": ["percentage_charged"],
+    "moc_pv": ["solar_power"],
+    "zuzycie_domu": ["load_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power"],
+    "min_soc_falownika": ["backup_reserve_percent"],
+}
+_ENPHASE = {
+    "bateria_procent": ["aggregated_soc", "battery_level"],
+    "moc_pv": ["current_power_production"],
+    "zuzycie_domu": ["current_power_consumption"],
+    "moc_baterii": ["battery_discharge"],
+    "moc_sieci_falownik": ["balanced_net_consumption", "net_consumption"],
+    "min_soc_falownika": ["reserve_soc"],
+}
+_ALPHAESS_MODBUS = {   # HACS: senalse „AlphaESS Modbus”
+    "bateria_procent": ["soc_battery"],
+    "moc_pv": ["current_pv_production"],
+    "zuzycie_domu": ["current_house_load"],
+    "moc_baterii": ["power_battery"],
+    "moc_sieci_falownik": ["power_grid"],
+    "zdrowie_baterii": ["soh_battery"],
+}
+_ALPHAESS_CLOUD = {   # HACS: CharlesGillanders „Alpha ESS” – klucze nadaje inverters.prepare z angielskiej nazwy w unique_id
+    "bateria_procent": ["instantaneous_battery_soc"],
+    "moc_pv": ["instantaneous_generation"],
+    "zuzycie_domu": ["instantaneous_load"],
+    "moc_baterii": ["instantaneous_battery_i/o"],
+    "moc_sieci_falownik": ["instantaneous_grid_i/o_total"],
+}
+_ANKER_X1 = {
+    "bateria_procent": ["soc"],
+    "moc_pv": ["pv_power"],
+    "zuzycie_domu": ["house_consumption", "home_consumption", "house_load"],      # integracja go nie podaje – pomocnik „Szablon”
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["meter_total_power"],
+    "zdrowie_baterii": ["soh"],
+}
+_EP_CUBE = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["solar_power"],
+    "zuzycie_domu": ["load_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power"],
+    "min_soc_falownika": ["self_consumption_reserve"],
+}
+_HANCHU = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["pv_power"],
+    "zuzycie_domu": ["load_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power"],
+    "status_falownika": ["inverter_status"],
+}
+_KOSTAL = {
+    "bateria_procent": ["battery_soc"],
+    "moc_pv": ["solar_power"],
+    "zuzycie_domu": ["home_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["grid_power"],
+}
+_FOXESS_CLOUD = {   # HACS: macxq „FoxESS Cloud” – unique_id to numer seryjny + klucz bez odstępu, porządkuje to inverters.prepare
+    "bateria_procent": ["bat-soc"],
+    "moc_pv": ["pv-power"],
+    "zuzycie_domu": ["load-power"],
+}
+
 # Sigenergy (SigenStor, Sigen Hybrid, Sigen PV): integracja „Sigenergy ESS” (Marketplace: TypQxQ/Sigenergy-Local-Modbus,
 # domena „sigen”, lokalnie po Modbus TCP) albo chmura (domena „sigenergy”). Odczyty całej instalacji („plant”):
 # sensor.sigen_plant_battery_state_of_charge, …_plant_pv_power, …_plant_consumed_power, …_plant_battery_power,
@@ -527,6 +658,78 @@ DRIVERS = {
     "tesla_powerwall": {"integracja": ['powerwall'], "label": {"pl": "Tesla Powerwall", "en": "Tesla Powerwall"},
               "words": ["powerwall"], "patterns": _POWERWALL, "zapis": False, "brak": _NO_CONTROL + ["tryby", "status_falownika", "energia_import_dzis", "energia_eksport_dzis", "prad_baterii", "zdrowie_baterii", "temperatura_baterii", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad"],
               "znaki": {"pl": "Wbudowana integracja Powerwall. Bateria plus = rozładowanie, „site” plus = pobór z sieci. Lokalna integracja nie pozwala ustawiać ładowania – eManager czyta i doradza.", "en": "Built-in Powerwall integration. Battery plus = discharging, “site” plus = grid import. The local integration can't change charging – eManager reads and advises."}},
+    "luxpower": {"integracja": ["lxp_modbus", "eg4_web_monitor"], "label": {"pl": "LuxPower / EG4", "en": "LuxPower / EG4"},
+              "words": [], "patterns": _LUXPOWER, "zapis": True, "sterownik": "profil", "brak": _bez(_LUXPOWER),
+              "znaki": {"pl": "Integracja LuxPower (lxp_modbus) albo EG4 Web Monitor z HACS. W trybie Sterowanie eManager ustawia okna ładowania z sieci 1 i 2, cel i włącznik „AC Charge”, a przy sprzedaży okno „Forced discharge”. "
+                              "W integracji LuxPower wyłącz „tylko odczyt”; w EG4 włącz w Home Assistant encje z godzinami.",
+                        "en": "LuxPower (lxp_modbus) or EG4 Web Monitor integration from HACS. In Control mode eManager sets grid charge windows 1 and 2, the target and the “AC Charge” switch; when selling, the “Forced discharge” window. "
+                              "In the LuxPower integration switch “read only” off; for EG4 enable the time entities in Home Assistant."}},
+    "growatt_modbus": {"integracja": ["growatt_modbus"], "label": {"pl": "Growatt – Growatt Modbus (lokalnie)", "en": "Growatt – Growatt Modbus (local)"},
+              "words": [], "patterns": _GROWATT_MODBUS, "zapis": True, "sterownik": "profil", "brak": _bez(_GROWATT_MODBUS),
+              "znaki": {"pl": "Integracja Growatt Modbus (HACS). W trybie Sterowanie eManager ustawia okresy 1 i 2 na „Battery First” z ładowaniem z sieci, a przy sprzedaży okres „Grid First”. "
+                              "W modelach SPH bateria ładuje się do celu z planu; w MIN, MOD i MID do poziomu ustawionego w falowniku, bo ta sama granica zatrzymywałaby też ładowanie ze słońca.",
+                        "en": "Growatt Modbus integration (HACS). In Control mode eManager sets periods 1 and 2 to “Battery First” with grid charging; when selling, a “Grid First” period. "
+                              "On SPH models the battery charges to the planned target; on MIN, MOD and MID to the level set on the inverter, because the same limit would also stop solar charging."}},
+    "growatt_cloud": {"integracja": ["growatt_server"], "chmura": True, "glowny": "bateria_procent", "label": {"pl": "Growatt – chmura (tylko odczyt)", "en": "Growatt – cloud (read only)"},
+              "words": [], "patterns": _GROWATT_CLOUD, "zapis": False, "brak": _bez(_GROWATT_CLOUD),
+              "znaki": {"pl": "Wbudowana integracja Growatt Server. eManager czyta i doradza, ale nie steruje: Home Assistant nie pokazuje godzin zapisanych w chmurze, więc nie dałoby się sprawdzić, czy falownik je przyjął. Do sterowania użyj Growatt Modbus (lokalnie). "
+                              "Moc baterii i sieci są tu rozbite na dwa czujniki; pomocnik „Szablon” z jedną mocą ze znakiem opisuje Dokumentacja.",
+                        "en": "Built-in Growatt Server integration. eManager reads and advises but doesn't control: Home Assistant doesn't show the times stored in the cloud, so there would be no way to check that the inverter took them. For control use Growatt Modbus (local). "
+                              "Battery and grid power come as two sensors each; the Documentation has a “Template” helper that joins them into one signed value."}},
+    "victron_gx": {"integracja": ["victron_gx", "victron_mqtt", "victron"], "label": {"pl": "Victron – Venus GX (ESS)", "en": "Victron – Venus GX (ESS)"},
+              "words": [], "patterns": _VICTRON, "zapis": True, "sterownik": "profil", "brak": _bez(_VICTRON),
+              "znaki": {"pl": "Wbudowana integracja Victron GX albo Victron MQTT z HACS. W trybie Sterowanie eManager ustawia pierwsze „Scheduled charging” w ESS (start, czas, cel), a przy sprzedaży „Grid setpoint” i „Minimum SOC”. Integracja „Victron” po Modbus z HACS daje tylko odczyty. "
+                              "Przy trzech fazach dodaj pomocnika, który sumuje moc sieci i zużycie (opis w Dokumentacji).",
+                        "en": "Built-in Victron GX integration or Victron MQTT from HACS. In Control mode eManager sets the first ESS “Scheduled charging” slot (start, duration, target); when selling, the “Grid setpoint” and “Minimum SOC”. The HACS “Victron” Modbus integration gives readings only. "
+                              "With three phases add a helper that sums grid power and consumption (see the Documentation)."}},
+    "fronius": {"integracja": ["fronius"], "label": {"pl": "Fronius GEN24 – integracja wbudowana", "en": "Fronius GEN24 – built-in integration"},
+              "words": [], "patterns": _FRONIUS, "zapis": True, "sterownik": "profil", "brak": _bez(_FRONIUS),
+              "znaki": {"pl": "Wbudowana integracja Fronius. Do Sterowania włącz w falowniku „Inverter control via Modbus”. eManager ładuje i sprzedaje przez limity mocy baterii, a potem przywraca poprzednie. "
+                              "Ustaw w opcjach integracji czas powrotu: gdy Home Assistant przestanie działać, falownik sam wróci do zwykłej pracy.",
+                        "en": "Built-in Fronius integration. For Control enable “Inverter control via Modbus” on the inverter. eManager charges and sells through the battery power limits, then restores the previous ones. "
+                              "Set the fallback time in the integration's options: if Home Assistant stops, the inverter returns to normal by itself."}},
+    "fronius_modbus": {"integracja": ["fronius_modbus"], "label": {"pl": "Fronius GEN24 – Fronius Modbus (HACS)", "en": "Fronius GEN24 – Fronius Modbus (HACS)"},
+              "words": [], "patterns": _FRONIUS_MODBUS, "zapis": True, "sterownik": "profil", "brak": _bez(_FRONIUS_MODBUS),
+              "znaki": {"pl": "Integracja Fronius Modbus (HACS). eManager włącza tryb baterii „Charge from grid” (przy sprzedaży „Discharge to grid”), a potem wraca do „Auto”. "
+                              "Gdy Home Assistant przestanie działać w trakcie, falownik zostaje w tym trybie; bezpieczniejsza jest integracja wbudowana, która ma czas powrotu.",
+                        "en": "Fronius Modbus integration (HACS). eManager switches the battery to “Charge from grid” (when selling, “Discharge to grid”), then back to “Auto”. "
+                              "If Home Assistant stops meanwhile, the inverter stays in that mode; the built-in integration is safer because it has a fallback time."}},
+    "tesla_cloud": {"integracja": ["tesla_fleet", "teslemetry", "tessie"], "mieszana": True, "glowny": "bateria_procent", "label": {"pl": "Tesla Powerwall – Tesla Fleet, Teslemetry, Tessie", "en": "Tesla Powerwall – Tesla Fleet, Teslemetry, Tessie"},
+              "words": [], "patterns": _TESLA_CLOUD, "zapis": True, "sterownik": "profil", "brak": _bez(_TESLA_CLOUD),
+              "znaki": {"pl": "Przez internet. W trybie Sterowanie eManager na czas tanich godzin podnosi rezerwę Powerwalla (wtedy dobiera on prąd z sieci), a potem przywraca Twoją. Do końca tanich godzin bateria nie zasila domu. Sprzedaży z baterii tą drogą nie ma.",
+                        "en": "Over the internet. In Control mode eManager raises the Powerwall's reserve during the cheap hours (it then charges from the grid) and restores yours afterwards. Until the cheap hours end the battery doesn't power the house. Selling from the battery isn't available this way."}},
+    "enphase": {"integracja": ["enphase_envoy"], "label": {"pl": "Enphase – IQ Battery (Envoy)", "en": "Enphase – IQ Battery (Envoy)"},
+              "words": [], "patterns": _ENPHASE, "zapis": True, "sterownik": "profil", "brak": _bez(_ENPHASE),
+              "znaki": {"pl": "Wbudowana integracja Enphase Envoy. W trybie Sterowanie eManager na czas ładowania włącza „Charge from grid” i tryb „Backup”, a potem przywraca poprzedni. Moc sieci („Balanced net power consumption”) jest w Home Assistant domyślnie wyłączona – włącz ją. Sprzedaży z baterii Enphase nie udostępnia.",
+                        "en": "Built-in Enphase Envoy integration. In Control mode eManager turns on “Charge from grid” and “Backup” mode while charging, then restores the previous mode. Grid power (“Balanced net power consumption”) is off by default in Home Assistant – enable it. Enphase doesn't offer selling from the battery."}},
+    "alphaess_modbus": {"integracja": ["alphaess_modbus"], "label": {"pl": "AlphaESS – AlphaESS Modbus (lokalnie)", "en": "AlphaESS – AlphaESS Modbus (local)"},
+              "words": [], "patterns": _ALPHAESS_MODBUS, "zapis": True, "sterownik": "profil", "brak": _bez(_ALPHAESS_MODBUS),
+              "znaki": {"pl": "Integracja AlphaESS Modbus (HACS). eManager używa „Force Charging” i „Force Discharging” z mocą, poziomem i czasem; po tym czasie falownik sam wraca do zwykłej pracy.",
+                        "en": "AlphaESS Modbus integration (HACS). eManager uses “Force Charging” and “Force Discharging” with a power, level and time; after that time the inverter returns to normal by itself."}},
+    "alphaess_cloud": {"integracja": ["alphaess"], "chmura": True, "glowny": "bateria_procent", "label": {"pl": "AlphaESS – chmura (tylko odczyt)", "en": "AlphaESS – cloud (read only)"},
+              "words": [], "patterns": _ALPHAESS_CLOUD, "zapis": False, "brak": _bez(_ALPHAESS_CLOUD),
+              "znaki": {"pl": "Integracja Alpha ESS (HACS, przez internet). eManager czyta i doradza, ale nie steruje: chmura przyjmuje tylko cały harmonogram ładowania i rozładowania naraz, więc zmiana jednej godziny mogłaby nadpisać Twoje ustawienia. Do sterowania użyj AlphaESS Modbus (lokalnie).",
+                        "en": "Alpha ESS integration (HACS, over the internet). eManager reads and advises but doesn't control: the cloud only takes the whole charge and discharge schedule at once, so changing one time could overwrite your settings. For control use AlphaESS Modbus (local)."}},
+    "anker_x1": {"integracja": ["anker_x1"], "label": {"pl": "Anker SOLIX X1", "en": "Anker SOLIX X1"},
+              "words": [], "patterns": _ANKER_X1, "zapis": True, "sterownik": "profil", "brak": _bez(_ANKER_X1),
+              "znaki": {"pl": "Integracja Anker X1 (HACS, lokalnie). Do Sterowania włącz w Home Assistant encje „Modbus Control” i „Battery Setpoint”. Gdy Home Assistant przestanie działać, falownik sam wraca do zwykłej pracy. Zużycie domu dodaj pomocnikiem „Szablon” (opis w Dokumentacji).",
+                        "en": "Anker X1 integration (HACS, local). For Control enable the “Modbus Control” and “Battery Setpoint” entities in Home Assistant. If Home Assistant stops, the inverter returns to normal by itself. Add house load with a “Template” helper (see the Documentation)."}},
+    "ep_cube": {"integracja": ["ep_cube"], "label": {"pl": "Canadian Solar EP Cube", "en": "Canadian Solar EP Cube"},
+              "words": [], "patterns": _EP_CUBE, "zapis": True, "sterownik": "profil", "brak": _bez(_EP_CUBE),
+              "znaki": {"pl": "Integracja EP Cube (HACS, przez internet). eManager używa jej „Force charge” i „Force export”, które same kończą się po czasie. Sprzedaż wymaga taryfy „Dynamic” ustawionej wcześniej w aplikacji EP Cube.",
+                        "en": "EP Cube integration (HACS, over the internet). eManager uses its “Force charge” and “Force export”, which end by themselves after the set time. Selling needs the “Dynamic” tariff already set up in the EP Cube app."}},
+    "hanchu": {"integracja": ["hanchuess"], "label": {"pl": "Hanchu ESS", "en": "Hanchu ESS"},
+              "words": [], "patterns": _HANCHU, "zapis": True, "sterownik": "profil", "brak": _bez(_HANCHU),
+              "znaki": {"pl": "Integracja Hanchuess (HACS, przez internet). eManager używa „Fast Charge” i „Fast Discharge” z czasem trwania; po nim falownik sam wraca do zwykłej pracy. Modele bez „Fast Charge” (np. 12K-S) eManager tylko czyta.",
+                        "en": "Hanchuess integration (HACS, over the internet). eManager uses “Fast Charge” and “Fast Discharge” with a duration; after it the inverter returns to normal by itself. Models without “Fast Charge” (e.g. 12K-S) are only read."}},
+    "kostal": {"integracja": ["kostal_plenticore"], "label": {"pl": "Kostal Plenticore (tylko odczyt)", "en": "Kostal Plenticore (read only)"},
+              "words": [], "patterns": _KOSTAL, "zapis": False, "brak": _bez(_KOSTAL),
+              "znaki": {"pl": "Wbudowana integracja Kostal Plenticore. eManager czyta i doradza, ale nie steruje: integracja nie ma ładowania baterii z sieci.",
+                        "en": "Built-in Kostal Plenticore integration. eManager reads and advises but doesn't control: the integration has no grid charging of the battery."}},
+    "foxess_cloud": {"integracja": ["foxess"], "chmura": True, "glowny": "bateria_procent", "label": {"pl": "Fox ESS – chmura (tylko odczyt)", "en": "Fox ESS – cloud (read only)"},
+              "words": [], "patterns": _FOXESS_CLOUD, "zapis": False, "brak": _bez(_FOXESS_CLOUD),
+              "znaki": {"pl": "Integracja FoxESS Cloud (HACS, przez internet). eManager czyta i doradza, ale nie steruje: integracja nie pokazuje godzin zapisanych w falowniku, więc nie dałoby się sprawdzić, czy je przyjął. Do sterowania użyj foxess_modbus (lokalnie). Moc baterii i sieci dodaj pomocnikiem „Szablon”.",
+                        "en": "FoxESS Cloud integration (HACS, over the internet). eManager reads and advises but doesn't control: the integration doesn't show the times stored on the inverter, so there would be no way to check that it took them. For control use foxess_modbus (local). Add battery and grid power with a “Template” helper."}},
 }
 
 
@@ -658,6 +861,10 @@ def guess(entity_ids: list[str]) -> str | None:
     for e in entity_ids:
         if (p := _platform(e)) in plats and not DRIVERS[plats[p][0]].get("pewne"):
             present.setdefault(p, []).append(e)
+    for p in [p for p in present if DRIVERS[plats[p][0]].get("mieszana")]:      # np. Tesla: w tej samej integracji są auta
+        ks = [_names(e) for e in present[p]]
+        if not all(any(exact(plats[p][0], r, k) for k in ks) for r in ("bateria_procent", "moc_baterii")):
+            del present[p]
     if present:
         p = max(present, key=lambda x: (not cloud(plats[x][0]), len(present[x])))     # lokalne połączenie przed chmurą
         b = brand_from(plats[p], " ".join(_origin(e) + " " + e for e in present[p]),

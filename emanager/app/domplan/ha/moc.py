@@ -19,6 +19,9 @@ CO = {"siec": {"pl": "Ładowanie z sieci w tanich godzinach", "en": "Charging fr
       "ladowanie": {"pl": "Ładowanie z sieci i słońca", "en": "Charging from grid and solar"},
       "rozladowanie": {"pl": "Zasilanie domu z baterii", "en": "Powering the house from the battery"}}
 # marka → (pewny zakres, [(pole, klucze encji, jednostka)], tolerancja odczytu w jednostce pola)
+# Marki z marki.py: mocy ładowania i rozładowania eManager tu nie zmienia (część integracji jej nie udostępnia, w Froniusie używa
+# tych samych limitów samo sterowanie). Karta mówi wtedy, gdzie to zrobić.
+BEZ_KARTY = {"luxpower", "growatt_modbus", "victron_gx", "fronius", "fronius_modbus", "tesla_cloud", "enphase", "alphaess_modbus", "anker_x1", "ep_cube", "hanchu"}
 POLA = {
     "deye_solarman": (False, [
         ("siec", ("battery_grid_charging_current", "timed_charge_current"), "A"), ("siec", ("program_charge_power",), "W"),
@@ -81,6 +84,9 @@ def fields(brand: str, es: list[dict] | None, states: dict) -> list[dict]:
 
 def note(brand: str, fs: list[dict]) -> dict | None:
     """Co zrobić, gdy pól nie ma albo nie da się ich teraz zmienić."""
+    if brand in BEZ_KARTY:
+        return {"pl": "Moc ładowania i rozładowania tej marki zmienisz w aplikacji falownika. Tu wpisz tylko, ile falownik potrafi, żeby plan liczył poprawnie.",
+                "en": "Change this brand's charge and discharge power in the inverter's app. Here, just enter what the inverter can do, so the plan is right."}
     if brand not in POLA or (fs and all(f["wolne"] for f in fs)):
         return None
     return UWAGI.get(brand, BRAK)

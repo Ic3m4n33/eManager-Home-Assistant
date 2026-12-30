@@ -37,7 +37,7 @@ def _time(s) -> datetime | None:
 def unread(writes: list[dict], states: dict) -> bool:
     """Falownik (integracja) nie podaje teraz obecnej wartości któregoś z ustawień – nie zapisujemy w ciemno.
     „unavailable” różni się od każdej wartości planu, więc bez tego krótka przerwa w łączności dawałaby zapis."""
-    return any(w.get("jak") != "brak" and str((states.get(w["encja"]) or {}).get("state")).lower() in ("none", "", "unknown", "unavailable")
+    return any(w.get("jak") != "brak" and str((states.get(w.get("czytaj") or w["encja"]) or {}).get("state")).lower() in ("none", "", "unknown", "unavailable")
                for w in writes)
 
 

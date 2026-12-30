@@ -6,8 +6,12 @@ Gdy integracji nie ma – mówimy o tym. Gdy falowników jest kilka – wybiera 
 """
 from __future__ import annotations
 
+import re
+
 from .drivers import DRIVERS, _names, cloud, exact
 
+_FAZA = re.compile(r"(system_grid_power|system_consumption_power|system_ac_loads)_l?[123]$")
+_FOX = re.compile(r"(bat-soc|load-power|pv-power)$", re.I)
 DEAD = (None, "", "unavailable", "unknown")
 
 
@@ -39,6 +43,22 @@ def prepare(reg: dict[str, dict]) -> dict[str, dict]:
                          ("_dc_power", "dc_power"), ("_ac_power", "ac_power"), ("_status", "status")):
             if (k := kind.get(r["urzadzenie"])) and str(r.get("uid")).endswith(end):
                 r["klucz"] = f"{k}_{key}"
+    # Victron: moc sieci i zużycie osobno dla faz. Przy jednej fazie to jest cała moc; przy trzech potrzebna jest suma (pomocnik).
+    fazy: dict[tuple, list[dict]] = {}
+    for r in reg.values():
+        if r.get("platforma") in ("victron_gx", "victron_mqtt") and (m := _FAZA.search(str(r.get("uid")).lower())):
+            fazy.setdefault((r.get("wpis"), r["urzadzenie"], m[1]), []).append(r)
+    for (_, _, base), rows in fazy.items():
+        if len(rows) == 1:
+            rows[0]["klucz"] = base + "_total"
+    for r in reg.values():
+        uid = str(r.get("uid"))
+        if r.get("platforma") == "alphaess" and " - " in uid:     # „<wpis>_<numer> - Instantaneous Battery SOC”
+            r["klucz"] = uid.rsplit(" - ", 1)[-1].strip().lower().replace(" ", "_")
+        elif r.get("platforma") == "fronius_modbus" and re.search(r"_meter_\d+_power$", uid):      # numer licznika to jego adres Modbus
+            r["klucz"] = "meter_power"
+        elif r.get("platforma") == "foxess" and (m := _FOX.search(uid)):      # „<numer>pv-power”
+            r["klucz"] = m[1].lower()
     for r in reg.values():
         if r.get("platforma") == "esphome" and str(r.get("uid")).count("-") >= 2:
             r["klucz"] = str(r["uid"]).rsplit("-", 1)[-1].lower()
@@ -85,7 +105,7 @@ def find(entities: list[dict]) -> list[dict]:
         mine = [e for e in entities if (e.get("platforma") or "").lower() == plat]
         if not mine:
             continue
-        sure = any(DRIVERS[b].get("pewne") for b in brands)  # integracja nie tylko do falowników (ESPHome)
+        sure = any(DRIVERS[b].get("pewne") or DRIVERS[b].get("mieszana") for b in brands)  # integracja nie tylko do falowników (ESPHome)
         aux = tuple(w for b in brands for w in DRIVERS[b].get("wspolne") or [])
         devs: dict[str, list[dict]] = {}
         for e in mine:
@@ -239,7 +259,11 @@ def search_list(entities: list[dict]) -> list[dict]:
 
 TITLES = {"solax_modbus": "SolaX Inverter Modbus", "solis_modbus": "Solis Modbus", "esphome": "ESPHome", "solarman": "Solarman", "huawei_solar": "Huawei Solar",
           "givtcp": "GivTCP (MQTT)", "sunsynk": "Sunsynk (MQTT)", "foxess_modbus": "FoxESS Modbus", "solaredge_modbus_multi": "SolarEdge Modbus Multi",
-          "solaredge_modbus": "SolarEdge Modbus", "solis": "Solis Inverter (SolisCloud)", "sigen": "Sigenergy ESS", "sigenergy": "Sigenergy", "powerwall": "Tesla Powerwall"}
+          "solaredge_modbus": "SolarEdge Modbus", "solis": "Solis Inverter (SolisCloud)", "sigen": "Sigenergy ESS", "sigenergy": "Sigenergy", "powerwall": "Tesla Powerwall",
+          "lxp_modbus": "LuxPower Inverter (Modbus)", "eg4_web_monitor": "EG4 Web Monitor", "growatt_modbus": "Growatt Modbus", "growatt_server": "Growatt (chmura / cloud)",
+          "victron_gx": "Victron GX", "victron_mqtt": "Victron MQTT", "victron": "Victron (Modbus)", "fronius": "Fronius", "fronius_modbus": "Fronius Modbus", "tesla_fleet": "Tesla Fleet",
+          "teslemetry": "Teslemetry", "tessie": "Tessie", "enphase_envoy": "Enphase Envoy", "alphaess_modbus": "AlphaESS Modbus", "alphaess": "Alpha ESS (chmura / cloud)",
+          "anker_x1": "Anker SOLIX X1", "ep_cube": "EP Cube", "hanchuess": "Hanchuess", "kostal_plenticore": "Kostal Plenticore", "foxess": "FoxESS (chmura / cloud)"}
 
 
 def connections(entities: list[dict], names: dict[str, str] | None = None) -> list[dict]:

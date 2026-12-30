@@ -15,6 +15,7 @@ Profile (sprawdzone na kodzie integracji, nie na żywym sprzęcie):
   • Fox ESS (foxess_modbus): okresy ładowania 1 i 2 (akcja integracji, okres nie może przechodzić przez północ),
   • Sigenergy: zdalny EMS „Command Charging (Grid First)”, gdy plan ładuje z sieci,
   • SolarEdge (Modbus Multi): sterowanie baterią „Remote Control” + „Charge from Solar Power and Grid”,
+  • LuxPower / EG4, Growatt, Victron, Fronius, Tesla, Enphase, AlphaESS, Anker, EP Cube, Hanchu: marki.py,
   • Solis przez chmurę (Solis Cloud Control): slot ładowania 1 (godziny jako tekst, SOC i włącznik – jeśli falownik je ma).
 """
 from __future__ import annotations
@@ -37,6 +38,7 @@ CLOUD_TIMEOUT_S = 75     # integracja ponawia zapis do ok. 60 s; krótszy limit 
 CLOUD_FAILS = 5          # chmura miewa krótkie awarie: tyle nieudanych prób dziś (coraz rzadszych) → przerwa do jutra
 CLOUD_RETRY_MIN = 5      # odstęp po nieudanej próbie: 5, 10, 20, 40 min
 CLOUD_STALE_MIN = 45     # dane z falownika starsze niż tyle minut → nic nie zapisujemy
+SLAD = ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz", "czytaj", "etap", "do", "kotwica", "trzyma")      # co z zapisu trafia do dziennika
 REG_TTL = 1800           # rejestr HA odświeżamy najwyżej co 30 min (strażnik działa co minutę)
 
 _REG = {"t": -1e9, "v": {}}
@@ -155,6 +157,11 @@ def matches(state, want, how: str) -> bool:
     if how == "num":
         a, b = _num(state), _num(want)
         return a is not None and b is not None and abs(a - b) < 0.5
+    if how == "nie":                              # polecenie „zakończ”: ma być cokolwiek innego
+        return str(state).strip().lower() not in (str(want).strip().lower(), "", "none", "unknown", "unavailable")
+    if how == "moc":                              # falownik zaokrągla moc (np. do całych %)
+        a, b = _num(state), _num(want)
+        return a is not None and b is not None and abs(a - b) <= 0.03 * abs(b) + 0.05
     if how == "czas":
         return _mins(state) is not None and _mins(state) == _mins(want)
     if how == "poczatek":
@@ -552,6 +559,11 @@ def _solis_other(states, cc, slots, new) -> dict | None:
 # Który profil – po integracji i po tym, jakie ustawienia ma wybrany falownik
 # ---------------------------------------------------------------------------------------------------------------
 def profile(brand: str, es: list[dict]):
+    from . import marki as MK
+    if brand in MK.OKNEM:
+        return MK.okno(brand), brand
+    if brand in MK.NA_ZADANIE:
+        return MK.na_zadanie(brand), brand
     if brand == "huawei_solar":
         return huawei, "huawei"
     if brand == "sigenergy":
@@ -577,8 +589,11 @@ def covered(name: str, es, states):
 
     def mins(e):
         return _mins(_st(states, e).get("state")) if e else None
+    from . import marki as MK
     per: list[tuple] = []
-    if name == "programy":
+    if name in MK.OKNEM:
+        per = MK.okresy(name, es, states)
+    elif name == "programy":
         sun = find(es, "prog1_time") is not None
         T = [mins(find(es, ("prog{}_time" if sun else "program_{}_time").format(i))) for i in range(1, 7)]
         C = [_st(states, find(es, ("prog{}_charge" if sun else "program_{}_charging").format(i))).get("state") for i in range(1, 7)]
@@ -620,7 +635,8 @@ def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
         return {"profil": None, "zapisy": [], "problem": {"pl": "Tego falownika eManager nie umie jeszcze ustawiać.", "en": "eManager can't set this inverter yet."}, "decyzja": None}
     cov = covered(name, es, states)
     want = keep_start(charge_block((snap or {}).get("plan") or [], now), now, cov)
-    kw = {"store": store} if name in ("huawei", "sigenergy", "solaredge", "foxess") else {}
+    from . import marki as MK
+    kw = {"store": store} if name in ("huawei", "sigenergy", "solaredge", "foxess", *MK.NA_ZADANIE) else {}
     out, problem = fn(es, states, want, now, soc, cfg, **kw)
     return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want, "pokrycie": cov}
 
@@ -671,6 +687,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return None
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("falownik")
+    from . import marki as MK
+    if brand in MK.NA_ZADANIE and (mode != "sterowanie" or not on) and (r := MK.oddaj(client, store, cfg, devices, states, now)):
+        return r                                              # Sterowanie wyłączone w trakcie ładowania: oddaj ustawienia falownika
     if mode not in ("sterowanie", "proba") or not on or not snap:
         return None
     es = [] if okna else inverter_entities(brand, devices, states, registry(client))
@@ -712,7 +731,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "proba", "zmiany": len(writes)}
     fails = [w for w in store.writes_copy() if w.get("sterownik") and w.get("urzadzenie") != "sprzedaz" and str(w.get("czas", ""))[:10] == day
              and w.get("wynik") in ("blad", "niepotwierdzone")]
-    if len(fails) >= (CLOUD_FAILS if slow else FAILS_PAUSE):
+    oddanie = all(w.get("etap") == "wroc" for w in writes)      # koniec ładowania ponawiamy do skutku – inaczej bateria ładowałaby się dalej
+    if oddanie and MK.nieudane_oddanie(store, now):
+        return {"stan": "czeka"}
+    if not oddanie and len(fails) >= (CLOUD_FAILS if slow else FAILS_PAUSE):
         if notice:
             notice("auto_pauza:" + day,
                    f"Sterowanie falownikiem wstrzymane do jutra: falownik {'pięć' if slow else 'dwa'} razy nie przyjął zmiany. Sprawdź ustawienia w aplikacji falownika.",
@@ -720,14 +742,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "pauza"}
     if slow and fails and timedelta(0) <= now - datetime.fromisoformat(fails[-1]["czas"]) < timedelta(minutes=CLOUD_RETRY_MIN * 2 ** (len(fails) - 1)):
         return {"stan": "czeka"}
-    loop = AP.loop_detected(store, now)
+    loop = None if oddanie else AP.loop_detected(store, now)
     if loop:
         AP.trip(store, now, loop, notice)
         return {"stan": "petla"}
     from .ev import _entry
     recs = []
     for w in writes:
-        rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz", "czytaj") if k in w}
+        rec = {k: w[k] for k in SLAD if k in w}
         try:
             client.inverter_call(*w["call"], confirmed=True, **({"timeout": CLOUD_TIMEOUT_S} if slow else {}))
             rec["stan"] = "wyslane"

@@ -83,7 +83,8 @@ def test_every_brand_reads_and_writes_the_right_entity(brand, roles, unit, sure)
 
 def test_every_controlled_brand_is_covered():
     from domplan.ha.drivers import DRIVERS
-    assert {k for k, v in DRIVERS.items() if v.get("sterownik")} == set(M.POLA)
+    assert {k for k, v in DRIVERS.items() if v.get("sterownik")} == set(M.POLA) | M.BEZ_KARTY and not set(M.POLA) & M.BEZ_KARTY
+    assert all(M.note(b, [])["pl"] and M.note(b, [])["en"] for b in M.BEZ_KARTY)          # bez pustej karty: jest napisane, gdzie to zmienić
 
 
 def test_givtcp_rounding_is_accepted_but_ignored_change_is_not():

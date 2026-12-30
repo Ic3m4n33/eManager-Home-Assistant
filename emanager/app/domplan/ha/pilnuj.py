@@ -157,6 +157,9 @@ def _profil(brand: str, es: list[dict], states: dict) -> dict:
         # „Command mode” pomijamy: falownik sam go cofa po upływie czasu polecenia
         rows = [("storage_control_mode", ("select",), "Sterowanie baterią", "Storage control mode", True, ""),
                 ("ac_charge_policy", ("select",), "Zasady ładowania z sieci", "AC charge policy", False, "")]
+    from . import marki as MK
+    if name in MK.OKNEM:                                      # marki „na żądanie” pomijamy: ładowanie kończy się tam samo albo oddajemy je my
+        out = {e["id"]: _row(states, e["id"], pl, en, True, j) for e, pl, en, j in MK.ustawienia_okna(name, es)}
     for key, dom, pl, en, auto, jedn in rows:
         e = SW.find(es, key, dom)
         if e:

@@ -385,6 +385,9 @@ def _driver(brand: str | None, es: list[dict]):
         return givtcp
     if c is None:
         return solax if brand == "solax_modbus" else solis
+    from . import marki as MK
+    if brand in MK.SPRZEDAZ:
+        return MK.SPRZEDAZ[brand]
     return {"huawei": huawei, "sigenergy": sigen, "solaredge": solaredge, "foxess": foxess, "programy": deye, "okno": window}.get(SW.profile(brand, es)[1])
 
 
@@ -563,6 +566,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     store.sale_info = {"moze": bad is None, "powod": bad}
     if bad:
         return {"stan": "nie_da_sie", "problem": bad}
+    from . import marki as MK
+    if MK.trwa(store, states, now):                              # bateria jeszcze ładuje się z sieci: najpierw oddajemy tamte ustawienia (sterowniki.step)
+        return {"stan": "czeka"}
     need = _diff(rows, states)
     if need is None:
         return {"stan": "brak_odczytu"}
