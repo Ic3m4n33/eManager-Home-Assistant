@@ -8,7 +8,7 @@ Dla każdej zakończonej doby (zużycie, słońce i % baterii z Home Assistant) 
     (archiwum „na dzień przed” – bez zaglądania w przyszłość), odegrana na prawdziwej pogodzie,
   • SUFIT         – plan, który znałby prawdziwą pogodę z góry (lepiej się nie da).
 Wszystko tym samym modelem baterii i tą samą taryfą, a różnica stanu baterii na koniec doby
-wyceniana jest po tańszej stawce – żeby nikt nie „zyskał” na pustej baterii o północy.
+wyceniana jest po tym, ile kosztuje włożenie jej z powrotem w taniej porze – żeby nikt nie „zyskał” na pustej baterii o północy.
 Liczymy też zapisy do falownika: rzeczywiste (z historii encji ustawień) i eManager (z tymi samymi
 regułami pomijania zbędnych zapisów co na żywo).
 """
@@ -94,7 +94,7 @@ class Replayer:
     # ---- strategie ---------------------------------------------------------------------
     def _settle(self, played: list[SlotPlan], soc0: float) -> float:
         cost = sum(p.cost_p for p in played)
-        return cost - (played[-1].soc_end_kwh - soc0) * self.cheap
+        return cost - (played[-1].soc_end_kwh - soc0) * self.cheap / self.site.battery.charge_eff     # tyle kosztuje włożenie tej kWh z powrotem
 
     def reality(self, slots: list[Slot], d0: datetime) -> float | None:
         socs = [self.soc.get(_key(d0 + k * SLOT)) for k in range(49)]
@@ -202,6 +202,8 @@ class Replayer:
                 e = self.emanager(slots, d0, soc0, r)
                 if e is not None:
                     row["emanager"][r] = {"koszt_p": round(e[0], 1), "zapisy": e[1]}
+            # „idealny” to najlepszy ze sposobów: plan patrzy dwie doby naprzód, więc sam jeden dzień mógłby wypaść gorzej niż prostszy sposób
+            row["sufit_p"] = min([row["sufit_p"], row["stale_p"]] + [e["koszt_p"] for e in row["emanager"].values()])
             row["ocena"] = self.ocena(row, slots, d0)
             out.append(row)
         # autostrojenie: które podejście do ryzyka byłoby najtańsze na tych dniach
