@@ -122,6 +122,8 @@ class LiveResult:
     auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
+    tz: object = None
+    obwody: dict | None = None                          # pomiary obwodów domu z tego przebiegu (obwody.gather); po after_run: ostrzeżenia
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -199,10 +201,21 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             cache.put(e, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[e], tz), units.get(e)), sub), need[e])
         if E.outdoor_temp:
             cache.put(E.outdoor_temp, sub, D.slot_mean(D.to_local(hist[E.outdoor_temp], tz), sub, np.nan), need[E.outdoor_temp])
+    obw = None
+    try:                                      # obwody domu: tylko odczyt; bez nich plan liczy jak dotąd
+        from . import obwody as OB
+        obw = OB.gather(client, cache, devices or [], starts, now, tz, cache.get(E.load_power, starts), cache.get(E.pv_power, starts), own)
+        slot_ids += (obw or {}).get("keys", [])
+    except Exception as e:  # noqa: BLE001
+        warn.append(("w.obwody", {"e": str(e)[:120]}))
+        slot_ids += [OB.key(r["encja"]) for r in OB.rows_of(devices or [])]
     cache.prune(starts[0], set(slot_ids))     # klucze dodatków (% baterii, energia baterii) chroni mapa ról
     cache.save()
     load, pv = cache.get(E.load_power, starts), cache.get(E.pv_power, starts)
-    house = D.without_devices(load, [cache.get(e, starts) for e in own])
+    own_kwh = [cache.get(e, starts) for e in own]
+    house = D.without_devices(load, own_kwh + (OB.own_series(obw["rows"], obw["excl"], devices or []) if obw else []))
+    if obw:                                   # wyjątkowy dzień jednego obwodu (świąteczne gotowanie) nie zmienia prognozy
+        house, _ = OB.without_exceptions(house, starts, obw["rows"], obw["excl"])
     # Recorder w HA domyślnie trzyma tylko 10 dni. Bierzemy wyłącznie dni z prawdziwymi danymi
     # (nie dopisujemy „typowych” dni, których nie było – zafałszowałyby test prognoz).
     real = np.flatnonzero(~np.isnan(load))
@@ -593,7 +606,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, obwody=obw, tz=tz)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -1439,6 +1452,12 @@ class Runner:
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy()})
+            try:                                                  # koszty obwodów, przebiegi, ostrzeżenia – nie mogą zatrzymać planu
+                from . import obwody as OB
+                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz)
+            except Exception as e:  # noqa: BLE001
+                r.obwody = None
+                self.log({"pl": f"[eManager] obwody domu – błąd: {e}", "en": f"[eManager] home circuits – error: {e}"})
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))

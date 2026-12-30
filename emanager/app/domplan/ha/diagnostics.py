@@ -237,6 +237,12 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
             name = nm["pl"]
             bp = states.get((d.get("encje") or {}).get("moc_baterii") or "")
             batt_moving = bp is not None and num(bp) is not None and abs(num(bp)) >= MOVING_W
+            for x in (d.get("parametry") or {}).get("lista") or [] if d.get("kategoria") == "obwody" else []:
+                gone = states.get(x["encja"])
+                if gone is None or gone.get("state") in ("unavailable", "unknown", None):
+                    add("warn", _b(f"Obwód „{x['nazwa']}”: brak odczytu", f"Circuit “{x['nazwa']}”: no reading"),
+                        _b(f"{x['encja']} " + ("nie istnieje w Home Assistant." if gone is None else f"= {gone.get('state')}."),
+                           f"{x['encja']} " + ("doesn't exist in Home Assistant." if gone is None else f"= {gone.get('state')}.")), {"urzadzenie": d.get("id"), "pole": None})
             seen: dict = {}
             for r, eid in (d.get("encje") or {}).items():
                 if not eid or r not in roles:

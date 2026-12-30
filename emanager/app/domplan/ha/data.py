@@ -77,22 +77,28 @@ def slot_energy_kwh(series: list[tuple[datetime, float | None]], starts: list[da
     return out
 
 
+def inside(load: np.ndarray, dev: np.ndarray, quiet: np.ndarray | None = None) -> bool:
+    """Czy czujnik zużycia domu obejmuje to urządzenie: w czasie jego pracy dom brał więcej niż zwykle o tej porze o mniej więcej tyle, ile ono."""
+    u = np.nan_to_num(dev)
+    quiet = (u < 0.05) & ~np.isnan(load) if quiet is None else quiet
+    on = (u > 0.25) & ~np.isnan(load)
+    if not on.any() or not quiet.any():
+        return False
+    usual = float(np.median(load[quiet]))
+    base = np.array([np.median(v) if len(v := load[i % SLOTS_PER_DAY::SLOTS_PER_DAY][quiet[i % SLOTS_PER_DAY::SLOTS_PER_DAY]]) else usual
+                     for i in np.flatnonzero(on)])
+    return float(np.sum(load[on] - base)) >= 0.5 * float(np.sum(u[on]))
+
+
 def without_devices(load: np.ndarray, devices: list[np.ndarray]) -> np.ndarray:
     """Zużycie domu bez auta i grzałki – z niego uczy się prognoza. Jedno ładowanie auta to nie zwyczaj domu.
 
-    Czujnik zużycia raz obejmuje ładowarkę, a raz nie. Rozstrzygają pomiary: czy w czasie pracy urządzenia dom brał
-    więcej niż zwykle o tej porze o mniej więcej tyle, ile brało urządzenie. Gdy nie – nic nie odejmujemy."""
+    Czujnik zużycia raz obejmuje ładowarkę, a raz nie. Rozstrzygają pomiary (inside). Gdy nie – nic nie odejmujemy."""
     house = load.copy()
     used = [np.nan_to_num(d) for d in devices]
     quiet = np.all([u < 0.05 for u in used], axis=0) & ~np.isnan(load) if used else None
     for u in used:
-        on = (u > 0.25) & ~np.isnan(load)
-        if not on.any() or not quiet.any():
-            continue
-        usual = float(np.median(load[quiet]))
-        base = np.array([np.median(v) if len(v := load[i % SLOTS_PER_DAY::SLOTS_PER_DAY][quiet[i % SLOTS_PER_DAY::SLOTS_PER_DAY]]) else usual
-                         for i in np.flatnonzero(on)])
-        if float(np.sum(load[on] - base)) >= 0.5 * float(np.sum(u[on])):
+        if inside(load, u, quiet):
             house = np.maximum(0.0, house - u)            # NaN zostaje NaN
     return house
 

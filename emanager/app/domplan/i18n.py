@@ -17,6 +17,8 @@ TEXT: dict[str, dict[str, str]] = {
                          "en": "eManager is building its own history: {avail} of {days} days – forecasts will improve by themselves, nothing to set up"},
     "w.gaps": {"pl": "Dużo braków w historii zużycia ({gaps} półgodzin) – prognoza mniej dokładna",
                "en": "Many gaps in the usage history ({gaps} half-hours) – forecast less accurate"},
+    "w.obwody": {"pl": "Nie udało się pobrać pomiarów obwodów domu ({e}) – plan liczy tym razem bez nich",
+                 "en": "Couldn't read the home circuits ({e}) – this time the plan is worked out without them"},
     "w.no_temp": {"pl": "Brak czujnika temperatury zewnętrznej – model zużycia nie uwzględni pogody wstecz",
                   "en": "No outdoor temperature sensor – the usage model can't account for past weather"},
     "w.cloud_hist": {"pl": "Historia zachmurzenia: {have} z {need} dni – korekta PV włączy się sama, gdy HA zbierze dane (błąd PV na razie zawyżony)",

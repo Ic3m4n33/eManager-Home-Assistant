@@ -324,6 +324,12 @@ CATALOG = {
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),
                    "zigbee": ({"pl": "Zigbee (inne)", "en": "Zigbee (other)"}, ["plug", "gniazd"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
+    "obwody": C("Obwody domu", "Home circuits", "plug",
+                "Mierniki obwodów: Emporia, ESPHome, Shelly, Sonoff i inne. Podpisujesz, co jest czym, a eManager liczy koszt każdego obwodu, "
+                "dokładniej przewiduje zużycie i ostrzega, gdy np. lodówka stanie. Tylko odczyt.",
+                "Circuit meters: Emporia, ESPHome, Shelly, Sonoff and others. You label what each one is; eManager works out what each circuit costs, "
+                "forecasts usage better and warns you when, say, the fridge stops. Read only.",
+                [], {"auto": ({"pl": "Rozpoznane w Home Assistant", "en": "Found in Home Assistant"}, [])}, planned=True),
     "domownicy": C("Domownicy i dni pracy", "Household and workdays", "home",
                    "Kto jest w domu i czy jutro jest dzień pracy. "
                    "Tylko podgląd – nie wpływa na plan.",
@@ -799,11 +805,15 @@ def _check_time(s) -> str:
     return s
 
 
-def validate(dev: dict, known_entities: set[str] | None) -> dict:
+def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = frozenset()) -> dict:
     cat = dev.get("kategoria")
     if cat not in CATALOG:
         raise DeviceError("Nieznana kategoria urządzenia", "Unknown device category")
     c = CATALOG[cat]
+    if cat == "obwody":                                        # lista obwodów zamiast odczytów o stałych rolach
+        from .obwody import validate as rows
+        return {"id": str(dev.get("id") or ""), "kategoria": cat, "marka": "auto", "nazwa": str(dev.get("nazwa") or "").strip()[:60] or None,
+                "encje": {}, "parametry": rows(dev.get("parametry"), known_entities, taken)}
     brand = dev.get("marka") if dev.get("marka") in c["brands"] else next(iter(c["brands"]))
     ents = {}
     for role, eid in (dev.get("encje") or {}).items():
@@ -967,9 +977,12 @@ def cheap_window_from(rates: list[dict], today: date | None = None) -> list[str]
     return best
 
 
-def save_device(overrides: dict, dev: dict, known_entities: set[str] | None) -> tuple[dict, bool]:
-    """Zwraca (nowe nadpisania, czy zmienił się rdzeń → przeliczyć plan)."""
-    v = validate(dev, known_entities)
+def save_device(overrides: dict, dev: dict, known_entities: set[str] | None, core: list[dict] = ()) -> tuple[dict, bool]:
+    """Zwraca (nowe nadpisania, czy zmienił się rdzeń → przeliczyć plan). core: urządzenia rdzenia (ich encje nie mogą być obwodami)."""
+    others = [d for d in [*core, *overrides.get("dodatkowe", [])] if d.get("kategoria") != "obwody"]
+    v = validate(dev, known_entities, {e for d in others for e in (d.get("encje") or {}).values() if e})
+    if v["kategoria"] == "obwody" and not v["id"]:             # jedna lista obwodów w domu: ponowne dodanie zmienia tę samą
+        v["id"] = next((d["id"] for d in overrides.get("dodatkowe", []) if d["kategoria"] == "obwody"), "")
     ov = {"rdzen": dict(overrides.get("rdzen", {})), "dodatkowe": list(overrides.get("dodatkowe", []))}
     if overrides.get("auto"):
         ov["auto"] = list(overrides["auto"])                 # role już raz podłączone automatycznie
@@ -1057,6 +1070,8 @@ def involvement(dev: dict, control: dict) -> str:
             return "steruje" if pump == "reczny" or pump == "inteligentny" and mode == "sterowanie" else "proba" if pump == "inteligentny" and mode == "proba" else "moze"
     if able and on.get(kat) and mode in ("sterowanie", "proba"):
         return "steruje" if mode == "sterowanie" else "proba"
+    if kat == "obwody":
+        return "plan"
     if CATALOG[kat]["core"] or CATALOG[kat]["planned"]:
         used = kat == "taryfa" or any((dev.get("encje") or {}).values())
         return "plan" if used else "brak"                      # np. dom bez oleju: karta nie udaje, że coś planuje

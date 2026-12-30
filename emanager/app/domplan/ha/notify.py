@@ -6,6 +6,7 @@ Rodzaje (każdy włączany osobno w zakładce Urządzenia → Powiadomienia):
   • olej       – olej poniżej progu (raz dziennie, po 9:00)
   • tydzien    – w poniedziałek o 8:00: koszt i samowystarczalność z ostatnich 7 dni
   • bledy      – eManager nie może policzyć planu (raz dziennie)
+  • obwody     – obwód domu: lodówka stanęła, coś bierze wyraźnie więcej niż zwykle albo zostało włączone (raz na zdarzenie)
   • rano       – po końcu taniego okna: czy bateria się naładowała, z jaką mocą, i czy były ładowania wymuszone
 Każde powiadomienie ma klucz „wysłane” (np. data), więc nie powtarza się po restarcie.
 """
@@ -14,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
-            "tydzien": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
+            "tydzien": True, "obwody": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
 
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
@@ -141,6 +142,15 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
             msg += (f" Ładowanie wymuszone poza tanim oknem: {kwh:.1f} kWh ≈ {_money(cost)}." if pl else
                     f" Forced charging outside the cheap window: {kwh:.1f} kWh ≈ {_money(cost)}.")
         out.append(("rano", "🔋 eManager" if (full and not slow and not forced) else "⚠ eManager", msg, today))
+
+    for a in ((snap or {}).get("obwody") or {}).get("ostrzezenia") or [] if s["obwody"] else []:
+        # „duzo” powtarzamy najwyżej raz na tydzień; „stoi” i „wlaczone” raz na każde zdarzenie (od której godziny)
+        key = f"obwod|{a['encja']}|{a['co']}"
+        mark = a.get("od") or today
+        was = sent.get(key)
+        if was == mark or (a["co"] == "duzo" and was and (now.date() - datetime.fromisoformat(was).date()).days < 7):
+            continue
+        out.append((key, "⚠ eManager", a["tekst"]["pl" if pl else "en"], mark))
 
     if s["olej"] and snap and snap.get("olej_litry") is not None and now.hour >= 9 and sent.get("olej") != today:
         litres, prog = float(snap["olej_litry"]), float(s["olej_prog"])
