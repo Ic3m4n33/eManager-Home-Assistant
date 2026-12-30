@@ -10,7 +10,7 @@ const FLOW = {pv: 0, dom: 1370, siec: 4730, bateria: 3310, koszt_teraz_ph: 87, c
   temp_falownika_c: 41.7, napiecie_baterii_v: 52.9, prad_baterii_a: 63.4, temp_baterii: [{nr: 1, c: 17.3}, {nr: 2, c: 19.6}],
   urzadzenia: [{id: "eddi", kategoria: "ciepla_woda", marka: "eddi", nazwa: "Eddi", w: 2760, stan: "Diverting", temp: 53}, {id: "auto", kategoria: "ev", marka: "zaptec", nazwa: "Zaptec", w: 7130}]};
 // co → [tekst na ekranie, zakładka]
-const WHERE = {"moc domu": ["1.37 kW", "teraz"], "moc sieci": ["4.73 kW", "teraz"], "moc baterii": ["3.31 kW", "teraz"], "poziom baterii": ["Battery 47%", "teraz"], "temperatura falownika": ["41.7 °C", "teraz"],
+const WHERE = {"ocena dnia": ["cost £1.43 more", "nauka"], "powód oceny": ["£1.21, came from the sun: 8.3 kWh expected, 3.9 kWh made", "nauka"], "moc domu": ["1.37 kW", "teraz"], "moc sieci": ["4.73 kW", "teraz"], "moc baterii": ["3.31 kW", "teraz"], "poziom baterii": ["Battery 47%", "teraz"], "temperatura falownika": ["41.7 °C", "teraz"],
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
@@ -29,6 +29,8 @@ async function run(b, size) {
     Object.assign(w.noc, {pv_jutro_kwh: 7.37, zuzycie_jutro_kwh: 18.7, falownik_okno: ["01:07", "07:53"], falownik_laduje: true});
     Object.assign(w.koszt_dzis, {do_teraz_p: 267, koniec_dnia_p: 379, jutro_p: 413, import_kwh: 13.9});
     w.pompa_plan = {wykonuje: true, sprzedaz_oplaca: null, godziny: [{od: day + "T16:00", do: day + "T18:30", zamiar: "oszczedzaj", zysk_p_kwh: 37.3}]};
+    w.powtorka = {dni: [["bardzo_dobra", "nic", 3], ["slaba", "slonce_mniej", 143]].map(([s, powod, p], k) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
+      ocena: {slowo: s, strata_p: p, powod, powod_p: 121, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
     w.auto_plan = {wykonuje: true, do: day + "T23:45", potrzeba_kwh: 17.9, koszt_p: 291, zabraknie_kwh: 0, godziny: [{od: day + "T22:00", do: day + "T23:30", kwh: 17.9, koszt_p: 291, skad: "siec"}]};
     Object.assign(w.raporty.bateria, {pojemnosc_teraz: 19.3, zdrowie_proc: 93, sprawnosc: .91});
     w.ogrzewanie = {pokoje: [{nazwa: "Room", grzeje: true, temp: 18.9, cel: 20}], pokoi: 1, grzeje: 1, srednia_temp: 18.9};

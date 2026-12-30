@@ -970,7 +970,7 @@ const T = {
   md_sterowanie:"Sterowanie", md_sterowanie_d:"Działa sam. Ustawia ładowanie baterii w falowniku i prowadzi urządzenia włączone poniżej, każde w trybie, który mu wybierzesz. Każdą zmianę widać w zakładce Zmiany.", md_sterowanie_d_p:"Działa sam. Ustawia ładowanie baterii z sieci i prowadzi urządzenia włączone poniżej, każde w trybie, który mu wybierzesz. Każdą zmianę widać w zakładce Zmiany.",
   md_soon:"wkrótce", md_saved_doradca:"Tryb: Monitor – tylko odczyt.", md_saved_proba:"Tryb: Próba – dziennik zmian włączony, nadal bez zapisów.",
   wm_komfort:"Komfort", wm_inteligentny:"Inteligentny", wm_reczny:"Ręczny", wm_does:"Co robi", wm_from:"Skąd bierze prąd", wm_not:"Czego nie zrobi", wm_set:"Ustaw szczegóły", wm_mon:"W trybie Monitor eManager niczego tu nie włącza. Wybór zacznie działać w Próbie albo Sterowaniu.", wm_ev_komfort_s:"Ładuj od razu po podłączeniu", wm_ev_inteligentny_s:"Ładuj najtaniej i zdąż na czas", wm_ev_reczny_s:"Ładowarką sterujesz tylko Ty", wm_ev_komfort_1:"Ładuje auto od podłączenia, bez przerwy, aż osiągnie ustawiony cel albo samo skończy.", wm_ev_komfort_2:"Ze słońca, a resztę z sieci po cenie z tej godziny, także drogiej.", wm_ev_komfort_3:"Nie weźmie prądu z baterii domu: na ten czas zatrzymuje jej rozładowanie. Nie przekroczy bezpiecznika i poczeka, gdy bateria sprzedaje prąd do sieci.", wm_ev_inteligentny_1:"Wybiera najtańsze godziny tak, żeby auto było gotowe na czas. Gdy ustawisz minimum, z sieci ładuje tylko do niego, a wyżej już tylko wtedy, gdy to się naprawdę opłaca.", wm_ev_inteligentny_2:"Najpierw nadwyżka słońca (gdy ją włączysz), potem najtańsze godziny z sieci. Powyżej minimum: słońce albo prąd z sieci tańszy niż to, co sieć płaci za Twoje słońce.", wm_ev_inteligentny_3:"Nie weźmie prądu z baterii domu, nie kupi drogiego prądu bez Twojej zgody, nie przekroczy bezpiecznika i nie włączy się w czasie sprzedaży z baterii.", wm_ev_reczny_1:"Nic. Auto ładuje się tak, jak ustawisz w ładowarce albo w jej aplikacji. eManager tylko pokazuje, ile bierze prądu.", wm_ev_reczny_2:"Skąd popadnie: także z baterii domu, jeśli falownik na to pozwoli.", wm_ev_reczny_3:"Nie wybierze tanich godzin, nie przypilnuje bezpiecznika i nie ochroni baterii domu.", wm_ciepla_woda_komfort_s:"Ciepła woda także bez słońca", wm_ciepla_woda_inteligentny_s:"Grzej tylko tym, co zostaje ze słońca", wm_ciepla_woda_reczny_s:"Grzałką sterujesz tylko Ty", wm_ciepla_woda_komfort_1:"W dzień daje wodzie nadwyżkę słońca przed autem i przed sprzedażą. Gdy w tanich godzinach woda jest chłodniejsza niż ustawiona temperatura, dogrzewa ją do rana.", wm_ciepla_woda_komfort_2:"Ze słońca, a w tanich godzinach także z sieci. Dogrzewanie z sieci wymaga Eddi i czujnika temperatury wody.", wm_ciepla_woda_komfort_3:"Nie weźmie prądu z baterii domu, nie kupi prądu poza tanimi godzinami i nie zagrzeje wody w czasie sprzedaży z baterii.", wm_ciepla_woda_inteligentny_1:"Włącza grzałkę, gdy bateria domu jest prawie pełna i słońca zostaje więcej, niż zużywa dom. Wyłącza ją, gdy słońca zabraknie.", wm_ciepla_woda_inteligentny_2:"Tylko ze słońca, które inaczej poszłoby do sieci.", wm_ciepla_woda_inteligentny_3:"Nie weźmie prądu z sieci ani z baterii domu. W pochmurne dni wodę musi więc zagrzać Twoje zwykłe ogrzewanie.", wm_ciepla_woda_reczny_1:"Nic. Eddi działa według własnych ustawień. eManager tylko pokazuje, ile bierze prądu.", wm_ciepla_woda_reczny_2:"Z tego, co wykryje samo Eddi. Może to być także prąd, który bateria sprzedaje do sieci.", wm_ciepla_woda_reczny_3:"Nie zatrzyma grzałki, gdy ta bierze prąd z baterii.",
-  cd_off:"Wyłączone, eManager tego nie rusza. Po włączeniu: {d}", cd_pompa:"Pompa ciepła", cd_sw:"eManager steruje ładowaniem baterii", cd_falownik:"Falownik i bateria", cd_ev:"Ładowarka samochodu", cd_ciepla_woda:"Ciepła woda (Eddi)",
+  cd_off:"Wyłączone, eManager tego nie rusza. Po włączeniu: {d}", cd_okna:"Twoja taryfa ma kilka tanich pór w ciągu doby, a falownik ma jedno okno ładowania. Dlatego eManager wpisuje do niego godziny najbliższego opłacalnego ładowania, a gdy ono minie, godziny następnego. Gdy nie ma czego ładować, okno jest puste. Jeśli wyłączysz sterowanie, ustaw w falowniku swoje zwykłe godziny.", cd_pompa:"Pompa ciepła", cd_sw:"eManager steruje ładowaniem baterii", cd_falownik:"Falownik i bateria", cd_ev:"Ładowarka samochodu", cd_ciepla_woda:"Ciepła woda (Eddi)",
   cd_on_d:"objęte próbą", cd_off_d:"wybierz Próbę, by włączyć",
   sn_t:"Nadwyżka słońca", sn_lead:"Gdy panele dają więcej, niż zużywa dom, eManager porównuje w pensach, gdzie ta energia jest najwięcej warta: w baterii, aucie, ciepłej wodzie czy sieci.",
   sn_proba:"Próba", sn_sterowanie:"Decyduje", sn_proba_d:"Na karcie „Nadwyżka słońca” widzisz, komu eManager dałby słońce i dlaczego. Auto i grzałka jeszcze tego nie słuchają: kto pierwszy, ten bierze.", sn_ster_d:"eManager co minutę rozdziela słońce między auto i grzałkę, tam gdzie więcej oszczędza. Ładowania baterii to nie zmienia.", sn_need:"Decyzje zaczną działać, gdy cały eManager będzie w trybie Sterowanie.",
@@ -1023,6 +1023,15 @@ const T = {
   writes_need:"Potrzebne teraz", writes_skip:"Pominięte, bo nic by nie zmieniły", writes_none:"Brak – nic nie trzeba zapisywać.",
   risk_now:"Podejście do ryzyka: {v}", risk_auto_now:"automatyczne – dziś: {v}",
   l_lead:"eManager uczy się na własnych błędach i co noc sprawdza na Twoich danych, jak wypadłby w porównaniu z tym, co naprawdę się działo.",
+  og_t:"Ocena dnia", og_lead:"Co rano eManager sprawdza sam siebie: porównuje cały miniony dzień z planem idealnym, który znałby pogodę i zużycie z góry.",
+  og_strata:"Ten dzień kosztował o {p} więcej niż plan idealny.", og_zero:"Lepiej się praktycznie nie dało.",
+  og_nic:"Prognoza i praca baterii były prawie bezbłędne.",
+  og_bateria:"Najwięcej, bo {p}, kosztowało to, że bateria pracowała inaczej, niż chciał plan. Tak bywa, gdy ustawienia zmienił ktoś inny, falownik przyjął zmianę z opóźnieniem albo eManager tylko doradza.",
+  og_pora:"Najwięcej, bo {p}, kosztowała pora: w sumie dnia prognoza się zgadzała, ale prąd był potrzebny o innych godzinach. Rozkład godzin poprawia się z każdym dniem nauki.",
+  og_slonce_mniej:"Najwięcej, bo {p}, kosztowało słońce: miało być {a} kWh, a było {b} kWh. Taki błąd obniża następne prognozy, jeśli się powtarza.",
+  og_slonce_wiecej:"Najwięcej, bo {p}, kosztowało słońce: miało być {a} kWh, a było aż {b} kWh, więc w nocy bateria kupiła trochę za dużo. Taki błąd podnosi następne prognozy, jeśli się powtarza.",
+  og_zuzycie_mniej:"Najwięcej, bo {p}, kosztowało zużycie domu: miało być {a} kWh, a było {b} kWh, więc bateria kupiła trochę za dużo. eManager uwzględni to w następnych dniach.",
+  og_zuzycie_wiecej:"Najwięcej, bo {p}, kosztowało zużycie domu: miało być {a} kWh, a było aż {b} kWh. eManager uwzględni to w następnych dniach.",
   cmp_t:"Ile oszczędza eManager", cmp_lead:"Ta sama pogoda i taryfa z ostatnich dni. 100% to plan idealny, który z góry zna pogodę.", 
   cmp_real:"Tak było naprawdę", cmp_em:"Według eManagera", cmp_fixed:"Zawsze do 100%", cmp_ceil:"Plan idealny", 
   cmp_total:"Razem", cmp_writes:"zapisy", cmp_wait:"Porównanie pojawi się po pierwszej nocy – eManager potrzebuje najpierw własnych prognoz z wyprzedzeniem i pełnej doby pomiarów.",
@@ -1336,7 +1345,7 @@ const T = {
   md_sterowanie:"Control", md_sterowanie_d:"Works by itself. It sets battery charging in the inverter and runs the devices switched on below, each in the mode you choose for it. Every change is listed on the Changes tab.", md_sterowanie_d_p:"Works by itself. It sets grid charging of the battery and runs the devices switched on below, each in the mode you choose for it. Every change is listed on the Changes tab.",
   md_soon:"coming", md_saved_doradca:"Mode: Monitor – read only.", md_saved_proba:"Mode: Trial – change log on, still no writes.",
   wm_komfort:"Comfort", wm_inteligentny:"Smart", wm_reczny:"Manual", wm_does:"What it does", wm_from:"Where the power comes from", wm_not:"What it won't do", wm_set:"Set the details", wm_mon:"In Monitor eManager switches nothing here. Your choice takes effect in Trial or Control.", wm_ev_komfort_s:"Charge as soon as it is plugged in", wm_ev_inteligentny_s:"Charge cheaply and be ready on time", wm_ev_reczny_s:"Only you control the charger", wm_ev_komfort_1:"Charges the car from the moment it is plugged in, without a break, until it reaches your target or finishes by itself.", wm_ev_komfort_2:"From the sun, and the rest from the grid at that hour's price, even a high one.", wm_ev_komfort_3:"It won't use the home battery: it stops the battery discharging meanwhile. It won't exceed the main fuse, and it waits while the battery sells to the grid.", wm_ev_inteligentny_1:"Picks the cheapest hours so the car is ready on time. If you set a minimum, it charges from the grid only up to that, and above it only when it really pays.", wm_ev_inteligentny_2:"Surplus sun first (if you switch it on), then the cheapest grid hours. Above the minimum: the sun, or grid power cheaper than what the grid pays for your sun.", wm_ev_inteligentny_3:"It won't use the home battery, won't buy dear power without your consent, won't exceed the main fuse and won't start while the battery is selling.", wm_ev_reczny_1:"Nothing. The car charges as you set it in the charger or its app. eManager only shows how much power it uses.", wm_ev_reczny_2:"Wherever it comes from, including the home battery if the inverter allows it.", wm_ev_reczny_3:"It won't pick cheap hours, guard the main fuse or protect the home battery.", wm_ciepla_woda_komfort_s:"Hot water even without sun", wm_ciepla_woda_inteligentny_s:"Heat only with spare sun", wm_ciepla_woda_reczny_s:"Only you control the immersion", wm_ciepla_woda_komfort_1:"By day it gives hot water the surplus sun before the car and before export. If the water is below your set temperature in the cheap hours, it heats it by morning.", wm_ciepla_woda_komfort_2:"From the sun, and in the cheap hours also from the grid. Grid heating needs an Eddi and a water temperature sensor.", wm_ciepla_woda_komfort_3:"It won't use the home battery, won't buy power outside the cheap hours and won't heat while the battery is selling.", wm_ciepla_woda_inteligentny_1:"Switches the immersion on when the home battery is nearly full and there is more sun than the house uses. Switches it off when the sun runs short.", wm_ciepla_woda_inteligentny_2:"Only from sun that would otherwise go to the grid.", wm_ciepla_woda_inteligentny_3:"It won't use grid power or the home battery, so on cloudy days your usual heating has to warm the water.", wm_ciepla_woda_reczny_1:"Nothing. The Eddi runs on its own settings. eManager only shows how much power it uses.", wm_ciepla_woda_reczny_2:"Whatever the Eddi itself detects. That can include power the battery is selling to the grid.", wm_ciepla_woda_reczny_3:"It won't stop the immersion when it draws from the battery.",
-  cd_off:"Off, eManager leaves it alone. When on: {d}", cd_pompa:"Heat pump", cd_sw:"eManager controls battery charging", cd_falownik:"Inverter and battery", cd_ev:"EV charger", cd_ciepla_woda:"Hot water (Eddi)",
+  cd_off:"Off, eManager leaves it alone. When on: {d}", cd_okna:"Your tariff has several cheap periods a day, but the inverter has one charge window. So eManager writes the hours of the next worthwhile charge into it, and once that has passed, the hours of the one after. When there is nothing to charge, the window is empty. If you switch control off, set your usual hours on the inverter.", cd_pompa:"Heat pump", cd_sw:"eManager controls battery charging", cd_falownik:"Inverter and battery", cd_ev:"EV charger", cd_ciepla_woda:"Hot water (Eddi)",
   cd_on_d:"included in the trial", cd_off_d:"choose Trial to switch on",
   sn_t:"Surplus sun", sn_lead:"When the panels give more than the house uses, eManager compares in pence where that energy is worth most: in the battery, the car, hot water or the grid.",
   sn_proba:"Trial", sn_sterowanie:"Decides", sn_proba_d:"The Surplus sun card shows who eManager would give the sun to and why. The car and the immersion don't follow it yet: first come, first served.", sn_ster_d:"Every minute eManager shares the sun between the car and the immersion, wherever it saves more. It doesn't change battery charging.", sn_need:"Decisions take effect once the whole of eManager is in Control mode.",
@@ -1389,6 +1398,15 @@ const T = {
   writes_need:"Needed now", writes_skip:"Skipped because they would change nothing", writes_none:"None – nothing needs writing.",
   risk_now:"Risk attitude: {v}", risk_auto_now:"automatic – today: {v}",
   l_lead:"eManager learns from its own mistakes and every night checks on your data how it would have done against what really happened.",
+  og_t:"Day review", og_lead:"Every morning eManager checks itself: it compares the whole past day with a perfect plan that knew the weather and the use in advance.",
+  og_strata:"That day cost {p} more than the perfect plan.", og_zero:"It could hardly have gone better.",
+  og_nic:"The forecast and the battery were almost spot on.",
+  og_bateria:"The biggest part, {p}, came from the battery working differently from the plan. That happens when someone else changed the settings, the inverter took a change late, or eManager only advises.",
+  og_pora:"The biggest part, {p}, came from timing: the day's total was forecast well, but the power was needed at other hours. The hourly pattern gets better with every day of learning.",
+  og_slonce_mniej:"The biggest part, {p}, came from the sun: {a} kWh expected, {b} kWh made. If that keeps happening, the next forecasts go down.",
+  og_slonce_wiecej:"The biggest part, {p}, came from the sun: {a} kWh expected, {b} kWh made, so the battery bought a little too much at night. If that keeps happening, the next forecasts go up.",
+  og_zuzycie_mniej:"The biggest part, {p}, came from the house: {a} kWh expected, {b} kWh used, so the battery bought a little too much. eManager takes that into account from now on.",
+  og_zuzycie_wiecej:"The biggest part, {p}, came from the house: {a} kWh expected, {b} kWh used. eManager takes that into account from now on.",
   cmp_t:"How much eManager saves", cmp_lead:"The same weather and tariff from recent days. 100% is a perfect plan that knows the weather in advance.", 
   cmp_real:"What really happened", cmp_em:"Following eManager", cmp_fixed:"Always to 100%", cmp_ceil:"Perfect plan", 
   cmp_total:"Total", cmp_writes:"writes", cmp_wait:"The comparison appears after the first night – eManager first needs its own forecasts made in advance and a full day of measurements.",
@@ -1825,7 +1843,7 @@ function renderInner() {
     document.querySelectorAll("[data-evnow]").forEach((b) => b.onclick = async () => {
       await fetch("api/ev", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({teraz: b.dataset.evnow === "1"})}).catch(() => null);
       await loadState(); }); }
-  if (S.tab === "nauka") drawToday();
+  if (S.tab === "nauka") { drawToday(); document.querySelectorAll("[data-ocday]").forEach((b) => b.onclick = () => { S.ocDay = b.dataset.ocday; render(); document.querySelector(`[data-ocday="${S.ocDay}"]`)?.focus(); }); }
   if (S.tab === "historia") bindHistory();
   bindClear();
   document.querySelectorAll("[data-go]").forEach((el) => el.onclick = () => go(el.dataset.go));
@@ -2783,9 +2801,9 @@ function controlCard() {
     <div class="mopts">${opt("doradca", "info")}${opt("proba", "chart")}${opt("sterowanie", "bolt")}</div>
     ${S.ctrlAsk && !ctl ? `<div class="ctlask"><b>${esc(tr("ct_q"))}</b><p class="small muted" style="margin:4px 0 10px">${esc(tr("ct_q_d", {w: cwTxtCtl()}))}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ctlYes">${icon("bolt", 16)}${esc(tr("ct_yes"))}</button><button class="btn ghost" id="ctlNo">${esc(tr("ap_no"))}</button></div></div>` : ""}
-    ${ctl && canInv() && flatTar() ? `<p class="muted small">${esc(tr("ct_flat"))}</p>` : ""}
+    ${ctl && canInv() && flatTar() && !(S.data || {}).okna_toczone ? `<p class="muted small">${esc(tr("ct_flat"))}</p>` : ""}
     </section>
-    ${modeCard("falownik", "batt", tr("cd_falownik"), "")}${devSw("falownik", !canInv())}${invBad}<div style="margin-top:18px">${riskPart(S.data || {})}</div></section>
+    ${modeCard("falownik", "batt", tr("cd_falownik"), "")}${devSw("falownik", !canInv())}${invBad}${(S.data || {}).okna_toczone && u.urzadzenia.falownik && trial ? `<p class="small muted" style="margin:10px 0 0">${esc(tr("cd_okna"))}</p>` : ""}<div style="margin-top:18px">${riskPart(S.data || {})}</div></section>
     ${work("ev", "car", !hasEv(), devOf("ev"), carLevel(C))}
     ${work("ciepla_woda", "drop", !hasEddi(), devOf("ciepla_woda"))}
     ${pump}
@@ -4440,6 +4458,18 @@ function cmpCharts(d) {
       ${half("sun", tr("nc_sun_t"), "var(--yellow)", (x) => x.pv_prog, (x) => x.pv, pvNote)}${half("home", tr("nc_use_t"), "var(--usage)", (x) => x.zu_prog, (x) => x.zu, useNote)}</div></section>`;
 }
 
+// Ocena dnia: co rano powtórka minionej doby kontra plan idealny (replay.py). Dni wybiera się przyciskami.
+function dayReview(rp) {
+  const days = (rp && rp.dni || []).filter((x) => x.ocena).slice(-7).reverse();
+  if (!days.length) return "";
+  const x = days.find((y) => y.data === S.ocDay) || days[0], o = x.ocena, name = (y, m) => parseT(y.data + "T00:00").toLocaleDateString(loc(), {weekday: m ? "long" : "short", day: "numeric", ...(m ? {month: "long"} : {})});
+  return `<section class="card s12"><h2>${esc(tr("og_t"))}</h2><p class="lead">${esc(tr("og_lead"))}</p>
+    <div class="chips" role="group" aria-label="${esc(tr("og_t"))}" style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px">${days.map((y) => `<button type="button" class="chip" data-ocday="${esc(y.data)}" aria-pressed="${y === x}" style="min-height:44px;${y === x ? "outline:2px solid var(--blue)" : ""}">
+      <i aria-hidden="true" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${GRADE_C[y.ocena.slowo]}"></i> ${esc(name(y))}</button>`).join("")}</div>
+    <div class="muted small">${esc(name(x, true))}</div><div class="big" style="font-size:26px;color:${GRADE_C[o.slowo]}">${esc(tr("g_" + o.slowo))}</div>
+    <p style="margin:8px 0 0">${esc(o.strata_p < 1 ? tr("og_zero") : tr("og_strata", {p: money(o.strata_p)}))} ${esc(tr("og_" + o.powod, {p: money(o.powod_p || 0), a: num(o.prognoza_kwh || 0, 1), b: num(o.bylo_kwh || 0, 1)}))}</p></section>`;
+}
+
 function viewLearn() {
   const d = S.data, rp = d.powtorka, nk = d.nauka;
   const pick = (rp && rp.autostrojenie && rp.autostrojenie.ryzyko) || (d.ryzyko && d.ryzyko.uzyte) || "balanced";
@@ -4503,7 +4533,7 @@ function viewLearn() {
   const tune = `<section class="card s12"><h2>${esc(tr("tune_t"))}</h2><p class="lead">${esc(tr("tune_lead"))}</p>
     ${at ? Object.entries(at.suma_p).map(([k, v]) => `<div class="row"><span class="muted">${esc(tr("risk_" + k))}</span><span>${money(v)}</span></div>`).join("")
       : `<p class="muted">${esc(tr("tune_wait"))}</p>`}</section>`;
-  return `<div class="grid"><section class="card s12"><h2>${esc(tr("cmp_t"))}</h2><p class="lead">${esc(tr("cmp_lead"))}</p>${cmp}</section>
+  return `<div class="grid">${dayReview(rp)}<section class="card s12"><h2>${esc(tr("cmp_t"))}</h2><p class="lead">${esc(tr("cmp_lead"))}</p>${cmp}</section>
     ${cmpCharts(d)}${usageCard(d)}
     <details class="card s12 fold"><summary>${esc(tr("u_tech"))}</summary><p class="muted small">${esc(tr("l_lead"))}</p>
       <div class="grid">${lrn}${srcs}${tune}</div><div style="height:12px"></div>${viewForecasts()}</details></div>`;

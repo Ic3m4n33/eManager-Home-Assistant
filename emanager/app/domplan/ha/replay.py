@@ -22,6 +22,7 @@ from ..model import BatterySpec, BatteryState, HotWaterSpec, SiteSpec, Slot, Slo
 from ..planner import PlannerConfig, plan, slot_flows
 from ..simulate import intent_from_plan
 from .adapter import InverterView, ReadOnlyHAAdapter, in_window
+from .okna import KARA_P
 
 SLOT = timedelta(minutes=30)
 RISKS = ("cautious", "balanced", "bold")
@@ -33,7 +34,7 @@ def _key(t: datetime) -> str:
 
 class Replayer:
     def __init__(self, cfg, archive: dict, actual: list, soc_hist: list, inv_changes: dict, solar_err: float = 0.2,
-                 pv_spread=None):
+                 pv_spread=None, toczone: bool = False):
         self.cfg = cfg
         self.cap = cfg.battery_kwh
         from .capacity import power_limits, wear_p_per_kwh
@@ -51,8 +52,12 @@ class Replayer:
         self.cheap = min(r.pence for r in cfg.tariff.import_rates)
         wo = lambda s: in_window(s.start.time(), *self.win)  # noqa: E731
         self.window_open = wo
-        self.pcfg = PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
+        self.toczone = toczone                      # taryfa z kilkoma tanimi porami: okno jedzie za planem (okna.py), jak na żywo
+        self.pcfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False,
+                                  extra_entry_penalty=lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else \
+            PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
                                   extra_entry_penalty=lambda s, st: 8.0 if st is BatteryState.CHARGE and not wo(s) else 0.0)
+        self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None)       # „zawsze do 100%”: okno stoi w tanich godzinach
 
     # ---- dane -------------------------------------------------------------------------
     def _slot(self, t: datetime, zu: float, pv: float) -> Slot:
@@ -104,7 +109,7 @@ class Replayer:
         return self._settle(played, kwh[0])
 
     def fixed(self, slots: list[Slot], soc0: float) -> float:
-        b = Brain(self.site, self.pcfg, HotWaterSpec())
+        b = Brain(self.site, self.solis, HotWaterSpec())
         cand = Candidate("current_settings", [SlotPlan(s, BatteryState.CHARGE if self.window_open(s) else BatteryState.NORMAL,
                                                         0, self.cap if self.window_open(s) else 0, 0, 0, 0, 0) for s in slots])
         played, _ = b.follow(cand, slots, soc0)
@@ -133,7 +138,10 @@ class Replayer:
             hi = [s.load_kwh * 1.3 for s in fc]
             dec = b.decide(fc, lo, hi, self.solar_err, soc, state, self.window_open)
             intent = intent_from_plan(dec.chosen.plan, self.cap)
-            for c in ad.describe(t, intent, 100 * soc / self.cap):    # te same reguły pomijania zapisów co na żywo
+            if self.toczone:                                          # nowe ładowanie = nowe godziny w oknie
+                writes += 4 * sum(p.state is BatteryState.CHARGE and (q := ([None] + dec.chosen.plan)[i]) is not None and q.state is not BatteryState.CHARGE
+                                  for i, p in enumerate(dec.chosen.plan[:every]))
+            for c in () if self.toczone else ad.describe(t, intent, 100 * soc / self.cap):    # te same reguły pomijania zapisów co na żywo
                 writes += 1
                 if c.what == "chg.tou_zero":
                     ad.view.charge_a = 0
@@ -147,6 +155,32 @@ class Replayer:
             played_all += played
             soc, state = played[-1].soc_end_kwh, played[-1].state
         return self._settle(played_all, soc0), writes
+
+    # ---- samoocena --------------------------------------------------------------------------
+    def ocena(self, row: dict, slots: list[Slot], d0: datetime) -> dict | None:
+        """Ocena jednego dnia: ile zabrakło do planu idealnego i co to kosztowało najwięcej.
+        Strata = błąd prognozy (plan eManagera kontra idealny) + reszta (bateria pracowała inaczej, niż chciał plan)."""
+        em = (row["emanager"].get("balanced") or {}).get("koszt_p")
+        rz, sufit = row["rzeczywistosc_p"], row["sufit_p"]
+        if rz is None or em is None:
+            return None
+        strata, prog = max(0.0, rz - sufit), max(0.0, em - sufit)
+        reszta = max(0.0, strata - prog)
+        prog = strata - reszta
+        prad = sum(s.load_kwh * s.import_p for s in slots) or 1.0          # ile kosztowałby dom bez słońca i baterii – miara dnia
+        rel = strata / prad
+        out = {"slowo": "bardzo_dobra" if rel < 0.03 else "dobra" if rel < 0.08 else "przecietna" if rel < 0.15 else "slaba",
+               "strata_p": round(strata, 1), "powod": "nic"}
+        if rel < 0.03:
+            return out
+        if reszta > prog:
+            return out | {"powod": "bateria", "powod_p": round(reszta, 1)}
+        fc = self.forecast_at(d0, 48)
+        sl, zu = ((sum(s.pv_kwh for s in fc), sum(s.pv_kwh for s in slots)), (sum(s.load_kwh for s in fc), sum(s.load_kwh for s in slots))) if fc else ((0, 0), (0, 0))
+        a, b, co = (*sl, "slonce") if abs(sl[0] - sl[1]) >= abs(zu[0] - zu[1]) else (*zu, "zuzycie")
+        if abs(a - b) < 0.05 * max(b, 1.0):
+            return out | {"powod": "pora", "powod_p": round(prog, 1)}      # suma dnia się zgadza, godziny nie
+        return out | {"powod": co + ("_mniej" if b < a else "_wiecej"), "powod_p": round(prog, 1), "prognoza_kwh": round(a, 1), "bylo_kwh": round(b, 1)}
 
     # ---- całość ---------------------------------------------------------------------------
     def run(self, today: datetime, days: int = 7, risks=RISKS) -> dict:
@@ -168,6 +202,7 @@ class Replayer:
                 e = self.emanager(slots, d0, soc0, r)
                 if e is not None:
                     row["emanager"][r] = {"koszt_p": round(e[0], 1), "zapisy": e[1]}
+            row["ocena"] = self.ocena(row, slots, d0)
             out.append(row)
         # autostrojenie: które podejście do ryzyka byłoby najtańsze na tych dniach
         full = [r for r in out if len(r["emanager"]) == len(risks)]

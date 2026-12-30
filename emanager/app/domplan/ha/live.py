@@ -1514,7 +1514,7 @@ class Runner:
         from .replay import Replayer
         cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
-                r.solar_err, r.learned.pv_spread() if r.learned else None)
+                r.solar_err, r.learned.pv_spread() if r.learned else None, bool(r.okna_toczone))
         now = r.now
 
         def work():
