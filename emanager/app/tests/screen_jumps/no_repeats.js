@@ -14,7 +14,7 @@ const WHERE = {"moc domu": ["1.37 kW", "teraz"], "moc sieci": ["4.73 kW", "teraz
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
-  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null]};
+  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"]};
 
 async function run(b, size) {
   const p = await b.newPage({viewport: {width: SIZES[size][0], height: SIZES[size][1]}, locale: "en-GB"});
@@ -28,6 +28,7 @@ async function run(b, size) {
       ostatni_zapis: {czas: day + "T09:41:00", zrodlo: "auto", wynik: "ok", opis: {pl: "Okno", en: "Window"}, zmiany: []}});
     Object.assign(w.noc, {pv_jutro_kwh: 7.37, zuzycie_jutro_kwh: 18.7, falownik_okno: ["01:07", "07:53"], falownik_laduje: true});
     Object.assign(w.koszt_dzis, {do_teraz_p: 267, koniec_dnia_p: 379, jutro_p: 413, import_kwh: 13.9});
+    w.auto_plan = {wykonuje: true, do: day + "T23:45", potrzeba_kwh: 17.9, koszt_p: 291, zabraknie_kwh: 0, godziny: [{od: day + "T22:00", do: day + "T23:30", kwh: 17.9, koszt_p: 291, skad: "siec"}]};
     Object.assign(w.raporty.bateria, {pojemnosc_teraz: 19.3, zdrowie_proc: 93, sprawnosc: .91});
     w.ogrzewanie = {pokoje: [{nazwa: "Room", grzeje: true, temp: 18.9, cel: 20}], pokoi: 1, grzeje: 1, srednia_temp: 18.9};
     r.fulfill({json: x}); });

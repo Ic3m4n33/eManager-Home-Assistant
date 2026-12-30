@@ -56,7 +56,8 @@ def brakuje_kwh(d: dict, ev: dict, states: dict, komfort: bool = False, reszta: 
     soc, cel, poj = _num(_state(states, E.get("bateria_auta"))), _num(p.get("cel_proc")), _num(p.get("pojemnosc_auta_kwh"))
     if soc is not None and not komfort and not reszta and _num(p.get("min_proc")):
         cel = min(cel or 100.0, _num(p.get("min_proc")))
-    if soc is not None and cel:
+    if soc is not None and (cel or poj):
+        cel = cel or 100.0
         return 0.0 if soc >= cel else (cel - soc) / 100 * poj / EFF if poj else None
     ile = _num(p.get("cel_kwh"))
     if not ile or not (E.get("moc") or E.get("energia_sesji")):

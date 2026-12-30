@@ -95,7 +95,7 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
 
 
 def woda_czeka(store, now: datetime) -> bool:
-    t = store.eddi_copy().get("czeka_na_moc")
+    t = getattr(store, "eddi_copy", dict)().get("czeka_na_moc")
     return bool(t) and 0 <= (now - datetime.fromisoformat(t)).total_seconds() < 150
 
 

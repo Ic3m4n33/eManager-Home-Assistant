@@ -3,6 +3,11 @@
 ## Next version (not released)
 **One decision about surplus sun, safer car charging**
 
+- **Work modes for the car and hot water:** *Comfort*, *Smart* and *Manual*. Settings says for each one what it does, where the power comes from and what it will never do. Neither automatic mode uses the home battery, starts during a battery sale or exceeds the main fuse.
+- **The car is in the plan:** say how much it needs and by what time, and eManager picks the cheapest half-hours. The Plan tab shows the hours, energy and cost, and warns when there isn't enough time. You can set a minimum level that is always charged from the grid; above it the car charges only from the sun or from unusually cheap power.
+- **Hot water in Comfort:** when the water is too cool, an Eddi with a temperature sensor heats it in the cheap hours.
+- **Battery or car:** choose the battery level from which surplus sun goes to the car first, or leave it to eManager.
+- **Each fact in one place:** the same information no longer appears on several tabs.
 - **Surplus sun (test feature, Trial by default):** every minute eManager works out where each watt comes from and goes to, then compares in pence where surplus sun is worth most: the battery, the car, hot water or the grid. It explains the choice in a full sentence on Now. In Trial it only shows what it would choose; switch it to Decides in Settings → Mode to let the car and the Eddi follow it. You can also put the car or the water first.
 - **Past car charging and water heating are no longer taken for normal house use.** One daytime charge used to raise the usage forecast and the night charge of the battery for days. eManager checks in the data whether your usage sensor includes the charger and subtracts it only then.
 - **Hot water in the plan:** its cost is counted only in homes with a solar immersion heater, and the plan no longer assumes water heating from the grid, which eManager never switches on. Costs shown for the 48 hours can therefore be lower than before.
