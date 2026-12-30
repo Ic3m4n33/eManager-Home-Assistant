@@ -80,7 +80,9 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
     Gdy nie ma nawet zużycia domu – najwyżej najmniejszy prąd ładowania."""
     grid = _num(flow.get("siec"))
     if grid is not None and flow.get("siec_znana", True) and not flow.get("przyblizone"):
-        rest = max(0.0, grid - car_w)
+        wchodzi = max(0.0, grid) + (_num(flow.get("pv")) or 0.0) + max(0.0, -(_num(flow.get("bateria")) or 0.0))
+        # auto bierze więcej, niż w ogóle wchodzi do domu: licznik się zaciął i pokazuje dom sprzed ładowania
+        rest = max(0.0, grid) if car_w > wchodzi + 300 else max(0.0, grid - car_w)
     else:
         home = _num(flow.get("dom")) if flow.get("dom_znany", True) else None
         if home is None:
@@ -451,7 +453,9 @@ def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
     if not e:
         return
     limit = (store.control_copy().get("limit_dzienny") or AUTO_LIMIT_DEFAULT) + ponad      # „Ładuj teraz” to świadoma prośba: wolno odrobinę ponad limit
-    if writes_today(store, now.strftime("%Y-%m-%d")) + 2 > limit:   # trzymanie + przywrócenie
+    # przestawianie okna ładowania (kilka tanich pór na dobę) ma własne zasady i nie zabiera miejsca trzymaniu baterii; prośby użytkownika też nie
+    rola = "max_prad_rozladowania" if ponad or (store.snapshot() or {}).get("okna_toczone") else None
+    if writes_today(store, now.strftime("%Y-%m-%d"), rola) + 2 > limit:   # trzymanie + przywrócenie
         if notice:
             notice("auto_limit:" + now.strftime("%Y-%m-%d"), "Limit zapisów na dziś – bateria NIE jest trzymana przy ładowaniu auta.",
                    "Daily write limit reached – the house battery is NOT held while the car charges.")

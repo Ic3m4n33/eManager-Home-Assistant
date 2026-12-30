@@ -14,6 +14,8 @@
 - **Comfort car mode takes spare sun:** when the home battery can't be held outside the cheap window, the car waits for cheap hours as before, but now uses the sun that would go to the grid in the meantime.
 - **An empty home battery no longer holds the car up:** a battery at its reserve can't feed the car, so the car may charge then without any change to the inverter, also in homes where eManager can't hold the battery.
 - **Same price, better hour:** when several hours cost the same, the car takes those in which the home battery is empty anyway, so in the evening the battery still runs the home. If you press *Charge now* and your inverter can't hold the battery, the Now tab says that some power may come from it.
+- **Main fuse with a stuck meter:** when the grid reading stops while the car charges, eManager notices that the car takes more than is coming in and keeps counting the rest of the house.
+- **Holding the battery for the car** no longer runs out of its daily limit on tariffs where the charge window is moved several times a day.
 - **Faster planning:** the 48-hour plan is worked out in about 40% less time, with the same result.
 - **First setup asks for your tariff:** the example prices are no longer taken for yours.
 - **Surplus sun:** every minute eManager works out where each watt comes from and goes to, then compares in pence where surplus sun is worth most: the battery, the car, hot water or the grid. It explains the choice in a full sentence on Now. It starts in Trial, where it only shows what it would choose; switch it to Decides in Settings → Mode to let the car and the Eddi follow it. You can also put the car or the water first.

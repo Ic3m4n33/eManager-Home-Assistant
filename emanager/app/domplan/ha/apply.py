@@ -383,11 +383,11 @@ AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automat
 OTHER_DEVICES = ("ev", "eddi", "pompa", "sprzedaz", "falownik2")    # ładowarka, grzałka, pompa i sprzedaż z baterii mają własne zasady (sprzedaz.py)
 
 
-def writes_today(store, day: str) -> int:
-    """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu."""
+def writes_today(store, day: str, rola: str | None = None) -> int:
+    """Wartości naprawdę zapisane dziś do falownika przez eManager (przycisk i automat) – do limitu. rola: tylko ta jedna wartość."""
     return sum(1 for w in store.writes_copy() if str(w.get("czas", ""))[:10] == day and w.get("zrodlo") in ("przycisk", "auto")
                and w.get("urzadzenie") not in OTHER_DEVICES
-               for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
+               for r in w["zmiany"] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone") and rola in (None, r.get("rola")))
 
 
 TOU_ROLE = "prad_ladowania_tou"

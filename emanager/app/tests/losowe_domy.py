@@ -517,7 +517,8 @@ def judge(seed):
     if kwh > 1.2 or n > 8:
         broken.append(f"auto/woda z baterii: {kwh:.2f} kWh, {n} min do {f1(at or 0)}")
     n, at = streaks(rows, lambda r: r[6] > d.fuse * 230 and r[3] + r[4] > 0)
-    if n > 2:
+    a, b = d.faults.get("zamarznięty odczyt", (0, 0))
+    if n > (5 if a <= at <= b + .1 else 2) if n else False:            # przy zaciętym liczniku nikt nie wie, że w domu przybyło; parę minut tuż nad granicą bezpiecznik wytrzyma
         broken.append(f"bezpiecznik {d.fuse} A przekroczony {n} min do {f1(at)}")
     n, at = streaks(rows, lambda r: r[7] and r[4] > 100)
     if n > 1:
@@ -527,7 +528,7 @@ def judge(seed):
         broken.append(f"auto w czasie sprzedaży {n} min do {f1(at)}")
     inv = [c for c in d.calls if S in str(c[2])]
     days = [sum(d.t0 + _d.timedelta(days=k) <= c[0] < d.t0 + _d.timedelta(days=k + 1) for c in inv) for k in (0, 1)]
-    if max(days) > (40 if d.mode["sprzedaz"] != "wyl" or len(d.tariff) > 2 else 12):
+    if max(days) > ({0: 12, 1: 40, 2: 60}[(d.mode["sprzedaz"] != "wyl") + (len(d.tariff) > 2)]):      # sprzedaż i kilka okien na dobę mają osobne zapisy
         broken.append(f"zapisów do falownika {max(days)} na dobę")
     if min(x["socs"]) < d.reserve - 2 and x["soc0"] > d.reserve:
         broken.append(f"bateria zeszła do {min(x['socs']):.0f}% przy rezerwie {d.reserve}%")

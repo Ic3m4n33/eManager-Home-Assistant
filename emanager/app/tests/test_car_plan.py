@@ -197,6 +197,23 @@ def test_one_price_and_no_way_to_hold_the_battery_charges_once_it_is_empty():
     assert a["zabraknie_kwh"] == 0 and all(b["od"][11:] < "07:00" for b in a["godziny"])
 
 
+def test_a_frozen_grid_reading_does_not_hide_the_house_behind_the_car():
+    """Losowy dom 114: licznik zaciął się na 2,1 kW sprzed ładowania, auto brało 7,4 kW i razem wyszło ponad bezpiecznik 40 A."""
+    f = {"pv": 0, "dom": 2100, "siec": 2100, "bateria": 0, "siec_znana": True}
+    assert EV.fuse_headroom_a(CFG, f, 7360, 40, False) == 26                      # dom dalej się liczy
+    assert EV.fuse_headroom_a(CFG, {**f, "siec": 9460}, 7360, 40, False) == 26    # sprawny licznik: tyle samo
+    assert EV.fuse_headroom_a(CFG, {**f, "pv": 6000, "siec": 1500}, 7360, 40, False) == 36      # część daje słońce: licznik jest w porządku
+
+
+def test_window_writes_do_not_use_up_the_battery_hold():
+    """Losowy dom 16: ceny co dwie godziny, okno falownika przestawiane cały dzień, więc na zatrzymanie baterii przy aucie brakło limitu."""
+    s, c = Store(None), Client()
+    s.latest = {"okna_toczone": True}
+    s.add_write({"czas": D0.isoformat(), "zrodlo": "auto", "urzadzenie": "falownik", "zmiany": [{"rola": "ladowanie_start_godzina", "stan": "potwierdzone"}] * 20})
+    EV._hold(c, s, CFG, {}, D0, None)
+    assert c.v["number.dis"] == 0 and s.ev_copy()["trzyma"]
+
+
 def test_manual_never_touches_the_charger():
     s, c = Store(None), Client()
     s.control_copy = lambda: ctl("reczny")
