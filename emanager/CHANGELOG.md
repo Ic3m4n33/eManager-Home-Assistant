@@ -1,14 +1,15 @@
 # Changelog
 
 ## Next version (not released)
-**Car charging limits**
+**One decision about surplus sun, safer car charging**
 
+- **Surplus sun (test feature, Trial by default):** every minute eManager works out where each watt comes from and goes to, then compares in pence where surplus sun is worth most: the battery, the car, hot water or the grid. It explains the choice in a full sentence on Now. In Trial it only shows what it would choose; switch it to Decides in Settings → Mode to let the car and the Eddi follow it. You can also put the car or the water first.
 - **Car charging:** a departure time no longer blocks *Charge now*, solar charging or a cheap window that starts before midnight; it only ends the cheap window it falls in. Power sent to the grid no longer uses up the car's share of the main fuse. When the grid reading is missing, the car's limit is worked out cautiously instead of allowing full power.
 
 ## 0.37.10
 **Tidier Tonight card, savings always shown, selling from the battery (test feature)**
 
-- **Selling from the battery to the grid (test feature, off by default):** Settings → Mode has a new switch with Off, Trial and Sells, and a battery level it never sells below. When the export price makes it worth at least 10p over 48 hours, eManager sets a discharge period on the inverter and puts your previous settings back afterwards. Start with Trial: it only logs what it would do. Works with Solis, SolaX GEN4–GEN6, GivEnergy, Deye, Sunsynk, Sofar G3, Kstar, Huawei, Fox ESS (models with *Force Discharge*), Sigenergy and SolarEdge. For most brands it has been checked only on simulated inverters, so please send your log. The next selling hours are shown in Tonight, and selling gives way when the car starts charging.
+- **Selling from the battery to the grid (test feature, off by default):** Settings → Mode has a new switch with Off, Trial and Sells, and a battery level it never sells below. When the export price makes it worth at least 10p over 48 hours, eManager sets a discharge period on the inverter and puts your previous settings back afterwards. Start with Trial: it only logs what it would do. Works with Solis, SolaX GEN4–GEN6, GivEnergy, Deye, Sunsynk, Sofar G3, Kstar, Huawei, Fox ESS (models with *Force Discharge*), Sigenergy and SolarEdge. For most brands it has been checked only on simulated inverters, so please send your log. The next selling hours are shown in Tonight, and while the battery sells eManager doesn't switch on anything else by itself; only *Charge now* for the car ends a sale.
 - **Surplus solar now means power from the panels only.** Energy leaving the battery, for example while selling to the grid, no longer counts as surplus, so it can't start the Eddi or solar charging of the car. The Eddi also no longer switches on from a good forecast alone: the panels must already give more than the house uses. In Control, the Eddi is stopped before battery selling starts and stays off until it ends.
 - **The plan counts on selling only when eManager will really do it.** Before, the plan could show selling to the grid although nothing carried it out.
 - **Changing export prices:** the live cost on Now and the average import price in Reports use the export price of that half hour, not the flat one from settings.

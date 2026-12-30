@@ -116,7 +116,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         store.ev_update(stan="brak_auta", prad=None)
         return {"stan": "brak_auta"}
     p = d.get("parametry") or {}
-    cheap = in_window(now.time(), *cfg.cheap_window)
+    cheap_now = in_window(now.time(), *cfg.cheap_window)
+    cheap = cheap_now and not selling                               # w czasie sprzedaży z baterii samo nic się nie włącza; tylko „Ładuj teraz”
     # zapas bezpiecznika: wszystko, co idzie przez licznik, oprócz samego auta
     car_w = next((x.get("w") or 0 for x in flow.get("urzadzenia") or [] if x.get("id") == d.get("id")), 0) or 0
     attrs = (states.get(lim_e) or {}).get("attributes") or {}
@@ -145,11 +146,13 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
            else "teraz" if override else "slonce" if solar_ok else "po_wyjezdzie" if past_dep else "czeka")
     if allowed and target == 0:
         why = "bezpiecznik"
+    if selling and why == "czeka":
+        why = "sprzedaz"
     store.ev_update(stan=why, prad=target, cel=target_pct or None, soc=soc)
     # trzymanie baterii: tylko „Ładuj teraz” poza tanim oknem, gdy auto naprawdę ładuje
     if dry:                                                          # Próba nie trzyma; to, co trzymało Sterowanie, zwalniamy
         _release_hold(client, store, cfg, ev, now, notice)
-    elif override and not cheap and car_w > 500:
+    elif override and not cheap_now and car_w > 500:
         _hold(client, store, cfg, ev, now, notice)
     else:
         _release_hold(client, store, cfg, ev, now, notice)
@@ -187,11 +190,13 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
                f"Auto naładowane do celu ({target_pct:.0f}%)." if t and why == "pelne" else
                "Ładowanie auta wstrzymane – czeka na tanie okno lub słońce." if t and why == "czeka" else
                "Ładowanie auta wstrzymane – minęła godzina wyjazdu." if t and why == "po_wyjezdzie" else
+               "Ładowanie auta wstrzymane na czas sprzedaży z baterii." if t and why == "sprzedaz" else
                "Ładowanie auta wstrzymane – brak zapasu na bezpieczniku." if t else
                f"Ładowanie auta: {target:.0f} A" + src_pl,
                f"Car charged to target ({target_pct:.0f}%)." if t and why == "pelne" else
                "Car charging paused – waiting for the cheap window or sun." if t and why == "czeka" else
                "Car charging paused – the departure time has passed." if t and why == "po_wyjezdzie" else
+               "Car charging paused while the battery sells to the grid." if t and why == "sprzedaz" else
                "Car charging paused – no headroom on the main fuse." if t else
                f"Car charging: {target:.0f} A" + src_en)
     return {"stan": why, "prad": target}

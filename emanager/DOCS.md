@@ -487,7 +487,8 @@ holidays). Read only for now; the next version uses it to decide whether the car
 - It checks every minute. Selling ends at the planned time, at the chosen level, when the plan changes, when you switch it off, when there is
   no battery reading for 10 minutes, or when no power reaches the grid within 10 minutes. The previous settings then go back.
 - It never undoes a setting someone else changed in the meantime, and it starts at most 4 times a day. After two failed starts it pauses until tomorrow.
-- While the car is charging it doesn't sell, and *Charge now* ends a sale: the battery would only feed the car.
+- While the battery sells, eManager doesn't switch anything else on: the Eddi stays stopped, and the cheap window or surplus solar doesn't start
+  the car. Charging that eManager started itself is paused before a sale. *Charge now*, or a charger that starts by itself, ends the sale instead.
 - It never sells inside the cheap window, and outside it never adds grid charging just to sell that energy later.
 - **Now → Tonight** shows the next hours when the battery sells to the grid. Reports count sold battery energy separately, so it doesn't change
   self-sufficiency.

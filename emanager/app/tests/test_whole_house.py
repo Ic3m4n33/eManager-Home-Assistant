@@ -155,6 +155,7 @@ def check(w):
     assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
     assert streak(w.rows, lambda r: r[6] > FUSE * 230) <= 1, "bezpiecznik"
     assert streak(w.rows, lambda r: r[7] and r[4] > 100) <= 1, "grzałka w czasie sprzedaży"
+    assert streak(w.rows, lambda r: r[7] and r[3] > 100 and not w.store.ev_copy().get("teraz_do")) <= 1, "auto samo ładuje się w czasie sprzedaży"
     heat = [t for t, e, _ in w.log if e == SEL]
     assert len(heat) <= 14 and all(sum(t <= x < t + 60 * M for x in heat) <= 5 for t in heat), "grzałka przełącza się w kółko"
     starts = [t for (t, *_, ), a, b in zip(w.rows[1:], w.rows, w.rows[1:]) if a[3] == 0 < b[3]]

@@ -30,6 +30,8 @@ NO_SOC_MIN = 10          # tyle minut bez odczytu baterii → koniec sprzedaży
 CHECK_MIN = 10           # po tylu minutach prąd musi już płynąć do sieci
 CAR_W = 500              # auto bierze więcej = ładuje się (tak samo w ev.py)
 TEST_MIN = 10            # krótka próba na prawdziwym falowniku
+HOLD_MIN = 3             # tyle minut przed startem auto i grzałka mają na zatrzymanie
+ASK_AGAIN_MIN = 30       # auto się nie zatrzymało → następna próba dopiero po tym czasie
 RETRY_MIN = 15           # co ile ponawiamy nieudane przywracanie ustawień
 
 
@@ -510,6 +512,22 @@ def _car(store, flow: dict | None) -> bool:
     return bool(held) or any(d.get("kategoria") == "ev" and (d.get("w") or 0) > CAR_W for d in (flow or {}).get("urzadzenia") or [])
 
 
+def _auto_car(store) -> bool:
+    """Czy auto ładuje się, bo tak zdecydował eManager (tanie okno, słońce), a nie użytkownik („Ładuj teraz”) ani sama ładowarka."""
+    c, ev = store.control_copy(), store.ev_copy() if hasattr(store, "ev_copy") else {}
+    return c.get("tryb") == "sterowanie" and bool((c.get("urzadzenia") or {}).get("ev")) and ev.get("stan") in ("okno", "slonce") and (ev.get("prad") or 0) > 0
+
+
+def holding(store, now: datetime) -> bool:
+    """Czy eManager ma teraz niczego sam nie włączać (auto, grzałka): sprzedaż trwa albo zaraz ruszy.
+    Gdy falownik nie przyjmuje końca sprzedaży, nie blokujemy innych urządzeń bez końca."""
+    S = store.sale_copy()
+    T, asked = S.get("trwa"), _dt(S.get("szykuje"))
+    if T:
+        return not (T.get("zamyka") and (T.get("proby") or 0) >= 3)
+    return asked is not None and timedelta(0) <= now - asked < timedelta(minutes=HOLD_MIN)
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None, flow: dict | None = None, ready=None) -> dict | None:
     """ready() – ostatnie pytanie przed startem (grzałka już stoi?); False = spróbuj za minutę.
     → {"stan"}: „sprzedaje” / „konczy” (wtedy sterownik ładowania czeka), „proba”, „czeka”, „pauza” albo None."""
@@ -536,7 +554,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     starts = [t for t in S.get("starty") or [] if str(t)[:10] == day]
     if not test and (len(starts) >= MAX_STARTS or (_dt(S.get("koniec")) and now - _dt(S["koniec"]) < timedelta(minutes=REST_MIN))):
         return {"stan": "czeka"}
-    if _car(store, flow):                                        # auto się ładuje: prąd z baterii poszedłby do auta, nie do sieci
+    if _car(store, flow) and not _auto_car(store):               # auto się ładuje: prąd z baterii poszedłby do auta, nie do sieci
         return {"stan": "czeka"}
     rows, bad, btn = settings(cfg, devices, states, SW.registry(client), now, want["od"], want["do"], want["cel"])
     store.sale_info = {"moze": bad is None, "powod": bad}
@@ -558,13 +576,18 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     theirs = {e for x in (store.guard_copy().get("sprawy") or {}).values() if x["stan"] in ("czeka", "zostaw") for e in x["encje"]}
     if theirs & {r["encja"] for r in rows}:                      # ktoś właśnie zmienił to ustawienie poza eManager
         return {"stan": "czeka"}
+    if _auto_car(store):                                         # auto ładowane przez eManager: najpierw je zatrzymujemy (ev.py), potem sprzedaż
+        asked = _dt(S.get("szykuje"))
+        if asked is None or now - asked >= timedelta(minutes=ASK_AGAIN_MIN):
+            store.sale_update(szykuje=_iso(now))
+        return {"stan": "czeka"}
     if ready and not ready():                                    # grzałka jeszcze grzeje – wzięłaby prąd z baterii
         return {"stan": "czeka"}
     span = f"{want['od']:%H:%M}–{want['do']:%H:%M}"
     known = [{**r, "bylo": _read(states, r), "pewne": False} for r in rows]
     T = {"id": uuid.uuid4().hex[:12], "od": _iso(want["od"]), "start": _iso(now), "do": _iso(want["do"]), "cel": want["cel"], "cel_f": want["cel"],
          "soc": soc, "nast": known, "przycisk": btn, "test": bool(test), "zamyka": False, "zapis": None}
-    store.sale_update(trwa=T, starty=starts + [_iso(now)], test_do=None)     # najpierw na dysk: po awarii wiadomo, co cofnąć
+    store.sale_update(trwa=T, starty=starts + [_iso(now)], test_do=None, szykuje=None)     # najpierw na dysk: po awarii wiadomo, co cofnąć
     if need:
         e = _send(client, store, cfg, need, btn, now, _b("Sprzedaż z baterii", "Battery export"))
         PI.written(store, e["zmiany"], now)
