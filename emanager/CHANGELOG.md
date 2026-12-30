@@ -7,6 +7,16 @@
 - **Octopus Power Down:** eManager can join every session for you. The switch is off until you turn it on, and if joining fails you are told.
 - **Two inverters:** a second Deye, Sunsynk or other inverter through Solarman is now set together with the main one. Before, it was only counted in the plan.
 
+## 0.38.1
+**Information that 0.38.0 removed is back**
+
+- **Energy picture on Now:** the amounts are shown again, in the sentence above the house, on the house itself and in the battery tile: how much the battery gets and how much goes where.
+- **Tonight is on Now again:** when the inverter charges the battery, the battery level before charging and how much sun is expected tomorrow, with the energy going into the battery and when it will be full.
+- **Also back on Now:** live power in Hot water, the last inverter change, and power imported and exported today.
+- **Why:** what the plan gains and what a bad day would cost.
+- **Learning:** today's use in kWh next to a typical day, solar and use on today's chart, and the approach picked by auto-tuning.
+- **Reports and Settings:** the cost of today, and the current reading next to each entity.
+
 ## 0.38.0
 **One decision about surplus sun, safer car charging**
 

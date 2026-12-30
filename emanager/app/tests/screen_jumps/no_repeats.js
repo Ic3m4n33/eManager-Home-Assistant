@@ -9,12 +9,12 @@ const FLOW = {pv: 0, dom: 1370, siec: 4730, bateria: 3310, koszt_teraz_ph: 87, c
   bilans: {ok: true, roznica_w: 137, straty: true}, przylacze: {proc: 23, a: 19, max: 83}, falownik: {w: 3470, kierunek: "pobiera", backup: 0, max: 5000, proc: 71, szac: true},
   temp_falownika_c: 41.7, napiecie_baterii_v: 52.9, prad_baterii_a: 63.4, temp_baterii: [{nr: 1, c: 17.3}, {nr: 2, c: 19.6}],
   urzadzenia: [{id: "eddi", kategoria: "ciepla_woda", marka: "eddi", nazwa: "Eddi", w: 2760, stan: "Diverting", temp: 53}, {id: "auto", kategoria: "ev", marka: "zaptec", nazwa: "Zaptec", w: 7130}]};
-// co → [tekst na ekranie, zakładka]
+// co → [tekst na ekranie, zakładka]. Dwie zakładki po przecinku tylko tam, gdzie Paweł chce tę samą liczbę na Teraz (2026-12-30: „Dziś w nocy” wraca na Teraz)
 const WHERE = {"ocena dnia": ["cost £1.43 more", "nauka"], "powód oceny": ["£1.21, came from the sun: 8.3 kWh expected, 3.9 kWh made", "nauka"], "moc domu": ["1.37 kW", "teraz"], "moc sieci": ["4.73 kW", "teraz"], "moc baterii": ["3.31 kW", "teraz"], "poziom baterii": ["Battery 47%", "teraz"], "temperatura falownika": ["41.7 °C", "teraz"],
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
-  "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
-  "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
-  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£876.54", "plan"], "koszt baterii na godzinę": ["£765.43", "plan"], "koszt zmywarki": ["£87.65", "plan"], "koszt innej taryfy": ["£34.98", "raporty"], "oszczędność na rok": ["£512", "raporty"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"],
+  "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "teraz"], "słońce jutro": ["7.37 kWh", null], "procent przed ładowaniem": ["Battery before charging 34%", "teraz"], "słońce jutro na Teraz": ["Sun tomorrow 7.4 kWh", "teraz"], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
+  "zużycie jutro": ["about 18.7 kWh", "teraz,dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
+  "pobór dziś": ["13.9 kWh", "teraz"], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", "teraz"], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£876.54", "plan"], "koszt baterii na godzinę": ["£765.43", "plan"], "koszt zmywarki": ["£87.65", "plan"], "koszt innej taryfy": ["£34.98", "raporty"], "oszczędność na rok": ["£512", "raporty"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"],
   "prąd dla drugiego auta": ["8.7 kWh", "plan"], "tanie godziny Octopusa": ["6.7 p", "plan"], "sesja Octopusa": ["£987.65", "plan"], "zapas przed burzą": ["83%", "plan"],
   "koszt obwodu": ["£7.77", "raporty"], "udział obwodu": ["31% of the total", "raporty"], "ostrzeżenie obwodu": ["Fridge has used no electricity since 05:17", "teraz"], "podpisane obwody": ["Labelled circuits 4", "urzadzenia"], "słońce do sieci": ["6.3 kWh of sun may go", "teraz"]};
 
@@ -30,7 +30,7 @@ async function run(b, size) {
   await p.route("**/api/stan", async (r) => { const x = await (await r.fetch()).json(), w = x.wynik, day = w.czas.slice(0, 10);
     Object.assign(x.status, {eddi: {stan: "pobor", nadwyzka: 0, dom_w: 1370, teraz_w: 0, siec_w: 4730, grzalka_w: 2760}, ev: {stan: "czeka", cel: 80, soc: 40}, sterowanie: {tryb: "sterowanie", przycisk: true},
       ostatni_zapis: {czas: day + "T09:41:00", zrodlo: "auto", wynik: "ok", opis: {pl: "Okno", en: "Window"}, zmiany: []}});
-    Object.assign(w.noc, {pv_jutro_kwh: 7.37, zuzycie_jutro_kwh: 18.7, falownik_okno: ["01:07", "07:53"], falownik_laduje: true});
+    Object.assign(w.noc, {rodzaj: "full", start_proc: 34, pv_zakres: null, pv_jutro_kwh: 7.37, zuzycie_jutro_kwh: 18.7, falownik_okno: ["01:07", "07:53"], falownik_laduje: true});
     Object.assign(w.koszt_dzis, {do_teraz_p: 267, koniec_dnia_p: 379, jutro_p: 413, import_kwh: 13.9});
     x.status.zamiary = {wyjazd: null, pelna: {o: "17:00", proc: 95, codziennie: false}, sprzety: {}, zlecenia: []};
     w.zamiary = {pelna: {o: "17:00", proc: 95, bedzie_proc: 95, koszt_p: 76543}, sprzety: [{rodzaj: "zmywarka", kwh: 1, h: 2, skad: "domyslne", noc: false, start: day + "T13:00", koszt_p: 7.3, teraz_p: 8765, godziny: [[day + "T13:00", 7.3]]}]};
@@ -59,7 +59,11 @@ async function run(b, size) {
     const got = TABS.filter((t) => new RegExp("(^|[^0-9.])" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(seen[t]));
     if (got.join() !== (tab || "")) bad.push(`${size}: ${what} (${text}) jest na: ${got.join(", ") || "żadnej zakładce"}, a powinno być na: ${tab || "żadnej"}`);
   }
-  const twice = (seen.teraz.match(/3\.31 kW/g) || []).length; if (twice !== 1) bad.push(`${size}: moc baterii jest na Teraz ${twice} razy`);
+  // grafika energii ma mówić, ile dostaje bateria i ile gdzie idzie: w zdaniu nad makietą, na etykietach w makiecie i w polach obok (powtórzenie w tym jednym obrazie jest celowe)
+  await p.evaluate(() => { location.hash = "teraz"; }); await p.waitForSelector("#h3say b");
+  const pic = await p.evaluate(() => Object.fromEntries([["zdanie", "#h3say"], ["etykiety", "#h3d"], ["pola", "#flowBox .h3s"]].map(([k, q]) => [k, document.querySelector(q).innerText.replace(/[\s\u00a0]+/g, " ")])));
+  for (const [k, want] of Object.entries({zdanie: ["3.31 kW", "1.37 kW"], etykiety: ["3.31 kW", "4.73 kW", "1.37 kW", "7.13 kW", "47%"], pola: ["3.31 kW", "4.73 kW", "1.37 kW"]}))
+    want.filter((v) => !pic[k].includes(v)).forEach((v) => bad.push(`${size}: na grafice energii (${k}) brakuje ${v}: ${pic[k]}`));
   await p.close();
 }
 (async () => { const b = await chromium.launch({args: ["--no-proxy-server"]}); await Promise.all(Object.keys(SIZES).map((s) => run(b, s)));
