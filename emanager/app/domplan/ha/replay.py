@@ -22,7 +22,7 @@ from ..model import BatterySpec, BatteryState, HotWaterSpec, SiteSpec, Slot, Slo
 from ..planner import PlannerConfig, plan, slot_flows
 from ..simulate import intent_from_plan
 from .adapter import InverterView, ReadOnlyHAAdapter, in_window
-from .okna import KARA_P
+from .okna import KARA_P, ZMIANA_P
 
 SLOT = timedelta(minutes=30)
 RISKS = ("cautious", "balanced", "bold")
@@ -53,11 +53,11 @@ class Replayer:
         wo = lambda s: in_window(s.start.time(), *self.win)  # noqa: E731
         self.window_open = wo
         self.toczone = toczone                      # taryfa z kilkoma tanimi porami: okno jedzie za planem (okna.py), jak na żywo
-        self.pcfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False,
+        self.pcfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
                                   extra_entry_penalty=lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else \
             PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
                                   extra_entry_penalty=lambda s, st: 8.0 if st is BatteryState.CHARGE and not wo(s) else 0.0)
-        self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None)       # „zawsze do 100%”: okno stoi w tanich godzinach
+        self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None, full_power=False)       # „zawsze do 100%”: okno stoi w tanich godzinach
 
     # ---- dane -------------------------------------------------------------------------
     def _slot(self, t: datetime, zu: float, pv: float) -> Slot:
@@ -125,7 +125,9 @@ class Replayer:
     def emanager(self, slots: list[Slot], d0: datetime, soc0: float, risk: str, every: int = 2) -> tuple[float, int] | None:
         """Decyzja co `every` sloty (domyślnie co godzinę) na prognozie z tamtej chwili."""
         b = Brain(self.site, self.pcfg, HotWaterSpec(), risk=risk)
-        b.pv_spread = self.pv_spread
+        b.pv_spread, b.moving = self.pv_spread, self.toczone
+        if self.toczone:
+            b.SWITCH_COST_P = ZMIANA_P
         ad = ReadOnlyHAAdapter({}, self.win)
         ad.view = InverterView(charge_a=50, charge_start=self.win[0], charge_end=self.win[1], max_discharge_a=62)
         soc, state, played_all, writes = soc0, BatteryState.NORMAL, [], 0

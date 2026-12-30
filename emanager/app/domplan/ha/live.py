@@ -395,7 +395,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     pcfg = PlannerConfig(normal_blocks_discharge=None if toczone else adapter.normal_blocks_discharge,
                          export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
                          extra_entry_penalty=(lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else adapter.extra_entry_penalty,
-                         hold_allowed=(lambda s: False) if toczone else None)
+                         hold_allowed=(lambda s: False) if toczone else None, full_power=toczone)
     # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
     # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
     heater = any(x.get("kategoria") == "ciepla_woda" and (x.get("encje") or {}).get("tryb_pracy") for x in devices or [])
@@ -405,6 +405,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
+    if toczone:                                            # okno i tak się przestawia, a drobnych zmian pilnuje zapisy.settle
+        brain.SWITCH_COST_P, brain.moving = OK.ZMIANA_P, True
     if adapter.view.charge_start is not None and adapter.view.charge_end is not None:
         # okno ładowania z falownika → mózg liczy też opcję „wcześniej z baterii” (krótsze okno)
         brain.tou_window = adapter.view.window(cfg.cheap_window)
@@ -424,7 +426,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     inv_charges = adapter.view.charge_a is None or adapter.view.charge_a > 0
     inv_open = lambda s: inv_charges and in_window(s.start.time(), *inv_win)
     soc_kwh = cfg.battery_kwh * soc_pct / 100
-    sale, with_sale = _sale_plan(brain, fc[:HORIZON_SLOTS], soc_kwh, state_now, cfg, adapter, sell)
+    sale, with_sale = _sale_plan(brain, fc[:HORIZON_SLOTS], soc_kwh, state_now, cfg, adapter, sell, toczone)
     if with_sale is not None and sell.get("aktywna") and (sale["zysk_p"] >= SALE_MIN_P or sell.get("trwa")):
         brain.cfg = with_sale
     d = brain.decide(fc[:HORIZON_SLOTS], lo[:HORIZON_SLOTS], hi[:HORIZON_SLOTS], solar_err,
@@ -600,7 +602,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
 SALE_MIN_P = 10.0        # sprzedaż z baterii musi dać co najmniej tyle na 48 h (jak apply.FLAP_MIN_P)
 
 
-def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
+def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None, toczone: bool = False):
     """Ile dałaby sprzedaż z baterii na typowy dzień → (podsumowanie do interfejsu, PlannerConfig ze sprzedażą)."""
     if not sell:
         return None, None
@@ -610,8 +612,11 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
     floor = max(sell["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
     win = cfg.cheap_window
     cheap = lambda s: win[0] != win[1] and in_window(s.start.time(), *win)      # noqa: E731 – jedna cena całą dobę = bez taniego okna
+    if toczone:                                            # kilka tanich pór: tania jest cena, nie godzina z taryfy
+        lo_p, hi_p = min(s.import_p for s in slots), max(s.import_p for s in slots)
+        cheap = lambda s: s.import_p <= lo_p + 0.25 * (hi_p - lo_p)      # noqa: E731
     # w tanim oknie bateria się ładuje: sprzedaż w jego środku dzieliłaby ładowanie na dwie części (jedno okno w falowniku, więcej zapisów)
-    on = replace(brain.cfg, export_allowed=lambda s: adapter.export_allowed(s) and not cheap(s), export_floor_kwh=cfg.battery_kwh * floor / 100)
+    on = replace(brain.cfg, export_allowed=lambda s: (toczone or adapter.export_allowed(s)) and not cheap(s), export_floor_kwh=cfg.battery_kwh * floor / 100)
     plans, cost, keep = {}, {}, brain.cfg
     for key in ("nie", "tak"):
         c = on if key == "tak" else keep

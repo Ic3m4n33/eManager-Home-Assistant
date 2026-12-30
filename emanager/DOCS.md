@@ -392,13 +392,15 @@ eManager then offers the pump under **Found in your home** and fills in its powe
 Readings your pump doesn't have stay empty. **Indoor temperature** is optional and you pick it yourself: any room sensor or
 thermostat. Tap the pump's tile on **Now** for 24-hour charts and all readings; the charts come from Home Assistant's own history.
 
-The same window has the pump's **control mode**. eManager finds the
-entities it writes to by the integration's own fixed identifiers, so you can rename them freely and never have to pick them.
+You choose the pump's work mode in **Settings → Mode → Heat pump**. eManager finds the entities it writes to by the integration's
+own fixed identifiers, so you can rename them freely and never have to pick them.
 
 - **Comfort** (default): the pump does its own thing, eManager changes nothing.
-- **Smart**: while the battery sells power, eManager lowers the heating by 3°C on the curve (5°C with a direct water temperature,
-  1°C with a room thermostat) and the hot water target to your lowest temperature, then puts your settings back. Works in
-  *Control*; in *Trial* it only logs what it would do.
+- **Smart**: for every half hour eManager works out what one more kWh costs your home (bought, taken from the battery, or not
+  sold). When power is dear, or the battery is selling, the pump uses less: heating goes down by 3°C on the curve (5°C with a direct
+  water temperature, 1°C with a room thermostat) and the hot water target to your lowest temperature. When power is much cheaper than
+  right after, it stores a little heat instead. Your settings come back afterwards. It acts only when moving the heat saves at least
+  5 p per kWh; the hours are on the **Plan** tab. Works in *Control*; in *Trial* it only logs what it would do.
 - **Manual**: you set the heating, hot water and quiet mode yourself, and only what you confirm is written.
 
 Limits that always apply: eManager never switches the pump off or changes its operating mode; heating is not lowered without an
@@ -440,7 +442,13 @@ Set these under **Devices → your charger**:
 - **Charge car to (%)** — eManager charges until the car's battery reaches this level, then pauses. 0 or empty = just charge whenever the window is cheap.
 - **Car battery (SOC) entity** — map the car's battery-% sensor (often from the car's own integration, not the charger). Needed for the target.
 - **Use surplus solar** — during the day, when you're exporting, charge the car from the free surplus. The house battery comes first (if it's still charging there's no surplus for the car).
-- **Ready by (departure)** — after this time eManager won't start a charge.
+- **Ready by (departure)** — the time the car should be ready. It ends the cheap window it falls in; it never blocks *Charge now* or the sun.
+
+The charger's work mode is in **Settings → Mode → EV charger**:
+- **Comfort**: charges as soon as you plug in, at any price. The house battery is held meanwhile, so it doesn't empty into the car.
+- **Smart**: picks the cheapest half-hours before the ready-by time and shows them on the **Plan** tab. With a minimum % set, the grid
+  is used only up to it; above it the car takes only the sun, or grid power cheaper than your export price.
+- **Manual**: eManager doesn't touch the charger.
 
 It still keeps the car within your main fuse, still offers **Charge now**, and controls only over OCPP (current limit, 0 A to pause). Monitor mode writes nothing; Trial logs what it would do.
 
@@ -490,6 +498,10 @@ cloud changes nothing:
 - While eManager **sells from the battery**, the Eddi is stopped first and stays off until the sale ends. An Eddi left in
   *Normal* outside eManager's control sees the exported battery power on its own meter and takes it for hot water, so
   stop it yourself before you use battery selling.
+
+The work mode is in **Settings → Mode → Hot water**: **Comfort** gives the water the sun first and, when it is still cooler than you set
+(50 °C by default, needs a water temperature sensor), heats it in the cheap hours; **Smart** uses only spare sun, as above; **Manual**
+leaves the Eddi alone. Neither automatic mode heats water from the house battery.
 
 Turn off any Home Assistant automation that also switches the Eddi, otherwise the two will fight.
 
@@ -552,7 +564,8 @@ of every page.
 | **Trial** | A **dry run of Control**: exactly the same decisions (same timing, only the values that differ, same protection against flip-flopping), but instead of writing it logs *Control would now write: Charge start – hour 9 → 1 … (2 today)*. One entry per situation, not per calculation. Changes nothing by itself. Run it for a few nights before switching Control on. |
 | **Control** | Runs the inverter by itself: the **charge window** (back to the cheap window, e.g. 01:00–08:00) and the **TOU charge current** (0 A on nights when tomorrow's sun will fill the battery, full otherwise). It can also end the charge window early when that works out cheaper, write cost included, so the charged battery powers the house before the cheap rate ends; if the plan changes later it can lengthen the window again. There is no limit on the number of changes; instead a change is made only when the plan saves at least 10 p, wants it on two runs in a row, and the same setting wasn't changed by eManager in the last hour (going back from 0 A to charging always happens straight away). Settings for the next night are written as soon as they show on the card (up to 14 h ahead), so the inverter is ready even if Home Assistant is down at 01:00. If you change a setting outside eManager and the plan wants something else, it says so and goes back to the plan by itself after 10 minutes, once two calculations in a row give the same result; *Keep mine* leaves your setting until the end of the next cheap window. With the **EV charger** switched on, it also charges the car in the cheap window within the main fuse. With **Hot water (Eddi)** on, it sends surplus solar to the immersion only when the forecast is optimistic (battery nearly full, spare sun). All of this belongs to Control – there are no separate switches. Switching Control on needs a confirmation. |
 
-Below the modes: a switch per device (inverter, EV charger over OCPP, and hot water / Eddi) and **Detailed log**, which adds
+Below the modes every device has a card of its own (inverter and battery, EV charger, hot water, heat pump, surplus sun, selling) with
+its own mode and settings, and a description of what the chosen mode does and never does. **Detailed log** adds
 what eManager saw, what it would change and why it skipped writes to the log after every calculation.
 
 In **Trial**, the log also gets one **evening check** a day (after 20:00), even when nothing needs changing:
@@ -586,11 +599,18 @@ recalculates the plan. It refuses if the plan was recalculated since you looked 
 nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. The
 button is for Solis and SolaX in Monitor; in Trial it is hidden, and other inverters are set by Control mode.
 
+**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** Half-hourly prices (Agile), Cosy, or a cheap weekend have
+more than one good time to charge, but these inverters are given one charge window. So eManager writes the hours of the next worthwhile
+charge into it and, once that has passed or the battery has reached its target, the hours of the one after. When nothing more is
+planned the window is empty (00:00–00:00), because the inverter repeats it every day. Expect about 10 to 20 written values a day. A plain
+two-rate tariff works as before: the window stays on the whole cheap period. **If you switch Control off or remove eManager, set your
+usual charge hours on the inverter again**, because it is left with the last window written.
+
 **Control mode (automatic).** Right after each calculation, if the TOU window needs to go back to the cheap
 window, eManager writes it itself – only the values that differ (usually just the two hours), reads them back,
 recalculates and sends your phones *eManager changed: Charge window 09:00–10:00 → 01:00–08:00 – confirmed*
 (Devices → Phone notifications → *Automatic inverter changes*). Safeguards:
-- the charge window only back to the cheap window from your tariff (never a window outside it), and the TOU
+- with a two-rate tariff the charge window goes only back to the cheap window from your tariff (never a window outside it), and the TOU
   current only to 0 A, or to the current set in the inverter or its maximum; holding the battery happens only for the
   car during *Charge now* (see below); partial charging stays advice;
 - no limit on the number of writes; protection against needless writes instead. **Solis and SolaX:** at least 10 p
@@ -844,6 +864,14 @@ The cost is an **estimate from inverter readings**. A smart meter can differ by 
 inverter losses and meter rounding.
 
 ---
+
+### Day review / *Ocena dnia*
+
+Every morning eManager grades the day that has just ended, on the **Learning** tab. It replays the day with the weather and use that
+really happened and compares the real cost with a perfect plan that knew them in advance. The card says how many pence more the day cost
+and names the biggest reason: less or more sun than forecast, different house use, the right total at the wrong hours, or a battery that
+worked differently from the plan. Tap a day to see an earlier one. The grade compares the loss with what the day's power would have cost
+without solar and battery: under 3% very good, under 8% good, under 15% fair.
 
 ## 8a. The options compared, and choosing one yourself
 

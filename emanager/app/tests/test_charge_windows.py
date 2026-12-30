@@ -243,3 +243,34 @@ def test_battery_is_held_only_inside_the_written_window():
     assert at(14, {"okna_toczone": True}) and not at(5, {"okna_toczone": True})
     assert at(5, {}) and not at(14, {})
     assert OK.koniec(CFG, {"okna_toczone": True}, h.states(), T0.replace(hour=14)) == T0.replace(hour=15)
+
+
+def test_plan_never_trickles_through_dear_half_hours():
+    """Falownik ładuje pełną mocą: ładowanie słabsze niż pełne może być tylko ostatnią półgodziną ładowania."""
+    from domplan.model import BatterySpec, BatteryState, SiteSpec, Slot
+    from domplan.planner import PlannerConfig, plan
+    site, t = SiteSpec(battery=BatterySpec(capacity_kwh=10)), agile()
+    sl = [Slot(T0 + i * H, 0.0, 0.4, t.import_at(T0 + i * H), 10.0) for i in range(96)]
+    p = plan(site, sl, 2.0, PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
+                                          extra_entry_penalty=lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0))
+    gains = [x.soc_end_kwh - x.soc_start_kwh for x in p]
+    top, C = max(gains), BatteryState.CHARGE
+    assert sum(x.state is C for x in p) >= 4 and not any(x.state is BatteryState.HOLD for x in p)
+    for i in range(len(p) - 1):
+        if p[i].state is C and p[i + 1].state is C and gains[i + 1] > 0.05:
+            assert gains[i] > top - 0.11 or p[i].soc_end_kwh > 9.8, f"{p[i].slot.start} {gains[i]:.2f}"
+
+
+def test_selling_works_when_the_window_moves():
+    """Drogi eksport o godzinie, którą obejmuje okno wpisane w falowniku: sprzedaż i tak trafia do planu."""
+    tariff = Tariff(COSY.import_rates, 12.0, half_hourly_export=tuple(((T0.replace(hour=16) + i * H).strftime("%Y-%m-%dT%H:%M"), 60.0) for i in range(4)))
+    h, store = Zycie(soc=95.0, window=(16, 0, 18, 0)), Store(None)
+    ctl = {**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}}
+    r = run_once(config(tariff=tariff, cheap_window=(time(4), time(7)), inverter_brand="solis_modbus"), _now(h), h.now, publish=False, archive={}, car={"ev": {}, "control": ctl},
+                 sell={"tryb": "sterowanie", "aktywna": True, "min_soc": 30, "trwa": False})
+    assert r.okna_toczone and r.sale["zysk_p"] > 50 and any(p.state.value == "export" for p in r.decision.chosen.plan[:12])
+
+
+def _now(h):
+    h.now = T0.replace(tzinfo=__import__("datetime").timezone.utc)
+    return h

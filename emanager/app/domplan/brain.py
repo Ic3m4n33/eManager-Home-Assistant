@@ -126,6 +126,8 @@ class Brain:
         # okno ładowania ustawione teraz w falowniku (start, koniec) – podaje je live; None = opcji
         # „wcześniej z baterii” nie liczymy (np. falownik bez okna TOU)
         self.tou_window: tuple | None = None
+        # okno w falowniku i tak przestawia się kilka razy na dobę (okna.py): „obecne ustawienia” nie są wtedy darmowe
+        self.moving = False
 
     # Zmiana wybranego wariantu dopiero, gdy nowy jest lepszy o tyle pensów na 48 h (tyle samo co apply.FLAP_MIN_P: mniejszej
     # oszczędności Sterowanie i tak nie zapisuje). Przy 3 p prawie równe warianty zamieniały się co godzinę, a z nimi
@@ -357,7 +359,7 @@ class Brain:
                     writes = w
                     wear = self.wear(played)
                     grid = sum(p.import_kwh for p in played[:48] if p.state is BatteryState.CHARGE)
-            if c.key == "current_settings":
+            if c.key == "current_settings" and not self.moving:
                 writes = 0.0          # already set on the inverter: nothing to write
             if c.key == "plan_early":
                 writes += EARLY_WRITE_P   # zmiana końca okna ładowania (i powrót)
@@ -379,7 +381,7 @@ class Brain:
                 exp_cost = sum(sc.weight * costs[sc.key] for sc in scen)
                 worst = max(costs.values())
             # stickiness: changing strategy hour to hour must be clearly worth it (leaving the inverter alone never costs extra)
-            stick = 0.0 if self.last_key is None or c.key in (self.last_key, "current_settings") else self.SWITCH_COST_P
+            stick = 0.0 if self.last_key is None or c.key == self.last_key or c.key == "current_settings" and not self.moving else self.SWITCH_COST_P
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear, grid,
                                     wear_p=round(wear, 2), futures=len(scen) + len(ens)))

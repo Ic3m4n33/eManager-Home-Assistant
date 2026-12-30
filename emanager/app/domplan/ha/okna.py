@@ -19,6 +19,7 @@ from .data import _num
 ROLE = ("ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta")
 MIN_ROZNICA_P = 3.0      # poza tanim oknem ceny różnią się o tyle → może się opłacić ładowanie także tam
 KARA_P = 1.0             # dodatkowy koszt rozpoczęcia ładowania w planie (zamiast 8 p): okno i tak jest przestawiane
+ZMIANA_P = 3.0           # o tyle lepszy musi być inny wariant planu, żeby go wybrać (przy jednym oknie 10 p)
 CEL_LUZ = 5              # po osiągnięciu celu to ładowanie jest skończone; wraca tylko, gdy nowy plan ma cel wyższy o tyle %
 PELNA = 98               # od takiego celu nie skracamy okna: bateria i tak się napełni, a do końca okna niech stoi
 MAX_MIN = 1410           # najdłuższe okno: 23,5 h (start = koniec znaczy w falowniku „brak okna”)

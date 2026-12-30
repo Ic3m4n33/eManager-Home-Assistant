@@ -179,6 +179,9 @@ class PlannerConfig:
     export_allowed: object = None            # callable(Slot) -> bool
     charge_allowed: object = None            # callable(Slot) -> bool; None = wszędzie (sprzedaż nie może opierać się na ładowaniu w drogich godzinach)
     hold_allowed: object = None              # callable(Slot) -> bool; None = wszędzie
+    # True: falownik ładuje zawsze pełną mocą, a po osiągnięciu celu kończy (okno przestawiane, okna.py). Ładowanie „po trochu” przez
+    # drogie półgodziny, żeby nie zaczynać od nowa, byłoby planem, którego nie da się wykonać – więc niepełna moc kończy ładowanie.
+    full_power: bool = False
     export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
@@ -270,7 +273,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                     continue  # solar alone does this - that is just NORMAL
                 si = states.index(st)
                 tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-                v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][si]
+                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
+                v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
                 if v < best_state[si]:
                     best_state[si] = v
                     arg_state[si] = (d, st)
@@ -306,7 +310,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         out.append(SlotPlan(slot, st, soc, soc + delta,
                             f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
         soc += delta
-        prev = states.index(st)
+        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
+        prev = NORMAL if part else states.index(st)
     return out
 
 
