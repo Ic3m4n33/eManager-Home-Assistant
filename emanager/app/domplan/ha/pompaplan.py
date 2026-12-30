@@ -32,7 +32,7 @@ def wartosci(rows: list[dict]) -> list[float]:
     out, dalej = [0.0] * len(rows), min((r["cena"] for r in rows), default=0.0) / BATT_EFF
     for i in range(len(rows) - 1, -1, -1):
         r = rows[i]
-        if (r.get("eksport") or 0) > 0.02:
+        if (r.get("eksport") or 0) > 0.02 or r.get("stan") == "export":
             v = dalej = r.get("cena_eks") or 0.0
         elif (r.get("import") or 0) > 0.02:
             v, dalej = r["cena"], r["cena"] / BATT_EFF if r.get("tanie") or r.get("stan") == "charge" else r["cena"]

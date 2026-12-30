@@ -9,11 +9,17 @@
 - **Battery or car:** choose the battery level from which surplus sun goes to the car first, or leave it to eManager.
 - **Each fact in one place:** the same information no longer appears on several tabs.
 - **Surplus sun (test feature, Trial by default):** every minute eManager works out where each watt comes from and goes to, then compares in pence where surplus sun is worth most: the battery, the car, hot water or the grid. It explains the choice in a full sentence on Now. In Trial it only shows what it would choose; switch it to Decides in Settings → Mode to let the car and the Eddi follow it. You can also put the car or the water first.
-- **Heat pump control: Panasonic through HeishaMon (test feature, off by default):** tap the pump on Now and choose Comfort (the pump does its own thing), Smart (the pump's work moves to cheaper hours) or Manual (you set it yourself). You choose the lowest house and hot water temperatures; eManager never switches the pump off and always puts your settings back. It finds the control entities itself, also after you rename them. Checked only on a simulated pump, so please send your log.
+- **Heat pump control: Panasonic through HeishaMon (test feature, off by default):** choose Comfort in Settings → Mode (the pump does its own thing), Smart (the pump's work moves to cheaper hours) or Manual (you set it yourself). You choose the lowest house and hot water temperatures; eManager never switches the pump off and always puts your settings back. It finds the control entities itself, also after you rename them. Checked only on a simulated pump, so please send your log.
 - **The heat pump is in the plan:** for every half hour eManager works out what one more kWh really costs your home: bought from the grid, taken from the battery or not sold. In Smart mode the pump uses less when power is dear and stores a little heat when it is much cheaper than right after. When the battery lasts until the cheap hours, moving heat saves nothing, so the pump is left alone. The hours are on the Plan tab.
 - **Past car charging and water heating are no longer taken for normal house use.** One daytime charge used to raise the usage forecast and the night charge of the battery for days. eManager checks in the data whether your usage sensor includes the charger and subtracts it only then.
 - **Hot water in the plan:** its cost is counted only in homes with a solar immersion heater, and the plan no longer assumes water heating from the grid, which eManager never switches on. Costs shown for the 48 hours can therefore be lower than before.
 - **Car charging:** a departure time no longer blocks *Charge now*, solar charging or a cheap window that starts before midnight; it only ends the cheap window it falls in. Power sent to the grid no longer uses up the car's share of the main fuse. When the grid reading is missing, the car's limit is worked out cautiously instead of allowing full power.
+
+## 0.37.11
+**Saving devices works again**
+
+- **Adding and editing devices, detecting sensors and changing the battery current** failed in 0.37.10: nothing was saved and the page got no answer. Fixed. If you are on an older version, skip 0.37.10 and install this one.
+- **Car charging and an overloaded main fuse:** when the house alone already used more than the fuse allows, eManager asked the charger for a current below zero, which a charger can refuse and keep charging. It now asks for 0 A, so the car waits.
 
 ## 0.37.10
 **Tidier Tonight card, savings always shown, selling from the battery (test feature)**
