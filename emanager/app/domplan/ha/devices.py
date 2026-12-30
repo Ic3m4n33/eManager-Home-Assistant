@@ -227,6 +227,17 @@ ROLES = {
     "sterowanie": R("Włącz / wstrzymaj ładowanie", "Start / pause charging", ["switch"], ["charge_control", "charging", "charge"],
                     help_pl="Tym eManager włącza i wstrzymuje ładowanie.", help_en="eManager uses this to start and pause charging."),
     "energia_sesji": R("Energia w tej sesji", "Session energy", ["sensor"], ["session", "added", "energy", "charge", "completed_session"], ["kWh", "Wh"]),
+    "dyspozycje": R("Ładowanie auta przez Octopus (Intelligent)", "Octopus car charging (Intelligent)", ["binary_sensor"], ["intelligent_dispatching"], (),
+                    help_pl="Encja kończąca się na „intelligent_dispatching”. Mówi, kiedy Octopus ładuje auto.", help_en="The entity ending in “intelligent_dispatching”. Says when Octopus charges the car."),
+    "dyspozycje_2": R("Drugie auto (Intelligent)", "Second car (Intelligent)", ["binary_sensor"], ["intelligent_dispatching"], (),
+                      help_pl="Tylko gdy Octopus ładuje dwa auta.", help_en="Only when Octopus charges two cars."),
+    "sesje_dol": R("Sesje Power Down", "Power Down sessions", ["event"], ["power_down_events", "saving_session_events"], (),
+                   help_pl="Encja kończąca się na „octoplus_power_down_events”.", help_en="The entity ending in “octoplus_power_down_events”."),
+    "sesje_gora": R("Sesje Power Up", "Power Up sessions", ["event"], ["power_up_events", "free_electricity_session_events"], (),
+                    help_pl="Encja kończąca się na „octoplus_power_up_events”. Integracja domyślnie ją wyłącza: włącz ją w Home Assistant na stronie urządzenia Octopus.",
+                    help_en="The entity ending in “octoplus_power_up_events”. The integration disables it by default: enable it in Home Assistant on the Octopus device page."),
+    "ostrzezenie": R("Ostrzeżenie pogodowe", "Weather warning", ["binary_sensor"], ["meteoalarm"], (),
+                     help_pl="Encja z integracji MeteoAlarm. Zwykle nazywa się tak, jak Twój region.", help_en="The entity from the MeteoAlarm integration. Usually named after your region."),
     "przelacznik": R("Włącznik lub skrypt doładowania", "Switch or boost script", ["switch", "script", "button"],
                      ["boost", "switch", "plug", "immersion"],
                      help_pl="Opcjonalnie – np. skrypt, który włącza doładowanie Eddi przez integrację myenergi. Na razie tylko odczyt.",
@@ -321,6 +332,14 @@ CATALOG = {
                     "Pick the hot water and the rooms you want to see – eManager doesn't add any by itself. Read only: eManager does not "
                     "control heating (with oil it saves no electricity).",
                     ["ciepla_woda_stan"] + [f"pokoj_{n}" for n in range(1, HEAT_ROOMS + 1)], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
+    "dostawca": C("Dostawca prądu", "Energy supplier", "bolt",
+                  "Dodatkowe tanie godziny i sesje z nagrodami, które ogłasza Twój dostawca. eManager tylko je czyta i nigdzie Cię nie zapisuje.",
+                  "Extra cheap hours and reward sessions your supplier announces. eManager only reads them and never signs you up for anything.",
+                  ["dyspozycje", "dyspozycje_2", "sesje_dol", "sesje_gora"], {"octopus": ("Octopus Energy", ["octopus"])}, planned=True),
+    "ostrzezenia": C("Ostrzeżenia pogodowe", "Weather warnings", "cloud",
+                     "Zapas w baterii przed wichurą, śnieżycą i burzą, na wypadek przerwy w prądzie.",
+                     "A battery reserve before gales, snow and thunderstorms, in case of a power cut.",
+                     ["ostrzezenie"], {"meteoalarm": ("MeteoAlarm", ["meteoalarm"])}, planned=True),
     "gniazdko": C("Gniazdko / urządzenie", "Smart plug / appliance", "plug", "Pralka, zmywarka, osuszacz – wszystko na inteligentnym gniazdku.",
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),
@@ -347,7 +366,7 @@ CORE_PARAMS = {"falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp":
                             "cena_baterii_gbp": (0, 100000), "cykle_baterii": (100, 50000),
                             "moc_ladowania_w": (100, 30000), "moc_rozladowania_w": (100, 30000),
                             "limit_falownika_w": (500, 30000), "moc_z_sieci_w": (100, 30000), "limit_eksportu_w": (0, 30000)},
-               "olej": {"cena_oleju_za_litr": (0, 5)},
+               "olej": {"cena_oleju_za_litr": (0, 5)}, "ostrzezenia": {"zapas_proc": (20, 100)},
                "ciepla_woda": {"temp_min": (30, 65)},          # Komfort: poniżej tylu °C woda dogrzewa się tanim prądem w nocy
                "ev": {"min_proc": (0, 100), "cel_proc": (0, 100), "pojemnosc_auta_kwh": (0, 250), "cel_kwh": (0, 200)}}          # cel ładowania auta (%); 0/puste = ładuj zawsze w tanim oknie
 
@@ -519,8 +538,28 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str], roles=None
 
 # bez tych odczytów urządzenie nie działa w pełni: formularz mówi wprost, czego nie rozpoznano, i prowadzi do pola
 TRZEBA = {"zappi": ["tryb", "stan"], "ohme": ["tryb", "stan"], "wallbox": ["limit_pradu", "sterowanie", "stan"], "hypervolt": ["limit_pradu", "sterowanie", "stan"],
-          "ocpp": ["moc", "limit_pradu"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
+          "ocpp": ["moc", "limit_pradu"], "meteoalarm": ["ostrzezenie"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
 CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger"}
+
+
+# usługi z integracji HA: rozpoznajemy je po platformie i stałym numerze encji (uid), nie po nazwie; bez rejestru – po końcówce nazwy encji
+USLUGI = {"dostawca": ("octopus_energy", {"dyspozycje": ["_intelligent_dispatching"], "dyspozycje_2": ["_intelligent_dispatching"],
+                                          "sesje_dol": ["_octoplus_power_down_events", "_octoplus_saving_session_events"],
+                                          "sesje_gora": ["_octoplus_power_up_events", "_octoplus_free_electricity_session_events"]}),
+          "ostrzezenia": ("meteoalarm", {"ostrzezenie": [""]})}
+
+
+def _detect_service(category: str, entities: list[dict], taken: set) -> dict:
+    pl, wzory = USLUGI[category]
+    best, cands, mam = {}, {}, set(taken)
+    for role, konce in wzory.items():
+        pasuje = [e for e in entities if e["domena"] in ROLES[role]["domains"]]
+        z_rejestru = [e for e in pasuje if e.get("platforma") == pl]
+        sure = [e["id"] for k in konce for e in (z_rejestru or [x for x in pasuje if k and not x.get("platforma")]) if (e.get("uid") or e["id"]).lower().endswith(k) or e["id"].endswith(k)]
+        best[role] = next((i for i in sure if i not in mam), None)
+        mam |= {best[role]} - {None}
+        cands[role] = list(dict.fromkeys(sure + [e["id"] for e in z_rejestru] + [e["id"] for e in pasuje if any(w in _text(e) for w in ROLES[role]["words"])]))[:40]
+    return {"encje": best, "kandydaci": cands}
 
 
 def _charger_box(brand: str, entities: list[dict], taken: set) -> list[dict]:
@@ -561,6 +600,8 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
                                    and (s := _score(e, ROLES[role], [], brand, role)) >= 0), key=lambda x: (-x[0], x[1]))
                     res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"][role] + [i for _, i in more]))[:40]
             return sc | res
+    if category in USLUGI:
+        return _detect_service(category, entities, set(taken))
     if category == "ev" and (box := _charger_box(brand, entities, set(taken))):
         # ładowarka znana z rejestru HA: odczyty z jednego urządzenia i po stałych kluczach, więc język i nazwy nie mają znaczenia
         res = _detect_scoped(brand, box, set(taken), cat["roles"])
@@ -612,6 +653,7 @@ DISCOVERABLE = {
     "pompa_ciepla": ["panasonic_heishamon", "ecodan", "vaillant", "daikin"],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
+    "dostawca": ["octopus"], "ostrzezenia": ["meteoalarm"],
 }
 
 
@@ -633,14 +675,14 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
                 pre = {e["id"].split(".", 1)[-1].split("power_active_import")[0] for e in entities if "power_active_import" in e["id"]}
                 mine = [e for e in entities if any(p and e["id"].split(".", 1)[-1].startswith(p) for p in pre)]
             else:
-                mine = [e for e in entities if any(w in _text(e) for w in words)] or (_charger_box(b, entities, used) if cat == "ev" else [])
+                mine = entities if cat in USLUGI else [e for e in entities if any(w in _text(e) for w in words)] or (_charger_box(b, entities, used) if cat == "ev" else [])
                 if cat == "ev" and mine and b in CHARGER_PLATFORM and (box := _charger_box(b, entities, used)):
                     ids = {e["id"] for e in box}
                     mine = [e for e in entities if e["id"] in ids]          # całe urządzenie, także encje bez nazwy marki
             if not mine:
                 continue
             res = detect(cat, b, mine, used)
-            first = res["encje"].get(CATALOG[cat]["roles"][0])
+            first = next((v for v in res["encje"].values() if v), None) if cat in USLUGI else res["encje"].get(CATALOG[cat]["roles"][0])
             if not first or first in seen:
                 continue
             seen.add(first)
@@ -707,7 +749,7 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
                        "octopus_import": getattr(cfg, "octopus_import_entity", None),
                        "octopus_eksport": getattr(cfg, "octopus_export_entity", None),
                        "cena_encja": getattr(cfg, "price_entity", None),
-                       "doplata": getattr(cfg, "price_addon", 0.0) or 0.0,
+                       "doplata": getattr(cfg, "price_addon", 0.0) or 0.0, "prognoza_cen": bool(getattr(cfg, "price_forecast", False)),
                        "bezpiecznik_a": getattr(cfg, "main_fuse_a", 0) or 0,
                        "tanie_okno": [cfg.cheap_window[0].strftime("%H:%M"), cfg.cheap_window[1].strftime("%H:%M")]}},
     ]
@@ -801,6 +843,8 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
             kw["price_entity"] = p["cena_encja"] or None
         if "doplata" in p:
             kw["price_addon"] = float(p["doplata"] or 0)
+        if "prognoza_cen" in p:
+            kw["price_forecast"] = bool(p["prognoza_cen"])
         if p.get("bezpiecznik_a") is not None:
             kw["main_fuse_a"] = float(p["bezpiecznik_a"])
         cw = p.get("tanie_okno")
@@ -944,7 +988,14 @@ def validate(dev: dict, known_entities: set[str] | None) -> dict:
         params = {"taryfa": rates, "eksport_pensy": float(p.get("eksport_pensy", 0)), "tanie_okno": cw,
                   "oplata_stala_pensy": st, "waluta": cur, "bezpiecznik_a": fuse,
                   "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp, "plan": plan,
-                  "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0}
+                  "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0, "prognoza_cen": bool(p.get("prognoza_cen")) and src in ("octopus", "encja")}
+    if cat == "dostawca":                        # samo dodanie nic nie włącza po cichu: przełączniki są w formularzu
+        q = dev.get("parametry") or {}
+        params.update(okna=bool(q.get("okna", True)), sesje=bool(q.get("sesje", True)), gora_zapisany=bool(q.get("gora_zapisany")))
+    if cat == "ostrzezenia":
+        q = dev.get("parametry") or {}
+        params["prog"] = int(q.get("prog")) if str(q.get("prog")) in ("2", "3", "4") else 3
+        params["zapas_proc"] = params.get("zapas_proc") or 80.0
     if cat == "ev":                              # optymalizator auta: nadwyżka słońca (tak/nie) i godzina wyjazdu
         q = dev.get("parametry") or {}
         params["slonce"] = bool(q.get("slonce"))

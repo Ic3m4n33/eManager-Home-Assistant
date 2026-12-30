@@ -740,7 +740,7 @@ const T = {
   ct_q:"Włączyć Sterowanie?", ct_q_d:"eManager sam ustawi okno ładowania falownika na {w}, skończy je wcześniej, gdy wyjdzie taniej, i dobierze prąd TOU (0 A w słoneczne noce) – zawsze według planu. Każda zmiana jest sprawdzona, zapisana w zakładce Zmiany i wysłana na telefon.",
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
-  ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_sprzedaz:"wstrzymane na czas sprzedaży z baterii", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Zakończ „Ładuj teraz”",
+  ev_octopus:"ładowaniem steruje Octopus; eManager pilnuje tylko, żeby auto nie brało prądu z baterii domu", ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_sprzedaz:"wstrzymane na czas sprzedaży z baterii", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Zakończ „Ładuj teraz”",
   ev_plan:"podłączone, czeka na najtańsze godziny wybrane w zakładce Plan", ev_dostalo:"dostało z sieci tyle, ile miało dostać; dalej tylko ze słońca", ev_komfort:"ładuje od razu (tryb Komfort) · {a} A", ev_bez_trzymania:"czeka na tanie godziny, bo teraz ładowałoby się z baterii domu",
   ev_held:"bateria domu trzymana", ev_trial:"Próba – bez zmian",
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
@@ -779,6 +779,18 @@ const T = {
   p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
   p_reserve:"Bateria pełna i trzymana na zapas, dom korzysta z sieci", sk_reserve:"Zapas",
   p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
+  nt_sesje:"Sesje Octopus: ogłoszone i te, do których dołączyłeś lub dołączyłaś", nt_burza:"Ostrzeżenie pogodowe i zapas w baterii",
+  cp_l:"Prognozuj ceny, których jeszcze nie ogłoszono", cp_d:"Ceny na jutro pojawiają się zwykle dopiero po południu. Do tego czasu eManager policzy je z cen Twojej taryfy z minionych tygodni. Prawdziwa cena zawsze wygrywa. Potrzebuje 14 dni zapisanych cen i używa prognozy tylko wtedy, gdy w minionych dniach trafiała lepiej niż zwykła średnia.",
+  cp_plan:"Od {t} ceny to prognoza eManagera, bo dostawca jeszcze ich nie ogłosił.", cp_tag:"prognoza", cp_t:"Prognoza cen prądu", cp_ok:"W ostatnich {d} dniach myliła się średnio o {a} {m} na kWh. Zwykła średnia myliłaby się o {b} {m}.", cp_few:"Zbieram ceny: jest {n} z {k} potrzebnych dni.", cp_bad:"Na razie jej nie używam, bo w minionych dniach nie trafiała lepiej niż zwykła średnia.",
+  od_okna_l:"Tanie godziny, gdy Octopus ładuje auto", od_okna_d:"Intelligent Go: gdy auto ładuje się poza nocą, cały dom ma wtedy tani prąd. Plan doładuje baterię w tych godzinach. Liczymy najwyżej 6 godzin ładowania na dobę, bo tyle Octopus rozlicza taniej.",
+  od_sesje_l:"Sesje Power Down i Power Up", od_sesje_d:"Plan szykuje baterię do sesji, do których masz już zapis w aplikacji Octopus. eManager nigdy nie zapisuje Cię sam.",
+  od_gora_l:"Biorę udział w każdej sesji Power Up", od_gora_d:"Lista z Octopusa nie mówi, czy masz zapis na Power Up. Włącz to tylko, jeśli zapisujesz się na każdą, inaczej plan pobierze prąd po zwykłej cenie.",
+  bz_prog:"Od jakiego ostrzeżenia trzymać zapas", bz_2:"żółtego (częste, zwykle bez przerw w prądzie)", bz_3:"pomarańczowego (zalecane)", bz_4:"tylko czerwonego",
+  p_zapas_proc:"Ile trzymać w baterii (%)", ph_zapas_proc:"Od początku ostrzeżenia do jego końca. Falowniki z jednym oknem ładowania (Solis, SolaX) umieją trzymać baterię tylko pełną, więc u nich zapas to 100%. Zapas zasili dom tylko wtedy, gdy falownik ma zasilanie awaryjne.",
+  sp2_t:"Wyjątkowe godziny", sp2_lead:"Godziny, w których plan działa inaczej niż zwykle.", sp2_none:"Teraz nic wyjątkowego: Octopus nie zapowiedział dodatkowych tanich godzin ani sesji.", sp2_none_w:"Nie ma ostrzeżenia, przed którym trzeba trzymać zapas.",
+  sp2_tanie:"Tani prąd w całym domu ({p}), bo Octopus ładuje auto. Jeśli auto nie zacznie, plan zmieni się od razu.", sp2_dol:"Power Down: plan bierze z sieci jak najmniej. Nagroda to około {p} za każdą kWh.", sp2_dol0:"Power Down: plan bierze z sieci jak najmniej. Octopus nie podał jeszcze wysokości nagrody.",
+  sp2_gora:"Power Up: prąd ponad zwykłe zużycie jest za darmo, więc plan ładuje wtedy baterię.", sp2_join:"{n}: jeszcze bez zapisu. Dołącz w aplikacji Octopus, a plan ją uwzględni.", sp2_fuse:"Octopus ładuje auto także poza nocą, ale główny bezpiecznik nie zniesie auta i baterii naraz, więc bateria wtedy się nie ładuje.",
+  sp2_burza:"{r}, ostrzeżenie {l}. Bateria trzyma {n}% na wypadek przerwy w prądzie.", sp2_wiatr:"Silny wiatr", sp2_snieg:"Śnieg lub lód", sp2_burze:"Burze", sp2_l2:"żółte", sp2_l3:"pomarańczowe", sp2_l4:"czerwone",
   nt_zamiary:"Kiedy włączyć zaplanowaną zmywarkę, pralkę lub suszarkę",
   fn_slow:"Wolniej pod koniec ładowania", fn_slow_v:"od {a}%: do {w} kW", fn_slow_s:"zmierzone z Twoich nocy; plan zaczyna ładować odpowiednio wcześniej",
   tar_t:"Inna taryfa na Twoich dniach", tar_lead:"Bierzemy ostatnie dni Twojego domu i liczymy je jeszcze raz z inną taryfą: z tą samą baterią, słońcem, autem i wodą. To tylko porównanie, Twoja taryfa i plan się nie zmieniają.",
@@ -1143,7 +1155,7 @@ const T = {
   ct_q:"Switch Control on?", ct_q_d:"eManager will set the inverter's charge window to {w}, end it early when that is cheaper, and set the TOU current (0 A on sunny nights) by itself, always following the plan. Every change is checked, logged on the Changes tab and sent to your phone.",
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
-  ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_sprzedaz:"paused while the battery sells to the grid", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"End Charge now",
+  ev_octopus:"Octopus controls the charging; eManager only makes sure the car doesn't draw from the home battery", ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_sprzedaz:"paused while the battery sells to the grid", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"End Charge now",
   ev_plan:"plugged in, waiting for the cheapest hours chosen on the Plan tab", ev_dostalo:"got the grid charge you set; from now on only sun", ev_komfort:"charging right away (Comfort) · {a} A", ev_bez_trzymania:"waiting for the cheap hours, because now it would draw from the home battery",
   ev_held:"house battery held", ev_trial:"Trial – no changes",
   cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
@@ -1182,6 +1194,18 @@ const T = {
   p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
   p_reserve:"Battery full and kept in reserve, house uses the grid", sk_reserve:"Reserve",
   p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
+  nt_sesje:"Octopus sessions: announced ones and those you joined", nt_burza:"Weather warning and battery reserve",
+  cp_l:"Forecast prices that aren't published yet", cp_d:"Tomorrow's prices usually appear in the afternoon. Until then eManager works them out from your tariff's prices in past weeks. The real price always wins. It needs 14 days of recorded prices and uses the forecast only if it was closer than a plain average in the past days.",
+  cp_plan:"From {t} the prices are eManager's forecast, because the supplier hasn't published them yet.", cp_tag:"forecast", cp_t:"Electricity price forecast", cp_ok:"Over the last {d} days it was off by {a} {m} per kWh on average. A plain average would have been off by {b} {m}.", cp_few:"Collecting prices: {n} of the {k} days needed.", cp_bad:"Not used for now, because in past days it was no closer than a plain average.",
+  od_okna_l:"Cheap hours while Octopus charges the car", od_okna_d:"Intelligent Go: when the car charges outside the night, the whole home gets cheap power. The plan tops up the battery in those hours. At most 6 hours of charging a day count, because that's what Octopus bills at the lower rate.",
+  od_sesje_l:"Power Down and Power Up sessions", od_sesje_d:"The plan prepares the battery for sessions you've already joined in the Octopus app. eManager never signs you up.",
+  od_gora_l:"I take part in every Power Up session", od_gora_d:"The Octopus list doesn't say whether you've joined a Power Up. Turn this on only if you join every one, otherwise the plan would import at the normal price.",
+  bz_prog:"Keep a reserve from which warning", bz_2:"yellow (frequent, usually no power cuts)", bz_3:"amber (recommended)", bz_4:"red only",
+  p_zapas_proc:"How much to keep in the battery (%)", ph_zapas_proc:"From the start of the warning to its end. Inverters with one charge window (Solis, SolaX) can only hold a full battery, so there the reserve is 100%. It powers the home only if your inverter has a backup output.",
+  sp2_t:"Special hours", sp2_lead:"Hours when the plan works differently than usual.", sp2_none:"Nothing special now: Octopus hasn't announced extra cheap hours or sessions.", sp2_none_w:"There's no warning that calls for a reserve.",
+  sp2_tanie:"Cheap power in the whole home ({p}) because Octopus is charging the car. If the car doesn't start, the plan changes at once.", sp2_dol:"Power Down: the plan takes as little as possible from the grid. The reward is about {p} per kWh.", sp2_dol0:"Power Down: the plan takes as little as possible from the grid. Octopus hasn't given the reward yet.",
+  sp2_gora:"Power Up: power above your usual use is free, so the plan charges the battery then.", sp2_join:"{n}: not joined yet. Join in the Octopus app and the plan will include it.", sp2_fuse:"Octopus also charges the car outside the night, but your main fuse can't take the car and the battery together, so the battery doesn't charge then.",
+  sp2_burza:"{r}, {l} warning. The battery keeps {n}% in case of a power cut.", sp2_wiatr:"Strong wind", sp2_snieg:"Snow or ice", sp2_burze:"Thunderstorms", sp2_l2:"yellow", sp2_l3:"amber", sp2_l4:"red",
   nt_zamiary:"When to start the planned dishwasher, washing machine or dryer",
   fn_slow:"Slower near the end of charging", fn_slow_v:"from {a}%: up to {w} kW", fn_slow_s:"measured on your nights; the plan starts charging that much earlier",
   tar_t:"Another tariff on your days", tar_lead:"We take your home's recent days and calculate them again with another tariff: same battery, sunshine, car and hot water. It is only a comparison; your tariff and plan don't change.",
@@ -2712,6 +2736,7 @@ function modeNow() { return ((S.status || {}).sterowanie || {}).tryb || "doradca
 function evCan(d) { const E = d.encje || {}, m = d.marka, lim = E.limit_pradu || "";
   if (lim.endsWith("_maximum_current")) return true; if (["zappi", "ohme"].includes(m)) return (E.tryb || "").startsWith("select.");
   if (["wallbox", "hypervolt"].includes(m)) return !!lim && (E.sterowanie || "").startsWith("switch."); return !!lim; }
+const hasCat = (k) => ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === k);
 function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && evCan(d)); }
 function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ciepla_woda" && (d.encje || {}).tryb_pracy); }
 // Teraz: grzałka Eddi w trybie Sterowanie / Próba – co robi i dlaczego
@@ -3566,6 +3591,8 @@ function groups(plan) {
 }
 const KIND = {reserve: {c: "var(--blue)", i: "shield"}, battery: {c: "var(--green)", i: "batt"}, solar: {c: "var(--yellow)", i: "sun"}, grid: {c: "var(--gray)", i: "pylon"}};
 const kindOf = (k) => KIND[k] || st(k);
+// czy cena tej półgodziny jest prognozą, a nie ogłoszoną ceną
+const cenaPr = (p) => { const c = (S.data || {}).ceny_prognoza; return !!c && c.stan === "prognoza" && p.t >= c.od; };
 const planCost = (rows) => rows.reduce((s, p) => s + p.import * p.cena - p.eksport * (p.cena_eks || 0), 0);
 // Plan auta: ile dostanie, na kiedy, za ile i w których godzinach (tylko tutaj)
 function carPlan(d, ref) {
@@ -3577,6 +3604,18 @@ function carPlan(d, ref) {
     ${a.zabraknie_kwh && a.godziny.length ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("cplan_short", {t, k: num(a.zabraknie_kwh, 1)}))}</span></p>` : ""}</section>`;
 }
 // Plan pompy ciepła: kiedy bierze mniej, kiedy robi zapas i ile to daje na kWh (tylko tutaj)
+function specCard(d, ref) {
+  const o = d.octopus, w = d.burza, devs = (S.dev || {}).urzadzenia || [], has = (k) => devs.some((x) => x.kategoria === k);
+  if (!o && !w && !has("ostrzezenia")) return "";
+  const line = (a, b, txt, warn) => { const x = parseT(a), y = parseT(b), dw = dayWord(x, ref), other = dayWord(y, ref) !== dw;
+    return `<div class="tl"><span class="tt" style="min-width:104px">${dw === dayWord(ref, ref) ? "" : esc(dw) + "<br>"}${esc(hm(x))}–${other ? esc(dayWord(y, ref).toLowerCase()) + " " : ""}${esc(hm(y))}</span><span class="small"${warn ? ' style="color:var(--orange)"' : ""}>${esc(txt)}</span></div>`; };
+  const L1 = w ? [[w.od, line(w.od, w.do, tr("sp2_burza", {r: tr("sp2_" + (w.rodzaj === "burza" ? "burze" : w.rodzaj)), l: tr("sp2_l" + w.poziom), n: w.zapas}), 1)]] : [];
+  const O1 = o ? o.tanie.map((x) => [x.od, line(x.od, x.do, tr("sp2_tanie", {p: num(x.p, 1) + " " + cur().minor}))]) : [];
+  const O2 = o ? o.sesje.map((x) => [x.od, line(x.od, x.do, !x.moja ? tr("sp2_join", {n: x.rodzaj === "dol" ? "Power Down" : "Power Up"}) : x.rodzaj === "gora" ? tr("sp2_gora") : x.p ? tr("sp2_dol", {p: money(x.p)}) : tr("sp2_dol0"))]) : [];
+  const rows = [...L1, ...O1, ...O2].sort((a, b) => a[0] < b[0] ? -1 : 1).map((x) => x[1]).join("");
+  const none = [o && !O1.length && !O2.length && !o.za_maly_bezpiecznik ? tr("sp2_none") : "", !w && has("ostrzezenia") ? tr("sp2_none_w") : ""].filter(Boolean).join(" ");
+  return `<section class="card s12"><h2 class="sh">${icon("bolt", 18)}${esc(tr("sp2_t"))}</h2><p class="lead">${esc(tr("sp2_lead"))}</p><div data-hold="spec">${rows ? `<div class="tls">${rows}</div>` : ""}${none ? `<p class="small muted">${esc(none)}</p>` : ""}${o && o.za_maly_bezpiecznik ? `<p class="small muted">${esc(tr("sp2_fuse"))}</p>` : ""}</div></section>`;
+}
 function pumpPlan(d, ref) {
   const p = d.pompa_plan; if (!p) return "";
   const rows = p.godziny.map((g) => { const a = parseT(g.od), dw = dayWord(a, ref); return `<div class="tl"><span class="tt" style="min-width:104px">${dw === dayWord(ref, ref) ? "" : esc(dw) + "<br>"}${esc(hm(a))}–${esc(hm(parseT(g.do)))}</span><span class="small">${esc(tr("pplan_" + g.zamiar, {p: money(g.zysk_p_kwh)}))}</span></div>`; }).join("");
@@ -3657,14 +3696,14 @@ function viewPlan() {
   const lg = [...new Set(gs.map((g) => g.stan))].map((k) => `<span><i style="background:${kindOf(k).c}"></i>${esc(tr("sk_" + k))}</span>`).join("");
   const z = (v) => num(Math.abs(v) < 0.005 ? 0 : v, 2), hasBand = plan.some((p) => p.pv_hi !== null && p.pv_hi !== undefined);
   const rows = plan.map((p) => { const t = parseT(p.t); return `<tr><td>${esc(dayWord(t, ref))} ${hm(t)}</td><td><span style="color:${st(p.stan).c}">●</span> ${esc(tr("st_" + p.stan))}</td>
-    <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td>${hasBand ? `<td>${num(p.pv_lo, 2)}–${num(p.pv_hi, 2)}</td>` : ""}<td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${z(p.import)}</td><td>${z(p.eksport)}</td><td>${num(p.cena, 2)}</td></tr>`; }).join("");
+    <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td>${hasBand ? `<td>${num(p.pv_lo, 2)}–${num(p.pv_hi, 2)}</td>` : ""}<td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${z(p.import)}</td><td>${z(p.eksport)}</td><td>${cenaPr(p) ? "~" : ""}${num(p.cena, 2)}</td></tr>`; }).join("");
   const th = [tr("dt_time"), tr("c_batt"), "%", "PV kWh", ...(hasBand ? [tr("p_pvrng")] : []), tr("dt_use") + " kWh", tr("lg_band"), tr("dt_grid"), tr("dt_exp"), tr("pkwh")];
   return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}${nightSet(d)}
       <div style="--n:${anyOut ? 3 : 2}">${heads}${steps}</div></section>
     <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p>
-      <div class="legend" style="margin:0 0 14px">${lg}</div><div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div>
+      <div class="legend" style="margin:0 0 14px">${lg}</div>${d.ceny_prognoza && d.ceny_prognoza.stan === "prognoza" ? `<p class="small muted" style="margin:0 0 10px">${esc(tr("cp_plan", {t: dayWord(parseT(d.ceny_prognoza.od), ref).toLowerCase() + " " + hm(parseT(d.ceny_prognoza.od))}))}</p>` : ""}<div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div>
       <details><summary>${esc(tr("eng"))}</summary><div class="scroll"><table><thead><tr>${th.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></details></section>
-    ${zamCard(d, ref)}${pumpPlan(d, ref)}${carPlan(d, ref)}</div>`;      // na końcu: gdy auto się podłącza, nic nad nim się nie przesuwa
+    ${specCard(d, ref)}${zamCard(d, ref)}${pumpPlan(d, ref)}${carPlan(d, ref)}</div>`;      // na końcu: gdy auto się podłącza, nic nad nim się nie przesuwa
 }
 
 function drawPlan() {
@@ -3718,7 +3757,7 @@ function drawPlan() {
     const r = (c, l, v) => `<span><i style="background:${c}"></i>${esc(l)}<em>${esc(v)}</em></span>`;
     S.hover = k; line.setAttribute("x1", x); line.setAttribute("x2", x); line.setAttribute("opacity", ".55");
     tip.innerHTML = `<b>${esc(dayWord(t, ref))} ${hm(t)}–${hm(new Date(t.getTime() + 30 * 6e4))}</b>` + r(kindOf(K).c, tr("c_batt"), num(p.bateria) + "%") + r("var(--yellow)", tr("dt_pv"), num(p.pv, 2) + " kWh")
-      + r("var(--usage)", tr("dt_use"), num(p.zu, 2) + " kWh") + r("var(--gray)", tr(out ? "dt_exp" : "dt_grid"), num(out ? p.eksport : p.import, 2) + " kWh") + r("transparent", tr("dt_price"), num(p.cena, 1) + " " + cur().minor);
+      + r("var(--usage)", tr("dt_use"), num(p.zu, 2) + " kWh") + r("var(--gray)", tr(out ? "dt_exp" : "dt_grid"), num(out ? p.eksport : p.import, 2) + " kWh") + r("transparent", tr("dt_price"), num(p.cena, 1) + " " + cur().minor + (cenaPr(p) ? " (" + tr("cp_tag") + ")" : ""));
     tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - tw, x + (x > W / 2 ? -tw - 12 : 12))) + "px"; };
   const pick = (ev) => show(Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - box.getBoundingClientRect().left - L) / sx))));
   hit.addEventListener("pointermove", pick); hit.addEventListener("pointerdown", pick);
@@ -3737,7 +3776,7 @@ let rsz, rszW = window.innerWidth; window.addEventListener("resize", () => { if 
 const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)", "#1d1d1f"], olej: ["var(--orange)", "#fff"],
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
   pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
-  domownicy: ["var(--indigo, var(--purple))", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
+  domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
 // odczyty, które na żywo pokazuje zakładka Teraz – karta urządzenia ich nie powtarza
 const ON_NOW = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc"], pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc"], licznik: ["moc_sieci"]};
 const KEY_ROLES = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
@@ -3938,7 +3977,7 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("zamiary")}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("zamiary")}${hasCat("dostawca") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
@@ -4337,6 +4376,7 @@ function renderSheet() {
           <div class="field"><label for="tadd">${esc(tr("t_addon"))}</label><div class="h">${esc(tr("t_addon_h", {m: cur().minor}))}</div>
             <input type="number" id="tadd" step="0.01" min="-100" max="500" value="${esc(p.doplata ?? 0)}"></div>
         </div>`;
+      if (src === "octopus" || src === "encja") f += `<label class="switch msw" style="margin:6px 0 10px"><input type="checkbox" id="tcp" ${p.prognoza_cen ? "checked" : ""}><span><b>${esc(tr("cp_l"))}</b><span class="small muted">${esc(tr("cp_d"))}</span></span></label>`;
       f += `<div class="field"><label>${esc(tr("t_rates"))}${src==="octopus"||src==="encja"?` <span class="muted small">${esc(tr("t_rates_fallback"))}</span>`:""}</label><div class="h">${esc(tr("t_lead"))}</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px"><button type="button" class="btn ghost" data-act="invtimes" ${sh.invBusy ? "disabled" : ""}>${icon("clock", 15)}${esc(tr("t_inv_times"))}</button>
           <span class="small muted" style="flex:1;min-width:180px">${esc(sh.invMsg || tr("t_inv_times_h"))}</span></div>
@@ -4370,7 +4410,7 @@ function renderSheet() {
         ${k === "pojemnosc_baterii_kwh" && cap ? `<div class="h">${esc(tr(cap.zrodlo === "encja" ? "cap_entity" : "cap_measured", {v: num(cap.kwh, 1), n: cap.zdarzenia || 0}))}
           ${Math.abs((d.parametry[k] ?? 0) - cap.kwh) >= 0.1 ? `<button class="link" data-capuse="${cap.kwh}" style="margin-left:4px">${esc(tr("cap_use"))}</button>` : `<span style="color:var(--green)"> ✓</span>`}</div>` : ""}
         ${(T[LANG] || {})["ph_" + k] ? `<div class="h">${esc(tr("ph_" + k))}</div>` : ""}
-        <input id="p_${k}" data-param="${k}" type="number" step="0.01" min="${lo}" max="${hi}" value="${d.parametry[k] ?? ""}"></div>`).join("");
+        <input id="p_${k}" data-param="${k}" type="number" step="0.01" min="${lo}" max="${hi}" value="${d.parametry[k] ?? (k === "zapas_proc" ? 80 : "")}"></div>`).join("");
       // wymiana / rozbudowa baterii: od tej daty pojemność i zdrowie mierzone od nowa, wcześniejsze dni bez zmian
       if (d.kategoria === "falownik") {
         const bo = d.parametry.bateria_od;
@@ -4379,6 +4419,9 @@ function renderSheet() {
             <button class="link" data-act="bcundo">${esc(tr("bc_undo"))}</button></div>`
           : `<button class="btn ghost" data-act="bcnow">${icon("batt", 15)}${esc(tr("bc_btn"))}</button>`}</div>`;
       }
+      const flag = (k, l, h, def) => `<label class="switch msw" style="margin-top:6px"><input type="checkbox" data-flag="${k}" ${((d.parametry || {})[k] ?? def) ? "checked" : ""}><span><b>${esc(tr(l))}</b><span class="small muted">${esc(tr(h))}</span></span></label>`;
+      if (d.kategoria === "dostawca") f += flag("okna", "od_okna_l", "od_okna_d", true) + flag("sesje", "od_sesje_l", "od_sesje_d", true) + flag("gora_zapisany", "od_gora_l", "od_gora_d", false);
+      if (d.kategoria === "ostrzezenia") f += `<div class="field"><label for="bz_prog">${esc(tr("bz_prog"))}</label><select id="bz_prog">${[2, 3, 4].map((n) => `<option value="${n}" ${n === ((d.parametry || {}).prog || 3) ? "selected" : ""}>${esc(tr("bz_" + n))}</option>`).join("")}</select></div>`;
       // Optymalizator auta: nadwyżka słońca + godzina wyjazdu (cel % renderuje się wyżej z parametrów)
       if (d.kategoria === "ev") {
         const q = d.parametry || {};
@@ -4410,6 +4453,8 @@ function readForm() {
   const d = S.sheet.dev;
   document.querySelectorAll("#sheet [data-role]").forEach((el) => d.encje[el.dataset.role] = el.value || null);
   document.querySelectorAll("#sheet [data-param]").forEach((el) => d.parametry[el.dataset.param] = el.value === "" ? null : Number(el.value));
+  document.querySelectorAll("#sheet [data-flag]").forEach((el) => d.parametry[el.dataset.flag] = el.checked);
+  const bp = $("#bz_prog"); if (bp) d.parametry.prog = Number(bp.value);
   const es = $("#ev_slonce"); if (es) d.parametry.slonce = es.checked;         // optymalizator auta
   const el8 = $("#ev_drozej"); if (el8) d.parametry.drozej = el8.checked;
   const ew = $("#ev_wyjazd"); if (ew) d.parametry.wyjazd = ew.value || null;
@@ -4428,6 +4473,7 @@ function readForm() {
     d.parametry.bezpiecznik_a = Number($("#tfuse").value || 0); d.parametry.tanie_okno = [$("#tc0").value, $("#tc1").value];
     const tc = $("#tcur"); if (tc) d.parametry.waluta = tc.value;
     const ts = $("#tsrc"); if (ts) d.parametry.zrodlo = ts.value;
+    const tcp = $("#tcp"); if (tcp) d.parametry.prognoza_cen = tcp.checked;
     const oi = $("#toci"); if (oi) d.parametry.octopus_import = oi.value || null;
     const oe = $("#toce"); if (oe) d.parametry.octopus_eksport = oe.value || null;
     const pe = $("#tpe"); if (pe) d.parametry.cena_encja = pe.value || null;
@@ -4731,6 +4777,9 @@ function viewLearn() {
         ${nk.load_mae_before !== null ? `<p class="muted small" style="margin:8px 0 0">${esc(tr("learn_use_err", {a: num(nk.load_mae_before, 3), b: num(nk.load_mae_after, 3)}))}</p>` : ""}`; }
     lrn = `<section class="card s12"><h2>${esc(tr("learn_t"))}</h2><div class="label">${esc(tr("learn_use"))} · ${esc(tr("learn_days", {n: nk.load_days}))}</div>${use}</section>`;
   }
+  // --- prognoza cen: jak trafiała (tylko tutaj)
+  const cp = d.ceny_prognoza;
+  if (cp && cp.stan !== "bez_polgodzin") lrn += `<section class="card s12"><h2>${esc(tr("cp_t"))}</h2><p class="lead">${esc(cp.stan === "za_malo" ? tr("cp_few", {n: cp.dni, k: cp.potrzeba}) : (cp.stan === "slaba" ? tr("cp_bad") + " " : "") + (cp.blad_p === undefined ? "" : tr("cp_ok", {d: cp.dni, a: num(cp.blad_p, 1), b: num(cp.srednia_p, 1), m: cur().minor})))}</p></section>`;
   // --- źródła prognozy słońca: które trafia najlepiej na tym dachu
   let srcs = "";
   const zs = d.zrodla_pv || [];

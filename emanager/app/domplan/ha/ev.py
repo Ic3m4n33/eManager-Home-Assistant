@@ -100,6 +100,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
          przydzial: dict | None = None) -> dict | None:
     """Jeden krok (co minutę). przydzial – decyzja rozdzielacza nadwyżki (gdy steruje); None = auto samo liczy nadwyżkę. Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
     c = store.control_copy()
+    if (o := _przy_octopusie(client, store, cfg, devices, states, now, c, notice)) is not None:
+        if store.ev_copy().get("marka"):
+            _oddaj(client, store, next((x for x in devices if x.get("id") == store.ev_copy()["marka"].get("id")), None), states, store.ev_copy(), now)
+        return o
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ev")
     ev = store.ev_copy()
     d = ev_device(devices)
@@ -235,6 +239,23 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     # powiadomienia tylko przy pauzie / wznowieniu (nie przy każdej korekcie limitu)
     _powiedz(notice, entry, cur, target, why, plan, target_pct)
     return {"stan": why, "prad": target}
+
+
+def _przy_octopusie(client, store, cfg, devices, states, now, c, notice) -> dict | None:
+    """Intelligent Go: ładowaniem steruje Octopus, więc ładowarki nie ruszamy. Pilnujemy tylko, żeby auto nie brało prądu z baterii domu."""
+    from . import octopus_dod as OD
+    from . import okna as OK
+    if not OD.steruje_autem(devices, states):
+        return None
+    ev, w = store.ev_copy(), OD.auto_w(devices, states)
+    trzymac = c.get("tryb") == "sterowanie" and (c.get("urzadzenia") or {}).get("falownik")
+    stoi = OK.bateria_stoi(cfg, store.snapshot(), states, now) if (store.snapshot() or {}).get("okna_toczone") else in_window(now.time(), *cfg.cheap_window)
+    if trzymac and not stoi and (w or 0) > 500:
+        _hold(client, store, cfg, ev, now, notice, ponad=4)
+    else:
+        _release_hold(client, store, cfg, ev, now, notice)
+    store.ev_update(stan="octopus", prad=None, teraz_do=None)
+    return {"stan": "octopus"}
 
 
 def _krok_marki(client, store, d, states, ev, now, notice, dry, target, slonce, why, prosba, plan) -> dict:

@@ -64,7 +64,7 @@ def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: boo
     if not rows or any(_num(r.get("cena")) is None for r in rows):
         return None
     cheap = min(r["cena"] for r in rows)
-    exp = lambda r: _num(r.get("cena_eks")) or 0.0                                   # noqa: E731
+    exp = lambda r: (_num(r.get("cena_eks")) or 0.0) + (_num(r.get("bonus")) or 0.0)                                   # noqa: E731
     ahead = []                                                                       # do najbliższego taniego okna
     for r in rows:
         if r.get("tanie") and ahead:

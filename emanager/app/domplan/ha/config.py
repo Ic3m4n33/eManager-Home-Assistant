@@ -48,6 +48,7 @@ class LiveConfig:
     octopus_import_entity: str | None = None   # event.octopus_energy_electricity_…_current_day_rates
     octopus_export_entity: str | None = None   # event.octopus_energy_electricity_…_export_current_day_rates
     price_entity: str | None = None        # „encja”: encja z cenami na dziś/jutro (RCE, ENTSO-e, Nord Pool, EPEX…)
+    price_forecast: bool = False           # prognoza cen półgodzinnych do czasu ogłoszenia prawdziwych (cena_prognoza.py)
     price_addon: float = 0.0               # dopłata do ceny z encji (dystrybucja, opłaty) w groszach/pensach za kWh
     main_fuse_a: float = 0.0               # główny bezpiecznik domu (A); 0 = nie podano
     battery_since: str | None = None       # „2026-12-09” – od tego dnia nowa / rozbudowana bateria (pomiary od nowa)
@@ -97,7 +98,7 @@ class LiveConfig:
             octopus_import_entity=tar.get("octopus_import") or None,
             octopus_export_entity=tar.get("octopus_eksport") or None,
             price_entity=tar.get("cena_encja") or None,
-            price_addon=float(tar.get("doplata") or 0),
+            price_addon=float(tar.get("doplata") or 0), price_forecast=bool(tar.get("prognoza_cen")),
             main_fuse_a=float(tar.get("bezpiecznik_a") or 0),
             allow_writes=False,   # celowo ignorujemy ustawienie z pliku w tej wersji
         )

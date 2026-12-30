@@ -123,6 +123,10 @@ class LiveResult:
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     intents: dict | None = None                         # zamiary domowników w planie: wyjazd, bateria na godzinę, sprzęty (zamiary.py)
+    octopus: dict | None = None                         # dodatkowe tanie godziny i sesje Octopus (octopus_dod.py)
+    tariff: object = None                               # taryfa z prawdziwymi cenami tego przeliczenia (bez prognozy i dodatków)
+    price_fc: dict | None = None                        # prognoza cen: od kiedy i jak się dotąd myliła (cena_prognoza.py)
+    storm: dict | None = None                           # ostrzeżenie pogodowe, na które bateria trzyma zapas (burza.py)
     intents_state: dict | None = None                   # zamiary po posprzątaniu skończonych – do zapisania
     osobno: dict = field(default_factory=dict)          # {ev|dhw|dom: [(czas, kWh)]}
     polozenie: tuple | None = None                      # szerokość, długość, strefa czasowa
@@ -142,13 +146,14 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
              outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, devices: list[dict] | None = None,
-             car: dict | None = None, intents: dict | None = None, measured=None) -> LiveResult:
+             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
     devices: urządzenia z ustawień; auto i grzałka mają własne pomiary, więc nie uczą prognozy zużycia domu;
     car: stan ładowarki (ev.json) i ustawienia sterowania – z nich plan wie, ile auto ma dostać; None = bez auta;
     intents: zamiary domowników (zamiary.json); measured(rodzaj): zmierzony przebieg zmywarki, pralki albo suszarki;
+    prices: zapisane ceny półgodzinne (ceny.json) – podstawa prognozy cen;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -292,6 +297,17 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if getattr(cfg, "tariff_source", "custom") == "encja":          # ceny z encji (RCE, ENTSO-e, Nord Pool…) – tylko odczyt
         from . import ceny as CN
         cfg = CN.apply(cfg, states)
+    znana = cfg.tariff                                      # prawdziwe ceny: tylko te zapisujemy i na nich porównujemy taryfy
+    ceny_pr = None
+    if getattr(cfg, "price_forecast", False):              # do ogłoszenia cen na jutro plan liczy z prognozą z minionych tygodni
+        from ..holidays_uk import is_day_off
+        from . import cena_prognoza as CP
+        tar_pr, ceny_pr = CP.uzupelnij(cfg.tariff, prices or {}, now, lambda d: is_day_off(d, cfg.tariff.holidays))
+        cfg = replace(cfg, tariff=tar_pr)
+    from . import burza as BZ                              # zapas przed burzą (MeteoAlarm) i dodatki Octopus – tylko gdy użytkownik je dodał
+    from . import octopus_dod as OD
+    cfg, octo = OD.zastosuj(cfg, devices, states, tz, now)
+    storm = BZ.ostrzezenie(devices, states, tz, now)
     # minimalny poziom baterii prosto z falownika (gdy podłączony) – plan i falownik nigdy się nie rozjadą
     min_inv = inverter_min_pct(E.inverter or {}, states)
     if min_inv is not None and abs(min_inv - getattr(cfg, "battery_min_pct", 20.0)) >= 0.5:
@@ -368,6 +384,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             fc = [replace(s, load_kwh=max(0.02, float(s.load_kwh + x))) for s, x in zip(fc, dod)]
             lo = np.maximum(0.0, np.asarray(lo) + dod[:len(lo)])
             hi = np.maximum(lo, np.asarray(hi) + dod[:len(hi)])
+    fc = OD.bonusy(fc, octo)
     pv_day = sum(s.pv_kwh for s in fc[:48]) or 0.1
     solar_err = fm.accuracy["solar"].mae * 48 / pv_day
 
@@ -418,6 +435,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                     **lim_site)
     from . import okna as OK                               # taryfa z kilkoma tanimi porami: okno w falowniku jedzie za planem
     wymogi = ZM.zyczenia(zam, fc[:HORIZON_SLOTS], cfg.battery_kwh)
+    jedno = not own and all((E.inverter or {}).get(r) for r in OK.ROLE)      # jedno okno ładowania: zapas trzyma się tylko w nim, czyli przy pełnej baterii
+    zapas = BZ.zyczenia(storm, fc[:HORIZON_SLOTS], cfg.battery_kwh, jedno)
+    wymogi += zapas
+    if storm:
+        storm["zapas"] = 100 if jedno else storm["zapas"]
     toczone = OK.toczy(cfg, (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]], ZM.poza_oknem(wymogi, cfg.cheap_window))
     pcfg = PlannerConfig(normal_blocks_discharge=None if toczone else adapter.normal_blocks_discharge,
                          export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
@@ -589,9 +611,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import autoplan as AP                           # auto: godziny i koszt na tle gotowego planu domu
     from .ev import ev_device
     prows = [
-        {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p, "cena_eks": p.slot.export_p, "tanie": in_window(p.slot.start.time(), *win),
+        {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p + p.slot.bonus_p, "cena_eks": p.slot.export_p + p.slot.bonus_p, "tanie": in_window(p.slot.start.time(), *win),
          "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p)} for p in played]
-    auto_plan = None if car is None else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, prows, now)
+    auto_plan = None if car is None or (octo and octo["auto"]) else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, prows, now)
     from . import pompaplan as PP                          # pompa: kiedy brać mniej, a kiedy zrobić zapas ciepła
     from .pompa_ster import pump_device
     pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [])), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
@@ -621,7 +643,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, intents=zam_view, intents_state=zam,
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -654,7 +676,7 @@ def _intents_view(ZM, zam, brain, d, slots, soc_kwh, state, played, cap, now, me
     def koszt(dodatek):
         x = [replace(s, load_kwh=s.load_kwh + float(v)) if v else s for s, v in zip(slots, dodatek)]
         q = brain.follow(d.chosen, x, soc_kwh, state)[0]
-        return sum(p.cost_p for p in q) - q[-1].soc_end_kwh * refill
+        return sum(p.cost_p + p.slot.bonus_p * p.import_kwh for p in q) - q[-1].soc_end_kwh * refill
     out["sprzety"], zam = ZM.podpowiedzi(zam, slots, koszt, [p.state.value for p in played], now, measured)
     return out, zam
 
@@ -683,7 +705,7 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None, to
         brain.cfg = c
         plans[key] = plan(brain.site, slots, soc_kwh, c, state)
         played, _ = brain.follow(Candidate(key, plans[key]), slots, soc_kwh, state)
-        cost[key] = brain.cost(played, brain.hw) + brain.wear(played)
+        cost[key] = brain.cost(played, brain.hw) + brain.wear(played) + brain.short(played)
         if key == "nie":       # ładowanie: w tanim oknie albo tam, gdzie i tak jest w planie bez sprzedaży – nigdy drożej tylko po to, żeby sprzedać
             base = {p.slot.start for p in plans[key] if p.state is BatteryState.CHARGE}
             on = replace(on, charge_allowed=lambda s, base=base: s.start in base or cheap(s))
@@ -1514,7 +1536,7 @@ class Runner:
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy()},
-                         intents=(zam := self.store.intents_copy()))
+                         intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy())
             if r.intents_state is not None:
                 self.store.set_intents(r.intents_state, was=zam)
             dt = _time.monotonic() - t0
@@ -1624,7 +1646,8 @@ class Runner:
         self._sim_cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
         self._sim_cfg = replace(self._sim_cfg, battery_taper=getattr(r, "taper", ()))
         self._sim_miejsce = r.polozenie
-        t = self.cfg.tariff
+        t = getattr(r, "tariff", None) or self.cfg.tariff       # ceny z integracji zna tylko przeliczenie, nie ustawienia
+        self._sim_cfg = replace(self._sim_cfg, tariff=t)
         self.store.record_prices(t.half_hourly, t.half_hourly_export)
         T = self.store.tariffs_copy()
         # raz na dobę (doszedł nowy dzień), dopiero po powtórce minionych dni
@@ -1730,6 +1753,15 @@ class Runner:
             self.guard_step(states, now)
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
+        try:                                                  # nowe godziny albo sesja Octopus, ostrzeżenie pogodowe: plan od razu
+            from . import burza as BZ
+            from . import octopus_dod as OD
+            devs, tz = DV.all_devices(cfg, self.store.devices_copy()), getattr(self, "_tz", None) or now.tzinfo or ZoneInfo("Europe/London")
+            sig = (OD.podpis(devs, states, tz, now), BZ.ostrzezenie(devs, states, tz, now))
+            if sig != getattr(self, "_dodatki", (None, None)) and self.event_wake({"pl": "zmiana u Octopusa albo w ostrzeżeniach pogodowych", "en": "a change at Octopus or in weather warnings"}):
+                self._dodatki = sig
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] Octopus i pogoda – błąd: {e}", "en": f"[eManager] Octopus and weather – error: {e}"})
         from . import sprzedaz as SALE
         sale = SALE.holding(self.store, now)                  # sprzedaż trwa albo zaraz ruszy: nic innego samo się nie włącza
         share = None                                          # rozdzielacz nadwyżki: jedna decyzja dla auta i grzałki

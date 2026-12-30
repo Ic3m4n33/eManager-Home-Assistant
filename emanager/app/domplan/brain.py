@@ -204,8 +204,9 @@ class Brain:
         return w * sum(abs(p.soc_end_kwh - p.soc_start_kwh) for p in played) if w else 0.0
 
     def short(self, played: list[SlotPlan]) -> float:
-        """Ile brakuje do życzeń użytkownika (bateria pełna na godzinę, zapas) – w pensach kary."""
-        return sum(r.missing_p(p.slot.start, p.soc_start_kwh) for r in self.cfg.requirements for p in played) if self.cfg.requirements else 0.0
+        """Ile brakuje do życzeń użytkownika (bateria pełna na godzinę, zapas) – w pensach kary – i ile daje sesja Octopus (bonus_p)."""
+        out = sum(p.slot.bonus_p * (p.import_kwh - p.export_kwh) for p in played if p.slot.bonus_p)
+        return out + (sum(r.missing_p(p.slot.start, p.soc_start_kwh) for r in self.cfg.requirements for p in played) if self.cfg.requirements else 0.0)
 
     # ---- 2. candidates --------------------------------------------------------
     def candidates(self, scen: list[Scenario], soc: float, state: BatteryState,

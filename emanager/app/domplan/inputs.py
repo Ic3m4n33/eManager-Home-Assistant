@@ -58,13 +58,19 @@ class Tariff:
     # Gdy slot jest w mapie – używamy prawdziwej ceny; poza mapą (dalej niż jutro) – wzorzec „import_rates”.
     half_hourly: tuple[tuple[str, float], ...] = ()
     half_hourly_export: tuple[tuple[str, float], ...] = ()
+    okazje: tuple[tuple[str, float], ...] = ()      # pojedyncze półgodziny po niższej cenie (Octopus ładuje auto): wygrywa niższa
     holidays: str | None = None           # region świąt dla stawek „work/off” (np. „PL”); None = jak model zużycia
 
     def __post_init__(self):
         object.__setattr__(self, "_imp", dict(self.half_hourly))
         object.__setattr__(self, "_exp", dict(self.half_hourly_export))
+        object.__setattr__(self, "_okazje", dict(self.okazje))
 
     def import_at(self, dt: datetime) -> float:
+        p = self._import_at(dt)
+        return min(p, self._okazje.get(_slot_key(dt), p)) if self._okazje else p
+
+    def _import_at(self, dt: datetime) -> float:
         hh = self._imp.get(_slot_key(dt))
         if hh is not None:
             return hh

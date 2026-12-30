@@ -135,7 +135,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
             "pv_lo": _band(res, i, 0), "pv_hi": _band(res, i, 1),
             "zu_lo": round(res.band_lo[i], 3) if i < len(res.band_lo) else None,
             "zu_hi": round(res.band_hi[i], 3) if i < len(res.band_hi) else None,
-            "cena": round(s.import_p, 2), "cena_eks": round(s.export_p, 2),
+            "cena": round(s.import_p, 2), "cena_eks": round(s.export_p, 2), **({"bonus": round(s.bonus_p, 2)} if s.bonus_p else {}),
             "tanie": in_window(s.start.time(), *win),
             **({"auto": auto["sloty"][k][0]} if (k := s.start.strftime("%Y-%m-%dT%H:%M")) in auto.get("sloty", {}) else {}),
         })
@@ -216,6 +216,8 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
         "zamiary": getattr(res, "intents", None),
+        "octopus": getattr(res, "octopus", None), "burza": getattr(res, "storm", None),
+        "ceny_prognoza": getattr(res, "price_fc", None),
         "auto_plan": {k: v for k, v in auto.items() if k != "sloty"} or None,
         "pompa_plan": getattr(res, "pump_plan", None),
         "okna_toczone": bool(getattr(res, "okna_toczone", False)),

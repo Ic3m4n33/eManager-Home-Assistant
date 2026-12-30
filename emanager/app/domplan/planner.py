@@ -255,7 +255,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             # NORMAL: exact self-use flow, interpolated value
             nd = normal_delta(slot, s * STEP_KWH, blocked)
             f = slot_flows(site, slot, nd)
-            best_state[NORMAL] = f.cost(slot) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
+            best_state[NORMAL] = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
             arg_state[NORMAL] = (None, BatteryState.NORMAL)
             nat = nd / STEP_KWH
 
@@ -280,7 +280,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                 si = states.index(st)
                 tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
                 part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not reserve
-                v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
+                v = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
                 if v < best_state[si]:
                     best_state[si] = v
                     arg_state[si] = (d, st)
