@@ -484,7 +484,7 @@ def _score(e: dict, role: dict, brand_words: list[str], brand: str = "", role_ke
         sc += 2 if u in role["units"] else -2
     if e["stan"] in ("unavailable", "unknown", None):
         sc -= 1
-    if e["id"].split(".", 1)[-1].startswith("predbat_"):   # kopie encji tworzone przez Predbata – oryginał lepszy
+    if e["id"].split(".", 1)[-1].startswith("predbat_"):   # kopie encji tworzone przez inny program – oryginał lepszy
         sc -= 3
     if brand in DRIVERS:                                    # sterownik zna dokładne nazwy encji tej integracji
         if missing(brand, role_key) or owned_by_other(brand, role_key, e["id"]):

@@ -1,5 +1,12 @@
 # Changelog
 
+## Next version (not released)
+
+- **Inverter memory, your choice:** on an inverter with limited or unknown memory (Solis, SolaX and others) and a tariff with several cheap periods, choose *Protect the memory* or *Save more* with a daily write limit. The card shows what *Save more* would bring on your own days. **Protecting is the default, so on such a tariff the battery now charges only in the main cheap period until you choose *Save more*.** Tariffs with one cheap period are unchanged.
+- **Steadier usage forecast:** it now learns from up to 28 days, with recent days counting more and weekends kept apart.
+- **Octopus Power Down:** eManager can join every session for you. The switch is off until you turn it on, and if joining fails you are told.
+- **Two inverters:** a second Deye, Sunsynk or other inverter through Solarman is now set together with the main one. Before, it was only counted in the plan.
+
 ## 0.38.0
 **One decision about surplus sun, safer car charging**
 

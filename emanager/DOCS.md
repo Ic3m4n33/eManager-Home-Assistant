@@ -703,10 +703,10 @@ recalculates the plan. It refuses if the plan was recalculated since you looked 
 nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. The
 button is for Solis and SolaX in Monitor; in Trial it is hidden, and other inverters are set by Control mode.
 
-**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** Half-hourly prices (Agile), Cosy, or a cheap weekend have
+**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** This happens only after you choose *Save more* (section 8a, Inverter memory). Half-hourly prices (Agile), Cosy, or a cheap weekend have
 more than one good time to charge, but these inverters are given one charge window. So eManager writes the hours of the next worthwhile
 charge into it and, once that has passed or the battery has reached its target, the hours of the one after. When nothing more is
-planned the window is empty (00:00–00:00), because the inverter repeats it every day. Expect about 10 to 20 written values a day. A plain
+planned the window is empty (00:00–00:00), because the inverter repeats it every day. Expect up to your daily limit of written values. A plain
 two-rate tariff works as before: the window stays on the whole cheap period. **If you switch Control off or remove eManager, set your
 usual charge hours on the inverter again**, because it is left with the last window written.
 

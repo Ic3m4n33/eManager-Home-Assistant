@@ -1204,7 +1204,7 @@ def _debug_lines(snap: dict) -> dict:
 
 def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
     """% baterii na początku każdego slotu (8 dni) i liczba zmian ustawień falownika dzień po dniu –
-    potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod Predbatem)."""
+    potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod innym programem)."""
     E = cfg.entities
     tail = starts[-8 * D.SLOTS_PER_DAY:]
     soc_hist, changes, capacity, meter, taper, moc_w = [], {}, None, {}, (), None

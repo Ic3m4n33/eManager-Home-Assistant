@@ -1,7 +1,7 @@
 """Powtórka minionych dni na PRAWDZIWYCH danych – uczciwe porównanie strategii i autostrojenie.
 
 Dla każdej zakończonej doby (zużycie, słońce i % baterii z Home Assistant) liczymy koszt prądu:
-  • RZECZYWISTOŚĆ – to, co naprawdę się stało (np. pod sterowaniem Predbat): przepływy energii
+  • RZECZYWISTOŚĆ – to, co naprawdę się stało (np. pod sterowaniem innego programu): przepływy energii
     odtworzone z prawdziwego % baterii co pół godziny,
   • STAŁE TOU     – ładowanie do 100 % w tanim oknie, poza nim normalna praca,
   • eMANAGER      – decyzja co godzinę, WYŁĄCZNIE na prognozach, które eManager miał w danej chwili
