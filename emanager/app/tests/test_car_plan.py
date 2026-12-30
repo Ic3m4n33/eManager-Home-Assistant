@@ -126,7 +126,7 @@ class Client:
         return {"state": str(self.v[e])}
 
 
-def drive(p, r, tryb="inteligentny", start=D0, hours=16, soc=50.0, full=100.0, cfg=CFG, sale=lambda t: False, btn=None):
+def drive(p, r, tryb="inteligentny", start=D0, hours=16, soc=50.0, full=100.0, cfg=CFG, sale=lambda t: False, btn=None, pv=0):
     """Co minutę prawdziwy ev.step, co pół godziny nowy plan; auto 60 kWh ładuje się tyle, ile pozwala limit."""
     s, c, log = Store(None), Client(), []
     s.control_copy = lambda: ctl(tryb)
@@ -141,7 +141,7 @@ def drive(p, r, tryb="inteligentny", start=D0, hours=16, soc=50.0, full=100.0, c
                         "auto_plan": AP.policz(car(**p), s.ev_copy(), s.control_copy(), x, cfg, [q for q in r if q["t"] >= now.strftime("%Y-%m-%dT%H:%M")], now)}
         if btn == m:
             EV.charge_now(s, True, now)
-        out = EV.step(c, s, cfg, [car(**p)], x, {"pv": 0, "dom": 400 + w, "siec": 400 + w, "bateria": 0, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "a", "w": w}]}, now, selling=sale(now))
+        out = EV.step(c, s, cfg, [car(**p)], x, {"pv": pv, "dom": 400 + w, "siec": 400 + w - pv, "bateria": 0, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "a", "w": w}]}, now, selling=sale(now))
         soc += w / 60000 / 60 * 100 * AP.EFF
         log.append((now, w, c.v["number.dis"], out["stan"]))
     return soc, log, c, s
@@ -177,6 +177,22 @@ def test_comfort_without_a_way_to_hold_the_battery_waits_unless_asked():
     _, log, *_ = drive({}, rows(), "komfort", hours=3, cfg=no)
     assert not any(w for _, w, *_ in log) and log[-1][3] == "bez_trzymania"
     assert drive({}, rows(), "komfort", hours=3, cfg=no, btn=30)[0] > 60
+
+
+def test_comfort_takes_the_spare_sun_when_the_battery_cannot_be_held():
+    """Znalezione przez losowe domy: bateria pełna, słońce szło do sieci, a auto stało i czekało na noc."""
+    no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
+    _, log, *_ = drive({}, rows(), "komfort", hours=3, cfg=no, pv=3000)
+    on = [w for _, w, *_ in log[5:]]
+    assert min(on) >= 1380 and max(on) <= 2600 and log[-1][3] == "slonce"       # tylko słońce: nic z sieci ani z baterii domu
+
+
+def test_one_price_and_no_way_to_hold_the_battery_charges_once_it_is_empty():
+    """Losowy dom 3: jedna cena, baterii nie da się zatrzymać – auto nie dostało nic. Pusta bateria i tak nic nie odda, więc wtedy wolno."""
+    no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
+    r = rows(lambda t: 27.0, tanie=lambda t: False, bateria=lambda t: 20 if t.hour < 8 else 60)
+    a = plan(r, cfg=no, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert a["zabraknie_kwh"] == 0 and all(b["od"][11:] < "07:00" for b in a["godziny"])
 
 
 def test_manual_never_touches_the_charger():

@@ -209,6 +209,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     lo_exp = max(lo, math.ceil(cfg.export_floor_kwh / STEP_KWH - 1e-6))
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
+    CHARGE, index = BatteryState.CHARGE, {st: i for i, st in enumerate(states)}
+    CH, EX = index[CHARGE], index[BatteryState.EXPORT]
     # ile zdąży się naładować w pół godziny z danego poziomu (prawie pełna bateria przyjmuje mniej, ale zawsze rusza dalej)
     max_ch = {s: max(1, _grid(b.charge_gain(s * STEP_KWH, site.planned_charge_w, SLOT_HOURS))) if site.planned_charge_w > 0 else 0
               for s in range(lo, hi + 1)}
@@ -238,7 +240,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     for t in range(n - 1, -1, -1):
         slot = slots[t]
         V_t, ch_t = {}, {}
-        flows_cache: dict[int, Flows] = {}   # controlled-move flows depend on slot and step only
+        move: dict[int, tuple] = {}          # sterowany ruch o d kroków kosztuje w tej półgodzinie tyle samo z każdego poziomu: (koszt, czy bierze z sieci)
         blocked = bool(cfg.normal_blocks_discharge and cfg.normal_blocks_discharge(slot))
         entry_cost = [cfg.entry_penalty_p[st] + (cfg.extra_entry_penalty(slot, st)
                       if cfg.extra_entry_penalty else 0.0) for st in states]
@@ -247,6 +249,12 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
         reserve = any(r.holds(slot.start) for r in cfg.requirements)
         wanted = [r for r in cfg.requirements if r.od <= slot.start <= r.do]
+
+        def cost_of(d: int) -> tuple:
+            f = slot_flows(site, slot, d * STEP_KWH)
+            tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
+            move[d] = m = (f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(d) * STEP_KWH + tie, f.grid_to_battery_kwh > 1e-9)
+            return m
 
         for s in range(lo, hi + 1):
             best_state = [INF] * len(states)
@@ -259,38 +267,35 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             arg_state[NORMAL] = (None, BatteryState.NORMAL)
             nat = nd / STEP_KWH
 
-            options: dict[int, BatteryState] = {}
-            if nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot)):
-                options[0] = BatteryState.HOLD
-            if reserve and can_charge:                 # zapas: okno ładowania trwa, bateria stoi, dom bierze z sieci
-                options[0] = BatteryState.CHARGE
-            for d in range(max(math.floor(nat), 0) + 1, min(max_ch[s], hi - s) + 1) if can_charge else ():
-                options[d] = BatteryState.CHARGE
+            # ruchy sterowane: trzymanie, ładowanie z sieci, sprzedaż
+            if (reserve and can_charge) or (nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot))):
+                st = CHARGE if reserve and can_charge else BatteryState.HOLD     # zapas: okno ładowania trwa, bateria stoi, dom bierze z sieci
+                m = move.get(0) or cost_of(0)
+                if st is not CHARGE or m[1] or reserve:
+                    best_state[index[st]] = m[0] + V_next[s][index[st]]
+                    arg_state[index[st]] = (0, st)
+            if can_charge:
+                top = min(max_ch[s], hi - s)
+                for d in range(max(math.floor(nat), 0) + 1, top + 1):
+                    cost, grid = move.get(d) or cost_of(d)
+                    if grid:                           # samo słońce to po prostu NORMAL
+                        v = cost + V_next[s + d][NORMAL if cfg.full_power and d < top and not reserve else CH]
+                        if v < best_state[CH]:
+                            best_state[CH] = v
+                            arg_state[CH] = (d, CHARGE)
             if can_export:
                 for d in range(-min(max_dis, max(s - lo_exp, 0)), min(math.ceil(nat), 0)):
                     if -d * STEP_KWH * b.discharge_eff <= ac_room + 1e-9:
-                        options[d] = BatteryState.EXPORT
-
-            for d, st in options.items():
-                f = flows_cache.get(d)
-                if f is None:
-                    f = flows_cache[d] = slot_flows(site, slot, d * STEP_KWH)
-                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9 and not (reserve and d == 0):
-                    continue  # solar alone does this - that is just NORMAL
-                si = states.index(st)
-                tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not reserve
-                v = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
-                if v < best_state[si]:
-                    best_state[si] = v
-                    arg_state[si] = (d, st)
+                        v = (move.get(d) or cost_of(d))[0] + V_next[s + d][EX]
+                        if v < best_state[EX]:
+                            best_state[EX] = v
+                            arg_state[EX] = (d, BatteryState.EXPORT)
 
             best_by_prev = [INF] * len(states)
             arg_by_prev = [None] * len(states)
+            can = [si for si in range(len(states)) if arg_state[si] is not None]
             for pi in range(len(states)):
-                for si in range(len(states)):
-                    if arg_state[si] is None:
-                        continue
+                for si in can:
                     v = best_state[si] + (0.0 if pi == si else entry_cost[si])
                     if v < best_by_prev[pi]:
                         best_by_prev[pi] = v

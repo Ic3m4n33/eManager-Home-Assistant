@@ -1,8 +1,9 @@
 # eManager – user guide
 
 eManager is a home energy **advisor** for Home Assistant. It reads your inverter, battery, solar forecast,
-tariff and other devices, plans the next 48 hours and explains its decisions. It **never changes anything** in
-the inverter, battery, Eddi or charger; it only reads them and publishes its own `sensor.emanager_*` sensors.
+tariff and other devices, plans the next 48 hours and explains its decisions. In **Monitor** and **Trial** it only
+reads and publishes its own `sensor.emanager_*` sensors. It changes the inverter, battery, Eddi, charger or heat pump
+only in **Control**, and only the devices you switch on there.
 
 This guide shows **what** each part does, **where** to find it, and **how** to set it up. The app's labels are
 written as *English / Polish*.

@@ -48,8 +48,8 @@ async function go(tab) { where = tab; await closeSheet();
   await wait(700); await health();
   const n = await p.evaluate(() => window.__n || 0); await wait(1000); const k = await p.evaluate(() => window.__n || 0); if (k - n > 4) fail(`ekran rysuje się bez przerwy: ${k - n} razy w sekundę`); }
 async function health() {                                 // co widać: puste miejsca, „undefined”, wyjście poza ekran
-  const r = await p.evaluate(() => { const t = document.body.innerText; return {junk: (t.match(/.{0,30}(undefined|NaN|\[object|null\b|Infinity|\{\w\}).{0,20}/) || [])[0], over: document.documentElement.scrollWidth - innerWidth, len: t.length}; });
-  if (r.junk) fail("na ekranie widać „" + r.junk + "”"); if (r.over > 1) fail("strona szersza niż ekran o " + r.over + " px"); if (r.len < 150) fail("pusta strona"); }
+  const r = await p.evaluate(() => { const t = document.body.innerText; return {junk: (t.match(/.{0,30}(undefined|NaN|\[object|null\b|Infinity|\{\w\}).{0,20}/) || [])[0], over: document.documentElement.scrollWidth - innerWidth, len: t.length, kto: [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest("svg") && !/^g-/.test(e.className)).slice(0, 4).map((e) => e.tagName + "." + e.className + "#" + e.id + " " + e.textContent.trim().slice(0, 40)).join(" | ")}; });
+  if (r.junk) fail("na ekranie widać „" + r.junk + "”"); if (r.over > 1) fail("strona szersza niż ekran o " + r.over + " px: " + r.kto); if (r.len < 150) fail("pusta strona"); }
 
 const TABS = ["teraz", "plan", "raporty", "dlaczego", "nauka", "ustawienia", "urzadzenia", "powiadomienia", "diagnostyka", "aplikacja"];
 const DEL = /"act":"del"|usun|wyczysc|wipe|clear|reset|restore/i;     // kasowanie: osobny krok na końcu

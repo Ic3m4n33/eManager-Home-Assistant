@@ -211,6 +211,7 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         store.ev_update(stan="brak_auta", prad=None)
         return {"stan": "brak_auta"}
     p = d.get("parametry") or {}
+    from . import live
     from . import okna as OK
     cheap_now = in_window(now.time(), *cfg.cheap_window)
     cheap = cheap_now and not selling                               # w czasie sprzedaży z baterii samo nic się nie włącza; tylko „Ładuj teraz”
@@ -242,7 +243,7 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     # nadwyżka słońca (opcja): moc z paneli, która BEZ auta poszłaby w eksport; prąd z baterii się nie liczy (flow.solar_surplus_w),
     # a gdy eManager sprzedaje z baterii (selling), auto z nadwyżki nie ładuje.
     # Bateria domu ma pierwszeństwo samoistnie: gdy się ładuje, eksportu nie ma, więc nadwyżki dla auta też nie.
-    solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if p.get("slonce") and not selling else 0.0
+    solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if (p.get("slonce") or komfort) and not selling else 0.0
     if przydzial is not None and p.get("slonce"):
         solar_a = przydzial["auto_w"] / V + 1e-6
     solar_ok = solar_a >= MIN_A
@@ -260,19 +261,31 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         store.ev_update(moc_max_w=round(car_w))                      # ile to auto naprawdę bierze – z tą mocą liczy plan
     toczone = bool((store.snapshot() or {}).get("okna_toczone"))
     stoi = OK.bateria_stoi(cfg, store.snapshot(), states, now) if toczone else cheap_now       # okno falownika nie zawsze jest całym tanim oknem
+    if not stoi and flow.get("bateria_znana", True) and (_num(flow.get("bateria")) or 0.0) > -100:      # pusta bateria nic nie odda: nie ma czego trzymać
+        dom_soc = _num((states.get(getattr(cfg.entities, "soc", None)) or {}).get("state"))
+        dno = live.inverter_min_pct(getattr(cfg.entities, "inverter", None) or {}, states)
+        dno = dno if dno is not None else float(getattr(cfg, "battery_min_pct", 0) or 0)
+        stoi = dom_soc is not None and dom_soc <= dno + AP.PUSTA_PCT
     poza = (bool(plan) or toczone) and not override and cheap and not stoi and target > 0      # z sieci poza tanim oknem: bateria domu musi stać
     if car_w > 500 or not cur:
         store.ev_update(pobor_t=now.isoformat(timespec="seconds"))
     bierze = car_w > 500 or not cur or not ev.get("pobor_t") or (now - datetime.fromisoformat(ev["pobor_t"])).total_seconds() < IDLE_S
+    tylko_slonce = False
     trzyma = poza and bierze                                         # auto pełne i nic nie bierze → bateria domu wraca do pracy
     if trzyma and not dry:
         if AP.moze_trzymac(cfg, d):
             _hold(client, store, cfg, ev, now, notice)
         if not store.ev_copy().get("trzyma"):
-            target = 0.0
+            tylko_slonce = solar_ok and head >= MIN_A                 # baterii nie da się zatrzymać: z sieci czekamy, ale słońce, które idzie do sieci, auto bierze od razu
+            target = float(min(emax, head, int(solar_a))) if tylko_slonce else 0.0
+            if tylko_slonce and marka:
+                target = LA.cel(d, target, True, pelny, cur == 0)
+            ze_slonca = ze_slonca or tylko_slonce
             store.ev_update(bez_trzymania=now.strftime("%Y-%m-%d"))  # dziś już się nie uda (np. limit zapisów) – plan wybierze inne godziny
     why = ("pelne" if done else ("komfort" if komfort else "okno") if cheap and not past_dep
            else "teraz" if override else "slonce" if solar_ok else "po_wyjezdzie" if past_dep else "dostalo" if dostalo else "plan" if plan else "czeka")
+    if tylko_slonce and target:
+        why = "slonce"
     if allowed and target == 0:
         why = "bez_trzymania" if poza else "bezpiecznik"
     if selling and why in ("czeka", "plan", "dostalo"):

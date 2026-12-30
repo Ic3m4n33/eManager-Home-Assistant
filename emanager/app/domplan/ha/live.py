@@ -643,7 +643,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from .ev import auta
     prows = [
         {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p + p.slot.bonus_p, "cena_eks": p.slot.export_p + p.slot.bonus_p, "tanie": in_window(p.slot.start.time(), *win),
-         "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p)} for p in played]
+         "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p),
+         "bateria": 100 * max(p.soc_start_kwh, p.soc_end_kwh) / cfg.battery_kwh} for p in played]
     auto_plan, auto_plany, arows = None, {}, prows
     for i, a in enumerate([] if car is None or (octo and octo["auto"]) else auta(devices or [])):       # każde następne auto widzi w planie prąd poprzednich
         ap = AP.policz(a, car["ev"] if not i else {**((car["ev"].get("auta") or {}).get(a["id"]) or {}), "trzyma": car["ev"].get("trzyma")}, car["control"], states, cfg, arows, now)
@@ -1289,7 +1290,7 @@ def _first_difference(brain, d, soc_kwh, state_now, window_open, now, cap, lang=
     Zwraca dane (czas, stany, % baterii) – tekst w wybranym języku robi next_change_text()."""
     if d.chosen.key == "current_settings":
         return None
-    cands = {c.key: c for c in brain.candidates(d.scenarios, soc_kwh, state_now, window_open)}
+    cands = {c.key: c for c in d.candidates}               # te same opcje, które przed chwilą policzyło decide()
     if "current_settings" not in cands:
         return None
     exp = next(s for s in d.scenarios if s.key == "expected")

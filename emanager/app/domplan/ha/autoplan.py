@@ -24,6 +24,7 @@ EFF = 0.9                 # z gniazdka do baterii auta
 FUSE_MARGIN = 0.9
 SUN_PART = 0.6            # tyle z prognozowanej nadwyżki słońca uznajemy za pewne
 HALF = timedelta(minutes=30)
+PUSTA_PCT = 1.0           # tyle ponad zapas to wciąż „pusta bateria” (dokładność odczytu)
 STALE = timedelta(hours=2)  # starszego planu ładowarka nie słucha
 GAP_S = 300               # dłuższej przerwy w odczytach nie doliczamy do energii sesji
 LOST_H = 6                # po tak długiej przerwie nie wiadomo, czy to wciąż to samo podłączenie
@@ -101,13 +102,13 @@ def policz(d: dict | None, ev: dict, control: dict, states: dict, cfg, rows: lis
     do = gotowe_na(p.get("wyjazd"), cfg.cheap_window, now)
     w = wybierz(rows, kwh, now, do, kw, float(getattr(cfg, "main_fuse_a", 0) or 0), moze_trzymac(cfg, d),
                 bool(p.get("drozej")) or komfort, bool(p.get("slonce")) and not komfort, zaraz=komfort, bez=None if ev.get("trzyma") else ev.get("bez_trzymania"),
-                wiecej=0.0 if komfort or not _num(p.get("min_proc")) else (brakuje_kwh(d, ev, states, reszta=True) or 0.0) - kwh)
+                pusta=float(getattr(cfg, "battery_min_pct", 0) or 0) + PUSTA_PCT, wiecej=0.0 if komfort or not _num(p.get("min_proc")) else (brakuje_kwh(d, ev, states, reszta=True) or 0.0) - kwh)
     return {**w, "potrzeba_kwh": round(kwh, 1), "do": do.strftime("%Y-%m-%dT%H:%M"), "wykonuje": control.get("tryb") == "sterowanie"}
 
 
-def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False, wiecej=0.0, bez=None) -> dict:
+def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False, wiecej=0.0, bez=None, pusta=0.0) -> dict:
     """zaraz: od razu po kolei zamiast od najtańszej (Komfort). wiecej: ile ponad minimum wolno dołożyć prądem tańszym od własnego słońca.
-    bez: dzień, w którym baterii nie da się już zatrzymać (limit zapisów)."""
+    bez: dzień, w którym baterii nie da się już zatrzymać (limit zapisów). pusta: od tego poziomu w dół bateria i tak nic nie odda, więc nie trzeba jej trzymać."""
     now = now.replace(tzinfo=None)
     tanie_do = max((r["cena"] for r in rows if r.get("tanie")), default=None)
     # bez taniego okna (jedna cena przez całą dobę) żadna godzina nie jest „droższa”: auto dostaje najtańsze z tych, które są
@@ -120,7 +121,7 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
             continue
         wolne = kw if not fuse_a else min(kw, fuse_a * FUSE_MARGIN * V / 1000 - (r.get("import") or 0) * 2)
         tani = r.get("tanie") or tanie_do is None or (tanie_do is not None and r["cena"] <= tanie_do + 0.01)
-        if wolne >= MIN_KW and (r.get("tanie") or (trzyma and r["t"][:10] != bez)) and (tani or drozej):
+        if wolne >= MIN_KW and (r.get("tanie") or (trzyma and r["t"][:10] != bez) or (r.get("bateria") if r.get("bateria") is not None else 100) <= pusta) and (tani or drozej):
             siec.append((0 if zaraz else round(r["cena"], 1), t, wolne * h, r["cena"], (r.get("cena_eks") or 0) - r["cena"]))
         slon = min(kw, (r.get("eksport") or 0) * 2)
         if slonce and not r.get("tanie") and slon >= MIN_KW and (r.get("cena_eks") or 0) < r["cena"]:
