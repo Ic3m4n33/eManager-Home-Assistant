@@ -576,7 +576,10 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
     from ..planner import plan
     from .sprzedaz import blocks
     floor = max(sell["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
-    on = replace(brain.cfg, export_allowed=adapter.export_allowed, export_floor_kwh=cfg.battery_kwh * floor / 100)
+    win = cfg.cheap_window
+    cheap = lambda s: win[0] != win[1] and in_window(s.start.time(), *win)      # noqa: E731 – jedna cena całą dobę = bez taniego okna
+    # w tanim oknie bateria się ładuje: sprzedaż w jego środku dzieliłaby ładowanie na dwie części (jedno okno w falowniku, więcej zapisów)
+    on = replace(brain.cfg, export_allowed=lambda s: adapter.export_allowed(s) and not cheap(s), export_floor_kwh=cfg.battery_kwh * floor / 100)
     plans, cost, keep = {}, {}, brain.cfg
     for key in ("nie", "tak"):
         c = on if key == "tak" else keep
@@ -584,9 +587,9 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
         plans[key] = plan(brain.site, slots, soc_kwh, c, state)
         played, _ = brain.follow(Candidate(key, plans[key]), slots, soc_kwh, state)
         cost[key] = brain.cost(played, brain.hw) + brain.wear(played)
-        if key == "nie":       # sprzedaż nie dokłada ładowania droższego niż to, które i tak jest w planie
-            dear = [p.slot.import_p for p in plans[key] if p.state is BatteryState.CHARGE]
-            on = replace(on, charge_max_p=max(dear + [min(s.import_p for s in slots) + 0.5]))
+        if key == "nie":       # ładowanie: w tanim oknie albo tam, gdzie i tak jest w planie bez sprzedaży – nigdy drożej tylko po to, żeby sprzedać
+            base = {p.slot.start for p in plans[key] if p.state is BatteryState.CHARGE}
+            on = replace(on, charge_allowed=lambda s, base=base: s.start in base or cheap(s))
     brain.cfg = keep
     gain = round(cost["nie"] - cost["tak"], 1)
     found = blocks(plans["tak"], brain.site, floor)
@@ -861,10 +864,12 @@ def _days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now, days: int = 7, s
             if r is not None and a and a[0] is not None and a[1] is not None:
                 pv_s += a[1]; zu_s += a[0]; imp += r[0]; exp += r[1]; cost += r[2]
                 earned += r[1] * cfg.tariff.export_at(t)
-                sold += max(0.0, r[1] - max(0.0, a[1] - a[0]))          # oddane ponad nadwyżkę słońca = z baterii
                 if s0 is not None and s1 is not None:
                     dk = (s1 - s0) * cap / 100                            # energia zmagazynowana (+) / oddana (−)
                     b_in += max(0.0, dk); b_out += max(0.0, -dk)
+                    # sprzedane z baterii: oddane ponad nadwyżkę słońca, ale nie więcej, niż bateria wtedy oddała
+                    # (przy zmiennych chmurach sama średnia z pół godziny pokazuje oddawanie bez udziału baterii)
+                    sold += min(max(0.0, r[1] - max(0.0, a[1] - a[0])), max(0.0, -dk))
                 if sky:
                     pot += sky(t)
                 done += 1
