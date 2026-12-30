@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from . import bezpiecznik as BC
 from . import tryby as TR
 from .adapter import in_window
 from .data import _num, pct
@@ -201,8 +202,13 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     boost = bool(e0.get("boost_do")) and now < datetime.fromisoformat(e0["boost_do"]) and not selling
     if komfort:
         boost = _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on)
+    slepo = boost and (flow or {}).get("bez_licznika_s", 0) >= BC.EDDI_S      # główny CT nie podaje odczytów: grzanie z sieci nie może iść w ciemno
+    if slepo:
+        store.eddi_update(boost_do=None)
     if selling:
         divert, why = False, "sprzedaz"
+    elif slepo:
+        divert, why = False, "odczyty"
     elif boost:
         divert, why = True, "tani_prad"
     elif przydzial is not None and not przydzial["woda"]:         # rozdzielacz: to słońce jest gdzie indziej więcej warte
@@ -233,9 +239,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
             divert, why = True, "slonce"
         else:
             divert, why = False, "czeka"
+    if why == "pobor" and (flow or {}).get("bez_licznika"):       # to nie brak słońca: w ciemno nie grzejemy z sieci
+        why = "odczyty"
     want = on_opt if divert else off_opt
     changing = cur is not None and str(cur).lower() != str(want).lower()
-    if changing and len(sw) >= (BACK_H if back else MAX_SWITCH_H) and why not in ("pobor", "z_baterii", "sprzedaz"):   # za dużo przełączeń – trzymamy obecny stan
+    if changing and len(sw) >= (BACK_H if back else MAX_SWITCH_H) and why not in ("pobor", "z_baterii", "sprzedaz", "odczyty"):   # za dużo przełączeń – trzymamy obecny stan
         divert, want, why = is_on, cur, "slonce" if is_on else "czeka"
         changing = False
     if changing:
@@ -272,7 +280,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     store.add_write(entry)
     if notice and why in ("pobor", "z_baterii"):
         notice("auto:" + entry["id"], *dlaczego_stop(T, now, devices, states, why == "z_baterii"))
-    elif notice:                                          # powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
+    elif notice and why != "odczyty":                     # o CT powie jedno wspólne powiadomienie (bezpiecznik.py); powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
         notice("auto:" + entry["id"],
                "Grzałka włączona: tryb Komfort dogrzeje wodę tanim prądem." if why == "tani_prad" else
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
@@ -320,6 +328,8 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
     minut = min(BOOST_MIN, int((k - now).total_seconds() // 60))
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
     if minut < 5:
+        return trwa
+    if (flow or {}).get("bez_licznika"):                   # w ciemno nie zaczynamy, więc auto nie musi robić miejsca
         return trwa
     store.eddi_update(czeka_na_moc=now.isoformat(timespec="seconds"))          # auto robi miejsce na bezpieczniku (ev.py)
     if fuse and fuse_headroom_a(cfg, flow or {}, live_view(flow, [], d)["grzalka"], fuse, True) < HEATER_A - 1:      # auto oddaje o 1 A więcej, niż bierze grzałka

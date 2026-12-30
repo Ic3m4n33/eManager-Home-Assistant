@@ -307,6 +307,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     fut_starts = [slot_now + i * D.SLOT for i in range(FUTURE_SLOTS)]
     temp_fc = np.array([D.at_hour(hourly, t, "temp_c", float(temps[-1])) for t in fut_starts])
     states = client.states()
+    bez_cen = cfg.tariff
     # Taryfa Octopus (Agile): podmień ceny na prawdziwe półgodzinne z integracji (dziś + jutro) – tylko odczyt.
     if getattr(cfg, "tariff_source", "custom") == "octopus":
         from . import octopus as OCT
@@ -319,7 +320,20 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if getattr(cfg, "tariff_source", "custom") == "encja":          # ceny z encji (RCE, ENTSO-e, Nord Pool…) – tylko odczyt
         from . import ceny as CN
         cfg = CN.apply(cfg, states)
-    znana = cfg.tariff                                      # prawdziwe ceny: tylko te zapisujemy i na nich porównujemy taryfy
+    ceny_brak = False
+    if getattr(cfg, "tariff_source", "custom") in ("octopus", "encja", "plan") and (
+            cfg.tariff is bez_cen or (cfg.tariff.is_half_hourly and slot_now.strftime("%Y-%m-%dT%H:%M") not in dict(cfg.tariff.half_hourly))):
+        # integracja nic nie podała albo podaje tylko minione ceny
+        from . import ceny as CN
+        zn, do_planu, pewna = CN.zapas(bez_cen, prices or {}, now)
+        if do_planu is None:
+            raise LiveError("e.no_prices")
+        ceny_brak = True
+        warn.append(("w.no_prices" if bez_cen.import_rates else "w.no_prices_avg", {}))
+        cfg = replace(cfg, tariff=do_planu)
+        if sell and not pewna and not bez_cen.import_rates:                        # po średniej cenie nie sprzedajemy
+            sell = {**sell, "aktywna": False}
+    znana = zn if ceny_brak else cfg.tariff                 # prawdziwe ceny: tylko te zapisujemy i na nich porównujemy taryfy
     ceny_pr = None
     if getattr(cfg, "price_forecast", False):              # do ogłoszenia cen na jutro plan liczy z prognozą z minionych tygodni
         from ..holidays_uk import is_day_off
@@ -783,6 +797,7 @@ def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> in
 MIN_WORTH_P = 5.0        # poniżej tej korzyści (48 h, w pensach) nie proponujemy żadnej zmiany w falowniku
 AHEAD_SHOW_H = 14        # zmianę „zawczasu” pokazujemy najwcześniej tyle godzin przed terminem
 FROZEN_S = 360                                         # tyle bez najmniejszej zmiany odczytów znaczy, że stoją
+FROZEN_ZGRUBNY_S = 1800
 FROZEN_MIN_S = 150                                     # a tyle, gdy licznik zwykle odświeża się co minutę
 
 
@@ -1613,6 +1628,7 @@ class Runner:
                 self.log(_debug_lines(snap))
             self.maybe_replay(r)
             self.maybe_tariffs(r)
+            self._ceny_brak(snap, r.now)
         except Exception as e:  # noqa: BLE001 – pętla ma działać dalej
             dt = _time.monotonic() - t0
             transient = getattr(e, "transient", False)
@@ -1816,7 +1832,10 @@ class Runner:
             self._odczyt = (sig, now)
         rytm = getattr(self, "_rytm", [])
         prog = min(FROZEN_S, max(FROZEN_MIN_S, 2 * max(rytm))) if len(rytm) >= 10 else FROZEN_S      # szybki licznik: stoi już po 2,5 minuty
+        if all(not v or v % 100 == 0 for v in sig):            # odczyt zaokrąglony do 0,1 kW: spokojny dom naprawdę potrafi stać na tych samych liczbach
+            prog = FROZEN_ZGRUBNY_S
         f["zaciety"] = any(sig) and (now - self._odczyt[1]).total_seconds() >= prog
+        f["zaciety_od"] = self._odczyt[1]
         f["dom_szczyt_w"] = (self.store.snapshot() or {}).get("dom_szczyt_w")
         from . import okna as OK
         f["ladowanie_w"] = 1000 * (((self.store.snapshot() or {}).get("ladowanie") or {}).get("typowa_moc_kw") or 0)
@@ -1835,6 +1854,12 @@ class Runner:
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] Octopus i pogoda – błąd: {e}", "en": f"[eManager] Octopus and weather – error: {e}"})
         from . import sprzedaz as SALE
+        ct = {}
+        try:                                                  # główny CT bez odczytów: auto, bateria, woda i pompa zostają w granicach bezpiecznika
+            from . import bezpiecznik as BC
+            ct = BC.krok(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice)
+        except Exception as e:  # noqa: BLE001 – nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] odczyty głównego CT – błąd: {e}", "en": f"[eManager] main CT readings – error: {e}"})
         sale = SALE.holding(self.store, now)                  # sprzedaż trwa albo zaraz ruszy: nic innego samo się nie włącza
         share = None                                          # rozdzielacz nadwyżki: jedna decyzja dla auta i grzałki
         try:
@@ -1861,7 +1886,7 @@ class Runner:
             self.log({"pl": f"[eManager] nadmiar słońca – błąd: {e}", "en": f"[eManager] spare sun – error: {e}"})
         try:                                                  # pompa ciepła: przed sprzedażą, żeby zdążyła zwolnić prąd
             from . import pompa_ster as PS
-            PS.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, now, PS.zamiar(self.store, now), self.notice)
+            PS.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, now, BC.pompa_zamiar(ct, PS.zamiar(self.store, now)), self.notice)
         except Exception as e:  # noqa: BLE001 – pompa nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] pompa ciepła – błąd: {e}", "en": f"[eManager] heat pump – error: {e}"})
         selling = True                                        # błąd sprzedaży: ładowanie też czeka minutę
@@ -2034,6 +2059,8 @@ class Runner:
             brand = getattr(self.cfg, "inverter_brand", None)
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
                 return None
+            if self.store.ev_copy().get("ogranicz"):                       # bez odczytu z CT ładowanie jest zmniejszone: plan go nie cofa
+                return None
             if self.store.sale_copy().get("trwa"):                         # sprzedaż z baterii: ustawienia ładowania poczekają (jej koniec budzi przeliczenie)
                 return None
             if controller(brand) in ("givtcp", "profil"):                  # własny sterownik w pętli strażnika (givtcp / sterowniki)
@@ -2068,13 +2095,21 @@ class Runner:
                       "en": f"[eManager] CONTROL: write to the inverter – {e['opis']['en']} ({e['wynik']})"})
         return e
 
+    def _ceny_brak(self, snap: dict, now) -> None:
+        """Ceny z integracji nie przychodzą drugi przebieg z rzędu: jedno powiadomienie na dobę (na ekranie widać to od razu)."""
+        k = next((i for i, x in enumerate(snap.get("ostrzezenia_klucze") or []) if x in ("w.no_prices", "w.no_prices_avg")), None)
+        self._bez_cen = 0 if k is None else getattr(self, "_bez_cen", 0) + 1
+        if self._bez_cen >= 2:
+            t = snap["ostrzezenia"]
+            self.notice(f"ceny_brak:{now:%Y-%m-%d}", t["pl"][k], t["en"][k])
+
     def notice(self, key: str, pl_txt: str, en_txt: str) -> int:
         """Powiadomienie o zmianie automatycznej (rodzaj „zmiany”). Klucze „auto_limit:dzień” i „auto_pauza:dzień”
         wysyłamy najwyżej raz dziennie. Zwraca, na ile telefonów poszło."""
         from . import notify as NT
         s = {**NT.DEFAULTS, **(self.store.notify or {})}
         name, _, val = key.partition(":")
-        once = name in ("auto_limit", "auto_pauza", "auto_petla", "auto_duzo")
+        once = name in ("auto_limit", "auto_pauza", "auto_petla", "auto_duzo", "ceny_brak")
         if not s.get("zmiany", True) or (once and self.store.notify_sent.get(name) == val):
             return 0
         msg = pl_txt if (s.get("jezyk") or self.cfg.lang) == "pl" else en_txt

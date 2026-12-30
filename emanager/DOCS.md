@@ -783,6 +783,19 @@ for every half-hour from the meters, and History notes which days come from the 
 Enter your main fuse (for example 100 A) in **Devices → Electricity tariff**. The **Now** tab then shows the load on
 your connection in amps, in both directions (exporting loads the fuse too). The bar turns orange from 80% and red from 95%.
 
+**When the main current sensor (CT) stops reading**, eManager can't see how much the house takes, so in Control it limits everything it can:
+
+| Device | What happens |
+|---|---|
+| Car | At most 6 A, or it waits if even that might not fit next to your home's highest usual use and a charging battery. A second car waits. |
+| Hot water (Eddi) | Grid heating stops after 2 minutes. Surplus sun keeps going to water, because the Eddi has its own sensor. |
+| Battery | After 5 minutes (10 if the reading is stuck rather than missing) the charge current is lowered, but only if full power might not fit. Charge hours stored in the inverter are not touched. |
+| Heat pump | In Smart mode it gives up extra heating. It is never switched off. |
+
+You get one warning on screen and one phone message, then a note when readings are back. Normal settings return after 5 minutes of good readings.
+
+It can't limit the house itself, or the battery if the whole inverter stops answering: a Solis then keeps charging in the hours stored inside it, at the current set earlier. Inverters without a charge power setting in Home Assistant can't be lowered either. Your fuse is always the real protection, so set battery power and car current so that they normally fit together.
+
 #### Inverter and battery on the Now tab
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:

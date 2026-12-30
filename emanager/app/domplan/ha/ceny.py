@@ -318,3 +318,31 @@ def apply(cfg, states: dict):
     tar = Tariff(import_rates=rates, export_pence=cfg.tariff.export_pence, half_hourly=tuple(sorted(imp.items())),
                  half_hourly_export=cfg.tariff.half_hourly_export)
     return replace(cfg, tariff=tar)
+
+
+def zapas(tar: Tariff, ceny: dict, now: datetime):
+    """Integracja nie podała cen. → (prawdziwe ceny pobrane wcześniej + wpisane stawki, taryfa do planu, czy ta godzina ma pewną cenę).
+    Plan nie może stanąć ani zgadywać po cichu: ogłoszone już ceny zostają, dalej liczą się wpisane stawki,
+    a gdy ich nie ma – średnia tej samej półgodziny z ostatnich 7 zapisanych dni. Bez niczego → (tar, None, False)."""
+    t0 = now.replace(minute=now.minute // 30 * 30, second=0, microsecond=0, tzinfo=None)
+    dzis = t0.strftime("%Y-%m-%dT00:00")
+    imp = {k: v[0] for k, v in ceny.items() if k >= dzis and v[0] is not None}
+    exp = {k: v[1] for k, v in ceny.items() if k >= dzis and v[1] is not None}
+    znana = replace(tar, half_hourly=tuple(sorted(imp.items())), half_hourly_export=tuple(sorted(exp.items())))
+    pewna = t0.strftime("%Y-%m-%dT%H:%M") in imp
+    if tar.import_rates:
+        return znana, znana, pewna
+    dni = set(sorted({k[:10] for k in ceny if k < dzis})[-7:])
+    wz: dict = {}
+    for k, v in ceny.items():
+        if k[:10] in dni and v[0] is not None:
+            wz.setdefault(k[11:16], []).append(v)
+    if len(wz) < 48:
+        if not imp:
+            return tar, None, False
+        sr = round(sum(imp.values()) / len(imp), 2)                 # nowy użytkownik: średnia ze znanych cen, jak przy braku cen na jutro
+        return znana, replace(znana, import_rates=(Rate(time(0, 0), time(0, 0), sr),)), pewna
+    h2 = [f"{i // 2:02d}:{i % 2 * 30:02d}" for i in range(48)]
+    st = tuple(Rate(time(int(a[:2]), int(a[3:])), time(int(b[:2]), int(b[3:])), round(sum(v[0] for v in wz[a]) / len(wz[a]), 2))
+               for a, b in zip(h2, h2[1:] + h2[:1]))
+    return znana, replace(znana, import_rates=st), pewna

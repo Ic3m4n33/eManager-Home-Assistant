@@ -78,7 +78,9 @@ DOM_ZAPAS_W = 2500                                        # tyle zostaje dla dom
 
 
 def _ladowanie_w(cfg, flow: dict | None = None) -> float:
-    return float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or (flow or {}).get("ladowanie_w") or SiteSpec().grid_charge_w)
+    pelna = float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or (flow or {}).get("ladowanie_w") or SiteSpec().grid_charge_w)
+    ogr = (flow or {}).get("ladowanie_max_w")                # bez odczytu z CT ładowanie bywa zmniejszone (bezpiecznik.py)
+    return pelna if ogr is None else min(pelna, float(ogr))
 
 
 def _szczyt_domu(flow: dict | None) -> float:
@@ -94,11 +96,12 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
     tego domu i ładującej się baterii nie zmieści się nawet on, auto czeka."""
     bateria = cheap or flow.get("laduje_plan")
     grid = _num(flow.get("siec"))
-    if grid is not None and flow.get("siec_znana", True) and not flow.get("przyblizone"):
+    if grid is not None and flow.get("siec_znana", True) and not flow.get("przyblizone") or flow.get("bez_licznika") and _num(flow.get("dom")) is not None and flow.get("dom_znany", True):
+        grid = grid or 0.0
         wchodzi = max(0.0, grid) + (_num(flow.get("pv")) or 0.0) + max(0.0, -(_num(flow.get("bateria")) or 0.0))
         # auto bierze więcej, niż w ogóle wchodzi do domu: licznik się zaciął i pokazuje dom sprzed ładowania
         rest = max(0.0, grid) if car_w > wchodzi + 300 else max(0.0, grid - car_w)
-        if flow.get("zaciety"):                             # odczyt stoi w miejscu: nie widać, co dom właśnie włączył ani czy bateria zaczęła się ładować
+        if flow.get("zaciety") or flow.get("bez_licznika"):                             # odczyt stoi w miejscu: nie widać, co dom właśnie włączył ani czy bateria zaczęła się ładować
             dom = _num(flow.get("dom")) or 0.0
             rest = max(rest, max(dom - min(car_w, dom), _szczyt_domu(flow)) + (_ladowanie_w(cfg, flow) if bateria else 0.0))
             return min(MIN_A, int(fuse * FUSE_MARGIN - rest / V))
@@ -195,6 +198,16 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     return out
 
 
+def _inne_laduja(store, flow: dict, id_: str | None) -> bool:
+    """Czy to kolejne auto, a któreś wcześniejsze właśnie ładuje (dostało prąd albo go bierze)."""
+    kto = getattr(store, "kto", "")
+    if not kto:
+        return False
+    e = store._store.ev_copy()
+    return any((_num(x.get("prad")) or 0) > 0 for x in (e, *(v for k, v in (e.get("auta") or {}).items() if k != kto))) or \
+        any(x.get("kategoria") == "ev" and x.get("id") != id_ and (_num(x.get("w")) or 0) > 300 for x in flow.get("urzadzenia") or [])
+
+
 def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False,
          przydzial: dict | None = None) -> dict | None:
     """Jeden krok (co minutę). przydzial – decyzja rozdzielacza nadwyżki (gdy steruje); None = auto samo liczy nadwyżkę. Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
@@ -241,7 +254,9 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     # zapas bezpiecznika: wszystko, co idzie przez licznik, oprócz samego auta
     emax = LA.max_a(d, states)
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
-    head = fuse_headroom_a(cfg, flow, car_w, fuse, cheap) if fuse else int(emax)
+    head = fuse_headroom_a(cfg, flow, car_w, fuse, cheap) if fuse else min(MIN_A, int(emax)) if flow.get("bez_licznika") else int(emax)
+    if flow.get("bez_licznika") and _inne_laduja(store, flow, d.get("id")):       # nie widać, ile bierze dom: drugie auto czeka na pierwsze, żeby dwa razy 6 A nie zajęło tego samego miejsca
+        head -= MIN_A
     if marka and car_w < 500 and not cheap_now and flow.get("bateria_znana", True):   # poza tanim oknem bateria na czas ładowania staje: dom przejdzie wtedy na sieć
         head -= math.ceil(max(0.0, -(_num(flow.get("bateria")) or 0.0)) / V)
     if woda_czeka(store, now):                                       # Komfort wody czeka na miejsce: auto ustępuje grzałce

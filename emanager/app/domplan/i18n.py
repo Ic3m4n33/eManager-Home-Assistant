@@ -45,6 +45,12 @@ TEXT: dict[str, dict[str, str]] = {
                 "en": "Still needed for the first plan: {missing} – connect them on the Devices tab."},
     "e.history_short": {"pl": "eManager zbiera historię zużycia: {avail} z {need} potrzebnych dni. Plan pojawi się sam – nic nie trzeba ustawiać.",
                         "en": "eManager is collecting usage history: {avail} of the {need} days it needs. The plan will appear by itself – nothing to set up."},
+    "e.no_prices": {"pl": "Integracja z cenami prądu nie podaje cen i nie ma zapisanych wcześniejszych. Sprawdź ją w Home Assistant albo wpisz stawki w Urządzenia → Taryfa",
+                    "en": "The electricity price integration gives no prices and none were saved earlier. Check it in Home Assistant or enter your rates in Devices → Tariff"},
+    "w.no_prices": {"pl": "Integracja z cenami prądu nie podaje cen. Plan liczy z cen pobranych wcześniej, a dalej ze stawek wpisanych w Urządzenia → Taryfa. Sprawdź tę integrację w Home Assistant",
+                    "en": "The electricity price integration gives no prices. The plan uses the prices fetched earlier, then the rates entered in Devices → Tariff. Check that integration in Home Assistant"},
+    "w.no_prices_avg": {"pl": "Integracja z cenami prądu nie podaje cen. Plan liczy z cen pobranych wcześniej, a dalej ze średniej z ostatnich dni, i po takiej średniej nie sprzedaje prądu z baterii. Sprawdź tę integrację w Home Assistant",
+                        "en": "The electricity price integration gives no prices. The plan uses the prices fetched earlier, then the average of recent days, and does not sell battery power on that average. Check that integration in Home Assistant"},
     "e.no_soc": {"pl": "Brak odczytu poziomu baterii z {entity}", "en": "No battery level reading from {entity}"},
     # ---- zmiany w falowniku (tryb doradcy: tylko opis) ----
     "chg.tou_current": {"pl": "Prąd ładowania TOU", "en": "TOU charge current"},
