@@ -1539,7 +1539,8 @@ class Runner:
             self.guard_step(states, now)
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
-        sale = bool(self.store.sale_copy().get("trwa"))        # prąd z baterii idzie do sieci – to nie nadwyżka słońca
+        from . import sprzedaz as SALE
+        sale = SALE.holding(self.store, now)                  # sprzedaż trwa albo zaraz ruszy: nic innego samo się nie włącza
         try:                                                  # ładowarka auta (tryb Sterowanie / Próba)
             from . import ev as EV
             EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice, selling=sale)
@@ -1714,6 +1715,8 @@ class Runner:
             from .drivers import can_write, controller
             brand = getattr(self.cfg, "inverter_brand", None)
             if not can_write(brand):                                       # Deye / Huawei: tylko odczyt i rady
+                return None
+            if self.store.sale_copy().get("trwa"):                         # sprzedaż z baterii: ustawienia ładowania poczekają (jej koniec budzi przeliczenie)
                 return None
             if controller(brand) in ("givtcp", "profil"):                  # własny sterownik w pętli strażnika (givtcp / sterowniki)
                 return None
