@@ -1037,6 +1037,9 @@ const T = {
   ob_h_wlasne:"Policzę raz, nawet gdy to urządzenie ma też własny miernik w Urządzeniach. Jego prąd nie jest traktowany jak zwyczaj domu.", ob_h_pompa:"Policzę raz, nawet gdy pompa ma też własny miernik w Urządzeniach.", ob_h_pomin:"Nie dodaję tego do sumy obwodów, bo zawiera inne albo nie jest zużyciem.",
   or_t:"Na co idzie prąd", or_lead:"Dotknij wiersza, żeby zobaczyć dzień po dniu.", or_7:"7 dni", or_30:"30 dni", or_365:"Rok", or_p:"Koszt", or_kwh:"Zużycie", or_rest:"Reszta domu (bez podpisanego obwodu)", or_auto:"Samochód", or_woda:"Grzanie wody", or_pompa:"Pompa ciepła",
   or_wait:"Pierwsze liczby pojawią się po najbliższym przeliczeniu planu.", or_in:"w tym", or_sh:"{p}% całości", or_from:"Dane od {d}.", or_note:"Koszt liczę z ceny z danej półgodziny. Prąd ze słońca kosztuje 0, a prąd z baterii tyle, za ile ją naładowano, razem ze stratami. Opłata za dzień nie jest doliczona.", or_avg:"średnio dziennie",
+  nt_nadmiar:"Słońce idzie do sieci: kiedy włączyć zmywarkę albo pralkę (najwyżej raz dziennie)",
+  nd_now:"Bateria jest pełna i około {kw} kW słońca idzie teraz do sieci. To dobra chwila na zmywarkę, pralkę albo suszarkę.",
+  nd_plan:"{d} około {kwh} kWh słońca może pójść do sieci, mniej więcej między {od} a {do}. Zmywarkę, pralkę albo suszarkę najlepiej włączyć w tych godzinach.", nd_today:"Dziś", nd_tom:"Jutro",
   nt_obwody:"Obwody: lodówka stanęła, coś bierze wyraźnie więcej albo zostało włączone",
   nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Alarm baterii (rozbieżność z planem)", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"Błąd liczenia planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
@@ -1427,6 +1430,9 @@ const T = {
   ob_h_wlasne:"Counted once, even if this device also has its own meter in Devices. Its electricity isn't treated as a household habit.", ob_h_pompa:"Counted once, even if the heat pump also has its own meter in Devices.", ob_h_pomin:"Not added to the circuit total, because it contains others or isn't usage.",
   or_t:"Where the electricity goes", or_lead:"Tap a row to see it day by day.", or_7:"7 days", or_30:"30 days", or_365:"Year", or_p:"Cost", or_kwh:"Usage", or_rest:"Rest of the house (no labelled circuit)", or_auto:"Car", or_woda:"Water heating", or_pompa:"Heat pump",
   or_wait:"The first numbers appear after the next plan calculation.", or_in:"of which", or_sh:"{p}% of the total", or_from:"Data since {d}.", or_note:"Cost uses the price of each half-hour. Solar costs 0, and battery power costs what it was charged at, including losses. The daily charge is not included.", or_avg:"daily average",
+  nt_nadmiar:"Sun is going to the grid: when to run the dishwasher or washing machine (once a day at most)",
+  nd_now:"The battery is full and about {kw} kW of sun is going to the grid now. A good moment for the dishwasher, washing machine or dryer.",
+  nd_plan:"{d} about {kwh} kWh of sun may go to the grid, roughly between {od} and {do}. That is the best time for the dishwasher, washing machine or dryer.", nd_today:"Today", nd_tom:"Tomorrow",
   nt_obwody:"Circuits: the fridge stopped, something uses clearly more or was left on",
   nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"Battery alarm (doesn't match the plan)", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"Plan calculation error",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
@@ -2090,7 +2096,10 @@ function viewNow() {
     <button class="btn ghost" data-nfix="${k}" data-txt="${esc(t)}">${esc(tr("dg_fix"))}</button></div>`).join("")}</section>` : "";
   const oa = (d.obwody || {}).ostrzezenia || [];            // obwody: lodówka stanęła, coś zostało włączone… (tylko tutaj)
   const obw = `<section class="card s12" id="obwCard"${oa.length ? "" : ' style="display:none"'}>${oa.map((a) => `<div class="nfix">${icon("warn", 20, 'style="color:var(--orange);flex:none"')}<span class="brk">${esc(L(a.tekst))}</span></div>`).join("")}</section>`;
-  return `<div class="grid">${warns}${obw}
+  const nz = S.status && S.status.nadmiar, np = d.nadmiar && parseT(d.nadmiar.do) > new Date() ? d.nadmiar : null;     // słońce idzie do sieci (tylko tutaj)
+  const nt = nz ? tr("nd_now", {kw: num(nz.w / 1000, 1)}) : np ? tr("nd_plan", {d: tr(parseT(np.od).toDateString() === new Date().toDateString() ? "nd_today" : "nd_tom"), kwh: num(np.kwh, 1), od: hm(parseT(np.od)), do: hm(parseT(np.do))}) : "";
+  const nad = `<section class="card s12" id="nadCard"${nt ? "" : ' style="display:none"'}><div class="nfix">${icon("sun", 20, 'style="color:var(--yellow);flex:none"')}<span class="brk">${esc(nt)}</span></div></section>`;
+  return `<div class="grid">${warns}${obw}${nad}
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k))}</p>
       <div class="meta">${invChip}
@@ -3819,7 +3828,7 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("nadmiar")}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">

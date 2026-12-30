@@ -918,6 +918,10 @@ same: when the battery is full, or when there is little sun, they end up doing t
 one that costs practically the same as the cheapest, so the battery keeps as much reserve as it can for free. It pays when surplus sun is
 worth less in the grid or in the hot water than the cheap power you would not need to buy the next night.
 
+**Sun for the hot water.** With a temperature sensor on the cylinder eManager works out how much more sun the water can take today. It learns
+how many kWh one degree needs and at what temperature your heater stops by itself, from normal heating. Sun beyond that is valued at the export
+price, and the Now tab warns you when much of it is likely to be left over.
+
 **Use the battery earlier.** Inside its charge window the inverter does not take energy out of the battery, so
 with a full battery at 06:00 the house still draws from the grid until 08:00. eManager costs ending the window
 early as its own option. In winter it almost never wins: battery energy is worth the day rate later, more than
@@ -1003,6 +1007,7 @@ app), tick what you want, and press **Send test**.
 | Evening plan | every evening at your chosen time: tonight's charge, tomorrow's sun and tomorrow's cost |
 | Morning check | once a morning after the cheap window: when the battery was full (or how far it got), whether it charged slower than usual, and any forced charging in the last 24 h |
 | Oil below threshold | once a day (after 9:00) while the tank is below your threshold |
+| Spare sun | sun is going, or will go, to the grid with the battery full: when to run the dishwasher or washing machine; once a day at most |
 | Circuits | the fridge stopped, something always-on uses clearly more, or the oven was left on; once per event (needs *Home circuits*) |
 | Weekly summary | Mondays at 8:00: cost and self-sufficiency of the last 7 days |
 | Calculation error | at most once a day |

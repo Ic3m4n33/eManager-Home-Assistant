@@ -8,6 +8,7 @@ Wszystkie czasy wewnątrz planera są lokalne (bez strefy), jak w symulacji.
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -54,7 +55,7 @@ def slot_energy_kwh(series: list[tuple[datetime, float | None]], starts: list[da
     for i, s0 in enumerate(starts):
         s1 = s0 + SLOT
         # wartość obowiązująca na początku slotu = ostatnia zmiana przed s0
-        j = max(0, np.searchsorted(times, s0, side="right") - 1)
+        j = max(0, bisect_right(times, s0) - 1)
         if times[j] > s0 and j == 0:
             cur_t, cur_v = s0, None              # brak danych sprzed slotu
         else:

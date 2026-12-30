@@ -37,6 +37,8 @@ async function open(b, size, lang, step) {
     // plan auta: raz bez auta, raz z jedną, raz z kilkoma godzinami i brakiem
     x.wynik.pompa_plan = i % 5 ? {wykonuje: i % 2 > 0, sprzedaz_oplaca: null, godziny: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", zamiar: ["oszczedzaj", "magazynuj"][k], zysk_p_kwh: 9.5}))} : null;
     x.wynik.okna_toczone = i % 2 > 0;
+    // słońce idzie do sieci: zapowiedź, potem na żywo, potem nic
+    x.wynik.nadmiar = i % 3 === 1 ? {od: day + "T00:00", do: day + "T23:59", kwh: 3.4, jutro: false} : null; x.status.nadmiar = i % 3 === 2 ? {w: 2300} : null;
     // obwody: ostrzeżenie pojawia się na Teraz i znika
     x.wynik.obwody = {podwojne: i % 3 ? null : {obwody_kwh: 90, dom_kwh: 70, co: "Oven", w_czym: "Kitchen"}, ostrzezenia: Array.from({length: i % 3}, (_, k) => ({encja: "sensor.x" + k, co: "stoi", tekst: {pl: "Lodówka nie pobiera prądu od 05:17. Sprawdź, czy działa i czy jest podłączona.", en: "Fridge has used no electricity since 05:17."}}))};
     // ocena dnia: te same dni (nowy dochodzi raz na dobę), za to inne powody i długość tekstu

@@ -214,6 +214,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         T["przelaczenia"] = sw + [now]
         T["powod"] = why
 
+    from . import woda as WO                                  # ile kWh mieści zbiornik i przy ilu °C grzałka sama kończy
+    WO.ucz(store, T, WO.temperatura(d, states), lv["grzalka"], is_on, exp_avg)
     r1 = lambda v: None if v is None else round(v)   # noqa: E731
     store.eddi_update(stan=why, tryb=want, nadwyzka=wc.get("solar_kwh"),
                       teraz_w=r1(_win(T, "nadw", now, ON_WIN) if lv["nadwyzka_w"] is not None else None),

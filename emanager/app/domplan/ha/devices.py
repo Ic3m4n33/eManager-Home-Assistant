@@ -651,6 +651,10 @@ def driver_for(entities: list[dict]) -> str:
     return guess([e["id"].lower() for e in entities]) or "inny"
 
 
+# Stawki wpisane fabrycznie w konfiguracji dodatku. To nie są ceny użytkownika, więc przewodnik i tak o nie pyta
+EXAMPLE_RATES = [("00:30", "07:30", 15.0), ("07:30", "00:30", 30.0)]
+
+
 def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
     E = cfg.entities
     ov = (overrides or {}).get("rdzen", {})
@@ -691,6 +695,7 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
         d["nazwa"] = o.get("nazwa") or None
         if d["id"] == "taryfa":                                # który gotowy plan wybrano (tylko do pokazania)
             d["parametry"]["plan"] = (o.get("parametry") or {}).get("plan")
+            d["przyklad"] = not o and [(r["od"], r["do"], r["pensy"]) for r in d["parametry"]["taryfa"]] == EXAMPLE_RATES
     return devs
 
 

@@ -118,7 +118,7 @@ async function wzLoad() {
     w.kwh = w.kwh ?? (d.falownik.jest ? p.pojemnosc_baterii_kwh : cap ? cap.kwh : ""); w.kwp = w.kwp ?? (d.falownik.jest ? p.moc_paneli_kwp : ""); w.ac = w.ac ?? (d.falownik.jest && p.limit_falownika_w ? p.limit_falownika_w / 1000 : "");
     const oldW = S.dev && S.dev.urzadzenia.find((x) => x.id === "pogoda"); w.hadT = !!(oldW && oldW.encje.temperatura_zewnetrzna);
     w.wx = w.wx || d.pogoda.encje.pogoda; w.off = w.off || {};
-    if (!w.tax) { const t = S.dev.urzadzenia.find((x) => x.id === "taryfa"), have = !d.brakuje.includes("taryfa");
+    if (!w.tax) { const t = S.dev.urzadzenia.find((x) => x.id === "taryfa"), have = !d.brakuje.includes("taryfa") && !(t && t.przyklad);        // stawki z fabrycznej konfiguracji to przykład, nie ceny użytkownika
       w.tax = {have, typ: null, cur: (have && t && t.parametry.waluta) || (WZ_MINOR[d.waluta] ? d.waluta : "GBP"), lo: "", hi: "", od: "00:00", do: "07:00", exp: have && t ? t.parametry.eksport_pensy : 0, rows: [{od: "00:00", do: "00:00", pensy: ""}]}; }
     w.err = null; } catch (e) { w.err = tr("offline"); }
   w.link = w.link || {con: null, unit: null, name: ""};

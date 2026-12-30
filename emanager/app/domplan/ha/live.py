@@ -123,6 +123,7 @@ class LiveResult:
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     tz: object = None
+    nadmiar: dict | None = None                         # słońce, które według planu pójdzie do sieci (nadmiar.py)
     obwody: dict | None = None                          # pomiary obwodów domu z tego przebiegu (obwody.gather); po after_run: ostrzeżenia
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
@@ -415,6 +416,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import eddi as _ED                              # Komfort wody dogrzewa ją z sieci w tanim oknie
     hw = HotWaterSpec(daily_need_kwh=HotWaterSpec.daily_need_kwh if heater else 0.0, oil_price_per_litre=cfg.oil_price_per_litre, from_grid=_ED.dogrzewa(_ED.eddi_device(devices or []), (car or {}).get("control") or {}),
                       other_p=None if E.oil_litres else min(s.import_p for s in fc[:48]))
+    from . import woda as WO                               # gorący zbiornik nie przyjmie więcej słońca
+    woda_kwh = WO.zmiesci(_ED.eddi_device(devices or []), states, (car or {}).get("eddi"), now) if heater else 0.0
+    hw = replace(hw, room_kwh=woda_kwh if heater else None)
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
@@ -580,6 +584,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import pompaplan as PP                          # pompa: kiedy brać mniej, a kiedy zrobić zapas ciepła
     from .pompa_ster import pump_device
     pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [])), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
+    from . import nadmiar as ND                            # słońce, które pójdzie do sieci: kiedy włączyć zmywarkę
+    nadmiar = ND.policz(played, HotWaterSpec.daily_need_kwh if woda_kwh is None else woda_kwh, auto_plan, now)
     today_cost = AP.dolicz(today_cost, auto_plan, slot_now.date())
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).
@@ -606,7 +612,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, obwody=obw, tz=tz)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, obwody=obw, tz=tz, nadmiar=nadmiar)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -1451,7 +1457,7 @@ class Runner:
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
-                         devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy()})
+                         devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy()})
             try:                                                  # koszty obwodów, przebiegi, ostrzeżenia – nie mogą zatrzymać planu
                 from . import obwody as OB
                 r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz)
@@ -1620,6 +1626,11 @@ class Runner:
                     self.store.snapshot(), now, self.notice, flow=f, selling=sale, przydzial=share)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
+        try:                                                  # słońce idzie do sieci przy pełnej baterii: podpowiedź, co włączyć
+            from . import nadmiar as ND
+            self.store.nadmiar = ND.na_zywo(self.store, f, D.pct((states.get(cfg.entities.soc) or {}).get("state")), sale, now)
+        except Exception as e:  # noqa: BLE001 – podpowiedź nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] nadmiar słońca – błąd: {e}", "en": f"[eManager] spare sun – error: {e}"})
         try:                                                  # pompa ciepła: przed sprzedażą, żeby zdążyła zwolnić prąd
             from . import pompa_ster as PS
             PS.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, now, PS.zamiar(self.store, now), self.notice)
@@ -1860,7 +1871,7 @@ class Runner:
         now = now or self.local_now()
         st = self.store.status()
         todo = NT.due(self.store.notify, self.store.notify_sent, now, self.store.snapshot(), st.get("alarm"),
-                      st.get("blad"), self.cfg.lang)
+                      st.get("blad"), self.cfg.lang, st.get("nadmiar"))
         for key, title, msg, mark in todo:
             if not msg:                                   # sam znacznik (treść poszła w innym powiadomieniu)
                 if key == "zmiany_kolejka":

@@ -622,6 +622,7 @@ class Store:
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,
                     "alarm": getattr(self, "alarm", None),
+                    "nadmiar": getattr(self, "nadmiar", None),               # słońce idzie do sieci przy pełnej baterii (nadmiar.py)
                     "nadwyzka": getattr(self, "rozdzial", None),             # rozdzielacz nadwyżki słońca (rozdzielacz.py)
                     "falownik_sterownik": getattr(self, "inverter_ctl", None)}
 

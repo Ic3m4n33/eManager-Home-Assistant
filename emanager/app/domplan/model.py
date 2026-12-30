@@ -70,6 +70,7 @@ class HotWaterSpec:
     oil_kwh_per_litre: float = 10.35   # kerosene, approx.
     boiler_eff: float = 0.70           # hot-water-only boiler efficiency (realistic, not rated)
     from_grid: bool = True             # may the plan switch the immersion on from the grid
+    room_kwh: float | None = None      # how much more heat the cylinder can take on the first day (None = unknown)
     other_p: float | None = None       # home without oil: what a kWh of heat costs when the sun doesn't give it
 
     @property

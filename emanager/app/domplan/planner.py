@@ -334,7 +334,8 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
         # Only plan days whose full window (from midnight) is in the horizon
         # (o 00:30 dzisiejszy dzień jest już zaczęty: liczony jako pełny dawał trzecią dobę wody i skok kosztu)
         first = plans[idxs[0]].slot.start
-        if first.hour or first.minute:
+        part = bool(first.hour or first.minute)
+        if part and hw.room_kwh is None:
             continue
         chunks = []  # (cost_p_per_kwh, slot_index, kind, kwh)
         for i in idxs:
@@ -344,11 +345,13 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
             sun = p.export_kwh if p.state is not BatteryState.EXPORT else min(p.export_kwh, max(0.0, p.slot.pv_kwh - p.slot.load_kwh))
             if sun > 0:                                # prąd sprzedawany z baterii to nie nadwyżka słońca
                 chunks.append((p.slot.export_p, i, "export", sun))
-            if hw.from_grid:
+            if hw.from_grid and not part:
                 chunks.append((p.slot.import_p, i, "grid", slot_cap))
         chunks.sort(key=lambda c: c[0])
 
         need = hw.daily_need_kwh
+        if hw.room_kwh is not None and idxs[0] == 0:      # a hot cylinder takes no more sun, however much there is
+            need = min(need, hw.room_kwh)
         used_in_slot: dict[int, float] = {}
         for cost, i, kind, kwh in chunks:
             if need <= 1e-9 or cost >= oil_p:
@@ -373,8 +376,10 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
             p.heat_source, p.heat_kwh = src, p.heat_kwh + take
             used_in_slot[i] = used_in_slot.get(i, 0.0) + take
             need -= take
+            if part:                       # day already under way: only what the sun saves, no cost for the whole day's water
+                p.oil_cost_p -= oil_p * take
 
-        if need > 1e-9:  # the rest comes from oil, just before it is needed
+        if need > 1e-9 and not part:  # the rest comes from oil, just before it is needed
             p = plans[idxs[-1]]
             other = HeatSource.GRID if hw.other_p is not None else HeatSource.OIL
             p.heat_source = other if p.heat_kwh == 0 else p.heat_source

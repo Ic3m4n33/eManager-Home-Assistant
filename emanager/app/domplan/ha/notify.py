@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
-            "tydzien": True, "obwody": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
+            "tydzien": True, "obwody": True, "nadmiar": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
 
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
@@ -53,7 +53,7 @@ def _money(p: float) -> str:
 
 
 def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dict | None,
-        error: dict | None, lang: str) -> list[tuple[str, str, str, str]]:
+        error: dict | None, lang: str, zywo: dict | None = None) -> list[tuple[str, str, str, str]]:
     """→ [(klucz, tytuł, treść, znacznik)] – co wysłać teraz. Znacznik zapisujemy jako „wysłane”."""
     s = {**DEFAULTS, **(settings or {})}
     if not targets(settings):
@@ -151,6 +151,11 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
         if was == mark or (a["co"] == "duzo" and was and (now.date() - datetime.fromisoformat(was).date()).days < 7):
             continue
         out.append((key, "⚠ eManager", a["tekst"]["pl" if pl else "en"], mark))
+
+    if s["nadmiar"] and sent.get("nadmiar") != today and 8 <= now.hour < 18:       # raz dziennie: zapowiedź rano albo to, co dzieje się teraz
+        from .nadmiar import tekst
+        if msg := tekst(zywo, (snap or {}).get("nadmiar"), now, pl):
+            out.append(("nadmiar", "☀ eManager", msg, today))
 
     if s["olej"] and snap and snap.get("olej_litry") is not None and now.hour >= 9 and sent.get("olej") != today:
         litres, prog = float(snap["olej_litry"]), float(s["olej_prog"])
