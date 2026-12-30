@@ -36,6 +36,7 @@ from .capacity import amp_limits, power_limits, wear_p_per_kwh
 from .learning import correct_load, learn, window_start
 from .client import HAClient
 from .config import LiveConfig
+from . import falowniki as FA
 
 FUTURE_SLOTS = 144        # 3 dni prognozy (jak w symulacji)
 MIN_DAYS = 10             # minimum historii: 7 dni testu prognoz + 3 dni przed nimi (HA domyślnie trzyma 10 dni)
@@ -157,6 +158,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     prices: zapisane ceny półgodzinne (ceny.json) – podstawa prognozy cen;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
+    client = FA.klient(client, cfg)
     ha_conf = client._req("GET", "/api/config") or {}
     tz = ZoneInfo(ha_conf.get("time_zone", "Europe/London"))
     lat, lon = float(ha_conf.get("latitude", 51.5)), float(ha_conf.get("longitude", -0.1))
@@ -429,6 +431,16 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     grid_max = getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "inverter_ac_w", None)
     if grid_max:
         lim_site["tou_charge_w"] = min(lim_site.get("tou_charge_w") or 1e9, float(grid_max))
+    if getattr(cfg, "drugie", ()):                         # drugi falownik: moce się dodają
+        d_bat, d_site = FA.moce(cfg, states)
+        one = {**BatterySpec().__dict__, **lim_bat, **bms}
+        lim_site["tou_charge_w"] = min(one["max_charge_w"], lim_site.get("tou_charge_w") or 1e9) + d_site.pop("tou_charge_w")
+        if getattr(cfg, "export_limit_w", None):           # limit oddawania wpisano dla całego przyłącza
+            d_site.pop("export_limit_w")
+        lim_bat.update({k: one[k] + v for k, v in d_bat.items()})
+        for k in d_bat:
+            bms.pop(k, None)
+        lim_site.update({k: (lim_site.get(k) or getattr(SiteSpec, k)) + v for k, v in d_site.items()})
     soc_hist, inv_changes, capacity, meter, taper = _history_extras(client, cfg, tz, starts, now, cache_path, pv)
     cfg = replace(cfg, battery_taper=taper)                # prawie pełna bateria ładuje się wolniej – tak, jak naprawdę było ostatnimi nocami
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
@@ -1448,7 +1460,8 @@ class Runner:
     def __init__(self, cfg: LiveConfig, client: HAClient, every_min: int, publish: bool = True,
                  cache_path: str | None = None, store=None, log=print, cfg_factory=None):
         from .store import Store
-        self.cfg, self.client, self.every, self.publish, self.cache = cfg, client, every_min, publish, cache_path
+        self.cfg, self.every, self.publish, self.cache = cfg, every_min, publish, cache_path
+        self.client = FA.Klient(client, lambda: self.cfg)      # sumy z kilku falowników; przy jednym nic nie zmienia
         # cfg_factory(): konfiguracja dodatku + zmiany urządzeń z interfejsu (wołane po każdej zmianie)
         self.cfg_factory = cfg_factory or (lambda: cfg)
         self.store = store or Store()
@@ -1830,6 +1843,11 @@ class Runner:
                 self.log({"pl": f"[eManager] falownik: zapisano {r['zmiany']} ustawień", "en": f"[eManager] inverter: wrote {r['zmiany']} settings"})
         except Exception as e:  # noqa: BLE001 – sterownik falownika nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] sterowanie falownikiem – błąd: {e}", "en": f"[eManager] inverter control – error: {e}"})
+        try:                                                  # drugi falownik tej samej marki: ustawienia takie jak w głównym
+            for w in FA.krok(self.client, self.store, cfg, now, self.notice):
+                self.log({"pl": f"[eManager] {w['opis']['pl']} ({w['wynik']})", "en": f"[eManager] {w['opis']['en']} ({w['wynik']})"})
+        except Exception as e:  # noqa: BLE001 – drugi falownik nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] drugi falownik – błąd: {e}", "en": f"[eManager] second inverter – error: {e}"})
         try:                                                  # licznik zapisów do pamięci falownika – tylko ostrzeżenie
             from . import zapisy as ZP
             if ZP.warn(self.store, now, getattr(cfg, "inverter_brand", None), self.notice) and self._duzo != now.date():

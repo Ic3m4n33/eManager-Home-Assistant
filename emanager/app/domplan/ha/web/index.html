@@ -782,6 +782,10 @@ const T = {
   nt_sesje:"Sesje Octopus: ogłoszone i te, do których dołączyłeś lub dołączyłaś", nt_burza:"Ostrzeżenie pogodowe i zapas w baterii",
   cp_l:"Prognozuj ceny, których jeszcze nie ogłoszono", cp_d:"Ceny na jutro pojawiają się zwykle dopiero po południu. Do tego czasu eManager policzy je z cen Twojej taryfy z minionych tygodni. Prawdziwa cena zawsze wygrywa. Potrzebuje 14 dni zapisanych cen i używa prognozy tylko wtedy, gdy w minionych dniach trafiała lepiej niż zwykła średnia.",
   cp_plan:"Od {t} ceny to prognoza eManagera, bo dostawca jeszcze ich nie ogłosił.", cp_tag:"prognoza", cp_t:"Prognoza cen prądu", cp_ok:"W ostatnich {d} dniach myliła się średnio o {a} {m} na kWh. Zwykła średnia myliłaby się o {b} {m}.", cp_few:"Zbieram ceny: jest {n} z {k} potrzebnych dni.", cp_bad:"Na razie jej nie używam, bo w minionych dniach nie trafiała lepiej niż zwykła średnia.",
+  inv_used:"Ten falownik jest już dodany jako główny. Drugiego falownika tej marki nie ma w Home Assistant.", f2_pv:"Ten falownik nie ma baterii, więc eManager dolicza jego panele do planu i niczego w nim nie ustawia.",
+  f2_ster:"W trybie Sterowanie eManager ustawia ten falownik tak jak główny: te same godziny ładowania, a gdy główny wstrzymuje baterię, wstrzymuje też tę. Zmiany zrobione ręcznie w tym falowniku wrócą do ustawień głównego. Prąd ładowania i rozładowania zostaje taki, jaki masz tu ustawiony.",
+  f2_pola:"Wskaż godziny ładowania i prądy tego falownika (niżej), a eManager będzie ustawiał go tak jak główny. Bez nich tylko liczy go w planie.",
+  f2_licz:"eManager liczy ten falownik w planie, ale go nie ustawia, bo robi to tylko z falownikiem tej samej marki co główny (Solis i SolaX). Ustaw w nim ręcznie te same godziny ładowania co w głównym.",
   od_okna_l:"Tanie godziny, gdy Octopus ładuje auto", od_okna_d:"Intelligent Go: gdy auto ładuje się poza nocą, cały dom ma wtedy tani prąd. Plan doładuje baterię w tych godzinach. Liczymy najwyżej 6 godzin ładowania na dobę, bo tyle Octopus rozlicza taniej.",
   od_sesje_l:"Sesje Power Down i Power Up", od_sesje_d:"Plan szykuje baterię do sesji, do których masz już zapis w aplikacji Octopus. eManager nigdy nie zapisuje Cię sam.",
   od_gora_l:"Biorę udział w każdej sesji Power Up", od_gora_d:"Lista z Octopusa nie mówi, czy masz zapis na Power Up. Włącz to tylko, jeśli zapisujesz się na każdą, inaczej plan pobierze prąd po zwykłej cenie.",
@@ -1197,6 +1201,10 @@ const T = {
   nt_sesje:"Octopus sessions: announced ones and those you joined", nt_burza:"Weather warning and battery reserve",
   cp_l:"Forecast prices that aren't published yet", cp_d:"Tomorrow's prices usually appear in the afternoon. Until then eManager works them out from your tariff's prices in past weeks. The real price always wins. It needs 14 days of recorded prices and uses the forecast only if it was closer than a plain average in the past days.",
   cp_plan:"From {t} the prices are eManager's forecast, because the supplier hasn't published them yet.", cp_tag:"forecast", cp_t:"Electricity price forecast", cp_ok:"Over the last {d} days it was off by {a} {m} per kWh on average. A plain average would have been off by {b} {m}.", cp_few:"Collecting prices: {n} of the {k} days needed.", cp_bad:"Not used for now, because in past days it was no closer than a plain average.",
+  inv_used:"This inverter is already added as the main one. Home Assistant has no second inverter of this brand.", f2_pv:"This inverter has no battery, so eManager adds its panels to the plan and changes nothing in it.",
+  f2_ster:"In Control mode eManager keeps this inverter set like the main one: the same charge hours, and when the main inverter holds its battery, this one is held too. Changes made by hand in this inverter go back to the main inverter's settings. The charge and discharge currents stay as you set them here.",
+  f2_pola:"Choose this inverter's charge hours and currents (below) and eManager will keep it set like the main one. Without them it is only counted in the plan.",
+  f2_licz:"eManager counts this inverter in the plan but doesn't set it, because it only does that for an inverter of the same brand as the main one (Solis and SolaX). Set the same charge hours in it by hand as in the main one.",
   od_okna_l:"Cheap hours while Octopus charges the car", od_okna_d:"Intelligent Go: when the car charges outside the night, the whole home gets cheap power. The plan tops up the battery in those hours. At most 6 hours of charging a day count, because that's what Octopus bills at the lower rate.",
   od_sesje_l:"Power Down and Power Up sessions", od_sesje_d:"The plan prepares the battery for sessions you've already joined in the Octopus app. eManager never signs you up.",
   od_gora_l:"I take part in every Power Up session", od_gora_d:"The Octopus list doesn't say whether you've joined a Power Up. Turn this on only if you join every one, otherwise the plan would import at the normal price.",
@@ -2064,7 +2072,7 @@ function invLogCard() {
   const C = S.ctrl; if (!C) return "";
   const W = C.zapisy || [], today = new Date().toISOString().slice(0, 10);
   const sent = (r) => ["wyslane", "potwierdzone", "niepotwierdzone"].includes(r.stan);
-  const Z = C.licznik, nToday = Z ? Z.dzis : W.filter((w) => String(w.czas).slice(0, 10) === today && !["ev", "eddi", "pompa"].includes(w.urzadzenie)).reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
+  const Z = C.licznik, nToday = Z ? Z.dzis : W.filter((w) => String(w.czas).slice(0, 10) === today && !["ev", "eddi", "pompa", "falownik2"].includes(w.urzadzenie)).reduce((a, w) => a + (w.zmiany || []).filter(sent).length, 0);
   const rows = W.slice(0, 20).map((w) => { const t = parseT(w.czas);
     return `<div class="tl"><span class="tt">${esc(dayWord(t, new Date()))} ${hm(t)}<br><span class="chip" style="background:var(--fill2);color:var(--text2);margin-top:4px">${esc(tr("wr_src_" + (w.reczne ? "reczne" : w.zrodlo)))}</span></span>
       <span>${(w.zmiany || []).map((r) => `${esc(L(r.co))}: <b>${esc(r.bylo ?? "?")} → ${esc(r.ustaw)}</b>${r.stan === "zewnetrzna" ? "" : ` <span class="small" style="color:${AP_TONE[r.stan] || "var(--text2)"}">· ${esc(tr("ap_s_" + r.stan))}</span>`}`).join("<br>")}</span></div>`; }).join("");
@@ -3784,10 +3792,10 @@ let rsz, rszW = window.innerWidth; window.addEventListener("resize", () => { if 
 const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)", "#1d1d1f"], olej: ["var(--orange)", "#fff"],
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
   pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
-  domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
+  falownik2: ["var(--green)", "#fff"], domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
 // odczyty, które na żywo pokazuje zakładka Teraz – karta urządzenia ich nie powtarza
 const ON_NOW = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc"], pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc"], licznik: ["moc_sieci"]};
-const KEY_ROLES = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
+const KEY_ROLES = {falownik2: ["bateria_procent", "moc_pv", "moc_baterii"], falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
   olej: ["olej_litry"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc", "podlaczony", "energia_sesji"],
   pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc", "przelacznik"], licznik: ["moc_sieci", "energia_import", "energia_eksport"],
   prognoza_pv: ["pv_dzis", "pv_jutro"], domownicy: ["osoba_1", "osoba_2", "dzien_roboczy"], ogrzewanie: []};
@@ -3831,8 +3839,8 @@ function viewDevices() {
     } else {
       vals = (KEY_ROLES[d.kategoria] || []).filter((r) => d.encje[r] && !(ON_NOW[d.kategoria] || []).includes(r)).map((r) => { const f = roleVal(r, st[d.encje[r]]);
         return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v" ${f === null ? 'style="color:var(--orange)"' : ""}>${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
-      if (d.kategoria === "falownik") { const q = d.parametry || {};
-        vals += cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh`)
+      if (d.kategoria === "falownik" || d.kategoria === "falownik2") { const q = d.parametry || {};
+        vals += (d.kategoria === "falownik2" && !d.encje.bateria_procent ? "" : cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh`))
           + cell(tr("d_pv"), q.moc_paneli_kwp ? num(q.moc_paneli_kwp, 2) + " kWp" : "—"); }
       if (d.kategoria === "olej" && vals) vals += cell(tr("st_oil"), (d.parametry || {}).cena_oleju_za_litr ? `${num(d.parametry.cena_oleju_za_litr * 100, 1)} ${cur().minor}/L` : "—");
       const on = Object.values(d.encje || {}).filter(Boolean).length;           // moce, poziomy i temperatury są na Teraz i w Ogrzewaniu
@@ -3855,8 +3863,8 @@ function viewDevices() {
       return `<div><div class="label">${esc(L(K.odczyty[r].label))}</div><div class="v">${esc(f ?? tr("no_data"))}</div></div>`; }).join("");
     return `<div class="card dev ${span(i, props.length)}" style="cursor:default"><div class="top"><div class="ic" style="background:${bg};color:${fg}">${icon(c.icon, 24)}</div>
       <div style="min-width:0;flex:1"><div class="nm">${esc(L(c.marki[p.marka]))}</div><div class="muted small">${esc(L(c.label))}</div></div></div>
-      <div class="vals">${vals}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-prop-add="${i}">${icon("plus", 15)}${esc(tr("found_add"))}</button>
-      <button class="btn ghost" data-prop-edit="${i}">${esc(tr("found_check"))}</button><button class="link" data-prop-hide="${i}" style="margin-left:auto">${esc(tr("found_hide"))}</button></div></div>`; };
+      <div class="vals">${vals}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${p.kategoria === "falownik2" ? "" : `<button class="btn" data-prop-add="${i}">${icon("plus", 15)}${esc(tr("found_add"))}</button>`}
+      <button class="btn${p.kategoria === "falownik2" ? "" : " ghost"}" data-prop-edit="${i}">${esc(tr("found_check"))}</button><button class="link" data-prop-hide="${i}" style="margin-left:auto">${esc(tr("found_hide"))}</button></div></div>`; };
   const found = props.length ? `<div class="sect s12" style="display:flex;justify-content:space-between;align-items:center;gap:12px">${esc(tr("found_t"))}
       ${props.length > 1 ? `<button class="link" id="propAll">${esc(tr("found_all", {n: props.length}))}</button>` : ""}</div>
     <p class="muted s12" style="margin:-6px 0 0">${esc(tr("found_lead"))}</p>${props.map(propCard).join("")}` : "";
@@ -4107,7 +4115,7 @@ function bindConn(o, redraw, picked) {
 function invBox(r, brand) {
   if (!r) return "";
   const one = r.falowniki.find((u) => u.id === r.jednostka), more = r.falowniki.length > 1 && r.stan === "wybierz", cn = ((S.conn || {}).polaczenia || []).find((c) => c.integracja === r.integracja), iname = cn ? cn.nazwa : r.integracja;
-  const txt = r.stan === "brak_integracji" ? tr("inv_none", {i: r.integracja}) : r.stan === "wybierz" ? tr("inv_pick", {n: r.falowniki.length})
+  const txt = r.stan === "brak_integracji" ? tr("inv_none", {i: r.integracja}) : r.stan === "zajety" ? tr("inv_used") : r.stan === "wybierz" ? tr("inv_pick", {n: r.falowniki.length})
     : r.stan === "nie_odpowiada" ? tr("inv_dead", {n: (one && one.nazwa) || r.integracja}) : tr("inv_from", {n: (one && (one.nazwa || one.model)) || r.integracja, i: iname});
   return `<div class="invbox ${r.stan}" role="status">${icon(r.stan === "ok" ? "check" : "warn", 18)}<div style="flex:1;min-width:0"><p>${esc(txt)}</p>
     ${more ? invBtns(r.falowniki, r.jednostka) : ""}${r.stan === "brak_integracji" && r.inne.length ? `<p class="small muted">${esc(tr("inv_other"))}</p>${invBtns(r.inne, null)}` : ""}</div></div>`;
@@ -4144,6 +4152,13 @@ function dupOf(role) {
   return cur ? Object.entries(d.encje).filter(([r, v]) => r !== role && v === cur && R[r]).map(([r]) => L(R[r].label)) : [];
 }
 // Czego urządzenie potrzebuje, a czego nie rozpoznano: krótka wskazówka z przejściem prosto do właściwego pola
+// drugi falownik: czy eManager będzie go ustawiał, czy tylko liczył w planie
+function inv2Note(d) {
+  const g = (S.dev.urzadzenia || []).find((x) => x.id === "falownik") || {}, e = d.encje || {};
+  if (!e.bateria_procent) return tr("f2_pv");
+  const pola = ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta"].every((r) => e[r]) || e.prad_ladowania_tou || e.max_prad_rozladowania;
+  return tr(d.marka === g.marka && (S.dev.katalog.pola || []).includes(d.marka) ? (pola ? "f2_ster" : "f2_pola") : "f2_licz");
+}
 function needBox() {
   const d = S.sheet.dev, K = S.dev.katalog, need = ((K.trzeba || {})[d.marka] || []).filter((r) => !d.encje[r]);
   if (!need.length) return "";
@@ -4176,6 +4191,10 @@ const ROLE_GROUPS = {
              ["g_meter", ["energia_import_dzis", "energia_eksport_dzis"]],
              ["g_night", ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "prad_ladowania_tou"]],
              ["g_dis", ["prad_rozladowania_tou", "max_prad_rozladowania", "tryby"]]],
+  falownik2: [["g_read", ["moc_pv", "bateria_procent", "moc_baterii", "dom_drugi", "status_falownika", "prad_baterii", "moc_ac_falownika", "moc_backup"]],
+              ["g_bms", ["napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "min_soc_falownika"]],
+              ["g_night", ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "prad_ladowania_tou"]],
+              ["g_dis", ["max_prad_rozladowania"]]],
   ev: [["g_read", ["moc", "stan", "podlaczony", "energia_sesji", "bateria_auta"]], ["g_ctrl", ["tryb", "limit_pradu", "sterowanie"]]],
 };
 function roleSections(cat, roles) {
@@ -4408,14 +4427,15 @@ function renderSheet() {
       // chyba że już coś w nich wybrano. Bateria auta pochodzi z integracji samochodu: pole pojawia się na życzenie.
       const hid = ((K.brak || {})[d.marka] || []).filter((r) => !d.encje[r] && !(sh.show || []).includes(r));
       f += `<div id="needBox">${needBox()}</div>`;
+      if (d.kategoria === "falownik2") f += `<div class="tused" role="status">${esc(inv2Note(d))}</div>`;
       f += roleSections(d.kategoria, c.roles.filter((r) => !hid.includes(r)));
       if (hid.includes("bateria_auta")) f += `<div class="field" style="border-top:0"><button class="link" data-act="showrole" data-show="bateria_auta">${icon("plus", 14)} ${esc(tr("add_car_batt"))}</button>
         <div class="h">${esc(tr("add_car_batt_h"))}</div></div>`;
       const P = Object.fromEntries(Object.entries(K.parametry[d.kategoria] || {})
-        .filter(([k]) => !(d.kategoria === "ev" && (/^(cel_proc|min_proc|pojemnosc_auta_kwh)$/.test(k) ? !d.encje.bateria_auta : k === "cel_kwh" && d.encje.bateria_auta)) && !(d.id === "falownik" && ampHas() && /^(limit_falownika_w|moc_z_sieci_w)$/.test(k))));   // „ładuj do %” ma sens tylko z baterią auta
+        .filter(([k]) => !(d.kategoria === "falownik2" && !d.encje.bateria_procent && /^(pojemnosc|moc_ladowania|moc_rozladowania)/.test(k)) && !(d.kategoria === "ev" && (/^(cel_proc|min_proc|pojemnosc_auta_kwh)$/.test(k) ? !d.encje.bateria_auta : k === "cel_kwh" && d.encje.bateria_auta)) && !(d.id === "falownik" && ampHas() && /^(limit_falownika_w|moc_z_sieci_w)$/.test(k))));   // „ładuj do %” ma sens tylko z baterią auta
       const cap = S.dev.pojemnosc;
       f += Object.entries(P).map(([k, [lo, hi]]) => `<div class="field"><label for="p_${k}">${esc(tr("p_" + k))}</label>
-        ${k === "pojemnosc_baterii_kwh" && cap ? `<div class="h">${esc(tr(cap.zrodlo === "encja" ? "cap_entity" : "cap_measured", {v: num(cap.kwh, 1), n: cap.zdarzenia || 0}))}
+        ${k === "pojemnosc_baterii_kwh" && cap && d.kategoria === "falownik" && !S.dev.urzadzenia.some((x) => x.kategoria === "falownik2") ? `<div class="h">${esc(tr(cap.zrodlo === "encja" ? "cap_entity" : "cap_measured", {v: num(cap.kwh, 1), n: cap.zdarzenia || 0}))}
           ${Math.abs((d.parametry[k] ?? 0) - cap.kwh) >= 0.1 ? `<button class="link" data-capuse="${cap.kwh}" style="margin-left:4px">${esc(tr("cap_use"))}</button>` : `<span style="color:var(--green)"> ✓</span>`}</div>` : ""}
         ${(T[LANG] || {})["ph_" + k] ? `<div class="h">${esc(tr("ph_" + k))}</div>` : ""}
         <input id="p_${k}" data-param="${k}" type="number" step="0.01" min="${lo}" max="${hi}" value="${d.parametry[k] ?? (k === "zapas_proc" ? 80 : "")}"></div>`).join("");

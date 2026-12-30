@@ -257,9 +257,9 @@ class Collector:
         inv = next((d for d in devices if d.get("kategoria") == "falownik"), None)
         new: dict[str, str] = {}
         if inv:
-            e = inv["encje"]
-            self.add(states, [e.get(r) for r in CORE])
-            for r in balance(list(self.samples), e)["potwierdza"]:
+            e, suma = inv["encje"], inv.get("razem") or inv["encje"]      # dwa falowniki: bilans zgadza się tylko dla sumy
+            self.add(states, [suma.get(r) for r in CORE])
+            for r in balance(list(self.samples), suma)["potwierdza"]:
                 new[key(r, e[r])] = "bilans"
             if (s := self._soc_step(flow)) and e.get("bateria_procent"):
                 new[key("bateria_procent", e["bateria_procent"])] = s

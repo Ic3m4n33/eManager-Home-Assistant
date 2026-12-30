@@ -219,7 +219,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         for d in devs:
             if d["kategoria"] == "taryfa":
                 continue
-            bal = VF.balance(list(runner.collector.samples), d["encje"]) if d["kategoria"] == "falownik" else None
+            bal = VF.balance(list(runner.collector.samples), d.get("razem") or d["encje"]) if d["kategoria"] == "falownik" else None
             out.append(VF.verdict(d, st, pr, bal))
         ck = store.clock_copy().get("stan")
         from .clock import message

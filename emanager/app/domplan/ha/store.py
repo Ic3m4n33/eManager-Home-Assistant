@@ -438,7 +438,7 @@ class Store:
             d = str(w.get("czas", ""))[:10]
             if not d:
                 continue
-            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi", "pompa"):
+            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi", "pompa", "falownik2"):
                 inv[d] += sum(1 for r in w.get("zmiany") or [] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
             elif w.get("zrodlo") == "zewnetrzna":
                 ext[d] += len(w.get("zmiany") or [])
