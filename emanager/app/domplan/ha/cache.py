@@ -62,7 +62,7 @@ class SlotCache:
         roles = self.data.setdefault(ROLES, {})
         old = roles.get(role)
         roles[role] = key
-        if not old or old == key or old not in self.data:
+        if not old or old == key or old not in self.data or "emanager_suma_" in key + old:      # suma z dwóch falowników to nie ta sama wielkość
             return False
         new = self.data.setdefault(key, {})
         moved = 0

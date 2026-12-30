@@ -375,6 +375,15 @@ class HAClient:
             raise HAError(f"Tej akcji eManager nie używa do sterowania pompą: {domain}.{service} {eid}")
         self._req("POST", f"/api/services/{domain}/{service}", body=data)
 
+    # ---- Sterowanie ładowarką samochodu przez jej integrację (ladowarki.py): tryb, limit prądu, wstrzymaj/wznów – tylko encje tej ładowarki
+    CHARGER_CALLS = {("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"), ("switch", "turn_off")}
+
+    def charger_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
+        eid = str(data.get("entity_id") or "")
+        if not confirmed or (domain, service) not in self.CHARGER_CALLS or "/" in eid or eid.split(".", 1)[0] != domain:
+            raise HAError(f"Tej akcji eManager nie używa do sterowania ładowarką: {domain}.{service} {eid}")
+        self._req("POST", f"/api/services/{domain}/{service}", body=data)
+
     def logbook(self, message: str, entity_id: str | None = None) -> None:
         """Wpis w dzienniku HA (Logbook) – ślad zmiany widoczny też w historii encji. Nic nie steruje."""
         body = {"name": "eManager", "message": message}

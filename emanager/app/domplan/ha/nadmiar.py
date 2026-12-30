@@ -17,10 +17,14 @@ OKNO_MIN, WLACZ_W, WYLACZ_W = 10, 800, 300       # średnio tyle minut; próg po
 PELNA = 95
 
 
-def policz(played: list, woda_kwh: float, auto_plan: dict | None, now: datetime) -> dict | None:
-    """played – wybrany plan. woda_kwh – ile z tego weźmie grzałka (0, gdy jej nie ma)."""
+def policz(played: list, woda_kwh: float, auto_plany: list | dict | None, now: datetime) -> dict | None:
+    """played – wybrany plan. woda_kwh – ile z tego weźmie grzałka (0, gdy jej nie ma). auto_plany – plany wszystkich aut."""
     dzien = now.date() + timedelta(days=1 if now.hour >= WIECZOR_H else 0)
-    auto = {g["od"]: g.get("kwh") or 0.0 for g in (auto_plan or {}).get("godziny") or [] if g.get("skad") != "siec"}
+    auto: dict = {}
+    for a in [auto_plany] if isinstance(auto_plany, dict) else auto_plany or []:
+        for g in (a or {}).get("godziny") or []:
+            if g.get("skad") != "siec":
+                auto[g["od"]] = auto.get(g["od"], 0.0) + (g.get("kwh") or 0.0)
     left, rows = woda_kwh, []
     for p in played:
         if p.slot.start.date() != dzien or p.state is BatteryState.EXPORT:       # sprzedaż z baterii to nie strata

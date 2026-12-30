@@ -84,17 +84,18 @@ def moze_trzymac(cfg, d: dict) -> bool:
 
 def policz(d: dict | None, ev: dict, control: dict, states: dict, cfg, rows: list[dict], now: datetime) -> dict | None:
     """Plan auta z planu domu. rows: t, cena, cena_eks, tanie, import, eksport, stan. None = auta nie ma albo nie wiadomo, ile potrzebuje."""
+    from . import ladowarki as LA
     from .ev import IDLE, MAX_A
     if not d or control.get("tryb") not in ("proba", "sterowanie") or not (control.get("urzadzenia") or {}).get("ev"):
         return None
     E, p = d.get("encje") or {}, d.get("parametry") or {}
-    if E.get("stan") and str(_state(states, E["stan"]) or "").lower() in IDLE:
+    if LA.status(d, states) in IDLE:
         return None
     komfort = tryb(control, "ev") == "komfort"
     kwh = brakuje_kwh(d, ev, states, komfort)
     if kwh is None or not rows:
         return None
-    lim = _num(((states.get(E.get("limit_pradu")) or {}).get("attributes") or {}).get("max")) or MAX_A
+    lim = LA.max_a(d, states)
     kw = min(MAX_A, lim) * V / 1000
     kw = min(kw, max(MIN_KW, float(ev["moc_max_w"]) / 1000)) if ev.get("moc_max_w") else kw
     do = gotowe_na(p.get("wyjazd"), cfg.cheap_window, now)

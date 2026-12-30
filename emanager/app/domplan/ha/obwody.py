@@ -162,7 +162,7 @@ def find(ents: list[dict], devices: list[dict], energy: list[dict] = ()) -> list
     """Mierniki obwodów w tym domu – PROPOZYCJE. energy: „Pojedyncze urządzenia” z panelu Energia HA (nazwy i podrzędność już nadane)."""
     by = {e["id"]: e for e in ents}
     used = {e for d in devices for e in (d.get("encje") or {}).values() if e}
-    inverter = {by[e]["urzadzenie"] for d in devices if d.get("kategoria") in ("falownik", "ev", "ciepla_woda", "pompa_ciepla", "licznik", "pogoda")
+    inverter = {by[e]["urzadzenie"] for d in devices if d.get("kategoria") in ("falownik", "falownik2", "ev", "ciepla_woda", "pompa_ciepla", "licznik", "pogoda")
                 for e in (d.get("encje") or {}).values() if e in by and by[e].get("urzadzenie")}
     have = {r["encja"] for r in rows_of(devices)}
     power = {e["id"]: e for e in ents if e["domena"] == "sensor" and e.get("jednostka") in WATTS and (e.get("klasa") or "power") == "power"}

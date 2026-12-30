@@ -219,7 +219,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         for d in devs:
             if d["kategoria"] in ("taryfa", "obwody"):
                 continue
-            bal = VF.balance(list(runner.collector.samples), d["encje"]) if d["kategoria"] == "falownik" else None
+            bal = VF.balance(list(runner.collector.samples), d.get("razem") or d["encje"]) if d["kategoria"] == "falownik" else None
             out.append(VF.verdict(d, st, pr, bal))
         ck = store.clock_copy().get("stan")
         from .clock import message
@@ -268,6 +268,16 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
         out["obwody"] = OB.view(store) if OB.devices_row(store.devices_copy().get("dodatkowe", [])) else None
         out["pojemnosc_kwh"] = cap or None          # do szacunku poboru i oddawania co pół godziny (zmiana % baterii → kWh)
         return out
+
+    def tariff_now():
+        """Obecna taryfa w postaci formularza: od niej najłatwiej zacząć wpisywanie innej."""
+        try:
+            c = runner.cfg_factory()
+        except Exception:  # noqa: BLE001 – bez konfiguracji: pusty formularz
+            return None
+        return {"stawki": [{"od": r.start.strftime("%H:%M"), "do": r.end.strftime("%H:%M"), "pensy": r.pence, **({"dni": r.days} if r.days != "all" else {}),
+                            **({"miesiace": list(r.months)} if r.months else {})} for r in c.tariff.import_rates], "eksport": c.tariff.export_pence, "stala": c.standing_pence or 0,
+                "polgodzinna": c.tariff.is_half_hourly, "pv_kwp": c.pv_kwp, "bateria_kwh": c.battery_kwh}
 
     def flow_view():
         from . import flow as FL
@@ -385,9 +395,12 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     stt["zmiany_poza"] = PI.view(store, runner.local_now() if runner else datetime.now())
                 except Exception:  # noqa: BLE001
                     stt["zmiany_poza"] = []
+                stt["zamiary"] = store.intents_copy()      # to, co wpisał użytkownik – także zanim plan się przeliczy
                 return self._json({"status": stt, "wynik": store.snapshot()})
             if path == "/api/historia":
                 return self._json(list(reversed(store.history_list())))
+            if path == "/api/taryfy":                  # porównanie taryf i kalkulator roku (Raporty)
+                return self._json({**store.tariffs_copy(), "trwa": store.sim, "obecna": tariff_now()})
             if path == "/api/dziennik":
                 return self._json(store.log_list())
             if path in ("/api/eksport", "/api/eksport-dni.csv", "/api/eksport-polgodziny.csv"):
@@ -708,11 +721,39 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     return self._json({"ok": False, "blad": e.msg}, getattr(e, "code", 400))
                 except Exception as e:  # noqa: BLE001 – HA nie odpowiada: nic nie zapisujemy
                     return self._json({"ok": False, "blad": {"pl": f"Nie udało się zapisać: {e}", "en": f"Couldn't write: {e}"}}, 502)
+            if path == "/api/taryfy":                # tylko obliczenia: nic nie zmienia w planie ani w obecnej taryfie
+                from . import taryfy as TA
+                try:
+                    b, lista = self._body(), store.tariffs_copy().get("lista") or []
+                    if b.get("co") == "rok":
+                        ok = runner is not None and runner.calc_year(b)
+                    else:
+                        if b.get("co") == "zapisz":
+                            t = TA.sprawdz(b)
+                            if len(lista) >= TA.ILE and all(x["id"] != t["id"] for x in lista):
+                                raise TA.TariffError(f"Można porównać najwyżej {TA.ILE} taryf naraz.", f"You can compare up to {TA.ILE} tariffs at once.")
+                            lista = [t if x["id"] == t["id"] else x for x in lista] + ([] if any(x["id"] == t["id"] for x in lista) else [t])
+                        elif b.get("co") == "usun":
+                            lista = [x for x in lista if x["id"] != b.get("id")]
+                        store.set_tariffs(lista=lista)
+                        ok = runner is not None and runner.compare_tariffs()
+                except (TA.TariffError, DV.DeviceError) as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                return self._json({"ok": True, "liczy": ok, "lista": lista})
+            if path == "/api/zamiary":               # wyjazd, bateria na godzinę, zmywarka i pralka – zmienia tylko plan
+                from . import zamiary as ZM
+                try:
+                    store.set_intents(ZM.zmien(store.intents_copy(), self._body(), runner.local_now() if runner is not None else datetime.now()))
+                except (ZM.IntentError, DV.DeviceError) as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                store.wake.set()
+                return self._json({"ok": True, "zamiary": store.intents_copy()})
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”
                 from . import ev as EV
                 body = self._body()
                 now = runner.local_now() if runner is not None else datetime.now()
-                EV.charge_now(store, bool(body.get("teraz")), now)
+                kto = body.get("id") if body.get("id") in (store.ev_copy().get("auta") or {}) else None      # drugie i dalsze auto
+                EV.charge_now(store, bool(body.get("teraz")), now, kto)
                 return self._json({"ok": True, "ev": store.status().get("ev")})
             if path == "/api/zastosuj":              # przycisk „Zastosuj” – zapis do falownika PO potwierdzeniu
                 if runner is None:

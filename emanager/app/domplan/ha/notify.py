@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
-            "tydzien": True, "obwody": True, "nadmiar": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
+            "tydzien": True, "obwody": True, "nadmiar": True, "bledy": True, "zamiary": True, "sesje": True, "burza": True, "jezyk": "", "zmiany_czest": "kazda"}
 
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
@@ -143,6 +143,36 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
                     f" Forced charging outside the cheap window: {kwh:.1f} kWh ≈ {_money(cost)}.")
         out.append(("rano", "🔋 eManager" if (full and not slow and not forced) else "⚠ eManager", msg, today))
 
+    if s["zamiary"]:                                       # zaplanowana zmywarka albo pralka: teraz trzeba ją włączyć
+        from .zamiary import powiadom
+        for w in powiadom(snap, now):
+            key, what = "sprzet_" + w["rodzaj"], {"zmywarka": ("zmywarkę", "the dishwasher"), "pralka": ("pralkę", "the washing machine"),
+                                                  "suszarka": ("suszarkę", "the tumble dryer")}[w["rodzaj"]]
+            if sent.get(key) != w["plan"]:
+                out.append((key, "🧺 eManager", f"Włącz teraz {what[0]}. To najtańsza pora: ok. {_money(w['plan_p'] or 0)}." if pl else
+                            f"Switch on {what[1]} now. This is the cheapest time: about {_money(w['plan_p'] or 0)}.", w["plan"]))
+
+    W = (snap or {}).get("burza")
+    if s["burza"] and W and sent.get("burza") != (sig := f"{W['od']}|{W['rodzaj']}|{W['poziom']}"):
+        co = {"wiatr": ("silny wiatr", "strong wind"), "snieg": ("śnieg lub lód", "snow or ice"), "burza": ("burze", "thunderstorms")}[W["rodzaj"]]
+        a, b = (datetime.fromisoformat(W[k]).strftime("%d.%m %H:%M" if pl else "%d/%m %H:%M") for k in ("od", "do"))
+        out.append(("burza", "⛈ eManager", f"Ostrzeżenie: {co[0]}, {a} do {b}. Do tego czasu eManager trzyma w baterii {W['zapas']}% na wypadek przerwy w prądzie." if pl else
+                    f"Warning: {co[1]}, {a} to {b}. Until then eManager keeps {W['zapas']}% in the battery in case of a power cut.", sig))
+    if s["sesje"]:
+        for x in ((snap or {}).get("octopus") or {}).get("sesje") or []:
+            a, b, key = datetime.fromisoformat(x["od"]), datetime.fromisoformat(x["do"]), "sesja_" + x["rodzaj"]
+            sig = f"{x['do']}|{x['moja']}"
+            if sent.get(key) == sig or b <= now.replace(tzinfo=None):
+                continue
+            n, kiedy = {"dol": "Power Down", "gora": "Power Up"}[x["rodzaj"]], f"{a:%d.%m %H:%M}–{b:%H:%M}" if pl else f"{a:%d/%m %H:%M}–{b:%H:%M}"
+            if x["moja"]:
+                msg = ((f"Sesja {n} {kiedy}. " + ("Plan przygotuje baterię, żeby wtedy brać z sieci jak najmniej." if x["rodzaj"] == "dol" else "Plan naładuje wtedy baterię, a pralkę i zmywarkę też warto włączyć w tym czasie.")) if pl else
+                       (f"{n} session {kiedy}. " + ("The plan prepares the battery so you take as little as possible from the grid." if x["rodzaj"] == "dol" else "The plan charges the battery then; it's also a good time for the washing machine and dishwasher.")))
+            else:
+                msg = (f"Octopus ogłosił sesję {n} {kiedy}. Żeby zdobyć nagrodę, dołącz w aplikacji Octopus. Wtedy eManager uwzględni ją w planie." if pl else
+                       f"Octopus announced a {n} session {kiedy}. To earn the reward, join in the Octopus app. eManager will then include it in the plan.")
+            out.append((key, "🐙 eManager", msg, sig))
+            break
     for a in ((snap or {}).get("obwody") or {}).get("ostrzezenia") or [] if s["obwody"] else []:
         # „duzo” powtarzamy najwyżej raz na tydzień; „stoi” i „wlaczone” raz na każde zdarzenie (od której godziny)
         key = f"obwod|{a['encja']}|{a['co']}"

@@ -380,7 +380,7 @@ AUTO_LIMIT_DEFAULT = 4           # tylko trzymanie baterii przy aucie (ev.py): n
 AUTO_FAILS_PAUSE = 2             # po tylu nieudanych próbach dziś – automatyka wstrzymana do jutra
 
 
-OTHER_DEVICES = ("ev", "eddi", "pompa", "sprzedaz")    # ładowarka, grzałka, pompa i sprzedaż z baterii mają własne zasady (sprzedaz.py)
+OTHER_DEVICES = ("ev", "eddi", "pompa", "sprzedaz", "falownik2")    # ładowarka, grzałka, pompa i sprzedaż z baterii mają własne zasady (sprzedaz.py)
 
 
 def writes_today(store, day: str) -> int:

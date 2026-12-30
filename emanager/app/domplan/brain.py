@@ -105,6 +105,7 @@ class Evaluation:
     score: float
     grid_charge_kwh: float            # in the next 24 h (expected scenario)
     wear_p: float = 0.0               # koszt zużycia baterii (pensy) – część oceny, nie rachunku
+    short_p: float = 0.0              # kara za niespełnione życzenie co do poziomu baterii – tylko w ocenie, nigdy w kosztach
     futures: int = 0                  # ile przyszłości oceniono (3 nazwane + zespół)
 
 
@@ -201,6 +202,11 @@ class Brain:
         """Koszt zużycia baterii w pensach: każda kWh włożona albo wyjęta × stawka z ustawień (0 = nie liczymy)."""
         w = getattr(self.site.battery, "wear_p_per_kwh", 0.0) or 0.0
         return w * sum(abs(p.soc_end_kwh - p.soc_start_kwh) for p in played) if w else 0.0
+
+    def short(self, played: list[SlotPlan]) -> float:
+        """Ile brakuje do życzeń użytkownika (bateria pełna na godzinę, zapas) – w pensach kary – i ile daje sesja Octopus (bonus_p)."""
+        out = sum(p.slot.bonus_p * (p.import_kwh - p.export_kwh) for p in played if p.slot.bonus_p)
+        return out + (sum(r.missing_p(p.slot.start, p.soc_start_kwh) for r in self.cfg.requirements for p in played) if self.cfg.requirements else 0.0)
 
     # ---- 2. candidates --------------------------------------------------------
     def candidates(self, scen: list[Scenario], soc: float, state: BatteryState,
@@ -308,7 +314,6 @@ class Brain:
         """Play a candidate's states through a scenario with real physics.
         Switching away from the state the inverter is in right now also counts."""
         b = self.site.battery
-        max_ch = self.site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
         res, writes, prev = [], 0.0, current
         # Falownik ładuje pełną mocą aż do celu całego ładowania. Poziomy „po drodze” są z prognozy, dla której plan
         # powstał – gdy bateria zaczyna pełniejsza, sztucznie spowalniały ładowanie (pierwsza półgodzina bez ładowania).
@@ -332,7 +337,7 @@ class Brain:
             blk = cand.blocked or self.cfg.normal_blocks_discharge   # opcja z własnym oknem (plan_early)
             blocked = blk and blk(s)
             if st is BatteryState.CHARGE:
-                delta = min(max(target - soc, 0.0), max_ch, b.capacity_kwh - soc)
+                delta = min(max(target - soc, 0.0), b.charge_gain(soc, self.site.planned_charge_w, SLOT_HOURS), b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
                 delta, _ = sell_delta(self.site, s, soc, left, self.cfg.export_floor_kwh)
@@ -341,8 +346,8 @@ class Brain:
             else:
                 delta = nat
             f = slot_flows(self.site, s, delta)
-            res.append(SlotPlan(s, st, soc, soc + delta, f.import_kwh, f.export_kwh,
-                                f.curtailed_kwh, f.cost(s)))
+            res.append(SlotPlan(s, st, soc, soc + delta, f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(s),
+                                reserve=st is BatteryState.CHARGE and any(r.holds(s.start) for r in self.cfg.requirements)))
             left -= f.export_kwh if st is BatteryState.EXPORT else 0.0
             soc += delta
             if prev is not None and st is not prev:
@@ -374,13 +379,13 @@ class Brain:
         ens = self.ensemble(expected, load_lo, load_hi, solar_rel_err)
         evals = []
         for c in cands:
-            costs, writes, wear = {}, 0.0, 0.0
+            costs, writes, wear, short = {}, 0.0, 0.0, 0.0
             for sc in scen:
                 played, w = self.follow(c, sc.slots, soc, state)
                 costs[sc.key] = self.cost(played, hw)
                 if sc.key == "expected":
                     writes = w
-                    wear = self.wear(played)
+                    wear, short = self.wear(played), self.short(played)
                     grid = sum(p.import_kwh for p in played[:48] if p.state is BatteryState.CHARGE)
             if c.key == "current_settings" and not self.moving:
                 writes = 0.0          # already set on the inverter: nothing to write
@@ -389,17 +394,19 @@ class Brain:
             if ens:
                 # Brain 2: koszt oczekiwany = średnia ze wszystkich przyszłości (3 nazwane wg wag + zespół po równo),
                 # „zły dzień” = średnia z 20 % najdroższych (CVaR) – odporne na jeden skrajny przypadek
-                ec, ew = [], []
+                ec, ew, es = [], [], []
                 for sl in ens:
                     played, _ = self.follow(c, sl, soc, state)
                     ec.append(self.cost(played, hw))
                     ew.append(self.wear(played))
+                    es.append(self.short(played))
                 named = sum(sc.weight * costs[sc.key] for sc in scen)
                 exp_cost = 0.25 * named + 0.75 * float(np.mean(ec))
                 allc = sorted(ec + list(costs.values()))
                 k = max(1, round(len(allc) * CVAR_Q))
                 worst = max(float(np.mean(allc[-k:])), exp_cost)
                 wear = 0.25 * wear + 0.75 * float(np.mean(ew))
+                short = 0.25 * short + 0.75 * float(np.mean(es))
             else:
                 exp_cost = sum(sc.weight * costs[sc.key] for sc in scen)
                 worst = max(costs.values())
@@ -409,8 +416,8 @@ class Brain:
                 pen = self.cfg.entry_penalty_p
                 writes = min(writes, sum(pen.get(s, DEFAULT_ENTRY_PENALTY[s]) for s in (BatteryState.CHARGE, BatteryState.NORMAL)))
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
-                                    exp_cost + lam * (worst - exp_cost) + writes + stick + wear, grid,
-                                    wear_p=round(wear, 2), futures=len(scen) + len(ens)))
+                                    exp_cost + lam * (worst - exp_cost) + writes + stick + wear + short, grid,
+                                    wear_p=round(wear, 2), short_p=round(short, 1), futures=len(scen) + len(ens)))
         # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
         room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
         if room:
@@ -440,11 +447,14 @@ class Brain:
                                    "worst_diff": runner.worst - best.worst}))
             if runner.expected < best.expected - 0.5:
                 # tańszy w typowym dniu, a jednak przegrał: wyjaśnij dlaczego (zapisy / ryzyko)
-                key = "not_worth" if runner.worst > best.worst + 0.5 else "not_worth_writes"
+                left = best.expected - runner.expected - (runner.writes_p - best.writes_p)      # co zostaje po odjęciu zapisów
+                key = "not_ready" if runner.short_p > best.short_p + 1 else "not_worth" if runner.worst > best.worst + 0.5 else "not_worth_switch" if left > 0.5 else "not_worth_writes"
                 reasons.append((key, {"name": runner.key, "saving": best.expected - runner.expected,
-                                              "writes": runner.writes_p}))
+                                              "writes": runner.writes_p, "left": max(left, 0.0), "need": self.SWITCH_COST_P}))
         cur = by.get("current_settings")
-        if cur and cur.key != best.key:
+        if cur and cur.key != best.key and cur.short_p > best.short_p + 1:
+            reasons.append(("wish", {"more": max(0.0, best.expected - cur.expected)}))
+        elif cur and cur.key != best.key:
             reasons.append(("vs_current", {"saving": cur.expected - best.expected}))
         elif cur:
             reasons.append(("current_is_best", {}))

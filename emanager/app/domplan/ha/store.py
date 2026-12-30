@@ -16,6 +16,7 @@ from pathlib import Path
 HISTORY_KEEP = 7 * 48          # ok. 7 dni przebiegów co 30 min
 FORECAST_KEEP_DAYS = 21
 LOG_KEEP = 600
+PRICES_KEEP = 48 * 120                      # półgodziny z cenami (4 miesiące)
 HALVES_KEEP = 62                               # dni z półgodzinami (widok „Doba” wstecz)
 MODES = ("doradca", "proba", "sterowanie")     # sterowanie: automatycznie tylko okno ładowania (powrót do taniego okna)
 CONTROL_DEVICES = {"falownik": True, "ev": False, "ciepla_woda": False}
@@ -75,6 +76,10 @@ class Store:
         self.guard: dict = {}                      # ustawienia falownika zmienione poza eManager (pilnuj.json, pilnuj.py)
         self.sale: dict = {}                       # sprzedaż z baterii (sprzedaz.json): co trwa i co przywrócić
         self.pump: dict = {}                       # sterowanie pompą ciepła (pompa_ster.json): co trwa i co przywrócić
+        self.tariffs: dict = {}                    # porównanie taryf i kalkulator roku (taryfy.json): lista, wynik, rok
+        self.prices: dict = {}                     # prawdziwe ceny półgodzinne: czas → [zakup, eksport] (ceny.json)
+        self.sim: dict | None = None               # trwające liczenie: {co, proc}
+        self.intents: dict = {}                    # zamiary domowników (zamiary.json): wyjazd, bateria na godzinę, zmywarka i pralka
         self.obwody: dict = {}                     # obwody domu (obwody.json): koszty dni, przebiegi zmywarki i pralki
         self.sale_info: dict | None = None         # czy z tego falownika da się sprzedawać
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
@@ -149,7 +154,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump"), ("obwody.json", "obwody")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump"), ("zamiary.json", "intents"), ("obwody.json", "obwody"), ("taryfy.json", "tariffs"), ("ceny.json", "prices")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -190,7 +195,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "obwody.json")
+                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "obwody.json", "taryfy.json", "ceny.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -227,7 +232,7 @@ class Store:
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "limit_dzienny": 4}
-            self.verify, self.clock, self.guard, self.obwody = {}, {}, {}, {}
+            self.verify, self.clock, self.guard, self.intents, self.tariffs, self.prices, self.obwody = {}, {}, {}, {}, {}, {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self.wcount = {}
             self._load()
@@ -348,7 +353,7 @@ class Store:
         with self.lock:
             for day, cols in halves.items():
                 old = self.halves.get(day, {})
-                self.halves[day] = {k: [n if n is not None else (old.get(k) or [None] * 48)[i] for i, n in enumerate(v)]
+                self.halves[day] = old | {k: [n if n is not None else (old.get(k) or [None] * 48)[i] for i, n in enumerate(v)]
                                     for k, v in cols.items()}
             for k in sorted(self.halves)[:-HALVES_KEEP]:
                 del self.halves[k]
@@ -434,7 +439,7 @@ class Store:
             d = str(w.get("czas", ""))[:10]
             if not d:
                 continue
-            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi", "pompa"):
+            if w.get("zrodlo") in ("przycisk", "auto") and w.get("urzadzenie") not in ("ev", "eddi", "pompa", "falownik2"):
                 inv[d] += sum(1 for r in w.get("zmiany") or [] if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"))
             elif w.get("zrodlo") == "zewnetrzna":
                 ext[d] += len(w.get("zmiany") or [])
@@ -501,6 +506,43 @@ class Store:
         with self.lock:
             self.pump.update(json.loads(json.dumps(kw)))
             self._save("pompa_ster.json", self.pump)
+
+    def tariffs_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.tariffs))
+
+    def set_tariffs(self, **zmiany) -> None:
+        with self.lock:
+            self.tariffs = {**self.tariffs, **zmiany}
+            self._save("taryfy.json", self.tariffs)
+
+    def record_prices(self, imp, exp) -> None:
+        """Zapamiętaj ceny z integracji: porównanie taryf i prognoza cen potrzebują więcej niż dziś i jutro."""
+        e = dict(exp or ())
+        new = {k: [round(v, 3), round(e[k], 3) if k in e else None] for k, v in imp or ()}
+        with self.lock:
+            if any(self.prices.get(k) != v for k, v in new.items()):
+                x = {**self.prices, **new}
+                self.prices = {k: x[k] for k in sorted(x)[-PRICES_KEEP:]}
+                self._save("ceny.json", self.prices)
+
+    def prices_copy(self) -> dict:
+        with self.lock:
+            return {k: list(v) for k, v in self.prices.items()}
+
+    def intents_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.intents))
+
+    def set_intents(self, new: dict, was: dict | None = None) -> bool:
+        """was: stan, od którego zaczęło się przeliczenie – gdy użytkownik zmienił coś w międzyczasie, jego zmiana wygrywa."""
+        with self.lock:
+            if was is not None and was != self.intents:
+                return False
+            if new != self.intents:
+                self.intents = new
+                self._save("zamiary.json", new)
+            return True
 
     def obwody_copy(self) -> dict:
         with self.lock:
@@ -617,7 +659,8 @@ class Store:
                     "sterowanie": {"tryb": self.control.get("tryb"), "debug": self.control.get("debug"),
                                    "przycisk": self.control.get("przycisk", True)},
                     "ostatni_zapis": self._last_write(),
-                    "ev": {k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma", "cel", "soc")},
+                    "ev": {**{k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma", "cel", "soc")},
+                           "auta": {i: {k: a.get(k) for k in ("stan", "teraz_do", "prad", "cel", "soc")} for i, a in (self.ev.get("auta") or {}).items()}},
                     "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka", "teraz_w", "siec_w", "dom_w", "grzalka_w")},
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,

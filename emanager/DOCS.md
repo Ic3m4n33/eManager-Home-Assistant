@@ -23,6 +23,7 @@ Start here: **What to expect — will it save you money?** (just below)
 7. Tariff and currency
 8. What the numbers mean
 8a. The options compared, and choosing one yourself
+8b. Your intentions: away, battery by a time, dishwasher
 9. Why the numbers can differ from other apps
 10. Sensors for your dashboards and automations
 10a. Phone notifications
@@ -437,20 +438,28 @@ power, status, car connected, mode and session energy by itself (most appear und
 
 | Charger | Home Assistant integration | eManager |
 |---|---|---|
-| **myenergi Zappi** | myenergi (Marketplace: CJNE/ha-myenergi) | reads and advises |
-| **Ohme** (Home Pro, ePod) | built-in Ohme integration | reads and advises |
-| **Wallbox** (Pulsar Plus, Pulsar Max) | built-in Wallbox integration | reads and advises |
+| **myenergi Zappi** | myenergi (Marketplace: CJNE/ha-myenergi) | **reads and controls**: Fast, Eco+ and Stopped |
+| **Ohme** (Home Pro, ePod) | built-in Ohme integration | **reads and controls**: charge at full power or pause |
+| **Wallbox** (Pulsar Plus, Pulsar Max) | built-in Wallbox integration | **reads and controls**: current and pause |
 | **Easee** | Easee (Marketplace: nordicopen/easee_hass) | reads and advises |
-| **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | reads and advises |
+| **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | **reads and controls**: current and pause |
 | **Pod Point** (Solo 3) | Pod Point (Marketplace: mattrayner/pod-point-home-assistant-component) | reads and advises – no live power: pick a circuit monitor (e.g. Emporia) as **Power**, so add it with **Add device** |
 | **Tesla Wall Connector** | built-in Tesla Wall Connector integration | reads and advises |
 | **Zaptec Go / Go 2** (cloud) | Zaptec (Marketplace: custom-components/zaptec) | reads and advises |
 | **Any OCPP charger** – Zaptec, Wallbox, Easee, GivEnergy, Hypervolt 3 and others that speak OCPP 1.6J | OCPP (Marketplace) | **reads and controls** |
 
-**Why only OCPP controls the charger.** eManager pauses charging outside the cheap window by setting the charger's
-current limit to 0 A, and raises it within your main fuse. The makers' cloud integrations either refuse 0 A (Wallbox,
-Hypervolt, Zaptec cloud: minimum 6 A) or have no current limit at all (Zappi, Ohme and Pod Point use modes and
-schedules). If your charger supports OCPP, connect it over OCPP (below) to let eManager control it.
+**How eManager controls each charger.**
+- **OCPP** is local and the most precise: eManager sets the current every minute, 0 A means pause.
+- **Wallbox and Hypervolt**: eManager sets the current (from 6 A) and uses the integration's own pause switch.
+- **Zappi**: *Fast* for the grid hours, *Eco+* for the sun (the Zappi follows the surplus itself), *Stopped* to wait.
+- **Ohme** can't be given a current. eManager charges at full power only when that fits within your main fuse, otherwise it pauses.
+
+These four answer through the maker's cloud, so a change can take about a minute. eManager repeats a command only when it had no
+effect, waits 10 minutes before starting again after a pause, and tells you when the charger doesn't react. Before its first command
+it remembers the charger's own settings and puts them back when you switch control off.
+
+eManager recognises the entities by the integration's fixed keys, so names and language don't matter. If something is missing,
+the form says exactly what and takes you to the list to pick it from.
 
 
 
@@ -472,7 +481,49 @@ The charger's work mode is in **Settings → Mode → EV charger**:
   is used only up to it; above it the car takes only the sun, or grid power cheaper than your export price.
 - **Manual**: eManager doesn't touch the charger.
 
-It still keeps the car within your main fuse, still offers **Charge now**, and controls only over OCPP (current limit, 0 A to pause). Monitor mode writes nothing; Trial logs what it would do.
+It still keeps the car within your main fuse, still offers **Charge now**, and controls the chargers marked *reads and controls* above. Monitor mode writes nothing; Trial logs what it would do.
+
+**Two or more cars.** Add every charger in Devices. Each car gets its own target, ready-by time, *Charge now* and its own card on the **Plan**
+tab. They share one main fuse and one surplus: eManager subtracts what the first charger was just given before it decides about the next one.
+Surplus sun goes to the first car that still wants it. The work mode in Settings applies to all chargers. The house battery feeds none of them.
+
+#### Octopus extras: cheap car hours and sessions
+
+Needs the **Octopus Energy** integration (BottlecapDave). Add it in Devices as **Energy supplier**; without it nothing here works. eManager only
+reads it: it never signs you up for anything and sends nothing to Octopus. Each part has its own switch in the form.
+
+- **Intelligent Go, extra cheap hours.** When Octopus charges the car outside the night, the whole home pays the cheap rate for those
+  half-hours, up to 6 hours a day. The plan then charges the battery too, unless your main fuse can't take both. If the car doesn't really start
+  within a few minutes, the plan goes back to the normal price. Octopus controls the charger on this tariff, so eManager leaves it alone and only
+  makes sure the car doesn't empty the house battery.
+- **Power Down.** You join in the Octopus app. The plan then takes as little as possible from the grid in that hour. The reward only
+  influences the choice of plan; it is not in the costs shown, because Octopus settles it later.
+- **Power Up.** Power above your usual use is free. Turn the switch on only if you take part.
+
+The hours are on the **Plan** tab in the *Special hours* card, and a notification can tell you about a session you haven't joined.
+
+#### Battery reserve before a storm
+
+Needs Home Assistant's built-in **MeteoAlarm** integration. Add it in Devices as **Weather warnings** and choose the warning level (yellow, amber or
+red) and the battery level to keep. On a warning for wind, snow, ice or thunderstorms the plan reaches that level by the cheapest route before it starts
+and keeps it until it ends, for at most 36 hours. Then the normal plan returns.
+
+- Solis and SolaX have one charge window and can hold the battery only inside it, so there the reserve is 100%.
+- MeteoAlarm gives only the most serious warning for your area. Check that your area is covered before you rely on it.
+- A reserve powers the house in a power cut only if your inverter has a backup output.
+
+#### Second inverter / *Drugi falownik*
+
+Add it in Devices as **Second inverter**. eManager finds it in the same integration as the main one, or you pick the entities yourself. Enter its battery
+capacity and panel size. The plan then sees one home: solar, battery power and capacity are added up, and the battery level is weighted by capacity.
+
+| Second inverter | What eManager does |
+|---|---|
+| Same brand as the main one, Solis or SolaX, with its charge hours and currents chosen | In *Control* it keeps it set like the main one: same charge hours, and held when the main battery is held. Its own currents stay as they were. After three refused changes in a day it stops, and tells you |
+| Another brand | Only counted in the plan. Set the same charge hours in it yourself |
+| No battery | Its panels are added to the plan; nothing in it is changed |
+
+With two battery inverters eManager doesn't sell from the battery to the grid: the second battery could charge from what the first one gives out.
 
 #### GivEnergy control (GivTCP)
 
@@ -653,7 +704,7 @@ recalculates and sends your phones *eManager changed: Charge window 09:00–10:0
 - it never writes while a previous write is still being checked, and never writes a value that's already set.
 On a normal night with the window already right, Control writes **nothing**.
 
-**EV charger (Control mode, OCPP).** Add the charger in Devices with its **current limit**
+**EV charger (Control mode).** This describes OCPP; Zappi, Ohme, Wallbox and Hypervolt follow the same rules through their own integrations. Add the charger in Devices with its **current limit**
 (`number.<charger>_maximum_current`) and **status** (`sensor.<charger>_status_connector`), then switch **EV charger**
 on in Settings → Mode → Devices. eManager then, every minute:
 - lets the car charge in the cheap window and pauses it outside (limit 0 A – the session isn't ended). **Charge now**
@@ -863,6 +914,26 @@ is consistently 10 % too high, eManager scales it down. When the error jumps fro
 - **Standing charge / Opłata stała:** pence per day, from your bill. It is only added to the day's cost and does
   not affect the plan.
 
+### Prices that aren't published yet
+
+For half-hourly tariffs such as Agile, the tariff form has the switch **Forecast prices that aren't published yet** (off by default). Tomorrow's prices
+usually appear in the afternoon. Until then eManager works them out from **your own tariff's past prices**, which it records itself; nothing is
+downloaded. It needs 14 days of prices. Forecast prices are marked on the Plan, a real price always replaces them, and the forecast is used only while it
+has been closer than a plain average. The **Learning** tab shows how far off it was.
+
+### Comparing tariffs / *Inna taryfa na Twoich dniach*
+
+**Reports → Another tariff on your days.** Add up to 6 tariffs with their hours and prices, from a template or from your current one. eManager replays up to 28 of
+your home's last full days with each of them: same battery, sun, car and hot water, and the same planner that runs live. You see the monthly
+amount, how certain the difference is, and every day when you tap a tariff. Your current tariff is calculated in the same way, so it can differ
+slightly from your bill. It is only a comparison and changes nothing. At least 3 full days are needed; from 14 the result is steadier.
+
+### Whole year: what if / *Cały rok*
+
+**Reports → Whole year: what if.** Check a bigger battery, more panels, a car, a heat pump or another tariff before paying for it. An empty field means no change.
+Months with your real readings are used as they are; the rest follow from your location and a typical year, and the card says how many months are
+real. With the price entered it also gives the payback time. It is an estimate at today's prices, not a quote.
+
 ---
 
 ## 8. What the numbers mean
@@ -950,6 +1021,18 @@ Leave it on **Automatic** unless you have a reason not to — a fixed choice ove
 **Bold** in a dark winter, for example, charges less from the grid betting on sun that does not come, so you
 reach a cold evening with a half-empty battery and buy at the day rate — usually dearer than Automatic.
 Automatic already turns bold by itself on the days when the sun is reliable, and stays cautious when it is not.
+
+## 8b. Your intentions / *Twoje zamiary*
+
+On the **Plan** tab. No forecast can guess these, so you say them:
+
+- **Away from home:** the plan expects low use and doesn't heat water from the grid. The days away don't spoil the usage forecast.
+- **Battery charged by a time:** once or every day, to the percentage you choose. eManager finds the cheapest hours that make it in time and
+  shows the extra cost, or says how full it will really be. Outside the cheap rate only *Control* carries it out.
+- **Dishwasher, washing machine, tumble dryer:** for every possible start eManager replays the whole plan and shows what that run really adds to
+  the bill. It never switches the machine on; it sends a message at the planned time, if notifications are on.
+
+---
 
 ## 9. Why the numbers can differ from other apps
 

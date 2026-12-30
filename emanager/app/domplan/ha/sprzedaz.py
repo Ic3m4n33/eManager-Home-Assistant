@@ -393,6 +393,9 @@ def settings(cfg, devices: list[dict], states: dict, reg: dict, now: datetime, o
     brand = getattr(cfg, "inverter_brand", None)
     inv, trwa = dict(cfg.entities.inverter or {}), trwa or {}
     from .drivers import controller
+    if any(d["encje"].get("bateria_procent") for d in getattr(cfg, "drugie", ()) or ()) and not trwa:
+        return [], _b("Przy dwóch falownikach z bateriami eManager nie sprzedaje prądu do sieci: druga bateria mogłaby ładować się prądem oddawanym przez pierwszą.",
+                      "With two battery inverters eManager doesn't sell to the grid: the second battery could charge itself from what the first one gives out."), None
     es = SW.inverter_entities(brand, devices, states, reg) or []
     if not es and controller(brand) is None:           # marka bez własnej integracji: urządzenie, z którego jest okno ładowania
         from . import devices as DV

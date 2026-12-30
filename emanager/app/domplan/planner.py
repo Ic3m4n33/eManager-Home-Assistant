@@ -65,11 +65,10 @@ def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
                   hours: float = SLOT_HOURS, max_discharge_w: float | None = None) -> float:
     """What plain self-use would do to the battery this slot."""
     b = site.battery
-    max_ch = b.max_charge_w / 1000 * hours
     max_dis = (b.max_discharge_w if max_discharge_w is None else max_discharge_w) / 1000 * hours
     surplus = slot.pv_kwh - slot.load_kwh
     if surplus >= 0:
-        stored = min(surplus, max_ch) * b.charge_eff
+        stored = min(surplus * b.charge_eff, b.charge_gain(soc_kwh, b.max_charge_w, hours))
         return min(stored, b.capacity_kwh - soc_kwh)
     # falownik odda na dom najwyżej swoją moc AC, a słońce zajmuje jej część – więcej bateria nie oddaje
     out = min(-surplus, max(site.inverter_ac_w / 1000 * hours - slot.pv_kwh, 0.0))
@@ -186,6 +185,7 @@ class PlannerConfig:
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
     extra_entry_penalty: object = None       # callable(Slot, BatteryState) -> float
+    requirements: tuple = ()                 # życzenia użytkownika co do poziomu baterii (model.Requirement)
     end_value_p_per_kwh: float | None = None  # value of energy left at the end of the horizon
 
     def __post_init__(self):
@@ -209,7 +209,9 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     lo_exp = max(lo, math.ceil(cfg.export_floor_kwh / STEP_KWH - 1e-6))
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
-    max_ch = _grid(site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
+    # ile zdąży się naładować w pół godziny z danego poziomu (prawie pełna bateria przyjmuje mniej, ale zawsze rusza dalej)
+    max_ch = {s: max(1, _grid(b.charge_gain(s * STEP_KWH, site.planned_charge_w, SLOT_HOURS))) if site.planned_charge_w > 0 else 0
+              for s in range(lo, hi + 1)}
     max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
     end_value = cfg.end_value_p_per_kwh
     worth = end_worth(site, slots) if end_value is None else lambda kwh: kwh * end_value
@@ -243,6 +245,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         ac_room = max(ac_cap - slot.pv_kwh, 0.0)
         can_charge = not cfg.charge_allowed or cfg.charge_allowed(slot)
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
+        reserve = any(r.holds(slot.start) for r in cfg.requirements)
+        wanted = [r for r in cfg.requirements if r.od <= slot.start <= r.do]
 
         for s in range(lo, hi + 1):
             best_state = [INF] * len(states)
@@ -251,14 +255,16 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             # NORMAL: exact self-use flow, interpolated value
             nd = normal_delta(slot, s * STEP_KWH, blocked)
             f = slot_flows(site, slot, nd)
-            best_state[NORMAL] = f.cost(slot) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
+            best_state[NORMAL] = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
             arg_state[NORMAL] = (None, BatteryState.NORMAL)
             nat = nd / STEP_KWH
 
             options: dict[int, BatteryState] = {}
             if nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot)):
                 options[0] = BatteryState.HOLD
-            for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1) if can_charge else ():
+            if reserve and can_charge:                 # zapas: okno ładowania trwa, bateria stoi, dom bierze z sieci
+                options[0] = BatteryState.CHARGE
+            for d in range(max(math.floor(nat), 0) + 1, min(max_ch[s], hi - s) + 1) if can_charge else ():
                 options[d] = BatteryState.CHARGE
             if can_export:
                 for d in range(-min(max_dis, max(s - lo_exp, 0)), min(math.ceil(nat), 0)):
@@ -269,12 +275,12 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                 f = flows_cache.get(d)
                 if f is None:
                     f = flows_cache[d] = slot_flows(site, slot, d * STEP_KWH)
-                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9:
+                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9 and not (reserve and d == 0):
                     continue  # solar alone does this - that is just NORMAL
                 si = states.index(st)
                 tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
-                v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
+                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not reserve
+                v = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
                 if v < best_state[si]:
                     best_state[si] = v
                     arg_state[si] = (d, st)
@@ -289,6 +295,9 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                     if v < best_by_prev[pi]:
                         best_by_prev[pi] = v
                         arg_by_prev[pi] = arg_state[si]
+            if wanted:                                 # za mało w baterii o tej porze: kara, więc plan naładuje wcześniej
+                short = sum(r.missing_p(slot.start, s * STEP_KWH) for r in wanted)
+                best_by_prev = [v + short for v in best_by_prev]
             V_t[s] = best_by_prev
             ch_t[s] = arg_by_prev
         V_next = V_t
@@ -310,7 +319,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         out.append(SlotPlan(slot, st, soc, soc + delta,
                             f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
         soc += delta
-        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
+        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not any(r.holds(slot.start) for r in cfg.requirements)
         prev = NORMAL if part else states.index(st)
     return out
 
@@ -327,7 +336,7 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
     slot_cap = hw.diverter_max_w / 1000 * SLOT_HOURS
     days: dict = {}
     for i, p in enumerate(plans):
-        if p.slot.start.hour < hw.ready_by_hour:
+        if p.slot.start.hour < hw.ready_by_hour and p.slot.start.date() not in hw.skip_days:
             days.setdefault(p.slot.start.date(), []).append(i)
 
     for idxs in days.values():

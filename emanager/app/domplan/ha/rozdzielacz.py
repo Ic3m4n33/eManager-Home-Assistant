@@ -64,7 +64,7 @@ def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: boo
     if not rows or any(_num(r.get("cena")) is None for r in rows):
         return None
     cheap = min(r["cena"] for r in rows)
-    exp = lambda r: _num(r.get("cena_eks")) or 0.0                                   # noqa: E731
+    exp = lambda r: (_num(r.get("cena_eks")) or 0.0) + (_num(r.get("bonus")) or 0.0)                                   # noqa: E731
     ahead = []                                                                       # do najbliższego taniego okna
     for r in rows:
         if r.get("tanie") and ahead:
@@ -174,7 +174,9 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
         ust["kolejnosc"] = "woda"
     on = c.get("urzadzenia") or {}
     glob = c.get("tryb")
-    car, heater = EV.ev_device(devices), ED.eddi_device(devices)
+    cars, heater = EV.auta(devices), ED.eddi_device(devices)
+    # kilka aut: słońce dostaje pierwsze, które na nie czeka; gdy skończy – następne
+    car = next((x for x in cars if EV.wants_solar(EV.widok(store, devices, x), cfg, x, states, now)), cars[0] if cars else None)
     out = {**ust, "bilans": b.widok(), "auto": bool(car), "woda": bool(heater), "czas": now.strftime("%Y-%m-%dT%H:%M"),
            "steruje": ust["tryb"] == glob == "sterowanie", "przydzial": None, "historia": M.historia}
     temp = next((x.get("temp") for x in flow.get("urzadzenia") or [] if heater and x.get("id") == heater.get("id")), None)
@@ -202,10 +204,12 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     kolej, M.przed = z_progiem(M.kolej, ust["prog_baterii"] if car else None, soc, M.przed)
     grzeje = tryb_grz.lower() in {x.lower() for x in ED.ON_OPTIONS}
     gotowa = bool(heater) and (woda_komfort or soc is None or soc >= (ED.SOC_OFF if grzeje else ED.NEAR_FULL_LIVE))
-    chce = bool(car) and EV.wants_solar(store, cfg, car, states, now)
-    lim = ((states.get(((car or {}).get("encje") or {}).get("limit_pradu")) or {}).get("attributes") or {}).get("max")
+    chce = bool(car) and EV.wants_solar(EV.widok(store, devices, car), cfg, car, states, now)
+    from . import ladowarki as LA
+    lim = LA.max_a(car, states) if car else None
     ster = lambda k: glob not in ("proba", "sterowanie") or on.get(k)        # noqa: E731 – w Monitorze pokazujemy, co by było
     p = rozdziel(b, val, kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A))
+    p["auto_id"] = car["id"] if car else None
     p["woda"] = p["woda"] or (pelna and not M.goraca and grzeje)
     mam = {"bateria": True, "siec": True, "auto": chce, "woda": bool(heater)}
     out.update(przydzial=p, kolej=[{"co": k, "nazwa": _b(NAME[k]), "p": round(val[k][0], 1), "powod": _b(WHY[val[k][1]])} for k in kolej if mam[k]],

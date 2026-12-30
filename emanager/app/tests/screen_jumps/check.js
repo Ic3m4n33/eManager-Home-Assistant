@@ -39,13 +39,27 @@ async function open(b, size, lang, step) {
     x.wynik.okna_toczone = i % 2 > 0;
     // słońce idzie do sieci: zapowiedź, potem na żywo, potem nic
     x.wynik.nadmiar = i % 3 === 1 ? {od: day + "T00:00", do: day + "T23:59", kwh: 3.4, jutro: false} : null; x.status.nadmiar = i % 3 === 2 ? {w: 2300} : null;
+    // zamiary: zapisane życzenia te same, za to wyliczenia zmieniają się i raz ich nie ma
+    x.status.zamiary = {wyjazd: null, pelna: {o: "17:00", proc: 100, codziennie: true}, sprzety: {}, zlecenia: [{rodzaj: "pralka", start: day + "T13:00"}]};
+    x.wynik.zamiary = {pelna: i % 3 ? {o: "17:00", proc: 100, bedzie_proc: [100, 71][i % 2], koszt_p: 40 + i} : null,
+      sprzety: ["zmywarka", "pralka", "suszarka"].map((r) => ({rodzaj: r, kwh: 1, h: 2, skad: "domyslne", noc: false, start: day + "T13:00", koszt_p: i, teraz_p: i % 2 ? 30 : i, godziny: [[day + "T13:00", i], [day + "T14:00", 9]]}))};
     // obwody: ostrzeżenie pojawia się na Teraz i znika
     x.wynik.obwody = {podwojne: i % 3 ? null : {obwody_kwh: 90, dom_kwh: 70, co: "Oven", w_czym: "Kitchen"}, ostrzezenia: Array.from({length: i % 3}, (_, k) => ({encja: "sensor.x" + k, co: "stoi", tekst: {pl: "Lodówka nie pobiera prądu od 05:17. Sprawdź, czy działa i czy jest podłączona.", en: "Fridge has used no electricity since 05:17."}}))};
     // ocena dnia: te same dni (nowy dochodzi raz na dobę), za to inne powody i długość tekstu
     x.wynik.powtorka = {dni: [0, 1, 2].map((k) => [["nic", "slonce_mniej", "bateria"][(k + i) % 3], k]).map(([powod, k]) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
       ocena: {slowo: ["bardzo_dobra", "slaba", "dobra"][k], strata_p: 40, powod, powod_p: 30, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
     x.wynik.auto_plan = i % 4 ? {wykonuje: i % 2 > 0, do: day + "T23:30", potrzeba_kwh: 20, koszt_p: 312, zabraknie_kwh: i % 4 === 3 ? 6.5 : 0, godziny: Array.from({length: i % 4}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", kwh: 3.6, koszt_p: 54, skad: ["siec", "slonce", "okazja"][k]}))} : null;
+    // drugie auto, godziny Octopusa, ostrzeżenie pogodowe i prognoza cen: pojawiają się i znikają
+    x.status.ev.auta = {b: {stan: ["czeka", "teraz", "plan"][i % 3], teraz_do: day + "T23:00", prad: 16}};
+    x.wynik.auto_plany = i % 3 ? {b: {nazwa: "Drugie", wykonuje: true, do: day + "T23:30", potrzeba_kwh: 9, koszt_p: 99, zabraknie_kwh: 0, godziny: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", kwh: 3.6, koszt_p: 60, skad: "siec"}))}} : {};
+    x.wynik.octopus = {tanie: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", p: 7})), sesje: i % 2 ? [{od: day + "T17:00", do: day + "T18:00", rodzaj: "dol", moja: true, p: 225}] : [], za_maly_bezpiecznik: false};
+    x.wynik.burza = i % 4 > 1 ? {od: day + "T20:00", do: day + "T23:00", rodzaj: "wiatr", poziom: 3, zapas: 80} : null;
+    x.wynik.ceny_prognoza = {stan: i % 2 ? "prognoza" : "znane", od: day + "T16:00", dni: 20, blad_p: 1.4 + i % 3, srednia_p: 3};
     r.fulfill({json: x}); });
+  // porównanie taryf: raz liczy, raz ma wynik
+  await p.route("**/api/taryfy", (r) => { const i = step.i, t = (id, nazwa, k) => ({id, nazwa, dom: 100 * k, auto: 40, woda: 0, eksport: 5, stala: 60, razem: 195 * k, taniej_p: 20, niepewnosc_p: 5 + i, dni: Array.from({length: 20}, (_, d) => 150 + d * k)});
+    r.fulfill({json: {lista: [{id: "a", nazwa: "Go", stawki: [{od: "00:30", do: "05:30", pensy: 8.5}, {od: "05:30", do: "00:30", pensy: 29}], eksport: 8, stala: 60}], trwa: i % 3 ? null : {co: "taryfy", proc: 10 * i}, obecna: {stawki: [], eksport: 5, stala: 60, pv_kwp: 5, bateria_kwh: 10},
+      wynik: {od: "2026-12-01", do: "2026-12-20", ile: 20, malo: false, auto: true, daty: Array.from({length: 20}, (_, d) => `2026-12-${String(d + 1).padStart(2, "0")}`), taryfy: [t("obecna", null, 1), t("a", "Go", .8 + i % 2 / 10)]}}}); });
   const inv = (n, i) => ({id: n + i, marka: "solis", nazwa: `${n} ${i}`, pelna: `${n} ${i}`, model: "S5", producent: n, integracja: n.toLowerCase(), integracja_nazwa: n, dziala: true});
   const con = ["Solis", "GivEnergy", "Fox"].map((n, k) => ({integracja: n.toLowerCase(), nazwa: n, pewne: k < 2, falowniki: [1, 2, 3, 4, 5, 6].map((i) => inv(n, i))}));
   await p.route("**/api/falowniki", (r) => r.fulfill({json: {rejestr: true, polaczenia: con, urzadzenia: con.flatMap((c) => c.falowniki)}}));
@@ -61,8 +75,10 @@ const measure = (p, ev, pos) => p.evaluate(async ([ev, pos]) => {
     if (q && v.contains(q) && q !== v && !q.classList.contains("grid") && q.tagName !== "CANVAS" && !q.closest("svg")) e = q; }
   if (!e) return null;
   const what = (e.closest(".card")?.querySelector("h2,b")?.textContent || "").slice(0, 30) + " / " + e.textContent.trim().slice(0, 30), P = [];
-  for (let x = e; x !== v; x = x.parentElement) P.unshift([...x.parentElement.children].indexOf(x));
-  const get = () => { let e = v; for (const q of P) e = e && e.children[q]; return e ? e.getBoundingClientRect().top : null; };
+  // karty szukamy po nazwie, a nie po kolejności: gdy obok pojawi się nowa, patrzymy dalej na tę samą. Karta, która znikła, nie ma dokąd skoczyć.
+  const nm = (x) => x.tagName === "SECTION" ? x.id || x.dataset.rf || (x.querySelector("h2") || {}).textContent || "" : "";
+  for (let x = e; x !== v; x = x.parentElement) { const k = [...x.parentElement.children], n = nm(x); P.unshift(n && k.filter((c) => nm(c) === n).length === 1 ? n : k.indexOf(x)); }
+  const get = () => { let e = v; for (const q of P) e = e && (typeof q === "string" ? [...e.children].find((c) => nm(c) === q) : e.children[q]); return e ? e.getBoundingClientRect().top : null; };
   const t0 = get(); let mx = 0, on = true;
   const f = () => { const g = get(); if (g !== null && Math.abs(g - t0) > Math.abs(mx)) mx = g - t0; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f);
   if (ev === "utrata 3D") { if (H3D) H3D.host.querySelector("canvas").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(); }

@@ -122,7 +122,7 @@ def stats(store, now: datetime, brand: str | None = None) -> dict:
         if not t or t < now - timedelta(days=30):
             continue
         first = min(first or t, t)
-        if w.get("urzadzenie") in ("ev", "eddi", "pompa") or w.get("zrodlo") not in ("auto", "przycisk"):
+        if w.get("urzadzenie") in ("ev", "eddi", "pompa", "falownik2") or w.get("zrodlo") not in ("auto", "przycisk"):
             continue
         n = sum(1 for r in w.get("zmiany") or [] if r.get("stan") in OK_STATES)
         days[t.date().isoformat()] = days.get(t.date().isoformat(), 0) + n

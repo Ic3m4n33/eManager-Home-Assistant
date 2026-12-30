@@ -139,9 +139,20 @@ TEXT: dict[str, dict[str, str]] = {
               "(memory wear worth ≈{writes}) eat the whole saving – not worth it.",
         "pl": "{name} byłby ok. {saving} tańszy, ale potrzebne zmiany w falowniku "
               "(zużycie pamięci warte ≈{writes}) zjadają całą oszczędność – nie warto."},
+    "r.not_worth_switch": {
+        "en": "{name} would be about {saving} cheaper. After the wear on the inverter's memory (worth ≈{writes}) about {left} would be left. "
+              "I change the plan only when it clearly pays, from about {need}, because the forecast shifts a little every half hour.",
+        "pl": "{name} byłby ok. {saving} tańszy. Po odjęciu zużycia pamięci falownika (warte ≈{writes}) zostałoby ok. {left}. "
+              "Plan zmieniam dopiero wtedy, gdy to się wyraźnie opłaca, od ok. {need}, bo prognoza co pół godziny trochę się zmienia."},
     "r.current_is_best": {
         "en": "Your current inverter settings are already the best choice - nothing to change.",
         "pl": "Obecne ustawienia falownika są już najlepsze - nic nie trzeba zmieniać."},
+    "r.not_ready": {
+        "en": "{name} would be about {saving} cheaper, but the battery would not be charged when you want it to be.",
+        "pl": "{name} byłby ok. {saving} tańszy, ale bateria nie byłaby naładowana wtedy, kiedy chcesz."},
+    "r.wish": {
+        "en": "Your current settings would not charge the battery as you asked. Doing it costs about {more} more over 2 days.",
+        "pl": "Obecne ustawienia nie naładują baterii tak, jak chcesz. Spełnienie tego życzenia kosztuje ok. {more} więcej przez 2 doby."},
     "r.oil_low": {
         "en": "Oil is running low (about {days:.0f} days left): hot water uses electricity where it helps save oil.",
         "pl": "Kończy się olej (ok. {days:.0f} dni): ciepła woda z prądu tam, gdzie to oszczędza olej."},
@@ -293,7 +304,7 @@ def diff_money(p: float, lang: str = DEFAULT_LANG) -> str:
     return f"{m} more" if p > 0 else f"{m} less"
 
 
-MONEY_KEYS = ("expected", "worst", "saving", "writes")
+MONEY_KEYS = ("more", "left", "need", "expected", "worst", "saving", "writes")
 DIFF_KEYS = ("exp_diff", "worst_diff")
 
 

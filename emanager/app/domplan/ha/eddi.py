@@ -44,6 +44,8 @@ SUN_OFF_W = 250            # zatrzymaj: słońce ponad zużycie domu (bez grzał
 SUN_WIN = 10               # …w oknie tylu minut (po minimalnym czasie grzania)
 SOC_OFF = 90               # zatrzymaj, gdy bateria spadnie poniżej tego % (histereza względem 95%)
 COOLDOWN_MIN = 15          # po zatrzymaniu przez pobór z sieci / z baterii – tyle minut przerwy
+BACK_MIN, BACK_W, BACK_H = 5, 800, 6   # po przelotnej chmurze wraca już po tylu minutach, gdy przez 3 min do sieci równo idzie
+                           # co najmniej tyle W; w taki dzień wolno do 6 przełączeń na godzinę
 MIN_ON_MIN = 20            # raz włączona grzeje co najmniej tyle (chyba że pobór z sieci, z baterii albo bateria <90%)
 MIN_OFF_MIN = 10           # raz zatrzymana stoi co najmniej tyle, zanim znów się włączy
 MAX_SWITCH_H = 4           # najwyżej tyle przełączeń na godzinę – potem trzymamy stan (zabezpieczenie przed „pętlą”)
@@ -78,6 +80,28 @@ def live_view(flow: dict | None, devices: list[dict], d: dict) -> dict:
             "bateria": batt if f.get("bateria_znana", True) else None, "grzalka": heater,
             "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid,
             "eksport": solar_surplus_w(flow) if flow else None}      # oddawanie ZE SŁOŃCA, bez tego, co oddaje bateria
+
+
+def dlaczego_stop(T: dict, now: datetime, devices: list[dict], states: dict, bateria: bool) -> tuple[str, str]:
+    """Powód zatrzymania w liczbach. Samo „grzała z baterii” myliło: za oknem świeciło słońce, a grzałka stawała."""
+    pv, dom = (sum(v) / len(v) if (v := [r[k] for r in T.get("probki", [])[-2:] if r.get(k) is not None]) else None for k in ("pv", "dom"))
+    if pv is None or dom is None:
+        return (("Grzałka wstrzymana, bo brała prąd z baterii domu. " if bateria else "Grzałka wstrzymana, bo brała prąd z sieci. ") + "Włączę ją znowu, gdy wróci nadwyżka słońca.",
+                ("Immersion paused because it was taking power from the home battery. " if bateria else "Immersion paused because it was taking power from the grid. ") + "I'll switch it on again when there is spare sun.")
+    from . import obwody as OB
+    rows = [r for r in OB.rows_of(devices) if r.get("rodzaj") != "ciepla_woda"]
+    parents, top = {r.get("nad") for r in rows}, (0.0, None)
+    for r in rows:                                             # co w domu bierze najwięcej (gdy są mierniki obwodów)
+        x = states.get(r["encja"]) or {}
+        w = (_num(x.get("state")) or 0.0) * (1000 if (x.get("attributes") or {}).get("unit_of_measurement") == "kW" else 1)
+        if r["encja"] not in parents and w >= 500:
+            top = max(top, (w, r.get("nazwa")), key=lambda t: t[0])
+    kw = lambda v, pl: f"{v / 1000:.1f}".replace(".", "," if pl else ".") + " kW"                                     # noqa: E731
+    wpl, wen = (f" (najwięcej: {top[1]}, {kw(top[0], True)})", f" (mostly {top[1]}, {kw(top[0], False)})") if top[1] else ("", "")
+    return (f"Grzałka wstrzymana: słońce dawało około {kw(pv, True)}, a reszta domu brała {kw(dom, True)}{wpl}. "
+            f"Na wodę słońca nie starczało i dokładała się {'bateria' if bateria else 'sieć'}. Włączę ją znowu, gdy wróci nadwyżka.",
+            f"Immersion paused: the sun was giving about {kw(pv, False)} while the rest of the home used {kw(dom, False)}{wen}. "
+            f"There wasn't enough sun for the water, so the {'battery' if bateria else 'grid'} was helping out. I'll switch it on again when there is spare sun.")
 
 
 def _push(T: dict, s: dict, now: datetime) -> None:
@@ -163,6 +187,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if is_on and (from_grid or from_batt):
         T["stop_pobor"] = now
     cool = "stop_pobor" in T and (now - T["stop_pobor"]).total_seconds() / 60 < COOLDOWN_MIN
+    # chmura przeszła i słońce mocno wraca do sieci: nie czekaj całej przerwy
+    since = (now - T["stop_pobor"]).total_seconds() / 60 if "stop_pobor" in T else 1e9
+    b_avg, b_min = _win(T, "eksport", now, OFF_WIN), _win(T, "eksport", now, OFF_WIN, "min")
+    back = since >= BACK_MIN and b_avg is not None and b_min is not None and b_avg >= BACK_W and b_min >= EXPORT_ON_W
+    cool = cool and not back
     last = T.get("zmiana")                                   # ostatnie przełączenie przez eManagera
     held = (now - last).total_seconds() / 60 if last else 1e9
     sw = [x for x in T.get("przelaczenia", []) if (now - x).total_seconds() < 3600]
@@ -198,15 +227,15 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
             divert, why = False, ("bateria" if optimistic or sun_ok else "czeka")
         elif cool:
             divert, why = False, T.get("powod", "pobor")
-        elif held < MIN_OFF_MIN:                               # dopiero co zatrzymana – chwila przerwy
+        elif held < MIN_OFF_MIN and not back:                               # dopiero co zatrzymana – chwila przerwy
             divert, why = False, "czeka" if T.get("powod") in ("sprzedaz", "kolej") else T.get("powod", "czeka")
-        elif optimistic_now or sun_ok:
+        elif optimistic_now or sun_ok or back and since < COOLDOWN_MIN:
             divert, why = True, "slonce"
         else:
             divert, why = False, "czeka"
     want = on_opt if divert else off_opt
     changing = cur is not None and str(cur).lower() != str(want).lower()
-    if changing and len(sw) >= MAX_SWITCH_H and why not in ("pobor", "z_baterii", "sprzedaz"):   # za dużo przełączeń – trzymamy obecny stan
+    if changing and len(sw) >= (BACK_H if back else MAX_SWITCH_H) and why not in ("pobor", "z_baterii", "sprzedaz"):   # za dużo przełączeń – trzymamy obecny stan
         divert, want, why = is_on, cur, "slonce" if is_on else "czeka"
         changing = False
     if changing:
@@ -241,20 +270,18 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if rec["stan"] == "blad":
         entry["wynik"] = "blad"
     store.add_write(entry)
-    if notice:                                            # powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
+    if notice and why in ("pobor", "z_baterii"):
+        notice("auto:" + entry["id"], *dlaczego_stop(T, now, devices, states, why == "z_baterii"))
+    elif notice:                                          # powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
         notice("auto:" + entry["id"],
                "Grzałka włączona: tryb Komfort dogrzeje wodę tanim prądem." if why == "tani_prad" else
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
-               "Grzałka wstrzymana – szedł prąd z sieci (nadwyżki słońca było za mało)." if why == "pobor" else
-               "Grzałka wstrzymana – grzała z baterii, nie ze słońca." if why == "z_baterii" else
                "Grzałka wstrzymana na czas sprzedaży z baterii." if why == "sprzedaz" else
                "Grzałka wstrzymana – nadwyżka słońca bardziej opłaca się gdzie indziej." if why == "kolej" else
                "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
                "Immersion on: Comfort mode will heat the water with cheap power." if why == "tani_prad" else
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
-               "Immersion paused – it was drawing from the grid (not enough surplus solar)." if why == "pobor" else
-               "Immersion paused – it was heating from the battery, not from the sun." if why == "z_baterii" else
                "Immersion paused while the battery sells to the grid." if why == "sprzedaz" else
                "Immersion paused – surplus solar is worth more elsewhere." if why == "kolej" else
                "Immersion paused – let the battery charge first." if why == "bateria" else
@@ -274,6 +301,9 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
     from .ev import HEATER_A, fuse_headroom_a
     e = store.eddi_copy()
     do = datetime.fromisoformat(e["boost_do"]) if e.get("boost_do") else None
+    from . import zamiary as ZM
+    if now.date() in ZM.dni_bez_wody(ZM.normal(store.intents_copy())):         # wyjazd: nikt nie potrzebuje dziś ciepłej wody
+        return False
     if selling or not dogrzewa(d, store.control_copy()) or not OK.bateria_stoi(cfg, store.snapshot(), states, now):
         return False
     t = _num((states.get(d["encje"]["temperatura"]) or {}).get("state"))

@@ -37,13 +37,14 @@ def wiele(ceny: list[tuple], cw: tuple) -> bool:
     return max(poza) - min(poza) >= MIN_ROZNICA_P or bool(w) and min(poza) <= max(w) + 0.01 and max(ceny, key=lambda x: x[1])[1] - min(w) >= MIN_ROZNICA_P
 
 
-def toczy(cfg, control: dict | None, ceny: list[tuple]) -> bool:
-    """Czy eManager sam przestawia okno: Sterowanie albo Próba, Solis/SolaX z czterema polami godzin i taryfa z kilkoma tanimi porami."""
+def toczy(cfg, control: dict | None, ceny: list[tuple], zyczenie: bool = False) -> bool:
+    """Czy eManager sam przestawia okno: Sterowanie albo Próba, Solis/SolaX z czterema polami godzin i taryfa z kilkoma tanimi porami
+    albo życzenie użytkownika, którego nie da się spełnić w tanim oknie (zamiary.py: bateria pełna na godzinę, zapas)."""
     from .drivers import can_write, controller
     brand, c = getattr(cfg, "inverter_brand", None), control or {}
     inv = getattr(cfg.entities, "inverter", None) or {}
     return bool(can_write(brand) and controller(brand) is None and c.get("tryb") in ("sterowanie", "proba")
-                and (c.get("urzadzenia") or {}).get("falownik") and all(inv.get(r) for r in ROLE) and wiele(ceny, cfg.cheap_window))
+                and (c.get("urzadzenia") or {}).get("falownik") and all(inv.get(r) for r in ROLE) and (zyczenie or wiele(ceny, cfg.cheap_window)))
 
 
 def okno(inv: dict, states: dict) -> tuple[int, int] | None:

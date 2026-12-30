@@ -29,7 +29,8 @@ def R(label_pl, label_en, domains, words=(), units=(), required=False, help_pl="
 
 POWER = ("W", "kW")
 HEAT_ROOMS = 12            # tyle pokoi można wybrać w „Ogrzewanie domu”
-from .drivers import DRIVERS, guess, guess_ev, missing, owned_by_other, pattern_bonus  # noqa: E402 – profile integracji falownika
+from .data import _num
+from .drivers import DRIVERS, can_write, controller, guess, guess_ev, missing, owned_by_other, pattern_bonus  # noqa: E402 – profile integracji falownika
 
 ROLES = {
     # --- falownik i bateria (rdzeń) ---
@@ -154,6 +155,9 @@ ROLES = {
                                 ["bms", "limit", "discharge", "rozladow"], ["A"],
                                 help_pl="Opcjonalnie – ile amperów bateria pozwala teraz oddać.",
                                 help_en="Optional – how many amps the battery can give right now."),
+    "dom_drugi": R("Prąd do domu, którego główny falownik nie widzi", "Power to the house that the main inverter can't see", ["sensor"], [], POWER,
+                   help_pl="Zostaw puste, gdy „Zużycie domu” głównego falownika obejmuje cały dom. Gdy pokazuje za mało, wybierz moc wyjścia AC drugiego falownika albo jego własne zużycie domu; eManager doda obie liczby.",
+                   help_en="Leave empty when the main inverter's “House usage” covers the whole house. If it reads too low, pick this inverter's AC output power or its own house usage; eManager adds the two."),
     "max_prad_rozladowania": R("Maks. prąd rozładowania", "Max discharge current", ["number", "sensor"], ["discharge", "rozladow", "max"], ["A"],
                                help_pl="Opcjonalnie – 0 A oznacza baterię „wstrzymaną”.", help_en="Optional – 0 A means the battery is on hold."),
     # --- domownicy (odczyt; w następnej wersji – decyzje o ładowaniu samochodu: noc czy słońce) ---
@@ -209,7 +213,8 @@ ROLES = {
     "tryb_pracy": R("Tryb pracy (sterowanie)", "Operating mode (control)", ["select"], ["operating_mode", "operation_mode", "mode"], (),
                     help_pl="Do sterowania: eManager przełącza grzałkę między „Normal” (bierze nadwyżkę słońca) a „Stopped”. Tylko myenergi Eddi.",
                     help_en="For control: eManager switches the heater between “Normal” (takes surplus solar) and “Stopped”. myenergi Eddi only."),
-    "tryb": R("Tryb", "Mode", ["select", "sensor"], ["mode", "tryb"]),
+    "tryb": R("Tryb ładowania", "Charging mode", ["select", "sensor"], ["mode", "tryb"], (),
+              help_pl="Przy Zappi i Ohme tym eManager włącza i wstrzymuje ładowanie.", help_en="On Zappi and Ohme, eManager uses this to start and pause charging."),
     "podlaczony": R("Samochód podłączony", "Car connected", ["binary_sensor", "sensor"], ["plug", "connected", "car"], (),
                     help_pl="Czy kabel jest w samochodzie.", help_en="Whether the cable is in the car."),
     "bateria_auta": R("Bateria samochodu", "Car battery", ["sensor"], ["battery", "soc", "range"], ["%"],
@@ -222,10 +227,21 @@ ROLES = {
                               ["oddanie_do_sieci", "export", "oddana", "grid_export", "sold"], ["kWh", "Wh"],
                               help_pl="Licznik falownika „oddanie do sieci dzisiaj”.", help_en="The inverter's 'grid export today' counter."),
     "limit_pradu": R("Limit prądu ładowania", "Charging current limit", ["number"], ["maximum_current", "current_limit", "max_current", "charge_current"], ["A"],
-                     help_pl="Do sterowania (później): ile amperów może brać samochód.", help_en="For control (later): how many amps the car may draw."),
+                     help_pl="Tym eManager ustawia, ile amperów może brać samochód.", help_en="eManager uses this to set how many amps the car may draw."),
     "sterowanie": R("Włącz / wstrzymaj ładowanie", "Start / pause charging", ["switch"], ["charge_control", "charging", "charge"],
-                    help_pl="Do sterowania (później).", help_en="For control (later)."),
-    "energia_sesji": R("Energia w tej sesji", "Session energy", ["sensor"], ["session", "added", "energy", "charge", "completed_session"], ["kWh"]),
+                    help_pl="Tym eManager włącza i wstrzymuje ładowanie.", help_en="eManager uses this to start and pause charging."),
+    "energia_sesji": R("Energia w tej sesji", "Session energy", ["sensor"], ["session", "added", "energy", "charge", "completed_session"], ["kWh", "Wh"]),
+    "dyspozycje": R("Ładowanie auta przez Octopus (Intelligent)", "Octopus car charging (Intelligent)", ["binary_sensor"], ["intelligent_dispatching"], (),
+                    help_pl="Encja kończąca się na „intelligent_dispatching”. Mówi, kiedy Octopus ładuje auto.", help_en="The entity ending in “intelligent_dispatching”. Says when Octopus charges the car."),
+    "dyspozycje_2": R("Drugie auto (Intelligent)", "Second car (Intelligent)", ["binary_sensor"], ["intelligent_dispatching"], (),
+                      help_pl="Tylko gdy Octopus ładuje dwa auta.", help_en="Only when Octopus charges two cars."),
+    "sesje_dol": R("Sesje Power Down", "Power Down sessions", ["event"], ["power_down_events", "saving_session_events"], (),
+                   help_pl="Encja kończąca się na „octoplus_power_down_events”.", help_en="The entity ending in “octoplus_power_down_events”."),
+    "sesje_gora": R("Sesje Power Up", "Power Up sessions", ["event"], ["power_up_events", "free_electricity_session_events"], (),
+                    help_pl="Encja kończąca się na „octoplus_power_up_events”. Integracja domyślnie ją wyłącza: włącz ją w Home Assistant na stronie urządzenia Octopus.",
+                    help_en="The entity ending in “octoplus_power_up_events”. The integration disables it by default: enable it in Home Assistant on the Octopus device page."),
+    "ostrzezenie": R("Ostrzeżenie pogodowe", "Weather warning", ["binary_sensor"], ["meteoalarm"], (),
+                     help_pl="Encja z integracji MeteoAlarm. Zwykle nazywa się tak, jak Twój region.", help_en="The entity from the MeteoAlarm integration. Usually named after your region."),
     "przelacznik": R("Włącznik lub skrypt doładowania", "Switch or boost script", ["switch", "script", "button"],
                      ["boost", "switch", "plug", "immersion"],
                      help_pl="Opcjonalnie – np. skrypt, który włącza doładowanie Eddi przez integrację myenergi. Na razie tylko odczyt.",
@@ -265,6 +281,9 @@ INV_ROLES = ["bateria_procent", "moc_pv", "zuzycie_domu", "prad_ladowania_tou", 
              "bms_limit_ladowania", "bms_limit_rozladowania", "pv1_napiecie", "pv1_prad", "pv2_napiecie", "pv2_prad",
              "zegar_godzina", "zegar_minuta", "zegar",                     # 0.36: kontrola zegara falownika
              "gt_ladowanie_start", "gt_ladowanie_koniec", "gt_docelowy_soc", "gt_wlacz_ladowanie"]
+FAL2_ROLES = ["moc_pv", "bateria_procent", "moc_baterii", "dom_drugi", "napiecie_baterii", "bms_limit_ladowania", "bms_limit_rozladowania", "min_soc_falownika",
+              "prad_baterii", "moc_ac_falownika", "moc_backup", "status_falownika",
+              "ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "prad_ladowania_tou", "max_prad_rozladowania"]
 CATALOG = {
     "falownik": C("Falownik i bateria", "Inverter and battery", "batt",
                   "Panele, bateria i falownik – serce planu.", "Solar, battery and inverter – the heart of the plan.",
@@ -273,6 +292,10 @@ CATALOG = {
                               "growatt": ("Growatt", ["growatt"]), "victron": ("Victron", ["victron"]),
                               "obcy": ({"pl": "Inna integracja", "en": "Other integration"}, []),
                               "inny": ({"pl": "Inny", "en": "Other"}, [])}, core=True, planned=True),
+    "falownik2": C("Drugi falownik", "Second inverter", "batt",
+                   "Drugi falownik w tym samym domu, z baterią albo z samymi panelami. Plan liczy oba razem. Nie dodawaj tu głównego falownika drugi raz.",
+                   "Another inverter in the same home, with a battery or with panels only. The plan counts both together. Don't add the main inverter here again.",
+                   FAL2_ROLES, {}, planned=True),
     "pogoda": C("Pogoda i prognoza słońca", "Weather and solar forecast", "sun",
                 "Skąd eManager wie, ile będzie słońca i jak zimno.", "Where eManager learns how sunny and cold it will be.",
                 ["pogoda", "temperatura_zewnetrzna", "solcast_dzis", "solcast_jutro", "solcast_dzien_3"],
@@ -320,6 +343,14 @@ CATALOG = {
                     "Pick the hot water and the rooms you want to see – eManager doesn't add any by itself. Read only: eManager does not "
                     "control heating (with oil it saves no electricity).",
                     ["ciepla_woda_stan"] + [f"pokoj_{n}" for n in range(1, HEAT_ROOMS + 1)], {"wiser": ("Drayton Wiser", ["wiser"]), "inny": ({"pl": "Inne", "en": "Other"}, [])}),
+    "dostawca": C("Dostawca prądu", "Energy supplier", "bolt",
+                  "Dodatkowe tanie godziny i sesje z nagrodami, które ogłasza Twój dostawca. eManager tylko je czyta i nigdzie Cię nie zapisuje.",
+                  "Extra cheap hours and reward sessions your supplier announces. eManager only reads them and never signs you up for anything.",
+                  ["dyspozycje", "dyspozycje_2", "sesje_dol", "sesje_gora"], {"octopus": ("Octopus Energy", ["octopus"])}, planned=True),
+    "ostrzezenia": C("Ostrzeżenia pogodowe", "Weather warnings", "cloud",
+                     "Zapas w baterii przed wichurą, śnieżycą i burzą, na wypadek przerwy w prądzie.",
+                     "A battery reserve before gales, snow and thunderstorms, in case of a power cut.",
+                     ["ostrzezenie"], {"meteoalarm": ("MeteoAlarm", ["meteoalarm"])}, planned=True),
     "gniazdko": C("Gniazdko / urządzenie", "Smart plug / appliance", "plug", "Pralka, zmywarka, osuszacz – wszystko na inteligentnym gniazdku.",
                   "Washer, dishwasher, dehumidifier – anything on a smart plug.", ["moc", "przelacznik"],
                   {"shelly": ("Shelly", ["shelly"]), "tapo": ("TP-Link Tapo / Kasa", ["tapo", "kasa"]), "sonoff": ("Sonoff", ["sonoff"]),
@@ -344,15 +375,19 @@ CATALOG = {
                   "shelly": ("Shelly EM", ["shelly", "_em"]), "inny": ({"pl": "Inny", "en": "Other"}, [])}),
 }
 
+CATALOG["falownik2"]["brands"] = CATALOG["falownik"]["brands"]
+
 OPTIONAL_PARAMS = {"cena_baterii_gbp", "cykle_baterii",       # mogą zostać puste
                    "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "moc_z_sieci_w", "limit_eksportu_w", "cel_proc",
-                   "cel_kwh", "pojemnosc_auta_kwh", "min_proc", "temp_min"}
+                   "cel_kwh", "pojemnosc_auta_kwh", "min_proc", "temp_min", "moc_paneli_kwp", "pojemnosc_baterii_kwh"}
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
-CORE_PARAMS = {"falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp": (0.3, 100), "min_bateria_proc": (0, 60),
+CORE_PARAMS = {"falownik2": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp": (0.3, 100), "moc_ladowania_w": (100, 30000),
+                             "moc_rozladowania_w": (100, 30000), "limit_falownika_w": (500, 30000)},
+               "falownik": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp": (0.3, 100), "min_bateria_proc": (0, 60),
                             "cena_baterii_gbp": (0, 100000), "cykle_baterii": (100, 50000),
                             "moc_ladowania_w": (100, 30000), "moc_rozladowania_w": (100, 30000),
                             "limit_falownika_w": (500, 30000), "moc_z_sieci_w": (100, 30000), "limit_eksportu_w": (0, 30000)},
-               "olej": {"cena_oleju_za_litr": (0, 5)},
+               "olej": {"cena_oleju_za_litr": (0, 5)}, "ostrzezenia": {"zapas_proc": (20, 100)},
                "ciepla_woda": {"temp_min": (30, 65)},          # Komfort: poniżej tylu °C woda dogrzewa się tanim prądem w nocy
                "ev": {"min_proc": (0, 100), "cel_proc": (0, 100), "pojemnosc_auta_kwh": (0, 250), "cel_kwh": (0, 200)}}          # cel ładowania auta (%); 0/puste = ładuj zawsze w tanim oknie
 
@@ -370,6 +405,8 @@ def entity_list(states: dict[str, dict], registry: dict | None = None) -> list[d
     od języka HA ani od nazw nadanych przez użytkownika, więc wykrywanie działa tak samo wszędzie."""
     out, reg = [], registry or {}
     for eid, st in states.items():
+        if eid.startswith("sensor.emanager_suma_"):             # sumy z dwóch falowników istnieją tylko wewnątrz eManagera
+            continue
         a = st.get("attributes") or {}
         r = reg.get(eid) or {}
         if isinstance(r, str):
@@ -485,7 +522,7 @@ def _hints(entities: list[dict]) -> dict[str, str]:
     return out
 
 
-def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
+def _detect_scoped(brand: str, entities: list[dict], taken: set[str], roles=None) -> dict:
     """Odczyty z JEDNEGO, wskazanego falownika. Wstawiamy tylko to, co jest jednoznaczne; reszta to propozycje do wyboru."""
     from . import drivers as _D
     from .drivers import exact
@@ -493,7 +530,7 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
     hints, best, cands = _hints(entities), {}, {}
     known = (DRIVERS.get(brand) or {}).get("patterns", {})
     by, taken = {e["id"]: e for e in entities}, set(taken)
-    for role in CATALOG["falownik"]["roles"]:
+    for role in roles or CATALOG["falownik"]["roles"]:
         r, rows = ROLES[role], []
         for e in entities:
             if (s := _score(e, r, [], brand, role)) < 0:
@@ -522,6 +559,82 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
     return {"encje": best, "kandydaci": cands}
 
 
+# bez tych odczytów urządzenie nie działa w pełni: formularz mówi wprost, czego nie rozpoznano, i prowadzi do pola
+TRZEBA = {"zappi": ["tryb", "stan"], "ohme": ["tryb", "stan"], "wallbox": ["limit_pradu", "sterowanie", "stan"], "hypervolt": ["limit_pradu", "sterowanie", "stan"],
+          "ocpp": ["moc", "limit_pradu"], "meteoalarm": ["ostrzezenie"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
+CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger"}
+
+
+# usługi z integracji HA: rozpoznajemy je po platformie i stałym numerze encji (uid), nie po nazwie; bez rejestru – po końcówce nazwy encji
+USLUGI = {"dostawca": ("octopus_energy", {"dyspozycje": ["_intelligent_dispatching"], "dyspozycje_2": ["_intelligent_dispatching"],
+                                          "sesje_dol": ["_octoplus_power_down_events", "_octoplus_saving_session_events"],
+                                          "sesje_gora": ["_octoplus_power_up_events", "_octoplus_free_electricity_session_events"]}),
+          "ostrzezenia": ("meteoalarm", {"ostrzezenie": [""]})}
+
+
+def _second_units(brand: str | None, entities: list[dict], taken: set) -> list[dict]:
+    """Falowniki, których odczytów mocy i baterii nie używa jeszcze żadne urządzenie. Wspólny licznik nie przeszkadza."""
+    from .drivers import exact
+    from .inverters import find, full_names, keys
+    by = {e["id"]: e for e in entities}
+    zajete = lambda u: any(exact(b, r, keys(by[i])) for i in u["ids"] & taken for b in u["marki"] for r in ("moc_pv", "bateria_procent", "moc_baterii") if b in DRIVERS)   # noqa: E731
+    return [u for u in full_names(find(entities), entities) if (brand is None or brand in u["marki"]) and not u["calosc"] and not zajete(u)]
+
+
+def _detect_second(brand: str, entities: list[dict], taken: set, unit: str | None, used) -> dict:
+    """Jak przy głównym falowniku: odczyty z jednego urządzenia integracji. Główny (już dodany) nie jest proponowany."""
+    from .inverters import scope
+    empty = {"encje": dict.fromkeys(FAL2_ROLES), "kandydaci": {r: [] for r in FAL2_ROLES}}
+    sc = scope(brand, entities, unit, used)
+    if sc is None:                                       # brak rejestru albo marka bez własnej integracji: tylko podpowiedzi, wybiera użytkownik
+        for r in FAL2_ROLES:
+            rows = sorted(((s, e["id"]) for e in entities if e["id"] not in taken and (s := _score(e, ROLES[r], [], brand, r)) >= 0), key=lambda x: (-x[0], x[1]))
+            empty["kandydaci"][r] = [i for _, i in rows[:40]]
+        return empty
+    ids = sc.pop("ids")
+    if not (unit or used):
+        wolne = _second_units(brand, entities, taken)
+        if sc["falowniki"] and not wolne:
+            return {**sc, "stan": "zajety", "jednostka": None} | empty
+        if len(wolne) == 1:
+            sc = scope(brand, entities, wolne[0]["id"], ()) or {}
+            ids = sc.pop("ids", set())
+        elif wolne:
+            sc, ids = {**sc, "stan": "wybierz", "jednostka": None, "falowniki": [p for p in sc["falowniki"] if p["id"] in {u["id"] for u in wolne}]}, set()
+    res = _detect_scoped(brand, [e for e in entities if e["id"] in ids], taken, FAL2_ROLES)
+    if res["encje"].get("moc_ac_falownika"):              # nigdy automat, ale to najczęstszy wybór
+        res["kandydaci"]["dom_drugi"] = [res["encje"]["moc_ac_falownika"]]
+    return sc | res
+
+
+def _detect_service(category: str, entities: list[dict], taken: set) -> dict:
+    pl, wzory = USLUGI[category]
+    best, cands, mam = {}, {}, set(taken)
+    for role, konce in wzory.items():
+        pasuje = [e for e in entities if e["domena"] in ROLES[role]["domains"]]
+        z_rejestru = [e for e in pasuje if e.get("platforma") == pl]
+        sure = [e["id"] for k in konce for e in (z_rejestru or [x for x in pasuje if k and not x.get("platforma")]) if (e.get("uid") or e["id"]).lower().endswith(k) or e["id"].endswith(k)]
+        best[role] = next((i for i in sure if i not in mam), None)
+        mam |= {best[role]} - {None}
+        cands[role] = list(dict.fromkeys(sure + [e["id"] for e in z_rejestru] + [e["id"] for e in pasuje if any(w in _text(e) for w in ROLES[role]["words"])]))[:40]
+    return {"encje": best, "kandydaci": cands}
+
+
+def _charger_box(brand: str, entities: list[dict], taken: set) -> list[dict]:
+    """Encje jednej ładowarki tej marki: wszystkie z tego samego urządzenia integracji. Pierwsza, której jeszcze nie dodano."""
+    pl = CHARGER_PLATFORM.get(brand)
+    key = "tryb" if brand in ("zappi", "ohme") else "limit_pradu"
+    boxes: dict[str, list] = {}
+    for e in entities:
+        if pl and e.get("platforma") == pl:
+            boxes.setdefault(e.get("urzadzenie") or e.get("wpis") or "", []).append(e)
+    for dev in sorted(boxes):
+        main = [e["id"] for e in boxes[dev] if e["domena"] in ROLES[key]["domains"] and e["domena"] in ("select", "number") and pattern_bonus(brand, key, e["id"], f"{pl} {brand}")]
+        if main and not set(main) & taken:
+            return [{**e, "platforma": f"{pl} {brand}"} for e in boxes[dev]]      # np. myenergi: tryb ładowania ma tylko Zappi, więc to urządzenie nim jest
+    return []
+
+
 def detect(category: str, brand: str, entities: list[dict], taken: set[str] = frozenset(), unit: str | None = None,
            used=()) -> dict:
     """Najlepsza encja dla każdego odczytu + lista kandydatów (najpierw najlepsze).
@@ -545,6 +658,17 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
                                    and (s := _score(e, ROLES[role], [], brand, role)) >= 0), key=lambda x: (-x[0], x[1]))
                     res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"][role] + [i for _, i in more]))[:40]
             return sc | res
+    if category == "falownik2":
+        return _detect_second(brand, entities, set(taken), unit, used)
+    if category in USLUGI:
+        return _detect_service(category, entities, set(taken))
+    if category == "ev" and (box := _charger_box(brand, entities, set(taken))):
+        # ładowarka znana z rejestru HA: odczyty z jednego urządzenia i po stałych kluczach, więc język i nazwy nie mają znaczenia
+        res = _detect_scoped(brand, box, set(taken), cat["roles"])
+        for role in cat["roles"]:                            # czego ładowarka nie podaje (np. bateria samochodu), wskazuje użytkownik – z podpowiedziami
+            more = sorted(((s, e["id"]) for e in entities if (s := _score(e, ROLES[role], [], "", role)) >= 2), key=lambda x: (-x[0], x[1]))
+            res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"].get(role, []) + [i for _, i in more]))[:40]
+        return res
     words = cat["brands"].get(brand, ("", []))[1]
     # Nazwy encji często nie zawierają marki (np. własne polskie nazwy) – wtedy szukamy jak dla „Inny”
     if words and not any(w in _text(e) for e in entities for w in words):
@@ -589,6 +713,7 @@ DISCOVERABLE = {
     "pompa_ciepla": ["panasonic_heishamon", "ecodan", "vaillant", "daikin"],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
+    "dostawca": ["octopus"], "ostrzezenia": ["meteoalarm"],
 }
 
 
@@ -603,22 +728,37 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
         lab = lambda b: str(CATALOG[cat]["brands"][b][0]).lower().replace(" ", "")   # noqa: E731
         brands = sorted(brands, key=lambda b: (lab(b) not in models, -len(lab(b))))   # najdłuższa pasująca: „Go 2” przed „Go”
         for b in brands:
-            if (cat, b) in have:
+            if (cat, b) in have and not (cat == "ev" and _charger_box(b, entities, used)):      # druga ładowarka tej samej marki to osobne urządzenie
                 continue
             words = CATALOG[cat]["brands"][b][1]
             if b == "ocpp":     # ładowarka OCPP: encje z tym samym początkiem nazwy co „…_power_active_import”
                 pre = {e["id"].split(".", 1)[-1].split("power_active_import")[0] for e in entities if "power_active_import" in e["id"]}
                 mine = [e for e in entities if any(p and e["id"].split(".", 1)[-1].startswith(p) for p in pre)]
             else:
-                mine = [e for e in entities if any(w in _text(e) for w in words)]
+                mine = entities if cat in USLUGI else [e for e in entities if any(w in _text(e) for w in words)] or (_charger_box(b, entities, used) if cat == "ev" else [])
+                if cat == "ev" and mine and b in CHARGER_PLATFORM and (box := _charger_box(b, entities, used)):
+                    ids = {e["id"] for e in box}
+                    mine = [e for e in entities if e["id"] in ids]          # całe urządzenie, także encje bez nazwy marki
             if not mine:
                 continue
             res = detect(cat, b, mine, used)
-            first = res["encje"].get(CATALOG[cat]["roles"][0])
+            first = next((v for v in res["encje"].values() if v), None) if cat in USLUGI else res["encje"].get(CATALOG[cat]["roles"][0])
             if not first or first in seen:
                 continue
             seen.add(first)
             out.append({"kategoria": cat, "marka": b, "encje": {k: v for k, v in res["encje"].items() if v}})
+    # drugi falownik z tej samej integracji co główny (ten sam falownik widziany przez inną integrację to nie drugi falownik)
+    main = next((d for d in devices if d["kategoria"] == "falownik"), None)
+    if main and (soc := (main.get("encje") or {}).get("bateria_procent")):
+        from .inverters import find
+        units = find(entities)
+        mine = next((u for u in units if soc in u["ids"]), None)
+        if mine and not mine["calosc"]:
+            for u in _second_units(None, entities, used):
+                if u["integracja"] == mine["integracja"] and u["id"] != mine["id"] and u["dziala"] and u["marka"] in CATALOG["falownik2"]["brands"]:
+                    enc = {k: v for k, v in _detect_second(u["marka"], entities, used, u["id"], ())["encje"].items() if v}
+                    if enc.get("moc_pv") or enc.get("bateria_procent"):
+                        out.append({"kategoria": "falownik2", "marka": u["marka"], "nazwa": u.get("pelna"), "encje": enc})
     return out
 
 
@@ -656,6 +796,8 @@ EXAMPLE_RATES = [("00:30", "07:30", 15.0), ("07:30", "00:30", 30.0)]
 
 
 def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
+    suma = cfg.entities if getattr(cfg, "glowny", None) else None
+    cfg = getattr(cfg, "glowny", None) or cfg              # karta głównego falownika: jego własne odczyty, nie sumy
     E = cfg.entities
     ov = (overrides or {}).get("rdzen", {})
     inv = {"bateria_procent": E.soc, "moc_pv": E.pv_power, "zuzycie_domu": E.load_power, **(E.inverter or {})}
@@ -685,10 +827,12 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
                        "octopus_import": getattr(cfg, "octopus_import_entity", None),
                        "octopus_eksport": getattr(cfg, "octopus_export_entity", None),
                        "cena_encja": getattr(cfg, "price_entity", None),
-                       "doplata": getattr(cfg, "price_addon", 0.0) or 0.0,
+                       "doplata": getattr(cfg, "price_addon", 0.0) or 0.0, "prognoza_cen": bool(getattr(cfg, "price_forecast", False)),
                        "bezpiecznik_a": getattr(cfg, "main_fuse_a", 0) or 0,
                        "tanie_okno": [cfg.cheap_window[0].strftime("%H:%M"), cfg.cheap_window[1].strftime("%H:%M")]}},
     ]
+    if suma:                                                # do sprawdzania bilansu: dom widziany jako całość
+        devs[0]["razem"] = {**inv, "bateria_procent": suma.soc, "moc_pv": suma.pv_power, "zuzycie_domu": suma.load_power, **(suma.inverter or {})}
     for d in devs:
         o = ov.get(d["id"], {})
         d["marka"] = o.get("marka") or _guess_brand(d["kategoria"], list(d["encje"].values()))
@@ -700,7 +844,9 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
 
 
 def all_devices(cfg: LiveConfig, overrides: dict | None) -> list[dict]:
-    return core_devices(cfg, overrides) + [dict(d, rdzen=False) for d in (overrides or {}).get("dodatkowe", [])]
+    core = core_devices(cfg, overrides)
+    return core + [dict(d, rdzen=False, **({"jak_glowny": d.get("marka") == core[0]["marka"]} if d.get("kategoria") == "falownik2" else {}))
+                   for d in (overrides or {}).get("dodatkowe", [])]
 
 
 def _t(s: str) -> time:
@@ -711,7 +857,7 @@ def _t(s: str) -> time:
 def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
     """Konfiguracja dodatku + zmiany z interfejsu (zmiany wygrywają)."""
     ov = (overrides or {}).get("rdzen", {})
-    if not ov and not any(d.get("kategoria") == "prognoza_pv" for d in (overrides or {}).get("dodatkowe", [])):
+    if not ov and not any(d.get("kategoria") in ("prognoza_pv", "falownik2") for d in (overrides or {}).get("dodatkowe", [])):
         return cfg
     E = cfg.entities
     ent = dict(soc=E.soc, pv_power=E.pv_power, load_power=E.load_power, weather=E.weather, outdoor_temp=E.outdoor_temp,
@@ -780,6 +926,8 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
             kw["price_entity"] = p["cena_encja"] or None
         if "doplata" in p:
             kw["price_addon"] = float(p["doplata"] or 0)
+        if "prognoza_cen" in p:
+            kw["price_forecast"] = bool(p["prognoza_cen"])
         if p.get("bezpiecznik_a") is not None:
             kw["main_fuse_a"] = float(p["bezpiecznik_a"])
         cw = p.get("tanie_okno")
@@ -792,7 +940,8 @@ def apply_overrides(cfg: LiveConfig, overrides: dict | None) -> LiveConfig:
                                "dzis": d["encje"].get("pv_dzis"), "jutro": d["encje"].get("pv_jutro"),
                                "dzien_3": d["encje"].get("pv_dzien_3")}
                               for d in (overrides or {}).get("dodatkowe", []) if d.get("kategoria") == "prognoza_pv")
-    return replace(cfg, entities=Entities(**ent), **kw)
+    from .falowniki import razem
+    return razem(replace(cfg, entities=Entities(**ent), **kw), (overrides or {}).get("dodatkowe", []))
 
 
 # ----------------------------------------------------------------------------------------------
@@ -837,8 +986,13 @@ def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = froze
             raise DeviceError(f"Nie ma takiej encji w Home Assistant: {eid}", f"No such entity in Home Assistant: {eid}")
         ents[role] = eid
     for role in c["roles"]:
-        if ROLES[role]["required"] and not ents.get(role) and (c["core"] or role == c["roles"][0]):
+        if cat != "falownik2" and ROLES[role]["required"] and not ents.get(role) and (c["core"] or role == c["roles"][0]):
             raise DeviceError(f"Wybierz encję: {ROLES[role]['label']['pl']}", f"Choose an entity: {ROLES[role]['label']['en']}")
+    if cat == "falownik2":
+        if not ents.get("moc_pv") and not ents.get("bateria_procent"):
+            raise DeviceError("Wybierz moc paneli albo poziom baterii drugiego falownika.", "Choose the second inverter's solar power or battery level.")
+        if ents.get("bateria_procent") and not _num((dev.get("parametry") or {}).get("pojemnosc_baterii_kwh")):
+            raise DeviceError("Wpisz pojemność baterii drugiego falownika (kWh).", "Enter the second inverter's battery capacity (kWh).")
     params = {}
     for k, (lo, hi) in CORE_PARAMS.get(cat, {}).items():
         if k in (dev.get("parametry") or {}):
@@ -927,7 +1081,14 @@ def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = froze
         params = {"taryfa": rates, "eksport_pensy": float(p.get("eksport_pensy", 0)), "tanie_okno": cw,
                   "oplata_stala_pensy": st, "waluta": cur, "bezpiecznik_a": fuse,
                   "zrodlo": src, "octopus_import": octo_imp, "octopus_eksport": octo_exp, "plan": plan,
-                  "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0}
+                  "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0, "prognoza_cen": bool(p.get("prognoza_cen")) and src in ("octopus", "encja")}
+    if cat == "dostawca":                        # samo dodanie nic nie włącza po cichu: przełączniki są w formularzu
+        q = dev.get("parametry") or {}
+        params.update(okna=bool(q.get("okna", True)), sesje=bool(q.get("sesje", True)), gora_zapisany=bool(q.get("gora_zapisany")))
+    if cat == "ostrzezenia":
+        q = dev.get("parametry") or {}
+        params["prog"] = int(q.get("prog")) if str(q.get("prog")) in ("2", "3", "4") else 3
+        params["zapas_proc"] = params.get("zapas_proc") or 80.0
     if cat == "ev":                              # optymalizator auta: nadwyżka słońca (tak/nie) i godzina wyjazdu
         q = dev.get("parametry") or {}
         params["slonce"] = bool(q.get("slonce"))
@@ -1073,6 +1234,9 @@ def involvement(dev: dict, control: dict) -> str:
         pump = normal(control.get("pompa"))["tryb"]
         if pump_device([dev]):
             return "steruje" if pump == "reczny" or pump == "inteligentny" and mode == "sterowanie" else "proba" if pump == "inteligentny" and mode == "proba" else "moze"
+    if kat == "falownik2":                                     # naśladuje główny falownik (falowniki.py)
+        from .falowniki import nasladuje
+        able, kat = nasladuje(dev.get("marka"), dev) and bool(dev.get("jak_glowny", True)), "falownik"
     if able and on.get(kat) and mode in ("sterowanie", "proba"):
         return "steruje" if mode == "sterowanie" else "proba"
     if kat == "obwody":
@@ -1108,6 +1272,8 @@ def catalog_for_ui() -> dict:
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
             "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")},
             # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
+            "trzeba": TRZEBA,
+            "pola": [b for b in CATALOG["falownik"]["brands"] if can_write(b) and controller(b) is None and b not in ("inny", "obcy")],
             "brak": {k: [r for r in ROLES if _drv_missing(k, r)] for k in DRIVERS if any(_drv_missing(k, r) for r in ROLES)},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}
                         for k, r in ROLES.items()},
