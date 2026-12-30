@@ -3534,11 +3534,11 @@ function viewReports() {
   return `<div class="grid">${historyCard()}${obCardR()}${batt}${solar}${heat}${tarCard()}${yearCard()}</div>`;
 }
 // Porównanie taryf na prawdziwych dniach i kalkulator roku (dane: api/taryfy). Wpisywane wartości mieszkają w S.tf i S.yr.
-async function ensureTA(force) {
-  if (S.taBusy || (S.TA && !force && !S.TA.trwa && S.taKey === (S.data || {}).czas)) return;
-  S.taBusy = true; try { S.TA = await getJSON("api/taryfy"); S.taKey = (S.data || {}).czas; } catch (e) {} S.taBusy = false;
-  if (S.TA && S.TA.trwa) setTimeout(() => { if (S.tab === "raporty") ensureTA(true); }, 2500);
-  if (S.tab === "raporty" && !S.sheet && !typing()) render();
+async function ensureTA(force) {                      // każde odświeżenie ekranu tu wchodzi: następne pytanie dopiero po 2,5 s, inaczej ekran rysowałby się bez przerwy
+  const at = (S.data || {}).czas; if (S.taBusy || !force && (S.taNext || S.TA && S.taKey === at)) return;
+  S.taBusy = true; let ok = true; try { S.TA = await getJSON("api/taryfy"); S.taKey = at; } catch (e) { ok = false; } S.taBusy = false;
+  if (!ok || S.TA.trwa) { clearTimeout(S.taNext); S.taNext = setTimeout(() => { S.taNext = 0; if (S.tab === "raporty") ensureTA(true); else S.taKey = null; }, ok ? 2500 : 10000); }
+  if (ok && S.tab === "raporty" && !S.sheet && !typing()) render();
 }
 const TPARTS = [["dom", "var(--usage)"], ["auto", "var(--purple,#8e5bd8)"], ["woda", "var(--orange)"], ["stala", "var(--gray)"], ["eksport", "var(--green)"]];
 const dm = (d) => pday(d).toLocaleDateString(loc(), {day: "numeric", month: "long"});

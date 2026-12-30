@@ -45,7 +45,8 @@ async function use(c) {                                   // dotknięcie jednego
 async function go(tab) { where = tab; await closeSheet();
   if (await p.$(`[data-tab=${tab}]`)) await p.click(`[data-tab=${tab}] >> visible=true`);
   else { if (!await p.$(`[data-sub=${tab}]`)) await p.click("#settingsBtn"); await wait(300); if (!await p.$(`[data-sub=${tab}]`)) return fail("brak zakładki"); await p.click(`[data-sub=${tab}]`); }
-  await wait(700); await health(); }
+  await wait(700); await health();
+  const n = await p.evaluate(() => window.__n || 0); await wait(1000); const k = await p.evaluate(() => window.__n || 0); if (k - n > 4) fail(`ekran rysuje się bez przerwy: ${k - n} razy w sekundę`); }
 async function health() {                                 // co widać: puste miejsca, „undefined”, wyjście poza ekran
   const r = await p.evaluate(() => { const t = document.body.innerText; return {junk: (t.match(/.{0,30}(undefined|NaN|\[object|null\b|Infinity|\{\w\}).{0,20}/) || [])[0], over: document.documentElement.scrollWidth - innerWidth, len: t.length}; });
   if (r.junk) fail("na ekranie widać „" + r.junk + "”"); if (r.over > 1) fail("strona szersza niż ekran o " + r.over + " px"); if (r.len < 150) fail("pusta strona"); }
@@ -82,6 +83,7 @@ async function wizard() { where = "kreator"; const has = (s) => p.waitForSelecto
     if ([400, 409].includes(r.status()) && /"blad": *\{"pl"/.test(t)) return say("odmowa z wyjaśnieniem:", t.slice(0, 150));      // zły wpis, użytkownik widzi dlaczego
     fail(`${r.request().method()} ${r.status()} ${r.url().split("/api/")[1] || r.url()} ${t.slice(0, 160)}`); });
   await p.goto(URL); await wait(2500);
+  await p.evaluate(() => { window.__r = []; window.__n = 0; for (const n of ["render", "renderHeader"]) { const o = window[n]; window[n] = function (...a) { if (n === "render") window.__n++; __r.push(Math.round(performance.now()) + " " + n + " " + new Error().stack.split("\n").slice(2, 6).map((x) => (x.match(/at (\S+).*?:(\d+):\d+\)?$/) || []).slice(1).join(":")).join("<")); return o.apply(this, a); }; } });
   if (STEP === "kreator") await wizard();
   if (STEP === "klikanie") for (const t of (process.env.TYLKO ? process.env.TYLKO.split(",") : TABS)) await crawl(t, 500);
   if (STEP === "ustaw") {                                // włącz wszystko tak, jak robi to użytkownik, żeby było co zgubić
@@ -96,10 +98,10 @@ async function wizard() { where = "kreator"; const has = (s) => p.waitForSelecto
     const sv = await p.$("#nsave"); if (sv) await sv.click(); await wait(800); }
   if (STEP === "palec") {                                // ekran odświeża się dokładnie wtedy, gdy palec jest na przycisku
     await go("ustawienia"); for (const [q, k] of [["cautious", "render()"], ["bold", "keepPlace(renderHeader)"], ["auto", "loadState()"]]) {
-      await p.locator(`[data-risk=${q}]`).scrollIntoViewIfNeeded(); const r = await p.locator(`[data-risk=${q}]`).boundingBox(); await p.mouse.move(r.x + 20, r.y + 20); await p.mouse.down(); await p.evaluate(k); await wait(150); await p.mouse.up();
+      await p.evaluate((q) => document.querySelector(`[data-risk=${q}]`).scrollIntoView({block: "center"}), q); const r = await p.locator(`[data-risk=${q}]`).boundingBox(); await p.mouse.move(r.x + 20, r.y + 20); await p.mouse.down(); await p.evaluate(k); await wait(150); await p.mouse.up();
       if (!await p.waitForSelector(`[data-risk=${q}][aria-pressed=true]`, {timeout: 5000}).catch(() => null)) fail(`odświeżenie ${k} zgubiło kliknięcie`); }
     await p.mouse.move(5, 5); await p.mouse.down(); await p.evaluate("render()"); await wait(60); await p.mouse.up(); await wait(300); if (await p.evaluate("PRESS.on || PRESS.late.size")) fail("ekran nie wrócił do odświeżania"); }
   if (STEP === "stan") { const st = await api("api/stan"), d = await api("api/urzadzenia"), n = await api("api/powiadomienia");
     fs.writeFileSync(FILE, JSON.stringify({urzadzenia: d.urzadzenia, sterowanie: (await api("api/sterowanie")).ustawienia, powiadomienia: n}, null, 1)); }
   await b.close(); console.log(bad.length ? "NIE PRZESZŁO, błędów: " + bad.length : "OK " + JSON.stringify(done)); process.exit(bad.length ? 1 : 0);
-})().catch((e) => { console.log("PRZERWANE w", where, e.message); process.exit(2); });
+})().catch(async (e) => { console.log("PRZERWANE w", where, e.message.split("\n")[0], "\nostatnie odświeżenia:\n" + await p.evaluate(() => (window.__r || []).slice(-25).join("\n") + "\n" + performance.now() + " " + S.tab).catch(() => "")); process.exit(2); });

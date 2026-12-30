@@ -134,10 +134,12 @@ class Dom(HAClient):
         kinds = ["falownik milczy", "brak HA", "restart HA", "restart eManagera", "brak prognozy słońca", "zła prognoza", "brak pogody", "auto nagle odjeżdża i wraca",
                  "zapis się nie udaje", "bzdurny odczyt", "zamarznięty odczyt", "nagły duży odbiór"]
         self.faults, F = {}, random.Random(seed * 7 + 1)
-        for k in F.sample(kinds, F.choice([0, 1, 2, 3, 4])) if not bare else []:
+        for k in F.sample(kinds, F.choice([0, 1, 2, 3, 4])):
             t = F.uniform(1, 40)
             self.faults[k] = (t, t + {"brak HA": F.choice([.05, .3, 2]), "restart HA": .08, "restart eManagera": 0, "brak prognozy słońca": 12, "brak pogody": 12, "zła prognoza": 48, "zapis się nie udaje": F.choice([.3, 3]), "bzdurny odczyt": .15,
                                  "zamarznięty odczyt": 1, "auto nagle odjeżdża i wraca": .4, "nagły duży odbiór": 1.5}.get(k, F.choice([.1, 1, 4])))
+        if bare:                                              # to, co dzieje się w samym domu, spotyka też dom ze zwykłym licznikiem
+            self.faults = {k: v for k, v in self.faults.items() if k in ("nagły duży odbiór", "auto nagle odjeżdża i wraca")}
         if "zła prognoza" in self.faults:
             self.fc_err = [F.choice([.25, 3.0])] * 40
         self.now_w = R.uniform(18, 40) if R.random() < .35 else None                    # „Ładuj teraz” naciśnięte ręcznie
@@ -331,7 +333,11 @@ class Dom(HAClient):
             self.calls.append((datetime.AT, f"{d}.{s}", e, v))
             if s == "update_entity":                          # prośba o świeży odczyt, nie zapis
                 return []
-            if e in self.v:
+            if e in self.v and d not in ("logbook", "notify"):
+                if v is None:
+                    import traceback
+                    self.pusty = "".join(traceback.format_stack(limit=9)[:-1])
+                    raise AssertionError(f"zapis bez wartości: {d}.{s} {body}")
                 self.v[e] = v
             elif self.pump and e in self.pump.st:
                 self.pump.st[e]["state"] = str(v)
