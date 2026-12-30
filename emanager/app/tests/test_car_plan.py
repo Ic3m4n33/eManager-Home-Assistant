@@ -328,3 +328,12 @@ def test_a_nearly_empty_battery_is_held_once_not_every_minute():
         x = {**st(amp=v[LIM], w=7360), "sensor.soc": {"state": "21"}, "number.dis": {"state": str(v["number.dis"])}}
         EV.step(c, s, CFG, [car(cel_proc=80, pojemnosc_auta_kwh=60)], x, {"pv": 0, "dom": 8000, "siec": 8000 + bat, "bateria": bat, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "a", "kategoria": "ev", "w": 7360}]}, D0 + timedelta(minutes=i), None)
     assert [x for e, x in n if e == "number.dis"] == [0]
+
+
+def test_the_plan_says_when_the_house_battery_is_the_reason():
+    """Losowy dom 1011: auto z 19% nie dostało nic, a ekran mówił tylko, że nie ma tanich godzin."""
+    no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
+    r = rows(lambda t: 27.0, tanie=lambda t: False)
+    a = plan(r, cfg=no, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert not a["godziny"] and a["brak"] == "bateria"
+    assert plan(r, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")["brak"] is None

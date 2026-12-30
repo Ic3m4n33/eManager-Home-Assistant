@@ -161,7 +161,8 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
             bloki.append({"od": t.strftime("%Y-%m-%dT%H:%M"), "do": z, "kwh": e, "koszt_p": e * c, "skad": skad})
     for b in bloki:
         b.update(kwh=round(b["kwh"], 1), koszt_p=round(b["koszt_p"], 1))
-    return {"godziny": bloki, "koszt_p": round(sum(e * c for e, c, _ in sloty.values()), 1),
+    # sieć była tania, ale falownik nie umie zatrzymać baterii domu: ekran musi to powiedzieć, bo z „nie ma tanich godzin” nic nie wynika
+    return {"brak": "bateria" if left > 0.3 and not trzyma and len(siec) < len(rows) else None, "godziny": bloki, "koszt_p": round(sum(e * c for e, c, _ in sloty.values()), 1),
             "zabraknie_kwh": round(max(0.0, left), 1) if left > 0.3 else 0.0,
             "sloty": {t.strftime("%Y-%m-%dT%H:%M"): [round(e, 3), round(e * c, 2)] for t, (e, c, _) in sorted(sloty.items())}}
 
