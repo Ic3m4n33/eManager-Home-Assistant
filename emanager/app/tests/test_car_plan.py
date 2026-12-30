@@ -316,3 +316,15 @@ def test_after_control_switches_itself_off_the_charger_keeps_a_safe_current():
     for _ in range(2):
         EV.step(c, s, k, [car()], st(amp=30, w=6900), {"siec": 8000}, D0, None)
     assert v == {LIM: 27.0} and s.ev_copy()["stan"] is None
+
+
+def test_a_nearly_empty_battery_is_held_once_not_every_minute():
+    """Losowy dom 802: bateria 1% nad dnem. Trzymana pokazywała 0 W i wyglądała na pustą, więc eManager puszczał ją i zatrzymywał co minutę."""
+    s, v, n = Store(), {"number.dis": 62.0, LIM: 32.0}, []
+    c = NS(state=lambda e: {"state": str(v[e])}, set_number=lambda e, x, confirmed=False: (v.update({e: x}), n.append((e, x))))
+    s.set_control(ctl("komfort"))
+    for i in range(12):
+        bat = 0 if v["number.dis"] == 0 else -2400
+        x = {**st(amp=v[LIM], w=7360), "sensor.soc": {"state": "21"}, "number.dis": {"state": str(v["number.dis"])}}
+        EV.step(c, s, CFG, [car(cel_proc=80, pojemnosc_auta_kwh=60)], x, {"pv": 0, "dom": 8000, "siec": 8000 + bat, "bateria": bat, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "a", "kategoria": "ev", "w": 7360}]}, D0 + timedelta(minutes=i), None)
+    assert [x for e, x in n if e == "number.dis"] == [0]

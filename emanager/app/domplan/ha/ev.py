@@ -274,7 +274,7 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         store.ev_update(moc_max_w=round(car_w))                      # ile to auto naprawdę bierze – z tą mocą liczy plan
     toczone = bool((store.snapshot() or {}).get("okna_toczone"))
     stoi = OK.bateria_stoi(cfg, store.snapshot(), states, now) if toczone else cheap_now       # okno falownika nie zawsze jest całym tanim oknem
-    if not stoi and flow.get("bateria_znana", True) and (_num(flow.get("bateria")) or 0.0) > -100:      # pusta bateria nic nie odda: nie ma czego trzymać
+    if not stoi and not ev.get("trzyma") and flow.get("bateria_znana", True) and (_num(flow.get("bateria")) or 0.0) > -100:      # pusta bateria nic nie odda: nie ma czego trzymać; trzymana też pokazuje 0 W
         dom_soc = _num((states.get(getattr(cfg.entities, "soc", None)) or {}).get("state"))
         dno = live.inverter_min_pct(getattr(cfg.entities, "inverter", None) or {}, states)
         dno = dno if dno is not None else float(getattr(cfg, "battery_min_pct", 0) or 0)
