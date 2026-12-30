@@ -59,7 +59,11 @@ async function run(b, size) {
     const got = TABS.filter((t) => new RegExp("(^|[^0-9.])" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(seen[t]));
     if (got.join() !== (tab || "")) bad.push(`${size}: ${what} (${text}) jest na: ${got.join(", ") || "żadnej zakładce"}, a powinno być na: ${tab || "żadnej"}`);
   }
-  const twice = (seen.teraz.match(/3\.31 kW/g) || []).length; if (twice !== 1) bad.push(`${size}: moc baterii jest na Teraz ${twice} razy`);
+  // grafika energii ma mówić, ile dostaje bateria i ile gdzie idzie: w zdaniu nad makietą, na etykietach w makiecie i w polach obok (powtórzenie w tym jednym obrazie jest celowe)
+  await p.evaluate(() => { location.hash = "teraz"; }); await p.waitForSelector("#h3say b");
+  const pic = await p.evaluate(() => Object.fromEntries([["zdanie", "#h3say"], ["etykiety", "#h3d"], ["pola", "#flowBox .h3s"]].map(([k, q]) => [k, document.querySelector(q).innerText.replace(/[\s\u00a0]+/g, " ")])));
+  for (const [k, want] of Object.entries({zdanie: ["3.31 kW", "1.37 kW"], etykiety: ["3.31 kW", "4.73 kW", "1.37 kW", "7.13 kW", "47%"], pola: ["3.31 kW", "4.73 kW", "1.37 kW"]}))
+    want.filter((v) => !pic[k].includes(v)).forEach((v) => bad.push(`${size}: na grafice energii (${k}) brakuje ${v}: ${pic[k]}`));
   await p.close();
 }
 (async () => { const b = await chromium.launch({args: ["--no-proxy-server"]}); await Promise.all(Object.keys(SIZES).map((s) => run(b, s)));
