@@ -307,7 +307,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
     soc = pct(states.get(E.soc, {}).get("state"))
     return {"czas": datetime.now().strftime("%H:%M:%S"), "pv": round(pv), "dom": round(load),
             "bateria": None if batt is None else round(batt), "siec": None if grid is None else round(grid),
-            "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,
+            "dom_znany": watts(states, E.load_power) is not None, "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,
             "soc": soc, "urzadzenia": extra, "bilans": check, "przylacze": conn,
             "cena_teraz": price, "eksport_cena": exp_p, "koszt_teraz_ph": cost_ph,
             "status": (states.get(inv.get("status_falownika")) or {}).get("state") if inv.get("status_falownika") else None,

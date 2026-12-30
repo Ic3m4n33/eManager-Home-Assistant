@@ -1,5 +1,10 @@
 # Changelog
 
+## Next version (not released)
+**Car charging limits**
+
+- **Car charging:** a departure time no longer blocks *Charge now*, solar charging or a cheap window that starts before midnight; it only ends the cheap window it falls in. Power sent to the grid no longer uses up the car's share of the main fuse. When the grid reading is missing, the car's limit is worked out cautiously instead of allowing full power.
+
 ## 0.37.10
 **Tidier Tonight card, savings always shown, selling from the battery (test feature)**
 

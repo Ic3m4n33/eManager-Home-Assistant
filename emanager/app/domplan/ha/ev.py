@@ -14,6 +14,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, time, timedelta
 
+from ..model import SiteSpec
 from .adapter import in_window
 from .apply import _num, _same, writes_today, AUTO_LIMIT_DEFAULT
 from .flow import solar_surplus_w
@@ -48,6 +49,36 @@ def _v(x):
     return "?" if x is None else (f"{x:.0f} A" if isinstance(x, (int, float)) else str(x))
 
 
+def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool:
+    """Czy w TYM tanim oknie minęła już godzina wyjazdu (t jest w oknie). Liczymy od początku okna, także przez północ:
+    wyjazd 07:30 kończy okno 01:00–08:00 pół godziny wcześniej, ale nie dotyczy okna, które zacznie się o 23:30."""
+    try:
+        h, m = (int(x) for x in str(dep or "").split(":")[:2])
+    except ValueError:
+        return False
+    since = lambda x: (x.hour * 60 + x.minute - window[0].hour * 60 - window[0].minute) % 1440      # noqa: E731
+    d = since(time(h % 24, m % 60))
+    return 0 < d <= since(t)
+
+
+def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> int:
+    """Ile amperów może wziąć auto, żeby pobór z sieci nie przekroczył głównego bezpiecznika (z marginesem).
+    Oddawanie do sieci nie zabiera miejsca, bo auto je zmniejsza (ale też go nie dodaje: słońce może zniknąć w każdej chwili).
+    Bez odczytu z licznika sieci liczymy ostrożnie: cały dom z sieci i, w tanim oknie, bateria ładowana pełną mocą.
+    Gdy nie ma nawet zużycia domu – najwyżej najmniejszy prąd ładowania."""
+    grid = _num(flow.get("siec"))
+    if grid is not None and flow.get("siec_znana", True) and not flow.get("przyblizone"):
+        rest = max(0.0, grid - car_w)
+    else:
+        home = _num(flow.get("dom")) if flow.get("dom_znany", True) else None
+        if home is None:
+            return min(MIN_A, int(fuse * FUSE_MARGIN))
+        rest = home - car_w if home >= car_w else home
+        if cheap:
+            rest += float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or SiteSpec().grid_charge_w)
+    return int(fuse * FUSE_MARGIN - rest / V)
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False) -> dict | None:
     """Jeden krok (co minutę). Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
     c = store.control_copy()
@@ -78,36 +109,28 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     cheap = in_window(now.time(), *cfg.cheap_window)
     # zapas bezpiecznika: wszystko, co idzie przez licznik, oprócz samego auta
     car_w = next((x.get("w") or 0 for x in flow.get("urzadzenia") or [] if x.get("id") == d.get("id")), 0) or 0
-    grid_w = flow.get("siec") or 0
     attrs = (states.get(lim_e) or {}).get("attributes") or {}
     emax = min(MAX_A, _num(attrs.get("max")) or MAX_A)
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
-    head = int(fuse * FUSE_MARGIN - max(0.0, abs(grid_w) - car_w) / V) if fuse else int(emax)
+    head = fuse_headroom_a(cfg, flow, car_w, fuse, cheap) if fuse else int(emax)
     # cel SOC auta: ładuj aż bateria auta osiągnie próg (gdy jest encja SOC i ustawiony cel)
     soc = _num((states.get(E.get("bateria_auta")) or {}).get("state")) if E.get("bateria_auta") else None
     target_pct = float(p.get("cel_proc") or 0)
     done = soc is not None and target_pct and soc >= target_pct
-    # „gotowe na” (wyjazd): po tej godzinie nie zaczynamy (auto zwykle odjechało / nie zdążymy taniej)
-    past_dep = False
-    if p.get("wyjazd"):
-        try:
-            dh, dm = (int(x) for x in str(p["wyjazd"]).split(":")[:2])
-            past_dep = now.time() >= time(dh % 24, dm % 60)
-        except (ValueError, IndexError):
-            past_dep = False
+    past_dep = cheap and after_departure(p.get("wyjazd"), now.time(), cfg.cheap_window)
     # nadwyżka słońca (opcja): moc z paneli, która BEZ auta poszłaby w eksport; prąd z baterii się nie liczy (flow.solar_surplus_w),
     # a gdy eManager sprzedaje z baterii (selling), auto z nadwyżki nie ładuje.
     # Bateria domu ma pierwszeństwo samoistnie: gdy się ładuje, eksportu nie ma, więc nadwyżki dla auta też nie.
     solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if p.get("slonce") and not selling else 0.0
     solar_ok = solar_a >= MIN_A
-    allowed = (not done) and (not past_dep) and (cheap or override or solar_ok)
-    cap = head if (cheap or override) else (min(head, int(solar_a)) if solar_ok else 0)   # ze słońca tylko tyle, ile daje słońce
+    allowed = (not done) and ((cheap and not past_dep) or override or solar_ok)
+    cap = head if ((cheap and not past_dep) or override) else (min(head, int(solar_a)) if solar_ok else 0)   # ze słońca tylko tyle, ile daje słońce
     target = float(min(emax, cap)) if allowed else 0.0
     if 0 < target < MIN_A:
         target = 0.0                                                 # za mało zapasu/słońca, by w ogóle ładować
     cur = _num((states.get(lim_e) or {}).get("state"))
-    why = ("pelne" if done else "po_wyjezdzie" if past_dep else "okno" if cheap
-           else "teraz" if override else "slonce" if solar_ok else "czeka")
+    why = ("pelne" if done else "okno" if cheap and not past_dep
+           else "teraz" if override else "slonce" if solar_ok else "po_wyjezdzie" if past_dep else "czeka")
     if allowed and target == 0:
         why = "bezpiecznik"
     store.ev_update(stan=why, prad=target, cel=target_pct or None, soc=soc)
@@ -146,15 +169,17 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     # powiadomienia tylko przy pauzie / wznowieniu (nie przy każdej korekcie limitu)
     if notice and ((cur or 0) == 0) != (target == 0):
         t = target == 0
-        src_pl = " (słońce)." if why == "slonce" else " (tanie okno)." if cheap else " („Ładuj teraz”)."
-        src_en = " (solar)." if why == "slonce" else " (cheap window)." if cheap else " (Charge now)."
+        src_pl = " (słońce)." if why == "slonce" else " (tanie okno)." if why == "okno" else " („Ładuj teraz”)."
+        src_en = " (solar)." if why == "slonce" else " (cheap window)." if why == "okno" else " (Charge now)."
         notice("auto:" + entry["id"],
                f"Auto naładowane do celu ({target_pct:.0f}%)." if t and why == "pelne" else
                "Ładowanie auta wstrzymane – czeka na tanie okno lub słońce." if t and why == "czeka" else
+               "Ładowanie auta wstrzymane – minęła godzina wyjazdu." if t and why == "po_wyjezdzie" else
                "Ładowanie auta wstrzymane – brak zapasu na bezpieczniku." if t else
                f"Ładowanie auta: {target:.0f} A" + src_pl,
                f"Car charged to target ({target_pct:.0f}%)." if t and why == "pelne" else
                "Car charging paused – waiting for the cheap window or sun." if t and why == "czeka" else
+               "Car charging paused – the departure time has passed." if t and why == "po_wyjezdzie" else
                "Car charging paused – no headroom on the main fuse." if t else
                f"Car charging: {target:.0f} A" + src_en)
     return {"stan": why, "prad": target}
