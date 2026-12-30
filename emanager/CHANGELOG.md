@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.11
+**Saving devices works again**
+
+- **Adding and editing devices, detecting sensors and changing the battery current** failed in 0.37.10: nothing was saved and the page got no answer. Fixed. If you are on an older version, skip 0.37.10 and install this one.
+- **Car charging and an overloaded main fuse:** when the house alone already used more than the fuse allows, eManager asked the charger for a current below zero, which a charger can refuse and keep charging. It now asks for 0 A, so the car waits.
+
 ## 0.37.10
 **Tidier Tonight card, savings always shown, selling from the battery (test feature)**
 
