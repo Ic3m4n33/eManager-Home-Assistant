@@ -829,7 +829,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                              "zmiany": [{"co": w["co"], "encja": w["encja"], "teraz": w["bylo"], "powinno": w["ustaw"]} for w in writes],
                              "ile": len(writes), "uzyte": AP.writes_today(store, day), "limit": None})
         return {"stan": "proba", "zmiany": len(writes)}
-    fails = [w for w in store.writes_copy() if w.get("sterownik") and w.get("urzadzenie") != "sprzedaz" and str(w.get("czas", ""))[:10] == day
+    fails = [w for w in store.writes_copy() if w.get("sterownik") and w.get("urzadzenie") not in ("sprzedaz", "falownik2") and str(w.get("czas", ""))[:10] == day
              and w.get("wynik") in ("blad", "niepotwierdzone")]
     if len(fails) >= (CLOUD_FAILS if slow else FAILS_PAUSE):
         if notice:

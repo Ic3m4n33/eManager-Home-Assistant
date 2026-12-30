@@ -4,7 +4,9 @@ Plan widzi dom jako całość: jedną baterię (suma pojemności, średni poziom
 o nazwach sensor.emanager_suma_…, które istnieją tylko wewnątrz eManagera (Klient niżej), także w historii.
 Główny falownik obsługują te same moduły co dotąd. Drugi go naśladuje (krok): po każdej zmianie w głównym dostaje te same
 godziny ładowania, a gdy główny wstrzymuje ładowanie z sieci albo oddawanie prądu, wstrzymuje je też drugi.
-Naśladowanie działa, gdy oba są tej samej marki i ustawia się je polami (Solis, SolaX). Inne są tylko liczone w planie."""
+Naśladowanie działa, gdy oba są tej samej marki i godziny ładowania zostają zapisane w falowniku: polami (Solis, SolaX) albo
+programami / oknem (Deye, Sunsynk i inne przez Solarman: krok_programy). Marki ładujące na polecenie (np. Huawei) są tylko liczone
+w planie: dwa niezależne polecenia mogłyby się rozjechać. Różne marki też, bo znaczą co innego tymi samymi ustawieniami."""
 from __future__ import annotations
 
 import time as _time
@@ -24,6 +26,8 @@ SUMY = {"moc_pv": ("moc_pv", "slonce", False), "zuzycie_domu": ("dom_drugi", "do
         "prad_baterii": ("prad_baterii", "prad", False)}
 PROBY = 3                 # tyle odmów drugiego falownika jednego dnia i przestajemy próbować
 ODSTEP_MIN = 10
+DZIENNIE = 12             # tyle zmian drugiego falownika na dobę; więcej znaczy, że coś innego stale przestawia go z powrotem
+PROGRAMY = ("deye_solarman", "sunsynk_kellerza")      # godziny zostają w falowniku, a ustawienia wynikają z planu i z niego samego
 
 
 def drugie(devices: list[dict] | None) -> list[dict]:
@@ -34,6 +38,8 @@ def nasladuje(marka: str | None, d: dict) -> bool:
     """Czy eManager może ustawiać ten falownik tak jak główny."""
     from .drivers import can_write, controller
     e = d.get("encje") or {}
+    if marka in PROGRAMY:
+        return d.get("marka") == marka and bool(e.get("bateria_procent"))
     return bool(marka) and d.get("marka") == marka and controller(marka) is None and can_write(marka) and bool(e.get("bateria_procent")) \
         and (all(e.get(r) for r in GODZINY) or any(e.get(r) for r in PRADY))
 
@@ -304,7 +310,71 @@ def do_zmiany(store, glowny: dict, d: dict, states: dict, reg: dict | None = Non
     return out, guzik
 
 
-def krok(client, store, cfg, now: datetime, notice=None) -> list[dict]:
+def _dosc(store, d: dict, now: datetime, notice=None) -> bool:
+    """Czy dziś tego falownika już nie ruszamy: odmawia, dopiero co odmówił albo coś stale przestawia go z powrotem."""
+    dzis, n = now.strftime("%Y-%m-%d"), d.get("nazwa")
+    moje = [w for w in store.writes_copy() if w.get("urzadzenie") == KAT and w.get("id_urz") == d["id"] and str(w.get("czas"))[:10] == dzis]
+    zle = [w for w in moje if w.get("wynik") != "ok"]
+    if len(zle) >= PROBY:
+        if notice:
+            notice("auto_pauza:" + dzis, f"{n or 'Drugi falownik'} nie przyjmuje zmian. eManager dziś już nie próbuje; sprawdź godziny ładowania w tym falowniku.",
+                   f"{n or 'The second inverter'} isn't accepting changes. eManager won't try again today; check the charge hours in that inverter.")
+        return True
+    if len(moje) >= DZIENNIE:
+        if notice:
+            notice("auto_pauza:" + dzis, f"{n or 'Drugi falownik'}: {len(moje)} zmian dzisiaj, więc eManager do jutra go nie rusza. Sprawdź, czy coś innego nie przestawia jego godzin ładowania.",
+                   f"{n or 'The second inverter'}: {len(moje)} changes today, so eManager leaves it alone until tomorrow. Check whether something else keeps changing its charge hours.")
+        return True
+    return bool(zle and now - datetime.fromisoformat(zle[-1]["czas"]) < timedelta(minutes=ODSTEP_MIN))
+
+
+def krok_programy(client, store, cfg, ds: list[dict], devices: list[dict], states: dict, reg: dict, now: datetime, notice=None) -> list[dict]:
+    """Deye, Sunsynk i inne z programami lub oknem: ten sam plan, zapisany w encjach drugiego falownika.
+    Drugi rusza dopiero, gdy główny już stoi zgodnie z planem, więc dziedziczy jego zasady: ochronę pamięci, odstępy między
+    zmianami, pauzę po odmowie i czekanie na odpowiedź, gdy ktoś zmienił ustawienia poza eManagerem."""
+    from . import sterowniki as SW
+    from .ev import _entry
+    marka, snap, wpisy = _marka(cfg), store.snapshot(), []
+    es1 = SW.inverter_entities(marka, devices, states, reg)
+    if not es1 or not snap:
+        return []
+    trzymaj = SW.pilnuje(store, devices)
+
+    def chce(es):
+        return SW.plan_writes(marka, es, states, snap, now, None, cfg, store, trzymaj=trzymaj)
+    g = chce(es1)
+    if g["problem"] or g["zapisy"]:
+        return []
+    ids1 = {e["id"] for e in es1}
+    for d in ds:
+        if _dosc(store, d, now, notice):
+            continue
+        es = SW.inverter_entities(marka, [{"kategoria": "falownik", "encje": d["encje"]}], states, reg)
+        if not es or ids1 & {e["id"] for e in es}:         # nie wiadomo, który to falownik: lepiej nic nie zapisać
+            continue
+        res = chce(es)
+        if res["problem"] or not res["zapisy"] or res["profil"] != g["profil"] or SW.unread(res["zapisy"], states):
+            continue
+        rows, nazwa = [], d.get("nazwa")
+        for w in res["zapisy"]:
+            r = {k: w[k] for k in ("rola", "encja", "bylo", "ustaw", "jak", "sprawdz", "czytaj") if k in w}
+            r["co"] = {"pl": f"{nazwa or 'Drugi falownik'}: {w['co']['pl']}", "en": f"{nazwa or 'Second inverter'}: {w['co']['en']}"}
+            try:
+                client.inverter_call(*w["call"], confirmed=True)
+                r["stan"] = "wyslane"
+            except Exception as ex:  # noqa: BLE001
+                r.update(stan="blad", blad=str(ex)[:200])
+            rows.append(r)
+        e = _entry("auto", rows, now, dev=KAT) | {"id_urz": d["id"], "sterownik": res["profil"]}
+        e["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in rows) for lg in ("pl", "en")}
+        if any(r["stan"] == "blad" for r in rows):
+            e["wynik"] = "blad"
+        store.add_write(e)
+        wpisy.append(e)
+    return wpisy
+
+
+def krok(client, store, cfg, now: datetime, notice=None, devices: list[dict] | None = None) -> list[dict]:
     """Ustaw pozostałe falowniki tak, jak stoi główny. → wpisy do dziennika."""
     from . import sterowniki as SW
     from .ev import _entry
@@ -317,17 +387,10 @@ def krok(client, store, cfg, now: datetime, notice=None) -> list[dict]:
     states, reg = client.states(), SW.registry(client)
     if SW._confirm(client, store, states, now, dev=KAT):
         return []
-    dzis = now.strftime("%Y-%m-%d")
+    if _marka(cfg) in PROGRAMY:
+        return krok_programy(client, store, cfg, ds, devices or [], states, reg, now, notice)
     for d in ds:
-        moje = [w for w in store.writes_copy() if w.get("urzadzenie") == KAT and w.get("id_urz") == d["id"] and str(w.get("czas"))[:10] == dzis]
-        zle = [w for w in moje if w.get("wynik") != "ok"]
-        if len(zle) >= PROBY:
-            if notice:
-                n = d.get("nazwa")
-                notice("auto_pauza:" + dzis, f"{n or 'Drugi falownik'} nie przyjmuje zmian. eManager dziś już nie próbuje; sprawdź godziny ładowania w tym falowniku.",
-                       f"{n or 'The second inverter'} isn't accepting changes. eManager won't try again today; check the charge hours in that inverter.")
-            continue
-        if zle and now - datetime.fromisoformat(zle[-1]["czas"]) < timedelta(minutes=ODSTEP_MIN):
+        if _dosc(store, d, now, notice):
             continue
         rows, guzik = do_zmiany(store, dict(g.entities.inverter or {}), d, states, reg)
         # główny jest w trakcie zmiany okna: poczekajmy na całość. Wstrzymanie baterii nie czeka.

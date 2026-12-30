@@ -345,6 +345,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import burza as BZ                              # zapas przed burzą (MeteoAlarm) i dodatki Octopus – tylko gdy użytkownik je dodał
     from . import octopus_dod as OD
     cfg, octo = OD.zastosuj(cfg, devices, states, tz, now)
+    if octo is not None:
+        octo["zapisze"] = OD.sam_zapisze(devices, (car or {}).get("control"))
     storm = BZ.ostrzezenie(devices, states, tz, now)
     # minimalny poziom baterii prosto z falownika (gdy podłączony) – plan i falownik nigdy się nie rozjadą
     min_inv = inverter_min_pct(E.inverter or {}, states)
@@ -491,7 +493,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import pamiec as PA                             # pamięć falownika: czy wolno teraz pisać kilka razy na dobę
     ctl, ceny_48 = (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]]
     kilka, wolno = OK.wiele(ceny_48, cfg.cheap_window), PA.wiecej(cfg, ctl, (car or {}).get("zapisy_dzis", 0))
-    zyczy = ZM.poza_oknem(wymogi, cfg.cheap_window)
+    # dodatkowe tanie godziny Octopusa użytkownik włączył sam i zdarzają się rzadko: wolno je wykorzystać także przy ochronie pamięci
+    dodatkowe = bool(octo and octo.get("tanie")) and PA.miesci((car or {}).get("zapisy_dzis", 0), PA.normal((ctl or {}).get("pamiec"))["limit"])
+    zyczy = ZM.poza_oknem(wymogi, cfg.cheap_window) or dodatkowe
     toczone = OK.toczy(cfg, ctl, ceny_48, zyczy, wolno)
     steruje = (ctl or {}).get("tryb") in ("sterowanie", "proba") and ((ctl or {}).get("urzadzenia") or {}).get("falownik")
     kara = adapter.extra_entry_penalty
@@ -716,7 +720,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, kilka_por=kilka, okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, kilka_por=kilka and not (octo and octo.get("tanie")), okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -1874,6 +1878,9 @@ class Runner:
             sig = (OD.podpis(devs, states, tz, now), BZ.ostrzezenie(devs, states, tz, now))
             if sig != getattr(self, "_dodatki", (None, None)) and self.event_wake({"pl": "zmiana u Octopusa albo w ostrzeżeniach pogodowych", "en": "a change at Octopus or in weather warnings"}):
                 self._dodatki = sig
+            z = OD.zapisz_sie(self.client, self.store, devs, states, tz, now, self.notice)      # tylko z włączonym „dolacz”
+            if z:
+                self.log({"pl": f"[eManager] Octopus: {z['pl']}", "en": f"[eManager] Octopus: {z['en']}"})
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] Octopus i pogoda – błąd: {e}", "en": f"[eManager] Octopus and weather – error: {e}"})
         from . import sprzedaz as SALE
@@ -1945,7 +1952,7 @@ class Runner:
         except Exception as e:  # noqa: BLE001 – sterownik falownika nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] sterowanie falownikiem – błąd: {e}", "en": f"[eManager] inverter control – error: {e}"})
         try:                                                  # drugi falownik tej samej marki: ustawienia takie jak w głównym
-            for w in FA.krok(self.client, self.store, cfg, now, self.notice):
+            for w in ([] if selling else FA.krok(self.client, self.store, cfg, now, self.notice, DV.all_devices(cfg, self.store.devices_copy()))):
                 self.log({"pl": f"[eManager] {w['opis']['pl']} ({w['wynik']})", "en": f"[eManager] {w['opis']['en']} ({w['wynik']})"})
         except Exception as e:  # noqa: BLE001 – drugi falownik nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] drugi falownik – błąd: {e}", "en": f"[eManager] second inverter – error: {e}"})

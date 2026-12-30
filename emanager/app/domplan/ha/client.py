@@ -388,6 +388,14 @@ class HAClient:
             raise HAError(f"Tej akcji eManager nie używa do sterowania ładowarką: {domain}.{service} {eid}")
         self._req("POST", f"/api/services/{domain}/{service}", body=data)
 
+    def octopus_join(self, event_entity: str, code: str, *, confirmed: bool = False) -> None:
+        """Zapis na sesję Power Down przez integrację Octopus Energy (octopus_dod.zapisz_sie). Jedyna rzecz, jaką eManager wysyła do Octopusa."""
+        if not confirmed or not str(event_entity).startswith("event.") or "/" in event_entity or not code:
+            raise HAError(f"Zapis na sesję zablokowany: {event_entity}")
+        old = "saving_session" in event_entity
+        self._req("POST", "/api/services/octopus_energy/" + ("join_octoplus_saving_session_event" if old else "join_octoplus_power_down_session_event"),
+                  body={"entity_id": event_entity, "event_code": code})
+
     def logbook(self, message: str, entity_id: str | None = None) -> None:
         """Wpis w dzienniku HA (Logbook) – ślad zmiany widoczny też w historii encji. Nic nie steruje."""
         body = {"name": "eManager", "message": message}

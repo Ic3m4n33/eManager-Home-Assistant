@@ -519,13 +519,14 @@ Surplus sun goes to the first car that still wants it. The work mode in Settings
 #### Octopus extras: cheap car hours and sessions
 
 Needs the **Octopus Energy** integration (BottlecapDave). Add it in Devices as **Energy supplier**; without it nothing here works. eManager only
-reads it: it never signs you up for anything and sends nothing to Octopus. Each part has its own switch in the form.
+reads it, unless you turn on *Join every Power Down session for me*. Each part has its own switch in the form.
 
 - **Intelligent Go, extra cheap hours.** When Octopus charges the car outside the night, the whole home pays the cheap rate for those
   half-hours, up to 6 hours a day. The plan then charges the battery too, unless your main fuse can't take both. If the car doesn't really start
   within a few minutes, the plan goes back to the normal price. Octopus controls the charger on this tariff, so eManager leaves it alone and only
   makes sure the car doesn't empty the house battery.
-- **Power Down.** You join in the Octopus app. The plan then takes as little as possible from the grid in that hour. The reward only
+- **Power Down.** You join in the Octopus app, or let eManager do it: *Join every Power Down session for me* is off until you turn it on and works
+  only in Control mode. If joining fails twice, you get a message in time to join yourself. For a joined session the plan takes as little as possible from the grid in that hour. The reward only
   influences the choice of plan; it is not in the costs shown, because Octopus settles it later.
 - **Power Up.** Power above your usual use is free. Turn the switch on only if you take part.
 
@@ -549,7 +550,8 @@ capacity and panel size. The plan then sees one home: solar, battery power and c
 | Second inverter | What eManager does |
 |---|---|
 | Same brand as the main one, Solis or SolaX, with its charge hours and currents chosen | In *Control* it keeps it set like the main one: same charge hours, and held when the main battery is held. Its own currents stay as they were. After three refused changes in a day it stops, and tells you |
-| Another brand | Only counted in the plan. Set the same charge hours in it yourself |
+| Same brand as the main one, Deye, Sunsynk or another inverter through Solarman | In *Control*, once the main inverter has taken the plan, the second one gets the same charge hours and target level, and is held together with it while the car charges. After three refused changes, or 12 changes in a day, eManager leaves it alone until tomorrow and tells you |
+| Another brand, or one that charges on command (Huawei, Sigenergy, SolarEdge, Fox ESS, GivEnergy) | Only counted in the plan. Set the same charge hours in it yourself |
 | No battery | Its panels are added to the plan; nothing in it is changed |
 
 With two battery inverters eManager doesn't sell from the battery to the grid: the second battery could charge from what the first one gives out.
@@ -1063,6 +1065,23 @@ Leave it on **Automatic** unless you have a reason not to — a fixed choice ove
 **Bold** in a dark winter, for example, charges less from the grid betting on sun that does not come, so you
 reach a cold evening with a half-empty battery and buy at the day rate — usually dearer than Automatic.
 Automatic already turns bold by itself on the days when the sun is reliable, and stays cautious when it is not.
+
+### Inverter memory: protect it or save more / *Pamięć falownika*
+
+Some inverters keep their charge hours in memory that wears out with every write. Solis owners report limits from 10,000 to 100,000 writes, and SolaX
+confirms that the charge times wear the memory. Moving those hours several times a day saves money only on a tariff with several cheap periods (Cosy,
+Agile), so on such a tariff the battery card in **Settings → Mode** lets you choose:
+
+- **Protect the memory** (the default). The battery charges from the grid only in the main cheap period. There are hardly any writes.
+- **Save more.** The battery charges in every worthwhile period, and the inverter gets new hours several times a day. You set the daily limit: 8, 12 or
+  20 written values. When it is used up, eManager puts the usual cheap hours back and leaves them alone until midnight.
+
+After three full days the card shows what *Save more* would have saved on your own days, how many writes it would need and how long the memory would last
+at that rate. If it saves nothing, the card says so. If the maker gives no limit, eManager treats the memory as limited. GivEnergy, Deye and Sunsynk are reported to
+take about a million writes, so there is nothing to choose and eManager doesn't hold back.
+
+Some changes are never blocked by this choice: a full battery at a time you asked for, the storm reserve, holding the battery while the car charges, and
+selling. The extra Intelligent Go hours are used with either choice, within the daily limit.
 
 ## 8b. Your intentions / *Twoje zamiary*
 

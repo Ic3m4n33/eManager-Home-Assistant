@@ -97,7 +97,7 @@ def test_octopus_and_warnings_are_found_whatever_their_names():
 def test_saving_the_devices():
     known = {DISP, DOWN, UP, MA}
     ov, planned = DV.save_device({}, {**octo(), "id": None}, known)
-    assert planned and ov["dodatkowe"][0]["parametry"] == {"okna": True, "sesje": True, "gora_zapisany": False}
+    assert planned and ov["dodatkowe"][0]["parametry"] == {"okna": True, "sesje": True, "dolacz": False, "gora_zapisany": False}
     ov, _ = DV.save_device(ov, {**meteo(zapas_proc=60, prog=4), "id": None}, known)
     assert ov["dodatkowe"][1]["parametry"] == {"zapas_proc": 60.0, "prog": 4}
     with pytest.raises(DV.DeviceError):
@@ -132,6 +132,9 @@ def test_plan_charges_the_battery_in_the_extra_hours_and_costs_less():
     assert r.okna_toczone and any(p.state.value == "charge" for p in r.played if N + 3 * H <= p.slot.start < N + 6 * H)
     assert sum(p.cost_p for p in r.played) < sum(p.cost_p for p in base.played) - 20
     assert s["octopus"]["tanie"] == [{"od": "2026-12-20T13:00", "do": "2026-12-20T16:00", "p": at(r, N + 3 * H).slot.import_p}] and not sb["octopus"]["tanie"]
+    assert r.okna_zyczenie and not r.kilka_por      # także przy ochronie pamięci falownika, bez pytania o wybór
+    pelno, _, _ = run(dod, [octo()], use=30.0, car={**CTRL, "zapisy_dzis": 12})
+    assert not pelno.okna_toczone                  # dzienny limit zapisów obowiązuje i tutaj
     assert not check_screens(r, s, out)
     off, _, _ = run(dod, [octo(okna=False)], use=30.0)
     none, _, _ = run(dod, [], use=30.0)

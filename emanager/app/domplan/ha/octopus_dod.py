@@ -5,7 +5,8 @@ Urządzenie „Octopus Energy” dodaje się w Urządzeniach (integracja octopus
     się ładuje i mieści się w 6 godzinach na dobę (liczonych od południa do południa). Godziny „boost” są po zwykłej cenie.
   • event …_octoplus_power_down_events – sesje, w których Octopus płaci punkty za mniejszy pobór albo większe oddawanie (800 punktów = 1 funt),
   • event …_octoplus_power_up_events – sesje, w których prąd pobrany ponad zwykłe zużycie jest za darmo.
-eManager nigdzie nie zapisuje się sam i niczego nie wysyła do Octopusa. Liczą się tylko sesje, do których użytkownik dołączył.
+Liczą się tylko sesje, do których użytkownik dołączył. eManager zapisuje się sam wyłącznie po włączeniu przełącznika „dolacz” (domyślnie
+wyłączony), tylko na Power Down i tylko w trybie Sterowanie. Power Up za żetony wybiera zawsze użytkownik, bo żetony się zużywają.
 Ładowaniem auta w tej taryfie steruje Octopus, więc eManager zostawia je w spokoju i pilnuje tylko, żeby auto nie brało prądu z baterii domu.
 Nagroda za sesję działa wyłącznie na wybór planu (Slot.bonus_p), nigdy nie wchodzi do kosztów na ekranie: ile naprawdę wyniesie, wie dopiero Octopus.
 """
@@ -181,3 +182,63 @@ def podpis(devices, states: dict, tz, now: datetime) -> tuple | None:
     s = sesje(d, states, tz, now) if _wl(d, "sesje") else []
     teraz = now.replace(tzinfo=None)
     return (tuple(t.strftime(FMT) for t, k in g if k != "bylo" and t + HALF > teraz), tuple((x["rodzaj"], x["do"], x["moja"]) for x in s))
+
+
+# ---- samodzielny zapis na Power Down (przełącznik „dolacz”) -----------------------------------------------------------------------
+PROBY = 2                     # tyle razy próbujemy zapisać się na jedną sesję
+PONOW_MIN = 15                # tyle minut czekamy, aż zapis pokaże się w integracji (odświeża się co kilka minut)
+PRZED_MIN = 5                 # sesji, która zaczyna się szybciej, już nie zapisujemy
+
+
+def sam_zapisze(devices, control: dict | None) -> bool:
+    d = urzadzenie(devices)
+    return bool(d and _wl(d, "dolacz") and _wl(d, "sesje") and (control or {}).get("tryb") == "sterowanie")
+
+
+def do_zapisu(d: dict | None, states: dict, tz, now: datetime) -> list[dict]:
+    """Ogłoszone sesje Power Down, na które można się jeszcze zapisać: [{kod, od, do, p}]."""
+    if not d or not (_wl(d, "dolacz") and _wl(d, "sesje")):
+        return []
+    a, now, out = _attr(states, (d.get("encje") or {}).get("sesje_dol")), now.replace(tzinfo=None), []
+    moje = {o for x in _lista(a.get("joined_events")) if (o := _okres(x, tz))}
+    for x in _lista(a.get("available_events")):
+        o, kod = _okres(x, tz), x.get("code")
+        if o and isinstance(kod, str) and kod.strip() and o not in moje and o[0] - now >= timedelta(minutes=PRZED_MIN):
+            pkt = _num(x.get("octopoints_per_kwh"))
+            out.append({"kod": kod, "od": o[0], "do": o[1], "p": round(pkt / PUNKTY_ZA_P, 1) if pkt else None})
+    return sorted(out, key=lambda s: s["od"])
+
+
+def zapisz_sie(client, store, devices, states: dict, tz, now: datetime, notice=None) -> dict | None:
+    """Jeden krok (co minutę): najwyżej jeden zapis naraz. → {"stan": „zapis” | „proba” | „blad”, "pl", "en"} do dziennika albo None.
+    Powiadomienie o udanym zapisie wysyła zwykłe powiadomienie o sesji, gdy integracja pokaże ją jako naszą."""
+    tryb = store.control_copy().get("tryb")
+    d = urzadzenie(devices)
+    if tryb not in ("sterowanie", "proba"):
+        return None
+    pam = store.octo_zapisy = getattr(store, "octo_zapisy", None) or {}      # kod → {n, kiedy}
+    teraz = now.replace(tzinfo=None)
+    for s in do_zapisu(d, states, tz, now):
+        w, kiedy = pam.get(s["kod"]), (f"{s['od']:%d.%m %H:%M}–{s['do']:%H:%M}", f"{s['od']:%d/%m %H:%M}–{s['do']:%H:%M}")
+        if w and teraz - w["kiedy"] < timedelta(minutes=PONOW_MIN):
+            continue
+        if tryb == "proba":
+            if w:
+                continue
+            pam[s["kod"]] = {"n": 1, "kiedy": teraz}
+            return {"stan": "proba", "pl": f"PRÓBA: teraz zapisałbym Cię na Power Down {kiedy[0]}", "en": f"TRIAL: would now join Power Down {kiedy[1]}"}
+        if w and w["n"] >= PROBY:
+            if not w.get("koniec"):
+                w["koniec"] = True
+                if notice:
+                    notice("octopus_zapis:" + s["kod"], f"Nie udało się zapisać na sesję Power Down {kiedy[0]}. Dołącz w aplikacji Octopus, jeśli chcesz nagrodę.",
+                           f"Couldn't join the Power Down session {kiedy[1]}. Join in the Octopus app if you want the reward.")
+                return {"stan": "blad", "pl": f"Power Down {kiedy[0]}: zapis się nie udał", "en": f"Power Down {kiedy[1]}: joining failed"}
+            continue
+        pam[s["kod"]] = {"n": (w or {"n": 0})["n"] + 1, "kiedy": teraz}
+        try:
+            client.octopus_join(d["encje"]["sesje_dol"], s["kod"], confirmed=True)
+        except Exception as ex:  # noqa: BLE001 – ponowimy raz, potem powiadomienie
+            return {"stan": "blad", "pl": f"Power Down {kiedy[0]}: zapis odrzucony ({str(ex)[:120]})", "en": f"Power Down {kiedy[1]}: joining refused ({str(ex)[:120]})"}
+        return {"stan": "zapis", "pl": f"wysłano zapis na Power Down {kiedy[0]}", "en": f"asked to join Power Down {kiedy[1]}"}
+    return None

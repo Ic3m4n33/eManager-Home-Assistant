@@ -20,7 +20,7 @@ DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": Tr
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
 CZEST = ("kazda", "godzina", "dzien", "problemy")
-PROBLEM_KEYS = ("zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ceny_brak", "zewn")
+PROBLEM_KEYS = ("octopus_zapis", "zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ceny_brak", "zewn")
 SUM_MAX = 8              # tyle zmian wypisujemy w podsumowaniu, reszta jako „+N”
 
 
@@ -162,7 +162,7 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
         for x in ((snap or {}).get("octopus") or {}).get("sesje") or []:
             a, b, key = datetime.fromisoformat(x["od"]), datetime.fromisoformat(x["do"]), "sesja_" + x["rodzaj"]
             sig = f"{x['do']}|{x['moja']}"
-            if sent.get(key) == sig or b <= now.replace(tzinfo=None):
+            if sent.get(key) == sig or b <= now.replace(tzinfo=None) or x["rodzaj"] == "dol" and not x["moja"] and snap["octopus"].get("zapisze"):      # eManager zapisuje się sam
                 continue
             n, kiedy = {"dol": "Power Down", "gora": "Power Up"}[x["rodzaj"]], f"{a:%d.%m %H:%M}–{b:%H:%M}" if pl else f"{a:%d/%m %H:%M}–{b:%H:%M}"
             if x["moja"]:

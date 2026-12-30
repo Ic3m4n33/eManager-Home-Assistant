@@ -1101,7 +1101,7 @@ def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = froze
                   "cena_encja": price_ent, "doplata": addon if src == "encja" else 0.0, "prognoza_cen": bool(p.get("prognoza_cen")) and src in ("octopus", "encja")}
     if cat == "dostawca":                        # samo dodanie nic nie włącza po cichu: przełączniki są w formularzu
         q = dev.get("parametry") or {}
-        params.update(okna=bool(q.get("okna", True)), sesje=bool(q.get("sesje", True)), gora_zapisany=bool(q.get("gora_zapisany")))
+        params.update(okna=bool(q.get("okna", True)), sesje=bool(q.get("sesje", True)), gora_zapisany=bool(q.get("gora_zapisany")), dolacz=bool(q.get("dolacz")))
     if cat == "ostrzezenia":
         q = dev.get("parametry") or {}
         params["prog"] = int(q.get("prog")) if str(q.get("prog")) in ("2", "3", "4") else 3
@@ -1284,12 +1284,14 @@ def _drv_missing(brand: str, role: str) -> bool:
 
 
 def catalog_for_ui() -> dict:
+    from .falowniki import PROGRAMY
     return {"kategorie": {k: {kk: vv for kk, vv in c.items() if kk != "brands"} | {"marki": {b: n for b, (n, _) in c["brands"].items()}}
                           for k, c in CATALOG.items()},
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
             "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")} | {k: pompy.opis(k) for k in pompy.MARKI},
             # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
             "trzeba": TRZEBA,
+            "programy2": list(PROGRAMY),                       # te marki drugi falownik też naśladuje (falowniki.py)
             "pola": [b for b in CATALOG["falownik"]["brands"] if can_write(b) and controller(b) is None and b not in ("inny", "obcy")],
             "brak": {k: [r for r in ROLES if _drv_missing(k, r)] for k in DRIVERS if any(_drv_missing(k, r) for r in ROLES)},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}
