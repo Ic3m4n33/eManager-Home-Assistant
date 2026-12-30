@@ -53,6 +53,9 @@ def rows(level, exp=5.0, eks=0.0):
 def test_what_a_kwh_of_sun_is_worth():
     empty, enough, full = (RZ.wartosci(rows(f, eks=1.0), 10, 13.8, False) for f in (lambda i: max(10, 60 - 4 * i), lambda i: 60, lambda i: min(100, 80 + 5 * i)))
     assert (empty["bateria"], enough["bateria"][1], full["bateria"]) == ((27.0, "wieczor"), "noc", (5.0, "pelna"))
+    later = rows(lambda i: 60)
+    later[14].update(stan="export", cena_eks=40.0)                 # wieczorem plan sprzedaje z baterii za 40 p
+    assert RZ.wartosci(later, 10, None, False)["bateria"] == (36.0, "sprzeda")
     assert empty["woda"] == (13.8, "olej") and RZ.wartosci(rows(lambda i: 60), 10, None, False)["woda"] == (15.0, "tanie")
     assert RZ.wartosci(rows(lambda i: 60), 10, 13.8, True)["woda"][0] == 0 and RZ.wartosci([], 10, None, False) is None
 
@@ -88,3 +91,15 @@ def test_the_car_waits_for_steady_sun_and_survives_a_short_cloud():
     assert share(flow(pv=3000), order, 5, M)["auto_w"] == 2500
     assert share(flow(pv=600), order, 2, M)["auto_w"] == 1380
     assert share(flow(pv=600), order, 1, M)["auto_w"] == 0
+
+
+def test_the_reason_is_a_full_sentence_in_both_languages():
+    val = {"bateria": (27, "wieczor"), "auto": (15, "tanie"), "woda": (13.8, "olej"), "siec": (5, "sprzedaz")}
+    base = {"auto": True, "woda": True, "przydzial": {"auto_w": 2500}, "kolej": [{"co": k} for k in val]}
+    for stan, f in (("auto", flow(pv=3000)), ("woda", flow(pv=3000)), ("siec", flow(pv=3000)), ("bateria", flow(pv=2000, bat=1500)), ("brak_slonca", flow())):
+        for reason in ("wieczor", "noc", "pelna", "sprzeda"):
+            z = RZ.zdanie({**base, "stan": stan}, BL.licz(f), {**val, "bateria": (27, reason)}, "oplacalnosc")
+            assert all(z[k][0].isupper() and z[k].endswith(".") and len(z[k]) > 40 for k in ("pl", "en"))
+    assert RZ.zdanie({**base, "stan": "auto"}, BL.licz(flow(pv=3000)), val, "auto")["pl"] == (
+        "Bateria bierze tyle słońca, ile może, a pozostałe 2,5 kW najlepiej dać teraz autu: ładowanie go w najtańszych godzinach "
+        "kosztowałoby 15 p za kWh, a sieć płaci teraz 5 p. Ma pierwszeństwo zgodnie z Twoim wyborem.")

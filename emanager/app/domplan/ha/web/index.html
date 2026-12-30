@@ -964,7 +964,7 @@ const T = {
   sn_t:"Nadwyżka słońca", sn_lead:"Gdy panele dają więcej, niż zużywa dom, eManager porównuje w pensach, gdzie ta energia jest najwięcej warta: w baterii, aucie, ciepłej wodzie czy sieci.",
   sn_proba:"Próba", sn_sterowanie:"Decyduje", sn_proba_d:"W Próbie widzisz, co by wybrał, a auto i grzałka działają jak dotychczas.", sn_ster_d:"Auto i grzałka słuchają tej decyzji. Bateria ładuje się jak zwykle.", sn_need:"Decyzje zaczną działać, gdy cały eManager będzie w trybie Sterowanie.",
   sn_ord:"Co jest najważniejsze", sn_o_oplacalnosc:"Najniższy koszt", sn_o_auto:"Najpierw auto", sn_o_woda:"Najpierw woda", sn_ord_d:"Wybór auta lub wody działa po naładowaniu baterii, nawet gdy sieć płaci więcej.",
-  sn_val:"Ile warta jest teraz kWh słońca", sn_hist:"Ostatnie decyzje", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_trial:"To próba, nic nie zostało zmienione.",
+  sn_val:"Ile warta jest teraz kWh słońca", sn_hist:"Ostatnie decyzje", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_more:"Dlaczego tak i co było wcześniej", sn_trial:"To próba, nic nie zostało zmienione.",
   sp_t:"Sprzedaż z baterii do sieci", sp_beta:"funkcja testowa", sp_lead:"W drogich godzinach eksportu bateria może oddawać prąd do sieci. eManager robi to tylko wtedy, gdy plan na tym zarabia, a na koniec przywraca poprzednie ustawienia falownika.",
   sp_wyl:"Wyłączona", sp_proba:"Próba", sp_sterowanie:"Sprzedaje", sp_lvl:"Nie sprzedawaj poniżej", sp_lvl_d:"Tyle baterii zawsze zostaje dla domu. Dom może ją potem zużyć niżej, sprzedaż nie.",
   sp_q:"Pozwolić eManagerowi sprzedawać prąd z baterii?", sp_q_d:"Sam zmieni ustawienia falownika na czas sprzedaży i potem je przywróci. Sprawdź najpierw, czy Twoja umowa pozwala oddawać do sieci prąd z baterii.", sp_yes:"Tak, włącz sprzedaż",
@@ -1330,7 +1330,7 @@ const T = {
   sn_t:"Surplus sun", sn_lead:"When the panels give more than the house uses, eManager compares in pence where that energy is worth most: in the battery, the car, hot water or the grid.",
   sn_proba:"Trial", sn_sterowanie:"Decides", sn_proba_d:"In Trial you see what it would choose; the car and the immersion work as before.", sn_ster_d:"The car and the immersion follow this decision. The battery charges as usual.", sn_need:"Decisions take effect once the whole of eManager is in Control mode.",
   sn_ord:"What matters most", sn_o_oplacalnosc:"Lowest cost", sn_o_auto:"Car first", sn_o_woda:"Water first", sn_ord_d:"Car or water first applies once the battery is charged, even when the grid pays more.",
-  sn_val:"What a kWh of sun is worth now", sn_hist:"Recent decisions", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_trial:"This is a trial, nothing was changed.",
+  sn_val:"What a kWh of sun is worth now", sn_hist:"Recent decisions", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_more:"Why, and what came before", sn_trial:"This is a trial, nothing was changed.",
   sp_t:"Selling from the battery to the grid", sp_beta:"test feature", sp_lead:"When the export price is high, the battery can sell to the grid. eManager does it only when the plan earns from it, and puts the inverter settings back afterwards.",
   sp_wyl:"Off", sp_proba:"Trial", sp_sterowanie:"Sells", sp_lvl:"Don't sell below", sp_lvl_d:"This much battery always stays for the house. The house may use it further down, selling won't.",
   sp_q:"Let eManager sell from the battery?", sp_q_d:"It changes the inverter settings for the time of the sale and then puts them back. First check that your export contract allows power from a battery.", sp_yes:"Yes, switch selling on",
@@ -2502,7 +2502,7 @@ function devCells(f, N) {
     const col = {ciepla_woda: "#ff8a5c", ev: "#7c9bff", pompa_ciepla: "#ff6b7a", ogrzewanie: "#ff9f43"}[x.kategoria] || n.col;   // jak w makiecie
     const hp = x.kategoria === "pompa_ciepla";
     return `<div class="h3l${hp ? " hpb" : ""}" data-a="d_${x.id}" style="--c:${col}"${hp ? ` data-hp="${esc(x.id)}" role="button" tabindex="0" title="${esc(tr("pw_open"))}"` : ""}><span class="h3l-l"><i></i><span>${esc(n.lab)}</span>${hp ? icon("chev", 14) : ""}</span><b class="h3l-v" id="fv_d_${x.id}">${esc(n.val)}</b>
-      ${DEV_SUB[x.kategoria] ? `<span class="h3l-s" id="fs_d_${x.id}">${esc(devSub(x))}</span>` : ""}</div>`; }).join("");
+      ${DEV_SUB[x.kategoria] ? `<span class="h3l-s" id="fs_d_${x.id}" data-hold="dev_${x.id}">${esc(devSub(x))}</span>` : ""}</div>`; }).join("");
 }
 function set3d(f, edges) {
   if (!H3D) return;
@@ -2654,7 +2654,7 @@ function eddiCard() {
   const g = e.siec_w == null ? "—" : tr(e.siec_w > 0 ? "wd_imp" : "wd_exp", {v: w(Math.abs(e.siec_w))});
   const txt = tr("wd_" + e.stan, {k: num(e.nadwyzka || 0, 1)}) +
     (e.teraz_w != null || e.siec_w != null ? " · " + tr("wd_live", {d: w(e.dom_w), s: w(e.teraz_w), g, h: w(e.grzalka_w)}) : "");
-  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
+  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
 }
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
 function heatCard() {
@@ -2695,27 +2695,28 @@ function evCard() {
   const btn = e.stan === "teraz" ? `<button class="btn ghost" data-evnow="0">${esc(tr("ev_back"))}</button>`
     : (e.stan === "czeka" || e.stan === "po_wyjezdzie") ? `<button class="btn" data-evnow="1">${icon("bolt", 16)}${esc(tr("ev_now"))}</button>` : "";
   return `<section class="card s12"><div style="display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-    <div style="display:flex;gap:12px;align-items:center">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
+    <div style="display:flex;gap:12px;align-items:flex-start">${icon("car", 22)}<div><b>${esc(tr("ev_title"))}</b><div class="muted small" data-hold="ev">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 // Nadwyżka słońca: decyzja rozdzielacza pełnym zdaniem (Teraz) i jej ustawienia (Ustawienia → Tryb)
 function sunCard() {
   const n = (S.status || {}).nadwyzka;
   if (!n || !n.zdanie || !(n.auto || n.woda) || modeNow() === "doradca") return "";
-  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:center">${icon("sun", 22)}<div><b>${esc(tr("sn_t"))}</b><div class="muted small" data-hold="sun">${esc(L(n.zdanie))}${n.steruje ? "" : " " + esc(tr("sn_trial"))}</div></div></div></section>`;
-}
-function sunPart(C) {
-  const s = C.ustawienia.nadwyzka || {tryb: "proba", kolejnosc: "oplacalnosc"}, n = (S.status || {}).nadwyzka;
-  if (!hasEv() && !hasEddi()) return "";
-  const ords = ["oplacalnosc", hasEv() && "auto", hasEddi() && "woda"].filter(Boolean);
   const rank = n && n.kolej ? `<h4 class="rsec">${esc(tr("sn_val"))}</h4><div class="tls">${n.kolej.map((x) => `<div class="tl"><span class="tt">${num(x.p, 0)} p</span><span class="small"><b>${esc(L(x.nazwa))}</b> <span class="muted">${esc(L(x.powod))}</span></span></div>`).join("")}</div>` : "";
   const hist = n && (n.historia || []).length ? `<h4 class="rsec">${esc(tr("sn_hist"))}</h4><div class="tls">${n.historia.slice(0, 8).map((x) => `<div class="tl"><span class="tt">${esc(hm(parseT(x.czas)))}</span><span class="small">${esc(tr("sn_s_" + x.stan))}${x.pula_w >= 150 ? ` · ${num(x.pula_w / 1000, 1)} kW` : ""}</span></div>`).join("")}</div>` : "";
+  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;display:flex">${icon("sun", 22)}</span><div><b>${esc(tr("sn_t"))}</b><div class="muted small" data-hold="sun">${esc(L(n.zdanie))}${n.steruje ? "" : " " + esc(tr("sn_trial"))}</div></div></div>
+    <details class="how" style="margin-top:10px"><summary>${esc(tr("sn_more"))}</summary><div data-hold="sun_more">${rank}${hist}</div></details></section>`;
+}
+function sunPart(C) {
+  const s = C.ustawienia.nadwyzka || {tryb: "proba", kolejnosc: "oplacalnosc"};
+  if (!hasEv() && !hasEddi()) return "";
+  const ords = ["oplacalnosc", hasEv() && "auto", hasEddi() && "woda"].filter(Boolean);
   return `<h3 class="rsec">${esc(tr("sn_t"))} <span class="chip" style="font-size:12px;font-weight:500;vertical-align:2px">${esc(tr("sp_beta"))}</span></h3>
     <p class="muted small" style="margin:-4px 0 10px">${esc(tr("sn_lead"))}</p>
     <div class="seg2" role="tablist">${["proba", "sterowanie"].map((k) => `<button role="tab" data-sun="${k}" aria-selected="${s.tryb === k}">${esc(tr("sn_" + k))}</button>`).join("")}</div>
     <p class="muted small" style="margin:8px 0 0">${esc(tr(s.tryb === "proba" ? "sn_proba_d" : C.ustawienia.tryb === "sterowanie" ? "sn_ster_d" : "sn_need"))}</p>
     <div class="field" style="margin-top:12px"><label for="sunOrd">${esc(tr("sn_ord"))}</label><select id="sunOrd">${ords.map((k) => `<option value="${k}" ${s.kolejnosc === k ? "selected" : ""}>${esc(tr("sn_o_" + k))}</option>`).join("")}</select>
       <div class="muted small" style="margin-top:4px">${esc(tr("sn_ord_d"))}</div></div>
-    ${n && n.zdanie ? `<p class="small" style="margin:10px 0 0">${esc(L(n.zdanie))}</p>` : ""}${rank}${hist}`;
+    `;
 }
 function bindSun() {
   const set = (x) => saveCtrl({nadwyzka: Object.assign({}, S.ctrl.ustawienia.nadwyzka, x)});

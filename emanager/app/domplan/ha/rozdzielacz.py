@@ -34,6 +34,7 @@ NAME = {"bateria": ("bateria", "battery"), "auto": ("auto", "car"), "woda": ("wo
 WHY = {
     "wieczor": ("zabraknie jej wieczorem", "it will run out in the evening"),
     "noc": ("mniej ładowania w nocy", "less to charge at night"),
+    "sprzeda": ("sprzeda ją później drożej", "it will sell it later at a higher price"),
     "pelna": ("i tak naładuje się dziś do pełna", "it will fill up today anyway"),
     "tanie": ("tyle kosztuje najtańszy prąd", "the cheapest rate costs this much"),
     "olej": ("tyle kosztuje ciepło z oleju", "heat from oil costs this much"),
@@ -78,6 +79,9 @@ def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: boo
         bat = (sum(dear) / len(dear) * EFF, "wieczor")
     else:
         bat = (cheap / EFF, "noc")
+    sold = max((exp(r) for r in ahead if r.get("stan") == "export"), default=0.0) * EFF
+    if bat[1] != "pelna" and sold > bat[0]:                  # plan sprzeda tę energię później drożej, niż oszczędziłaby w domu
+        bat = (sold, "sprzeda")
     return {"bateria": bat, "auto": (cheap, "tanie"),
             "woda": (0.0, "goraca") if goraca else (olej_p, "olej") if olej_p else (cheap, "tanie"),
             "siec": (exp(rows[0]), "sprzedaz")}
@@ -203,21 +207,26 @@ def zdanie(o: dict, b: BL.Bilans, val: dict, wybor: str) -> dict:
         w, why = kw(b.z("bateria", "slonce")), val["bateria"][1]
         return {"pl": f"Słońce ({w.replace('.', ',')} kW) ładuje teraz baterię" + {
                     "wieczor": f": bez tego wieczorem zabrakłoby jej prądu i trzeba by kupować drogi, więc ta energia jest warta ok. {P['bateria']} p za kWh.",
+                    "sprzeda": f", bo później sprzeda ten prąd drożej. Po stratach w baterii da to ok. {P['bateria']} p za kWh.",
                     "noc": f", dzięki czemu w nocy trzeba będzie mniej dokupić. To oszczędza ok. {P['bateria']} p na kWh.",
                     "pelna": ". Według planu i tak naładuje się dziś do pełna, więc potem zostanie słońce dla innych urządzeń."}[why],
                 "en": f"The sun ({w} kW) is charging the battery" + {
                     "wieczor": f": without it the battery would run out in the evening and you would buy expensive power, so this energy is worth about {P['bateria']}p per kWh.",
+                    "sprzeda": f", because it will sell this power later at a higher price. After battery losses that brings about {P['bateria']}p per kWh.",
                     "noc": f", so less has to be bought at night. That saves about {P['bateria']}p per kWh.",
                     "pelna": ". The plan expects it to fill up today anyway, so there will be sun left for other devices later."}[why]}
     w = kw(o["przydzial"]["auto_w"] if s == "auto" else b.nadwyzka())
     wl = w.replace(".", ",")
+    first = next((k["co"] for k in o["kolej"] if k["co"] in ("bateria", s)), s) == "bateria"       # bateria wyżej: tu mowa o tym, czego nie bierze
+    start = (f"Bateria bierze tyle słońca, ile może, a pozostałe {wl} kW najlepiej dać teraz", f"The battery takes all the sun it can, and the remaining {w} kW is best used") \
+        if first else (f"Słońce ({wl} kW) najlepiej dać teraz", f"The sun ({w} kW) is best used")
     if s == "auto":
-        pl = f"Słońce ({wl} kW) najlepiej dać teraz autu: ładowanie go w najtańszych godzinach kosztowałoby {P['auto']} p za kWh, a sieć płaci teraz {P['siec']} p."
-        en = f"The sun ({w} kW) is best used in the car now: charging it at the cheapest rate would cost {P['auto']}p per kWh, and the grid pays {P['siec']}p."
+        pl = f"{start[0]} autu: ładowanie go w najtańszych godzinach kosztowałoby {P['auto']} p za kWh, a sieć płaci teraz {P['siec']} p."
+        en = f"{start[1]} in the car now: charging it at the cheapest rate would cost {P['auto']}p per kWh, and the grid pays {P['siec']}p."
     elif s == "woda":
         ol = val["woda"][1] == "olej"
-        pl = f"Słońce ({wl} kW) najlepiej dać teraz na ciepłą wodę: {'z oleju' if ol else 'z najtańszego prądu'} kosztowałaby {P['woda']} p za kWh, a sieć płaci teraz {P['siec']} p."
-        en = f"The sun ({w} kW) is best used for hot water now: heating it with {'oil' if ol else 'the cheapest power'} would cost {P['woda']}p per kWh, and the grid pays {P['siec']}p."
+        pl = f"{start[0]} na ciepłą wodę: {'z oleju' if ol else 'z najtańszego prądu'} kosztowałaby {P['woda']} p za kWh, a sieć płaci teraz {P['siec']} p."
+        en = f"{start[1]} for hot water now: heating it with {'oil' if ol else 'the cheapest power'} would cost {P['woda']}p per kWh, and the grid pays {P['siec']}p."
     else:
         more = max((val[k][0] for k in ("auto", "woda") if o[k]), default=0) < val["siec"][0]
         hot = o["woda"] and val["woda"][1] == "goraca"
