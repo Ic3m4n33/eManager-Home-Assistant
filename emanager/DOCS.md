@@ -884,12 +884,17 @@ eManager compares several ways of running the battery for the next 48 hours:
 | Bold plan | assumes sun and lower use: less grid charging |
 | Keep current settings | the inverter carries on exactly as it is set now |
 | No grid charging | the battery charges from solar only |
+| Leave room for the sun | the next night charges only to 50–95%, so the rest of the battery is left for the sun |
 | Use the battery earlier | the charge window ends as soon as charging is done, so the house runs on the battery for the rest of the cheap rate |
 
 Each option is costed for an expected, a dull and a sunny day, and for 24 more realistic futures drawn from the
 forecasts' typical errors. eManager picks the cheapest one that stays safe on a **bad day** (the average of the 20%
 most expensive futures), and it counts the wear of every inverter write – and, if set, of the battery – as a small cost. Options often cost the
 same: when the battery is full, or when there is little sun, they end up doing the same thing.
+
+**Leave room for the sun.** eManager prices seven levels between 50% and 95% in many possible kinds of weather and usage. It shows the highest
+one that costs practically the same as the cheapest, so the battery keeps as much reserve as it can for free. It pays when surplus sun is
+worth less in the grid or in the hot water than the cheap power you would not need to buy the next night.
 
 **Use the battery earlier.** Inside its charge window the inverter does not take energy out of the battery, so
 with a full battery at 06:00 the house still draws from the grid until 08:00. eManager costs ending the window

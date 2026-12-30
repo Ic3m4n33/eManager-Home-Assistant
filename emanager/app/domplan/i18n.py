@@ -93,6 +93,7 @@ TEXT: dict[str, dict[str, str]] = {
     "cand.current_settings": {"en": "Keep current settings", "pl": "Obecne ustawienia"},
     "cand.no_grid_charge": {"en": "No grid charging", "pl": "Bez ładowania z sieci"},
     "cand.plan_early": {"en": "Use the battery earlier", "pl": "Wcześniej z baterii"},
+    "cand.plan_room": {"en": "Leave room for the sun", "pl": "Miejsce na słońce"},
     # ---- scenarios
     "scen.expected": {"en": "typical", "pl": "typowy"},
     "scen.dull": {"en": "dull & busy", "pl": "pochmurny"},

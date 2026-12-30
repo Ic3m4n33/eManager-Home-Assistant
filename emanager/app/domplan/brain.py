@@ -88,10 +88,11 @@ class Scenario:
 
 @dataclass
 class Candidate:
-    key: str            # plan_expected | plan_cautious | plan_bold | current_settings | no_grid_charge | plan_early
+    key: str            # plan_expected | plan_cautious | plan_bold | current_settings | no_grid_charge | plan_early | plan_room
     plan: list[SlotPlan]
     blocked: object = None          # własne okno blokady rozładowania (plan_early); None = okno z falownika
     window: tuple | None = None     # (start, koniec) okna ładowania, które ta opcja potrzebuje (plan_early)
+    level: float = 0.0              # do ilu (0..1) ładować najbliższej nocy (plan_room)
 
 
 @dataclass
@@ -223,6 +224,7 @@ class Brain:
         early = self._early(exp, soc, state)
         if early is not None:
             out.append(early)
+        out += self._room(out[3], soc)
         # drop duplicates (same states for the next 24 h); the current settings always stay:
         # without them there is no saving to show and "nothing to change" looks like a different plan
         seen, unique = set(), []
@@ -232,6 +234,27 @@ class Brain:
                 seen.add(sig)
                 unique.append(c)
         return unique
+
+    ROOM = (.95, .9, .85, .8, .7, .6, .5)
+
+    def _room(self, now: Candidate, soc: float) -> list[Candidate]:
+        """Opcja „miejsce na słońce”: obecne okno, ale najbliższej nocy ładowanie tylko do 50–95 %.
+
+        Plany na typowy, pochmurny i słoneczny dzień dają tylko trzy poziomy, każdy dobry dla jednej pogody. Pośredni
+        często jest lepszy od każdego z nich: zostawia miejsce na słońce, a w gorszy dzień i tak wystarcza do taniej taryfy.
+        Kolejne noce jak dotąd, bo wtedy eManager zdecyduje od nowa z nowszą prognozą."""
+        on = [p.state is BatteryState.CHARGE for p in now.plan[:48]]
+        if self.moving or True not in on:
+            return []
+        a = on.index(True)
+        z = next((i for i in range(a, len(on)) if not on[i]), len(on))
+        cap, out = self.site.battery.capacity_kwh, []
+        for q in self.ROOM:
+            if a == 0 and q * cap <= soc:              # już tyle ma: niżej się nie da, bo w oknie bateria stoi
+                break
+            out.append(Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else p
+                                               for i, p in enumerate(now.plan)], level=q))
+        return out
 
     def _early(self, exp: list[Slot], soc: float, state: BatteryState) -> Candidate | None:
         """Opcja „wcześniej z baterii”: koniec okna ładowania zaraz po ostatnim ładowaniu tej nocy.
@@ -381,11 +404,21 @@ class Brain:
                 worst = max(costs.values())
             # stickiness: changing strategy hour to hour must be clearly worth it (leaving the inverter alone never costs extra)
             stick = 0.0 if self.last_key is None or c.key == self.last_key or c.key == "current_settings" and not self.moving else self.SWITCH_COST_P
+            if c.key == "plan_room":                   # zmienia tylko najbliższą noc, kolejne zostają jak w falowniku
+                pen = self.cfg.entry_penalty_p
+                writes = min(writes, sum(pen.get(s, DEFAULT_ENTRY_PENALTY[s]) for s in (BatteryState.CHARGE, BatteryState.NORMAL)))
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear, grid,
                                     wear_p=round(wear, 2), futures=len(scen) + len(ens)))
+        # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
+        room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
+        if room:
+            low = min(e.score for e, _ in room)
+            keep = next(e for e, _ in room if e.score <= low + 1)
+            pairs = [(e, c) for e, c in zip(evals, cands) if c.key != "plan_room" or e is keep]
+            evals, cands = [e for e, _ in pairs], [c for _, c in pairs]
         # lowest score wins; on a (near) tie prefer changing nothing, then the simplest plan
-        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early"]
+        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early", "plan_room"]
         evals.sort(key=lambda e: (round(e.score), order.index(e.key)))
         chosen = next(c for c in cands if c.key == evals[0].key)
         self.last_key = chosen.key
