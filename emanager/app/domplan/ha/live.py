@@ -124,6 +124,8 @@ class LiveResult:
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     intents: dict | None = None                         # zamiary domowników w planie: wyjazd, bateria na godzinę, sprzęty (zamiary.py)
     intents_state: dict | None = None                   # zamiary po posprzątaniu skończonych – do zapisania
+    osobno: dict = field(default_factory=dict)          # {ev|dhw|dom: [(czas, kWh)]}
+    polozenie: tuple | None = None                      # szerokość, długość, strefa czasowa
     taper: tuple = ()                                   # prawie pełna bateria ładuje się wolniej: ((od %, W), …), zmierzone (capacity.taper)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
@@ -229,6 +231,13 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     pusty = ZM.pusty_dom(zam, starts, house)
     house = ZM.bez_wyjazdow(zam, starts, house)            # dni wyjazdu nie uczą prognozy, ile dom zużywa
     actual_house = [(t, None if ZM.nieobecny(zam, t) else z, p) for t, z, p in actual_house]
+    osobno = {}                                            # auto, grzałka i dom bez nich, osobno co pół godziny (porównanie taryf)
+    for co, kat in (("ev", "ev"), ("dhw", "ciepla_woda")):
+        w = [cache.get(e, starts) for e in sorted({(x.get("encje") or {}).get("moc") for x in devices or [] if x.get("kategoria") == kat} & set(own))]
+        if w:
+            osobno[co] = [(starts[i], None if all(np.isnan(x[i]) for x in w) else float(sum(np.nan_to_num(x[i]) for x in w))) for i in range(tail, len(starts))]
+    if osobno:
+        osobno["dom"] = [(starts[i], None if np.isnan(house[i]) else float(house[i])) for i in range(tail, len(starts))]
     gaps = int(np.isnan(load).sum())
     if gaps > len(load) * 0.3:
         warn.append(("w.gaps", {"gaps": gaps}))
@@ -612,7 +621,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, intents=zam_view, intents_state=zam)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, intents=zam_view, intents_state=zam,
+                     osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -1522,6 +1532,7 @@ class Runner:
             if self.store.control.get("debug"):
                 self.log(_debug_lines(snap))
             self.maybe_replay(r)
+            self.maybe_tariffs(r)
         except Exception as e:  # noqa: BLE001 – pętla ma działać dalej
             dt = _time.monotonic() - t0
             transient = getattr(e, "transient", False)
@@ -1605,6 +1616,75 @@ class Runner:
             finally:
                 self.store.replay_running = False
         threading.Thread(target=work, daemon=True, name="emanager-powtorka").start()
+
+    # ---- porównanie taryf i kalkulator roku: w tle, jedno naraz; nowe liczenie przerywa poprzednie
+    _sim_cfg = _sim_miejsce = _sim_stop = None
+
+    def maybe_tariffs(self, r) -> None:
+        self._sim_cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
+        self._sim_cfg = replace(self._sim_cfg, battery_taper=getattr(r, "taper", ()))
+        self._sim_miejsce = r.polozenie
+        t = self.cfg.tariff
+        self.store.record_prices(t.half_hourly, t.half_hourly_export)
+        T = self.store.tariffs_copy()
+        # raz na dobę (doszedł nowy dzień), dopiero po powtórce minionych dni
+        if T.get("lista") and self.store.sim is None and not self.store.replay_running and str(T.get("policzono", ""))[:10] != r.now.strftime("%Y-%m-%d"):
+            self.compare_tariffs()
+
+    def _sim(self, co: str, work) -> None:
+        if self._sim_stop is not None:
+            self._sim_stop.set()
+        self._sim_stop = stop = threading.Event()
+        self.store.sim = {"co": co, "proc": 0}
+
+        def go():
+            blad = None
+            try:
+                work(lambda p: None if stop.is_set() else setattr(self.store, "sim", {"co": co, "proc": p}), stop.is_set)
+            except Exception as e:  # noqa: BLE001 – porównanie nie może zatrzymać planu
+                blad = getattr(e, "msg", None) or {"pl": f"Nie udało się policzyć: {e}", "en": f"Couldn't calculate: {e}"}
+                self.log({"pl": f"[eManager] porównanie taryf: {blad['pl']}", "en": f"[eManager] tariff comparison: {blad['en']}"})
+            if not stop.is_set():
+                if blad:
+                    self.store.set_tariffs(**({"rok": {"blad": blad}} if co == "rok" else {"wynik": {"blad": blad}}))
+                self.store.sim = None
+        threading.Thread(target=go, daemon=True, name="emanager-taryfy").start()
+
+    def _sale_floor(self) -> float | None:
+        s = (self.store.snapshot() or {}).get("sprzedaz") or {}
+        return s.get("min_soc") if s.get("aktywna") else None
+
+    def compare_tariffs(self) -> bool:
+        from . import taryfy as TA
+        if self._sim_cfg is None:
+            return False
+        now, args = self.local_now(), (self._sim_cfg, self.store.tariffs_copy().get("lista") or [], self.store.halves_copy(), self.store.prices_copy())
+
+        def work(postep, stop):
+            w = TA.porownaj(*args, now.date(), self._sale_floor(), postep, stop)
+            if w is not None and not stop():
+                self.store.set_tariffs(wynik=w, policzono=now.strftime("%Y-%m-%dT%H:%M"))
+        self._sim("taryfy", work)
+        return True
+
+    def calc_year(self, body: dict) -> bool:
+        from . import data as D
+        from . import taryfy as TA
+        z = TA.zmiana(body)                                 # zły wpis: błąd od razu, zanim cokolwiek się liczy
+        if self._sim_cfg is None:
+            return False
+        cfg, now, (lat, lon, tz) = self._sim_cfg, self.local_now(), self._sim_miejsce
+        niebo = lambda t: D.clear_sky_kwh(t, ZoneInfo(tz), lat, lon, float(cfg.pv_kwp or 0))      # noqa: E731
+
+        def work(postep, stop):
+            baza = TA.rok_domu(cfg, self.store.days_copy(), self.store.halves_copy(), niebo, now.date(), z["zuzycie_rok"])
+            if baza is None:
+                raise TA.TariffError("Potrzebne są co najmniej 3 pełne dni pomiarów.", "At least 3 full days of readings are needed.")
+            w = TA.policz_rok(cfg, self.store.tariffs_copy().get("lista") or [], baza, z, self.store.prices_copy(), self._sale_floor(), postep, stop)
+            if w is not None and not stop():
+                self.store.set_tariffs(rok={**w, "policzono": now.strftime("%Y-%m-%dT%H:%M")})
+        self._sim("rok", work)
+        return True
 
     def _moc(self) -> list:
         """Moc ładowania i rozładowania ustawiona w falowniku z własnym sterownikiem (GivEnergy, Deye, Huawei…) – dla planu."""

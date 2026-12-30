@@ -14,7 +14,7 @@ const WHERE = {"ocena dnia": ["cost £1.43 more", "nauka"], "powód oceny": ["£
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
-  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "koszt baterii na godzinę": ["£1.57", "plan"], "koszt zmywarki": ["29 p", "plan"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
+  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "koszt baterii na godzinę": ["£1.57", "plan"], "koszt zmywarki": ["29 p", "plan"], "koszt innej taryfy": ["£34.98", "raporty"], "oszczędność na rok": ["£512", "raporty"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
 
 async function run(b, size) {
   const p = await b.newPage({viewport: {width: SIZES[size][0], height: SIZES[size][1]}, locale: "en-GB"});
@@ -37,6 +37,8 @@ async function run(b, size) {
     Object.assign(w.raporty.bateria, {pojemnosc_teraz: 19.3, zdrowie_proc: 93, sprawnosc: .91});
     w.ogrzewanie = {pokoje: [{nazwa: "Room", grzeje: true, temp: 18.9, cel: 20}], pokoi: 1, grzeje: 1, srednia_temp: 18.9};
     r.fulfill({json: x}); });
+  await p.route("**/api/taryfy", (r) => r.fulfill({json: {lista: [], obecna: {}, trwa: null, wynik: {od: "2026-12-01", do: "2026-12-02", ile: 2, daty: ["2026-12-01", "2026-12-02"], taryfy: [{id: "obecna", dom: 150, stala: 60, dni: [1, 2]}, {id: "a", nazwa: "Go", dom: 55, stala: 60, dni: [1, 2]}]},
+    rok: {dzis: {rok_p: 90000, miesiace: Array(12).fill(7500)}, po: {rok_p: 38800, miesiace: Array(12).fill(3000)}, taniej_p: 51200, stare_p: 0, zmierzone: [1], zu_rok: 4000, pv_rok: 3000}}}));
   await p.goto(URL_); await p.waitForFunction(() => S.data && S.flow, null, {timeout: 20000});
   const seen = {};
   for (const t of TABS) {

@@ -52,7 +52,7 @@ def _self(r: dict) -> int | None:
     return self_sufficiency(r.get("pv_kwh") or 0.0, r["import_kwh"], r.get("eksport_kwh") or 0.0, r["zu_kwh"], r.get("eksport_bat_kwh") or 0.0)
 
 
-def halves(actual, soc_hist, meter=None) -> dict:
+def halves(actual, soc_hist, meter=None, osobno=None) -> dict:
     """Pomiary co pół godziny pogrupowane po dniach: {dzień: {zu: [48], pv: [48], soc: [48]}} (kWh, kWh, %),
     a z licznikami falownika także pobór (imp) i oddanie (exp) w kWh."""
     def ok(v, nd):
@@ -70,6 +70,9 @@ def halves(actual, soc_hist, meter=None) -> dict:
     for t, (imp, exp) in (meter or {}).items():
         d, i = day(t), t.hour * 2 + t.minute // 30
         d.setdefault("imp", [None] * 48)[i], d.setdefault("exp", [None] * 48)[i] = ok(imp, 3), ok(exp, 3)
+    for co, v in (osobno or {}).items():                       # auto (ev), grzałka (dhw) i dom bez nich (dom) – do porównania taryf
+        for t, x in v:
+            day(t).setdefault(co, [None] * 48)[t.hour * 2 + t.minute // 30] = ok(x, 3)
     return out
 
 

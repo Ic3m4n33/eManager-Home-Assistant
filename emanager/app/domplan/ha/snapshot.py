@@ -35,7 +35,7 @@ def _reports(res, cfg, store) -> dict | None:
     if since:          # dni sprzed wymiany baterii: zapisane liczby zostają (stara pojemność), nie nadpisujemy
         days = [d for d in days if d.get("data", "") >= since]
     if store is not None:
-        store.record_halves(RP.halves(getattr(res, "actual", None), getattr(res, "soc_hist", None), getattr(res, "meter", None)))
+        store.record_halves(RP.halves(getattr(res, "actual", None), getattr(res, "soc_hist", None), getattr(res, "meter", None), getattr(res, "osobno", None)))
         cap = getattr(res, "capacity_found", None)
         extra = {res.now.strftime("%Y-%m-%d"): {"pojemnosc_kwh": cap["kwh"], **({"sprawnosc": cap["sprawnosc"]} if cap.get("sprawnosc") else {})}} \
             if cap and cap.get("zrodlo") == "pomiary" else None

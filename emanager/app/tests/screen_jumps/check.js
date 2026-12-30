@@ -46,6 +46,10 @@ async function open(b, size, lang, step) {
       ocena: {slowo: ["bardzo_dobra", "slaba", "dobra"][k], strata_p: 40, powod, powod_p: 30, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
     x.wynik.auto_plan = i % 4 ? {wykonuje: i % 2 > 0, do: day + "T23:30", potrzeba_kwh: 20, koszt_p: 312, zabraknie_kwh: i % 4 === 3 ? 6.5 : 0, godziny: Array.from({length: i % 4}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", kwh: 3.6, koszt_p: 54, skad: ["siec", "slonce", "okazja"][k]}))} : null;
     r.fulfill({json: x}); });
+  // porównanie taryf: raz liczy, raz ma wynik
+  await p.route("**/api/taryfy", (r) => { const i = step.i, t = (id, nazwa, k) => ({id, nazwa, dom: 100 * k, auto: 40, woda: 0, eksport: 5, stala: 60, razem: 195 * k, taniej_p: 20, niepewnosc_p: 5 + i, dni: Array.from({length: 20}, (_, d) => 150 + d * k)});
+    r.fulfill({json: {lista: [{id: "a", nazwa: "Go", stawki: [{od: "00:30", do: "05:30", pensy: 8.5}, {od: "05:30", do: "00:30", pensy: 29}], eksport: 8, stala: 60}], trwa: i % 3 ? null : {co: "taryfy", proc: 10 * i}, obecna: {stawki: [], eksport: 5, stala: 60, pv_kwp: 5, bateria_kwh: 10},
+      wynik: {od: "2026-12-01", do: "2026-12-20", ile: 20, malo: false, auto: true, daty: Array.from({length: 20}, (_, d) => `2026-12-${String(d + 1).padStart(2, "0")}`), taryfy: [t("obecna", null, 1), t("a", "Go", .8 + i % 2 / 10)]}}}); });
   const inv = (n, i) => ({id: n + i, marka: "solis", nazwa: `${n} ${i}`, pelna: `${n} ${i}`, model: "S5", producent: n, integracja: n.toLowerCase(), integracja_nazwa: n, dziala: true});
   const con = ["Solis", "GivEnergy", "Fox"].map((n, k) => ({integracja: n.toLowerCase(), nazwa: n, pewne: k < 2, falowniki: [1, 2, 3, 4, 5, 6].map((i) => inv(n, i))}));
   await p.route("**/api/falowniki", (r) => r.fulfill({json: {rejestr: true, polaczenia: con, urzadzenia: con.flatMap((c) => c.falowniki)}}));

@@ -347,6 +347,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .htip{position:absolute;top:6px;z-index:5;min-width:170px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--sep);box-shadow:0 10px 28px -10px rgba(0,0,0,.45);font-size:12.5px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
 [data-theme=dark] .htip{background:rgba(16,22,40,.96)}
 .pcrow{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--sep)}.pcrow>span>span{display:block}.hpw p+.pcrow,.hpw p+.field{margin-top:14px}.pcst{display:flex;align-items:center;gap:6px}.pcst b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}.pcst .icon-btn{font-size:20px;min-width:44px;min-height:44px}.pcgo{grid-column:1/-1;justify-self:end}
+.tar h3{margin:22px 0 4px;font-size:15px}.trw{display:grid;grid-template-columns:1fr auto;gap:4px 12px;width:100%;text-align:left;border:0;background:none;color:var(--text);font:inherit;padding:12px 10px;border-radius:14px;cursor:pointer;min-height:44px}.trw:hover,.trw.sel{background:var(--fill2)}.trw .tn{font-weight:600}.trw .tb{grid-column:1/-1;display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--fill)}.trw .tb i{height:100%}.trw .ts{grid-column:1/-1}.trow.t5{grid-template-columns:1fr 1fr 1fr 1fr 40px}@media (max-width:640px){.trow.t5{grid-template-columns:1fr 1fr 44px;padding-bottom:10px;border-bottom:1px solid var(--sep)}.trow.t5.muted{display:none}.trow.t5 .icon-btn{grid-area:1/3}.yr .zform{grid-template-columns:1fr 1fr;gap:4px 12px}.yr .zform .field{display:flex;flex-direction:column;justify-content:flex-end}}.tform input,.tform select.twhen{font:inherit;font-size:16px;color:var(--text);background:var(--fill2);border:1px solid var(--sep);border-radius:12px;min-height:44px;width:100%;box-sizing:border-box}.tprog{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin:10px 0}.tprog i{display:block;height:100%;background:var(--blue)}.yk{display:inline-block;width:10px;height:10px;border-radius:3px}.yrc span{gap:2px}.yrc span i{flex:1 1 0;min-width:0}
 .zam h3{margin:22px 0 4px;font-size:15px}.zam details{margin:0 0 6px;border-top:0;padding-top:0}.zam details[open]{padding-bottom:6px}.zform{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px;margin:8px 0}.zam .btn{min-height:44px}@media (max-width:520px){.zam .pcrow{grid-template-columns:1fr}.zam .zact .btn{width:100%;justify-content:center}}
 .hpb{cursor:pointer}.hpb:hover{background:var(--fill)}.hpb .h3l-l svg{margin-left:auto;flex:none}.hcwp{position:relative}.hcwp svg{touch-action:pan-y;display:block}.hpw h3{margin:20px 0 8px;font-size:15px}.hpw .hnav{margin:6px 0 12px}.hptiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hptiles .big{font-size:22px;white-space:nowrap}@media (max-width:480px){.hptiles .htile{padding:10px}.hptiles .big{font-size:17px}}
 .htip[hidden]{display:none}   /* bez tego display:flex wygrywał z „hidden” i pusta podpowiedź wisiała w rogu */
@@ -780,6 +781,17 @@ const T = {
   p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
   nt_zamiary:"Kiedy włączyć zaplanowaną zmywarkę, pralkę lub suszarkę",
   fn_slow:"Wolniej pod koniec ładowania", fn_slow_v:"od {a}%: do {w} kW", fn_slow_s:"zmierzone z Twoich nocy; plan zaczyna ładować odpowiednio wcześniej",
+  tar_t:"Inna taryfa na Twoich dniach", tar_lead:"Bierzemy ostatnie dni Twojego domu i liczymy je jeszcze raz z inną taryfą: z tą samą baterią, słońcem, autem i wodą. To tylko porównanie, Twoja taryfa i plan się nie zmieniają.",
+  tar_dom:"Dom", tar_auto:"Auto", tar_woda:"Ciepła woda", tar_stala:"Opłata stała", tar_eksport:"Zarobek z oddawania", tar_mine:"Obecna taryfa", tar_now:"Tyle płacisz teraz, w przeliczeniu na miesiąc.", tar_same:"Praktycznie tyle samo.", tar_less:"O {v} miesięcznie taniej.", tar_more:"O {v} miesięcznie drożej.",
+  tar_unsure:"Różnica jest mała w porównaniu z tym, jak różne są dni, więc nie jest pewna.", tar_best:"Najtaniej", tar_tap:"Dotknij taryfy, żeby zobaczyć dzień po dniu.", tar_days:"{n}: koszt każdego dnia. Zielone dni są nie droższe niż w obecnej taryfie.", tar_day:"{a}, w obecnej taryfie {b}",
+  tar_span:"Od {a} do {b}, pełnych dni: {n}. Kwoty na miesiąc.", tar_span_few:"Od {a} do {b}, pełnych dni: {n}. To mało, wynik poprawia się z każdym dniem. Kwoty na miesiąc.", tar_few:"Potrzebne są co najmniej {m} pełne dni pomiarów, jest {n}.", tar_few_hh:"Dla Twojej taryfy półgodzinnej potrzebne są zapisane ceny z co najmniej {m} pełnych dni, jest {n}. eManager zapisuje je od teraz.",
+  tar_run:"Liczę, {n}% gotowe. Możesz zamknąć tę kartę.", tar_list:"Porównywane taryfy", tar_add:"Dodaj taryfę do porównania", tar_del:"Usuń", tar_name:"Nazwa", tar_from:"Zacznij od", tar_from_h:"Gotowe wzory mają godziny, a ceny wpisz z oferty sprzedawcy, z podatkiem.", tar_from_mine:"mojej obecnej taryfy", tar_eks:"Oddawanie", tar_eks_h:"Zakup za kWh. Pole „Oddawanie” wypełnij tylko wtedy, gdy cena za oddany prąd zależy od godziny.",
+  tar_stand:"Opłata stała za dzień", tar_save:"Zapisz i policz", tar_cancel:"Anuluj", tar_wait:"Zapisane. Policzy się po najbliższym przeliczeniu planu.", tar_how:"Jak to jest liczone",
+  tar_how_d:"Każdą taryfę, także obecną, odgrywa ten sam planer co na żywo i wie tylko to, co można było wiedzieć danego dnia. Auto ładuje się z nadwyżki słońca, gdy naprawdę wtedy stało pod ładowarką, a resztę bierze w najtańszych godzinach nocy; woda tak samo. Sprzedaż z baterii liczy się tylko wtedy, gdy masz ją włączoną. Pompa ciepła jest częścią zużycia domu. Kwota obecnej taryfy może się trochę różnić od rachunku, bo liczy, jak dom działałby z eManagerem w trybie Sterowanie.",
+  yr_t:"Cały rok: co by było, gdyby", yr_lead:"Sprawdź większą baterię, więcej paneli, auto, pompę ciepła albo inną taryfę, zanim za nie zapłacisz. Puste pole znaczy: bez zmian.",
+  yr_tar:"Taryfa", yr_tar_h:"Inne taryfy dodasz w karcie wyżej.", yr_bat:"Bateria (kWh)", yr_bat_h:"Pojemność po zmianie", yr_batw:"Moc baterii (kW)", yr_batw_h:"Puste: taka jak teraz", yr_pv:"Panele (kWp)", yr_pv_h:"Razem po zmianie, ten sam kierunek dachu", yr_car:"Auto (kWh na rok)", yr_car_h:"Około 0,2 kWh na kilometr, czyli 0,3 kWh na milę", yr_heat:"Ogrzewanie pompą ciepła (kWh ciepła na rok)", yr_heat_h:"Zużycie gazu lub oleju z rachunku razy 0,9",
+  yr_pump:"Sprawdź pompę ciepła", yr_scop:"SCOP pompy", yr_scop_h:"Ile ciepła daje z 1 kWh prądu", yr_old:"Obecny koszt ogrzewania ({c} na rok)", yr_old_h:"Gaz lub olej, który zastąpi pompa", yr_use:"Zużycie domu z rachunków (kWh na rok)", yr_use_h:"Bez auta. Dokładniejsze niż szacunek z kilku tygodni", yr_price:"Cena inwestycji ({c})", yr_price_h:"Policzymy, po ilu latach się zwróci", yr_calc:"Policz rok", yr_run:"Liczę…",
+  yr_now:"Tak jak dziś", yr_after:"Po zmianie", yr_year:"za prąd na rok", yr_now_heat:"prąd i obecne ogrzewanie na rok", yr_save:"Oszczędność", yr_lose:"Drożej o", yr_back:"zwrot po {n} latach", yr_month:"tak jak dziś {a}, po zmianie {b}", yr_base:"Szacunek dla roku: dom {z} kWh, panele {p} kWh. Miesięcy z prawdziwych pomiarów: {n} z 12, pozostałe wynikają z położenia domu i typowego roku. Ceny prądu takie jak teraz.", yr_base_full:"Policzone z pełnego roku Twoich pomiarów: dom {z} kWh, panele {p} kWh. Ceny prądu takie jak teraz.",
   zam_t:"Twoje zamiary", zam_lead:"Tego żadna prognoza nie zgadnie. Napisz, co planujesz, a eManager ułoży pod to baterię i policzy, ile to kosztuje.",
   zam_away:"Wyjazd", zam_away_d:"Gdy nikogo nie ma, plan kupuje na noc mniej prądu i nie grzeje wody z sieci. Po powrocie wszystko wraca do normy, a dni wyjazdu nie psują prognozy zużycia.",
   zam_away_add:"Zaplanuj wyjazd", zam_away_set:"Zaplanowany: od {a} do {b}. Do wyjazdu wszystko działa jak zwykle.", zam_away_now:"Dom jest pusty do {b}. Plan liczy małe zużycie, a woda nie jest grzana z sieci.",
@@ -1172,6 +1184,17 @@ const T = {
   p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
   nt_zamiary:"When to start the planned dishwasher, washing machine or dryer",
   fn_slow:"Slower near the end of charging", fn_slow_v:"from {a}%: up to {w} kW", fn_slow_s:"measured on your nights; the plan starts charging that much earlier",
+  tar_t:"Another tariff on your days", tar_lead:"We take your home's recent days and calculate them again with another tariff: same battery, sunshine, car and hot water. It is only a comparison; your tariff and plan don't change.",
+  tar_dom:"House", tar_auto:"Car", tar_woda:"Hot water", tar_stala:"Standing charge", tar_eksport:"Export earnings", tar_mine:"Current tariff", tar_now:"What you pay now, per month.", tar_same:"Practically the same.", tar_less:"{v} a month cheaper.", tar_more:"{v} a month dearer.",
+  tar_unsure:"The difference is small compared with how much days vary, so it isn't certain.", tar_best:"Cheapest", tar_tap:"Tap a tariff to see it day by day.", tar_days:"{n}: cost of each day. Green days are no dearer than on the current tariff.", tar_day:"{a}, on the current tariff {b}",
+  tar_span:"From {a} to {b}, full days: {n}. Amounts per month.", tar_span_few:"From {a} to {b}, full days: {n}. That is few; the result improves every day. Amounts per month.", tar_few:"At least {m} full days of readings are needed, there are {n}.", tar_few_hh:"For your half-hourly tariff, saved prices from at least {m} full days are needed, there are {n}. eManager saves them from now on.",
+  tar_run:"Calculating, {n}% done. You can close this tab.", tar_list:"Tariffs being compared", tar_add:"Add a tariff to compare", tar_del:"Remove", tar_name:"Name", tar_from:"Start from", tar_from_h:"The templates have the hours; enter the prices from the supplier's offer, including VAT.", tar_from_mine:"my current tariff", tar_eks:"Export", tar_eks_h:"Purchase price per kWh. Fill in “Export” only if the export price depends on the hour.",
+  tar_stand:"Standing charge per day", tar_save:"Save and calculate", tar_cancel:"Cancel", tar_wait:"Saved. It will be calculated after the next plan update.", tar_how:"How it is calculated",
+  tar_how_d:"Every tariff, the current one included, is replayed by the same planner that runs live, knowing only what could be known on that day. The car charges from surplus sun when it really was plugged in then, and takes the rest in the cheapest night hours; hot water works the same way. Selling from the battery counts only if you have it on. A heat pump is part of the house usage. The amount for your current tariff may differ slightly from the bill, because it shows the home run by eManager in Control mode.",
+  yr_t:"Whole year: what if", yr_lead:"Check a bigger battery, more panels, a car, a heat pump or another tariff before you pay for them. An empty field means no change.",
+  yr_tar:"Tariff", yr_tar_h:"Add other tariffs in the card above.", yr_bat:"Battery (kWh)", yr_bat_h:"Capacity after the change", yr_batw:"Battery power (kW)", yr_batw_h:"Empty: same as now", yr_pv:"Panels (kWp)", yr_pv_h:"Total after the change, same roof direction", yr_car:"Car (kWh a year)", yr_car_h:"About 0.3 kWh a mile, or 0.2 kWh a kilometre", yr_heat:"Heating with a heat pump (kWh of heat a year)", yr_heat_h:"Gas or oil use from the bill times 0.9",
+  yr_pump:"Check a heat pump", yr_scop:"Pump SCOP", yr_scop_h:"Heat from 1 kWh of electricity", yr_old:"Current heating cost ({c} a year)", yr_old_h:"The gas or oil the pump replaces", yr_use:"House usage from bills (kWh a year)", yr_use_h:"Without the car. Better than a guess from a few weeks", yr_price:"Price of the investment ({c})", yr_price_h:"We work out how many years it takes to pay back", yr_calc:"Calculate the year", yr_run:"Calculating…",
+  yr_now:"As it is today", yr_after:"After the change", yr_year:"for electricity a year", yr_now_heat:"electricity and current heating a year", yr_save:"Saving", yr_lose:"Dearer by", yr_back:"pays back in {n} years", yr_month:"as today {a}, after the change {b}", yr_base:"Estimate for a year: house {z} kWh, panels {p} kWh. Months with real readings: {n} of 12, the rest follow from the home's location and a typical year. Electricity prices as now.", yr_base_full:"Calculated from a full year of your readings: house {z} kWh, panels {p} kWh. Electricity prices as now.",
   zam_t:"Your intentions", zam_lead:"No forecast can guess these. Say what you are planning and eManager arranges the battery around it and works out the cost.",
   zam_away:"Away from home", zam_away_d:"While nobody is in, the plan buys less electricity at night and doesn't heat water from the grid. After you return everything goes back to normal, and the days away don't spoil the usage forecast.",
   zam_away_add:"Plan a trip", zam_away_set:"Planned: {a} to {b}. Until then everything works as usual.", zam_away_now:"The house is empty until {b}. The plan expects low usage and water isn't heated from the grid.",
@@ -1866,7 +1889,7 @@ function renderInner() {
   const page2 = ({teraz: viewNow, plan: viewPlan, raporty: viewReports, urzadzenia: viewDevices, dlaczego: viewWhy, nauka: viewLearn, ogrzewanie: viewHeating, historia: viewHistory, zmiany: viewChanges})[S.tab]();
   if (S.tab === "teraz" || S.tab === "raporty") setView(v, page2); else v.innerHTML = page2;
   if (S.tab === "urzadzenia") { bindDevices(); bindSettings(); }
-  if (S.tab === "raporty") bindReports();
+  if (S.tab === "raporty") { bindReports(); ensureTA(); }
   if (S.tab === "plan") { drawPlan(); bindZam(); }
   if (S.tab === "teraz") { if (S.flow) { drawFlow(S.flow); costNow(S.flow); } pollFlow(); bindApply();
     document.querySelectorAll("[data-nfix]").forEach((b) => b.onclick = async () => {      // „Popraw”: od razu właściwe pole w Urządzeniach
@@ -3372,9 +3395,103 @@ function viewReports() {
           <div style="height:8px;border-radius:4px;background:${v === best ? "var(--green)" : "var(--gray)"};width:${(100 * v / max).toFixed(0)}%;margin-top:4px"></div></div>
           <b style="text-align:right">${num(v, 1)} ${cur().minor}</b></div>`).join("")}
         <p class="muted small" style="margin:8px 0 0">${esc(tr("r_heat_note", {e: Math.round(h.sprawnosc_kotla * 100)}))}</p></section>`; })() : "";
-  return `<div class="grid">${historyCard()}${batt}${solar}${heat}</div>`;
+  return `<div class="grid">${historyCard()}${batt}${solar}${heat}${tarCard()}${yearCard()}</div>`;
+}
+// Porównanie taryf na prawdziwych dniach i kalkulator roku (dane: api/taryfy). Wpisywane wartości mieszkają w S.tf i S.yr.
+async function ensureTA(force) {
+  if (S.taBusy || (S.TA && !force && !S.TA.trwa && S.taKey === (S.data || {}).czas)) return;
+  S.taBusy = true; try { S.TA = await getJSON("api/taryfy"); S.taKey = (S.data || {}).czas; } catch (e) {} S.taBusy = false;
+  if (S.TA && S.TA.trwa) setTimeout(() => { if (S.tab === "raporty") ensureTA(true); }, 2500);
+  if (S.tab === "raporty" && !S.sheet && !typing()) render();
+}
+const TPARTS = [["dom", "var(--usage)"], ["auto", "var(--purple,#8e5bd8)"], ["woda", "var(--orange)"], ["stala", "var(--gray)"], ["eksport", "var(--green)"]];
+const dm = (d) => pday(d).toLocaleDateString(loc(), {day: "numeric", month: "long"});
+const tarBar = (p) => `<div class="tprog"><i style="width:${Math.max(4, p)}%"></i></div>`;
+function tarCard() {
+  const A = S.TA; if (!A) return `<section class="card s12 tar"><h2 class="sh">${icon("pound", 18)}${esc(tr("tar_t"))}</h2><p class="muted">${esc(tr("r_wait"))}</p></section>`;
+  const w = A.wynik || {}, off = S.tpOff = S.tpOff || new Set(), run = A.trwa && A.trwa.co === "taryfy", M = 365 / 12, L_ = A.lista || [];
+  const parts = TPARTS.filter(([k]) => k === "dom" || k === "stala" || k === "eksport" || w[k]), on = (k) => parts.some(([q]) => q === k) && !off.has(k);
+  const val = (r, k) => (k === "eksport" ? -1 : 1) * (r[k] || 0), tot = (r) => parts.reduce((s, [k]) => s + (on(k) ? val(r, k) : 0), 0);
+  let body = "";
+  if (w.taryfy && w.taryfy.length > 1) {
+    const R = w.taryfy, base = tot(R[0]), max = Math.max(1, ...R.map((r) => parts.reduce((s, [k]) => s + (on(k) && k !== "eksport" ? r[k] || 0 : 0), 0)));
+    const best = R.reduce((a, b) => tot(b) < tot(a) ? b : a);
+    const chips = parts.map(([k, c]) => `<button class="hser${off.has(k) ? " off" : ""}" data-tpart="${k}" aria-pressed="${!off.has(k)}"><i style="background:${c}"></i>${esc(tr("tar_" + k))}</button>`).join("");
+    const rows = R.map((r) => { const own = r.id === "obecna", d = (base - tot(r)) * M, un = (r.niepewnosc_p || 0) * M, sure = Math.abs(d) > un;
+      const seg = parts.filter(([k]) => on(k) && k !== "eksport").map(([k, c]) => `<i style="width:${(100 * (r[k] || 0) / max).toFixed(1)}%;background:${c}"></i>`).join("");
+      const say = own ? tr("tar_now") : Math.abs(d) < 50 ? tr("tar_same") : tr(d > 0 ? "tar_less" : "tar_more", {v: money(Math.abs(d))}) + (sure || off.size ? "" : " " + tr("tar_unsure"));
+      return `<button class="trw${S.tarSel === r.id ? " sel" : ""}" data-tsel="${esc(r.id)}"><span class="tn">${esc(own ? tr("tar_mine") : r.nazwa)}${r === best && !own && d > 50 && sure ? ` <span class="chip" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${esc(tr("tar_best"))}</span>` : ""}</span><b>${esc(money(tot(r) * M))}</b>
+        <span class="tb">${seg}</span><span class="small muted ts">${esc(say)}</span></button>`; }).join("");
+    const s = R.find((r) => r.id === S.tarSel), mx = s ? Math.max(1, ...s.dni, ...R[0].dni) : 1, di = s && S.tarDay !== undefined ? S.tarDay : null;
+    const day = !s ? `<p class="small muted">${esc(tr("tar_tap"))}</p>` : `<div class="spw"><p class="small muted" style="margin:0 0 6px">${esc(tr("tar_days", {n: s.id === "obecna" ? tr("tar_mine") : s.nazwa}))}</p><div class="spc">${s.dni.map((v, i) =>
+      `<button data-tday="${i}" class="${di === i ? "sel" : ""}" aria-label="${esc(spName(w.daty[i]))}: ${esc(money(v))}"><span><i style="height:${Math.max(2, 100 * v / mx).toFixed(0)}%;background:${v <= R[0].dni[i] + .5 ? "var(--green)" : "var(--orange)"}"></i></span><em>${pday(w.daty[i]).getDate()}</em></button>`).join("")}</div></div>
+      ${di !== null && s.dni[di] !== undefined ? `<div class="hsel"><span><b>${esc(spName(w.daty[di]))}</b> · ${esc(tr("tar_day", {a: money(s.dni[di]), b: money(R[0].dni[di])}))}</span></div>` : ""}`;
+    body = `<p class="small muted">${esc(tr(w.malo ? "tar_span_few" : "tar_span", {a: dm(w.od), b: dm(w.do), n: w.ile}))}</p><div class="hleg" style="margin:8px 0 12px;display:flex;flex-wrap:wrap;gap:6px">${chips}</div>${rows}${day}`;
+  } else if (w.za_malo !== undefined && L_.length) body = `<p class="muted">${esc(tr(w.polgodzinna ? "tar_few_hh" : "tar_few", {n: w.za_malo, m: w.potrzeba}))}</p>`;
+  else if (w.blad) body = `<p style="color:var(--red)">${esc(L(w.blad))}</p>`;
+  const list = L_.map((t) => `<div class="pcrow"><span><b>${esc(t.nazwa)}</b><span class="small muted" style="margin-top:3px">${esc(t.stawki.map((r) => `${r.od}–${r.do} ${num(r.pensy, r.pensy % 1 ? 2 : 0)}`).join(" · "))} ${esc(cur().minor)}</span></span>
+    <span class="pcst"><button class="icon-btn" data-tedit="${esc(t.id)}" aria-label="${esc(tr("zam_edit"))}">${icon("edit", 18)}</button><button class="icon-btn" data-tdel="${esc(t.id)}" aria-label="${esc(tr("tar_del"))}">${icon("x", 18)}</button></span></div>`).join("");
+  return `<section class="card s12 tar"><h2 class="sh">${icon("pound", 18)}${esc(tr("tar_t"))}</h2><p class="lead">${esc(tr("tar_lead"))}</p>
+    ${run ? `<p class="small muted">${esc(tr("tar_run", {n: A.trwa.proc}))}</p>${tarBar(A.trwa.proc)}` : ""}${body}${list ? `<h3>${esc(tr("tar_list"))}</h3>${list}` : ""}
+    ${S.tf ? tarForm() : `<button class="btn${L_.length ? " ghost" : ""}" data-tnew style="margin-top:14px">${icon("plus", 16)}${esc(tr("tar_add"))}</button>`}
+    <details><summary>${esc(tr("tar_how"))}</summary><p class="small muted">${esc(tr("tar_how_d"))}</p></details></section>`;
+}
+function tarForm() {
+  const f = S.tf, opt = Object.values(PRESETS).flat(), adv = f.stawki.some((r) => r.dni || (r.miesiace || []).length);
+  return `<div class="tform" style="margin-top:14px"><div class="field" style="border-top:0"><label for="tfn">${esc(tr("tar_name"))}</label><input id="tfn" data-tf="nazwa" maxlength="40" value="${esc(f.nazwa)}"></div>
+    <div class="field"><label for="tfp">${esc(tr("tar_from"))}</label><div class="h">${esc(tr("tar_from_h"))}</div><select id="tfp"><option value="">${esc(tr("tar_from_mine"))}</option>${opt.map((x) => `<option value="${x.id}" ${f.wzor === x.id ? "selected" : ""}>${esc(x["n_" + LANG] || x.n_en)}</option>`).join("")}</select></div>
+    <div class="field"><label>${esc(tr("t_rates"))}</label><div class="h">${esc(tr("tar_eks_h"))}</div><div class="trow t5 small muted"><span>${esc(tr("t_from"))}</span><span>${esc(tr("t_to"))}</span><span>${esc(cur().minor)}/kWh</span><span>${esc(tr("tar_eks"))}</span><span></span></div>
+      ${f.stawki.map((r, i) => `<div class="trow t5"><input type="time" data-tr="${i}" data-k="od" value="${esc(r.od)}"><input type="time" data-tr="${i}" data-k="do" value="${esc(r.do)}"><input type="number" step="0.01" min="0" inputmode="decimal" data-tr="${i}" data-k="pensy" placeholder="${esc(cur().minor)}/kWh" aria-label="${esc(cur().minor)}/kWh" value="${esc(r.pensy ?? "")}">
+        <input type="number" step="0.01" min="0" inputmode="decimal" data-tr="${i}" data-k="eks" placeholder="${esc(tr("tar_eks"))}" aria-label="${esc(tr("tar_eks"))}" value="${esc(r.eks ?? "")}"><button class="icon-btn" data-trdel="${i}" aria-label="−">${icon("x", 16)}</button>
+        ${adv ? `<select class="twhen" data-tr="${i}" data-k="kiedy">${WHENS.concat(WHENS.includes(whenKey(r)) ? [] : [whenKey(r)]).map((k) => `<option value="${k}" ${k === whenKey(r) ? "selected" : ""}>${esc(whenName(k))}</option>`).join("")}</select>` : ""}</div>`).join("")}
+      <button class="btn ghost" data-tradd>${icon("plus", 15)}${esc(tr("t_add"))}</button></div>
+    <div class="zform"><div class="field" style="border-top:0"><label for="tfe">${esc(tr("t_export"))}</label><input id="tfe" type="number" step="0.01" min="0" inputmode="decimal" data-tf="eksport" value="${esc(f.eksport ?? "")}"></div>
+      <div class="field" style="border-top:0"><label for="tfs">${esc(tr("tar_stand"))}</label><input id="tfs" type="number" step="0.01" min="0" inputmode="decimal" data-tf="stala" value="${esc(f.stala ?? "")}"></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn" data-tsave>${esc(tr("tar_save"))}</button><button class="btn ghost" data-tcancel>${esc(tr("tar_cancel"))}</button></div></div>`;
+}
+function yearCard() {
+  const A = S.TA; if (!A) return "";
+  const y = S.yr = S.yr || {taryfa: "obecna"}, o = A.obecna || {}, r = A.rok || {}, run = A.trwa && A.trwa.co === "rok", ok = r.po && r.dzis;
+  const f = (k, l, h, ph, a) => `<div class="field" style="border-top:0"><label for="y_${k}">${esc(l)}</label><div class="h">${esc(h)}</div><input id="y_${k}" data-yr="${k}" type="number" min="0" step="any" inputmode="decimal" placeholder="${esc(ph)}" value="${esc(y[k] ?? "")}" ${a || ""}></div>`;
+  const nm = [...Array(12)].map((_, i) => new Date(2026, i, 1).toLocaleDateString(loc(), {month: "short"})), mx = ok ? Math.max(1, ...r.dzis.miesiace, ...r.po.miesiace) : 1, sm = S.yrM;
+  const out = r.blad ? `<p style="color:var(--red)">${esc(L(r.blad))}</p>` : !ok ? "" : `<div class="cday" style="margin-top:14px"><div><div class="label">${esc(tr("yr_now"))}</div><div class="big">${esc(moneyS(r.dzis.rok_p + (r.stare_p || 0)))}</div><div class="muted small">${esc(r.stare_p ? tr("yr_now_heat") : tr("yr_year"))}</div></div>
+      <div><div class="label">${esc(tr("yr_after"))}</div><div class="big">${esc(moneyS(r.po.rok_p))}</div><div class="muted small">${esc(tr("yr_year"))}</div></div>
+      <div><div class="label">${esc(tr(r.taniej_p >= 0 ? "yr_save" : "yr_lose"))}</div><div class="big" style="color:${r.taniej_p >= 0 ? "var(--green)" : "var(--orange)"}">${esc(moneyS(Math.abs(r.taniej_p)))}</div><div class="muted small">${r.zwrot_lat ? esc(tr("yr_back", {n: num(r.zwrot_lat, 1)})) : "&nbsp;"}</div></div></div>
+    <div class="hleg small muted" style="display:flex;gap:14px;margin:14px 0 4px"><span><i class="yk" style="background:var(--gray)"></i> ${esc(tr("yr_now"))}</span><span><i class="yk" style="background:var(--blue)"></i> ${esc(tr("yr_after"))}</span></div>
+    <div class="spw"><div class="spc yrc">${nm.map((m, i) => `<button data-ym="${i}" class="${sm === i ? "sel" : ""}" aria-label="${esc(m)}"><span>${[["dzis", "gray"], ["po", "blue"]].map(([k, c]) => `<i style="height:${Math.max(1, 100 * r[k].miesiace[i] / mx).toFixed(0)}%;background:var(--${c})"></i>`).join("")}</span><em>${esc(m)}</em></button>`).join("")}</div></div>
+    ${sm !== undefined && sm !== null ? `<div class="hsel"><span><b>${esc(cap1(nm[sm]))}</b> · ${esc(tr("yr_month", {a: moneyS(r.dzis.miesiace[sm]), b: moneyS(r.po.miesiace[sm])}))}</span></div>` : ""}
+    <p class="small muted">${esc(tr(r.zmierzone.length >= 12 ? "yr_base_full" : "yr_base", {n: r.zmierzone.length, z: num(r.zu_rok), p: num(r.pv_rok)}))}</p>`;
+  return `<section class="card s12 yr"><h2 class="sh">${icon("chart", 18)}${esc(tr("yr_t"))}</h2><p class="lead">${esc(tr("yr_lead"))}</p>
+    <div class="zform"><div class="field" style="border-top:0"><label for="y_t">${esc(tr("yr_tar"))}</label><div class="h">${esc(tr("yr_tar_h"))}</div><select id="y_t" data-yr="taryfa"><option value="obecna">${esc(tr("tar_mine"))}</option>${(A.lista || []).map((t) => `<option value="${esc(t.id)}" ${y.taryfa === t.id ? "selected" : ""}>${esc(t.nazwa)}</option>`).join("")}</select></div>
+      ${f("bateria_kwh", tr("yr_bat"), tr("yr_bat_h"), num(o.bateria_kwh, 1))}${f("bateria_kw", tr("yr_batw"), tr("yr_batw_h"), "")}${o.pv_kwp > 0 ? f("pv_kwp", tr("yr_pv"), tr("yr_pv_h"), num(o.pv_kwp, 1)) : ""}
+      ${f("auto_kwh", tr("yr_car"), tr("yr_car_h"), "")}${f("zuzycie_rok", tr("yr_use"), tr("yr_use_h"), "")}${f("cena", tr("yr_price", {c: cur().sym || ""}), tr("yr_price_h"), "")}</div>
+    <details><summary>${esc(tr("yr_pump"))}</summary><div class="zform">${f("cieplo_kwh", tr("yr_heat"), tr("yr_heat_h"), "")}${f("scop", tr("yr_scop"), tr("yr_scop_h"), "3")}${f("stare_ogrzewanie", tr("yr_old", {c: cur().sym || ""}), tr("yr_old_h"), "")}</div></details>
+    <button class="btn" style="margin-top:10px" data-ycalc ${run ? "disabled" : ""}>${esc(tr(run ? "yr_run" : "yr_calc"))}</button>${run ? tarBar(A.trwa.proc) : ""}${out}</section>`;
+}
+async function postTA(body) {
+  let j = null; try { j = await (await fetch("api/taryfy", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json(); } catch (e) {}
+  if (!j || !j.ok) { toast(j && j.blad ? L(j.blad) : tr("zam_err")); return false; }
+  if (!j.liczy) toast(tr("tar_wait")); if (j.lista && S.TA) S.TA.lista = j.lista; if (document.activeElement) document.activeElement.blur(); setTimeout(() => ensureTA(true), 300); return true;
+}
+function bindTar() {
+  const all = (s, fn, ev) => document.querySelectorAll("#view " + s).forEach((el) => el[ev || "onclick"] = () => fn(el)), f = S.tf, re = () => render();
+  all("[data-tpart]", (b) => { const k = b.dataset.tpart; S.tpOff.has(k) ? S.tpOff.delete(k) : S.tpOff.add(k); re(); });
+  all("[data-tsel]", (b) => { S.tarSel = S.tarSel === b.dataset.tsel ? null : b.dataset.tsel; S.tarDay = undefined; re(); });
+  all("[data-tday]", (b) => { S.tarDay = +b.dataset.tday; re(); }); all("[data-ym]", (b) => { S.yrM = S.yrM === +b.dataset.ym ? null : +b.dataset.ym; re(); });
+  const mine = () => { const o = (S.TA || {}).obecna || {}; return {nazwa: "", stawki: (o.stawki || []).length ? o.stawki.map((r) => ({...r})) : [{od: "00:00", do: "00:00", pensy: ""}], eksport: o.eksport ?? 0, stala: o.stala ?? 0}; };
+  all("[data-tnew]", () => { S.tf = mine(); re(); }); all("[data-tcancel]", () => { S.tf = null; re(); });
+  all("[data-tedit]", (b) => { const t = S.TA.lista.find((x) => x.id === b.dataset.tedit); S.tf = JSON.parse(JSON.stringify(t)); re(); });
+  all("[data-tdel]", (b) => postTA({co: "usun", id: b.dataset.tdel}));
+  all("[data-tf]", (el) => { f[el.dataset.tf] = el.value; }, "oninput");
+  all("[data-tr]", (el) => { const r = f.stawki[+el.dataset.tr], k = el.dataset.k; if (k !== "kiedy") { r[k] = el.value; return; }
+    const [dn, sz] = el.value.split("|"); if (dn === "all") delete r.dni; else r.dni = dn; if (sz === "all") delete r.miesiace; else if (SEASONS[sz]) r.miesiace = SEASONS[sz].slice(); }, "oninput");
+  all("[data-trdel]", (b) => { f.stawki.splice(+b.dataset.trdel, 1); re(); }); all("[data-tradd]", () => { const l = f.stawki[f.stawki.length - 1]; f.stawki.push({od: l ? l.do : "00:00", do: "00:00", pensy: ""}); re(); });
+  all("#tfp", (el) => { const x = Object.values(PRESETS).flat().find((q) => q.id === el.value); if (x) { f.stawki = x.taryfa.map(presetRow); f.wzor = x.id; if (!f.nazwa) f.nazwa = x["n_" + LANG] || x.n_en; } else { f.stawki = mine().stawki; f.wzor = ""; } re(); }, "onchange");
+  all("[data-tsave]", async () => { if (await postTA({co: "zapisz", ...f})) { S.tf = null; re(); } });
+  all("[data-yr]", (el) => { S.yr[el.dataset.yr] = el.value; }, "oninput"); all("[data-ycalc]", () => postTA({co: "rok", ...S.yr}));
 }
 function bindReports() {
+  bindTar();
   const q = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.onclick = () => { fn(b); render(); });
   q("[data-rv]", (b) => { S.rView = b.dataset.rv; S.hSel = null; });
   q("[data-hnav]", (b) => { const v = S.rView || "tydzien"; S.hOff[v] = b.dataset.hnav === "0" ? 0 : Math.min(0, (S.hOff[v] || 0) + Number(b.dataset.hnav)); S.hSel = null; });

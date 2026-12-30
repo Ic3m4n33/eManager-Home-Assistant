@@ -17,7 +17,7 @@ from ..planner import PlannerConfig, plan
 from .okna import KARA_P
 
 HALF = timedelta(minutes=30)
-KROK = 12                      # nowy plan co 6 godzin
+KROK = 24                      # nowy plan co 12 godzin (co 3 i 6 godzin wychodziło to samo co do pensa, a liczyło się 4 razy dłużej)
 HORYZONT = 72                  # na 36 godzin
 NOC = set(range(0, 14)) | set(range(44, 48))        # 22:00–07:00: wtedy auto stoi w domu, a bojler może grzać
 
