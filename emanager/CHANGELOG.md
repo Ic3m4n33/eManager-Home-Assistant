@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version (not released)
+## 0.38.0
 **One decision about surplus sun, safer car charging**
 
 - **Work modes for the car and hot water:** *Comfort*, *Smart* and *Manual*. Settings says for each one what it does, where the power comes from and what it will never do. Neither automatic mode uses the home battery, starts during a battery sale or exceeds the main fuse.
