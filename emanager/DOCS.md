@@ -415,20 +415,28 @@ power, status, car connected, mode and session energy by itself (most appear und
 
 | Charger | Home Assistant integration | eManager |
 |---|---|---|
-| **myenergi Zappi** | myenergi (Marketplace: CJNE/ha-myenergi) | reads and advises |
-| **Ohme** (Home Pro, ePod) | built-in Ohme integration | reads and advises |
-| **Wallbox** (Pulsar Plus, Pulsar Max) | built-in Wallbox integration | reads and advises |
+| **myenergi Zappi** | myenergi (Marketplace: CJNE/ha-myenergi) | **reads and controls**: Fast, Eco+ and Stopped |
+| **Ohme** (Home Pro, ePod) | built-in Ohme integration | **reads and controls**: charge at full power or pause |
+| **Wallbox** (Pulsar Plus, Pulsar Max) | built-in Wallbox integration | **reads and controls**: current and pause |
 | **Easee** | Easee (Marketplace: nordicopen/easee_hass) | reads and advises |
-| **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | reads and advises |
+| **Hypervolt** | Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger) | **reads and controls**: current and pause |
 | **Pod Point** (Solo 3) | Pod Point (Marketplace: mattrayner/pod-point-home-assistant-component) | reads and advises – no live power: pick a circuit monitor (e.g. Emporia) as **Power**, so add it with **Add device** |
 | **Tesla Wall Connector** | built-in Tesla Wall Connector integration | reads and advises |
 | **Zaptec Go / Go 2** (cloud) | Zaptec (Marketplace: custom-components/zaptec) | reads and advises |
 | **Any OCPP charger** – Zaptec, Wallbox, Easee, GivEnergy, Hypervolt 3 and others that speak OCPP 1.6J | OCPP (Marketplace) | **reads and controls** |
 
-**Why only OCPP controls the charger.** eManager pauses charging outside the cheap window by setting the charger's
-current limit to 0 A, and raises it within your main fuse. The makers' cloud integrations either refuse 0 A (Wallbox,
-Hypervolt, Zaptec cloud: minimum 6 A) or have no current limit at all (Zappi, Ohme and Pod Point use modes and
-schedules). If your charger supports OCPP, connect it over OCPP (below) to let eManager control it.
+**How eManager controls each charger.**
+- **OCPP** is local and the most precise: eManager sets the current every minute, 0 A means pause.
+- **Wallbox and Hypervolt**: eManager sets the current (from 6 A) and uses the integration's own pause switch.
+- **Zappi**: *Fast* for the grid hours, *Eco+* for the sun (the Zappi follows the surplus itself), *Stopped* to wait.
+- **Ohme** can't be given a current. eManager charges at full power only when that fits within your main fuse, otherwise it pauses.
+
+These four answer through the maker's cloud, so a change can take about a minute. eManager repeats a command only when it had no
+effect, waits 10 minutes before starting again after a pause, and tells you when the charger doesn't react. Before its first command
+it remembers the charger's own settings and puts them back when you switch control off.
+
+eManager recognises the entities by the integration's fixed keys, so names and language don't matter. If something is missing,
+the form says exactly what and takes you to the list to pick it from.
 
 
 
@@ -450,7 +458,7 @@ The charger's work mode is in **Settings → Mode → EV charger**:
   is used only up to it; above it the car takes only the sun, or grid power cheaper than your export price.
 - **Manual**: eManager doesn't touch the charger.
 
-It still keeps the car within your main fuse, still offers **Charge now**, and controls only over OCPP (current limit, 0 A to pause). Monitor mode writes nothing; Trial logs what it would do.
+It still keeps the car within your main fuse, still offers **Charge now**, and controls the chargers marked *reads and controls* above. Monitor mode writes nothing; Trial logs what it would do.
 
 #### GivEnergy control (GivTCP)
 
@@ -631,7 +639,7 @@ recalculates and sends your phones *eManager changed: Charge window 09:00–10:0
 - it never writes while a previous write is still being checked, and never writes a value that's already set.
 On a normal night with the window already right, Control writes **nothing**.
 
-**EV charger (Control mode, OCPP).** Add the charger in Devices with its **current limit**
+**EV charger (Control mode).** This describes OCPP; Zappi, Ohme, Wallbox and Hypervolt follow the same rules through their own integrations. Add the charger in Devices with its **current limit**
 (`number.<charger>_maximum_current`) and **status** (`sensor.<charger>_status_connector`), then switch **EV charger**
 on in Settings → Mode → Devices. eManager then, every minute:
 - lets the car charge in the cheap window and pauses it outside (limit 0 A – the session isn't ended). **Charge now**

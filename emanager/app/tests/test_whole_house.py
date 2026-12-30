@@ -25,7 +25,7 @@ SEL = "select.eddi"
 
 
 class Dom(World):
-    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny"):
+    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny", box=None):
         R = random.Random(seed)
         self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
         self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
@@ -39,6 +39,14 @@ class Dom(World):
         self.now, self.cfg.main_fuse_a = DAY + 6 * 60 * M, FUSE
         self.v[SEL] = "Stopped"
         car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw", "bateria_auta": "sensor.carsoc"}, "parametry": {"slonce": True, **(auto or {})}}
+        self.box, self.swoje, self.widac = box, {"tryb": "Eco", "on": "off", "lim": 32}, None                 # ładowarka przez własną integrację (box)
+        if box in ("zappi", "ohme"):
+            car["marka"], car["encje"]["tryb"] = box, "select.car"
+            del car["encje"]["limit_pradu"]
+            self.swoje["tryb"] = {"zappi": "Eco", "ohme": "smart_charge"}[box]
+        elif box:
+            car["marka"], car["encje"]["sterowanie"] = box, "switch.car"
+        self.box_first, self.poprz = dict(self.swoje), None
         eddi = {"id": "eddi", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"tryb_pracy": SEL, "moc": "sensor.eddiw", "temperatura": "sensor.tank"}, "parametry": {}}
         self.hp, self.room, self.dhw, self.dhw_on = Pump("kotlownia"), R.uniform(19.2, 21.5), R.uniform(43, 50), False
         self.hp.st[self.hp.ids["temp_zewn_pompy"]]["state"] = str(R.randint(-14, 9))
@@ -88,6 +96,11 @@ class Dom(World):
         h = self.hour()
         pv, base = self.sun(h), 400 + self.hp_w() + 2500 * (int(h * 60) in self.spikes)
         amp = float(self.v["number.car"])
+        if self.box in ("wallbox", "hypervolt"):
+            amp = self.swoje["lim"] if self.swoje["on"] == "on" else 0
+        elif self.box:                                    # Eco+ bierze tylko to, co szłoby do sieci; ładowarka sama dopasowuje moc
+            wolne = pv - base - (min(3000, max(0, pv - base)) if self.soc < 100 else 0)
+            amp = {"Fast": 32, "max_charge": 32, "Eco+": int(max(0, wolne) / 230), "Stopped": 0, "paused": 0}.get(self.swoje["tryb"], 0)
         car = amp * 230 if self.car and amp >= 6 and (self.car_soc or 0) < 100 else 0.0
         left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
         if self.cheap(h):
@@ -118,6 +131,10 @@ class Dom(World):
         if self.car_soc is not None:
             out["sensor.carsoc"] = {"state": str(round(self.car_soc, 1)), "attributes": {}}
         out["sensor.carst"] = {"state": "Charging" if self.car else "Disconnected", "attributes": {}}
+        if self.box:                                      # chmura producenta: nowy stan widać dopiero po minucie
+            s = self.widac or self.swoje
+            out["select.car"] = {"state": s["tryb"], "attributes": {"options": ["Fast", "Eco", "Eco+", "Stopped"] if self.box == "zappi" else ["smart_charge", "max_charge", "paused"]}}
+            out["switch.car"], out["number.car"] = {"state": s["on"], "attributes": {}}, {"state": str(s["lim"]), "attributes": {"max": 32, "min": 6}}
         self.hp.st[self.hp.ids["moc"]]["state"] = str(round(self.hp_w()))
         return out | {e: {**x, "entity_id": e} for e, x in self.hp.st.items()}
 
@@ -127,6 +144,11 @@ class Dom(World):
             self.v[e] = str(float(v))
             return
         super().set_number(e, v, confirmed)
+
+    def charger_call(self, dom, srv, x, confirmed=False):
+        assert confirmed and x["entity_id"] == dom + ".car" and self.box
+        self.log.append((self.now, "box", x.get("option") or x.get("value") or srv))
+        self.swoje = {**self.swoje, **({"tryb": x["option"]} if dom == "select" else {"lim": x["value"]} if dom == "number" else {"on": srv[5:]})}
 
     def set_select(self, e, v, confirmed=False):
         self.log.append((self.now, e, v))
@@ -158,6 +180,7 @@ class Dom(World):
     def day(self):
         def each(w):
             h = w.hour()
+            w.widac, w.poprz = w.poprz, dict(w.swoje)
             w.car = w.plug[0] <= h < w.plug[1]
             w.dead = w.gone[0] <= h < w.gone[1]
             if w.press and h >= w.press:
@@ -260,3 +283,19 @@ def test_every_work_mode_in_the_house(monkeypatch, seed):
     w.day()
     check(w)
     assert all(w.cheap(w.hour(t)) for t, e, _ in w.log if e == "boost"), "woda z sieci poza tanim oknem"
+
+
+@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("box", ["zappi", "ohme", "wallbox", "hypervolt"])
+def test_own_brand_charger_in_the_house(monkeypatch, box, seed):
+    """Ładowarka sterowana przez własną integrację: te same zasady domu, mało poleceń, a po wyłączeniu sterowania dawne ustawienia."""
+    w = Dom(monkeypatch, 200 + seed, ("proba", "sterowanie")[seed % 2], exp=(5.0, 14.5)[seed // 2], box=box,
+            auto={"cel_proc": 80, "pojemnosc_auta_kwh": 60}, tryby={"ev": "inteligentny"})
+    w.day()
+    check(w)
+    ile = [t for t, e, _ in w.log if e == "box"]
+    assert len(ile) <= 60 and all(sum(t <= x < t + 60 * M for x in ile) <= 12 for t in ile), f"za dużo poleceń: {len(ile)}"
+    w.store.set_control({**w.store.control_copy(), "tryb": "monitor"})
+    w.run(w.now + 3 * M)
+    if ile:
+        assert w.swoje["tryb"] == w.box_first["tryb"] and w.swoje["lim"] == 32

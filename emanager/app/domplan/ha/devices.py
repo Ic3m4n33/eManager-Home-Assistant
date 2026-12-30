@@ -209,7 +209,8 @@ ROLES = {
     "tryb_pracy": R("Tryb pracy (sterowanie)", "Operating mode (control)", ["select"], ["operating_mode", "operation_mode", "mode"], (),
                     help_pl="Do sterowania: eManager przełącza grzałkę między „Normal” (bierze nadwyżkę słońca) a „Stopped”. Tylko myenergi Eddi.",
                     help_en="For control: eManager switches the heater between “Normal” (takes surplus solar) and “Stopped”. myenergi Eddi only."),
-    "tryb": R("Tryb", "Mode", ["select", "sensor"], ["mode", "tryb"]),
+    "tryb": R("Tryb ładowania", "Charging mode", ["select", "sensor"], ["mode", "tryb"], (),
+              help_pl="Przy Zappi i Ohme tym eManager włącza i wstrzymuje ładowanie.", help_en="On Zappi and Ohme, eManager uses this to start and pause charging."),
     "podlaczony": R("Samochód podłączony", "Car connected", ["binary_sensor", "sensor"], ["plug", "connected", "car"], (),
                     help_pl="Czy kabel jest w samochodzie.", help_en="Whether the cable is in the car."),
     "bateria_auta": R("Bateria samochodu", "Car battery", ["sensor"], ["battery", "soc", "range"], ["%"],
@@ -222,10 +223,10 @@ ROLES = {
                               ["oddanie_do_sieci", "export", "oddana", "grid_export", "sold"], ["kWh", "Wh"],
                               help_pl="Licznik falownika „oddanie do sieci dzisiaj”.", help_en="The inverter's 'grid export today' counter."),
     "limit_pradu": R("Limit prądu ładowania", "Charging current limit", ["number"], ["maximum_current", "current_limit", "max_current", "charge_current"], ["A"],
-                     help_pl="Do sterowania (później): ile amperów może brać samochód.", help_en="For control (later): how many amps the car may draw."),
+                     help_pl="Tym eManager ustawia, ile amperów może brać samochód.", help_en="eManager uses this to set how many amps the car may draw."),
     "sterowanie": R("Włącz / wstrzymaj ładowanie", "Start / pause charging", ["switch"], ["charge_control", "charging", "charge"],
-                    help_pl="Do sterowania (później).", help_en="For control (later)."),
-    "energia_sesji": R("Energia w tej sesji", "Session energy", ["sensor"], ["session", "added", "energy", "charge", "completed_session"], ["kWh"]),
+                    help_pl="Tym eManager włącza i wstrzymuje ładowanie.", help_en="eManager uses this to start and pause charging."),
+    "energia_sesji": R("Energia w tej sesji", "Session energy", ["sensor"], ["session", "added", "energy", "charge", "completed_session"], ["kWh", "Wh"]),
     "przelacznik": R("Włącznik lub skrypt doładowania", "Switch or boost script", ["switch", "script", "button"],
                      ["boost", "switch", "plug", "immersion"],
                      help_pl="Opcjonalnie – np. skrypt, który włącza doładowanie Eddi przez integrację myenergi. Na razie tylko odczyt.",
@@ -479,7 +480,7 @@ def _hints(entities: list[dict]) -> dict[str, str]:
     return out
 
 
-def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
+def _detect_scoped(brand: str, entities: list[dict], taken: set[str], roles=None) -> dict:
     """Odczyty z JEDNEGO, wskazanego falownika. Wstawiamy tylko to, co jest jednoznaczne; reszta to propozycje do wyboru."""
     from . import drivers as _D
     from .drivers import exact
@@ -487,7 +488,7 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
     hints, best, cands = _hints(entities), {}, {}
     known = (DRIVERS.get(brand) or {}).get("patterns", {})
     by, taken = {e["id"]: e for e in entities}, set(taken)
-    for role in CATALOG["falownik"]["roles"]:
+    for role in roles or CATALOG["falownik"]["roles"]:
         r, rows = ROLES[role], []
         for e in entities:
             if (s := _score(e, r, [], brand, role)) < 0:
@@ -516,6 +517,27 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str]) -> dict:
     return {"encje": best, "kandydaci": cands}
 
 
+# bez tych odczytów urządzenie nie działa w pełni: formularz mówi wprost, czego nie rozpoznano, i prowadzi do pola
+TRZEBA = {"zappi": ["tryb", "stan"], "ohme": ["tryb", "stan"], "wallbox": ["limit_pradu", "sterowanie", "stan"], "hypervolt": ["limit_pradu", "sterowanie", "stan"],
+          "ocpp": ["moc", "limit_pradu"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
+CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger"}
+
+
+def _charger_box(brand: str, entities: list[dict], taken: set) -> list[dict]:
+    """Encje jednej ładowarki tej marki: wszystkie z tego samego urządzenia integracji. Pierwsza, której jeszcze nie dodano."""
+    pl = CHARGER_PLATFORM.get(brand)
+    key = "tryb" if brand in ("zappi", "ohme") else "limit_pradu"
+    boxes: dict[str, list] = {}
+    for e in entities:
+        if pl and e.get("platforma") == pl:
+            boxes.setdefault(e.get("urzadzenie") or e.get("wpis") or "", []).append(e)
+    for dev in sorted(boxes):
+        main = [e["id"] for e in boxes[dev] if e["domena"] in ROLES[key]["domains"] and e["domena"] in ("select", "number") and pattern_bonus(brand, key, e["id"], f"{pl} {brand}")]
+        if main and not set(main) & taken:
+            return [{**e, "platforma": f"{pl} {brand}"} for e in boxes[dev]]      # np. myenergi: tryb ładowania ma tylko Zappi, więc to urządzenie nim jest
+    return []
+
+
 def detect(category: str, brand: str, entities: list[dict], taken: set[str] = frozenset(), unit: str | None = None,
            used=()) -> dict:
     """Najlepsza encja dla każdego odczytu + lista kandydatów (najpierw najlepsze).
@@ -539,6 +561,13 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
                                    and (s := _score(e, ROLES[role], [], brand, role)) >= 0), key=lambda x: (-x[0], x[1]))
                     res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"][role] + [i for _, i in more]))[:40]
             return sc | res
+    if category == "ev" and (box := _charger_box(brand, entities, set(taken))):
+        # ładowarka znana z rejestru HA: odczyty z jednego urządzenia i po stałych kluczach, więc język i nazwy nie mają znaczenia
+        res = _detect_scoped(brand, box, set(taken), cat["roles"])
+        for role in cat["roles"]:                            # czego ładowarka nie podaje (np. bateria samochodu), wskazuje użytkownik – z podpowiedziami
+            more = sorted(((s, e["id"]) for e in entities if (s := _score(e, ROLES[role], [], "", role)) >= 2), key=lambda x: (-x[0], x[1]))
+            res["kandydaci"][role] = list(dict.fromkeys(res["kandydaci"].get(role, []) + [i for _, i in more]))[:40]
+        return res
     words = cat["brands"].get(brand, ("", []))[1]
     # Nazwy encji często nie zawierają marki (np. własne polskie nazwy) – wtedy szukamy jak dla „Inny”
     if words and not any(w in _text(e) for e in entities for w in words):
@@ -597,14 +626,17 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
         lab = lambda b: str(CATALOG[cat]["brands"][b][0]).lower().replace(" ", "")   # noqa: E731
         brands = sorted(brands, key=lambda b: (lab(b) not in models, -len(lab(b))))   # najdłuższa pasująca: „Go 2” przed „Go”
         for b in brands:
-            if (cat, b) in have:
+            if (cat, b) in have and not (cat == "ev" and _charger_box(b, entities, used)):      # druga ładowarka tej samej marki to osobne urządzenie
                 continue
             words = CATALOG[cat]["brands"][b][1]
             if b == "ocpp":     # ładowarka OCPP: encje z tym samym początkiem nazwy co „…_power_active_import”
                 pre = {e["id"].split(".", 1)[-1].split("power_active_import")[0] for e in entities if "power_active_import" in e["id"]}
                 mine = [e for e in entities if any(p and e["id"].split(".", 1)[-1].startswith(p) for p in pre)]
             else:
-                mine = [e for e in entities if any(w in _text(e) for w in words)]
+                mine = [e for e in entities if any(w in _text(e) for w in words)] or (_charger_box(b, entities, used) if cat == "ev" else [])
+                if cat == "ev" and mine and b in CHARGER_PLATFORM and (box := _charger_box(b, entities, used)):
+                    ids = {e["id"] for e in box}
+                    mine = [e for e in entities if e["id"] in ids]          # całe urządzenie, także encje bez nazwy marki
             if not mine:
                 continue
             res = detect(cat, b, mine, used)
@@ -1088,6 +1120,7 @@ def catalog_for_ui() -> dict:
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
             "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")},
             # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
+            "trzeba": TRZEBA,
             "brak": {k: [r for r in ROLES if _drv_missing(k, r)] for k in DRIVERS if any(_drv_missing(k, r) for r in ROLES)},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}
                         for k, r in ROLES.items()},

@@ -1038,7 +1038,7 @@ const T = {
   bc_btn:"Bateria zmieniona dzisiaj", bc_set:"Nowa bateria od {d} – pomiary od tego dnia.", bc_undo:"cofnij",
   st_set:"Ustaw", st_oil:"Cena oleju", sheet_unsaved:"Masz niezapisane zmiany – Zapisz albo Anuluj.", g_meter:"Liczniki energii – dokładny koszt", h_meter:"Pobór i oddawanie z licznika falownika.", h_meter_part:"Pobór i oddawanie z licznika falownika. Dni, w których brakowało odczytów: {n} – tam kwota może być trochę za niska.", h_loss:"Kupione i słońce to razem o {v} kWh więcej niż zużycie domu i oddanie: to straty falownika i baterii oraz energia, która została w baterii. Licznik zużycia w falowniku wlicza część tych strat, więc pokazuje więcej niż eManager.",
   h_est:"Pobór i oddawanie wyliczone z zużycia, słońca i % baterii – zwykle 5–10% za mało. Dodaj liczniki falownika (Urządzenia → Falownik), by koszt był dokładny.",
-  g_bms:"Stan baterii i progi z falownika", g_pv:"Wejścia paneli (PV1 / PV2)", g_read:"Odczyty do planu", g_night:"Ładowanie w tanim oknie (TOU)", g_dis:"Rozładowanie i tryby", g_ctrl:"Sterowanie (później)",
+  g_bms:"Stan baterii i progi z falownika", g_pv:"Wejścia paneli (PV1 / PV2)", g_read:"Odczyty do planu", g_night:"Ładowanie w tanim oknie (TOU)", g_dis:"Rozładowanie i tryby", g_ctrl:"Sterowanie", need_t:"Nie udało się rozpoznać: {r}", need_h:"Dotknij nazwy i wybierz z listy. Na górze są encje, które pasują najbardziej. Bez tego {n} nie będzie działać w pełni.",
   dup_used:"Ta sama encja jest też w polu: {r}. Sprawdź, czy to nie pomyłka.", cb_more:"…i {n} więcej – wpisz kilka liter, by zawęzić.",
   no_probe:"brak czujnika", ib_load:"Obciążenie falownika", ib_out:"oddaje", ib_in:"pobiera z sieci", ib_backup:"backup {w}", ib_nolimit:"wpisz limit w Urządzeniach, żeby zobaczyć %",
   ib_tinv:"Temperatura falownika", ib_tbat:"Temperatura baterii", ib_vbat:"Napięcie baterii", ib_abat:"Prąd baterii",
@@ -1441,7 +1441,7 @@ const T = {
   bc_btn:"Battery changed today", bc_set:"New battery since {d} – measurements from that day.", bc_undo:"undo",
   st_set:"Set", st_oil:"Oil price", sheet_unsaved:"You have unsaved changes – Save or Cancel.", g_meter:"Energy meters – exact cost", h_meter:"Import and export from the inverter's meter.", h_meter_part:"Import and export from the inverter's meter. Days with some readings missing: {n} – the amounts there may be slightly low.", h_loss:"Bought and solar add up to {v} kWh more than house use and export: that is inverter and battery losses, plus energy still in the battery. The inverter's own use counter includes some of these losses, so it reads higher than eManager.",
   h_est:"Import and export worked out from house use, solar and battery % – usually 5–10% low. Add the inverter's meters (Devices → Inverter) for exact cost.",
-  g_bms:"Battery condition and inverter thresholds", g_pv:"Solar inputs (PV1 / PV2)", g_read:"Readings for the plan", g_night:"Charging in the cheap window (TOU)", g_dis:"Discharge and modes", g_ctrl:"Control (later)",
+  g_bms:"Battery condition and inverter thresholds", g_pv:"Solar inputs (PV1 / PV2)", g_read:"Readings for the plan", g_night:"Charging in the cheap window (TOU)", g_dis:"Discharge and modes", g_ctrl:"Control", need_t:"Not recognised: {r}", need_h:"Tap a name and pick from the list. The best matches are at the top. Without them, {n} won't work fully.",
   dup_used:"The same entity is also used for: {r}. Check this isn't a mistake.", cb_more:"…and {n} more – type a few letters to narrow it down.",
   no_probe:"no probe", ib_load:"Inverter load", ib_out:"supplies", ib_in:"takes from the grid", ib_backup:"backup {w}", ib_nolimit:"set its limit in Devices to see %",
   ib_tinv:"Inverter temperature", ib_tbat:"Battery temperature", ib_vbat:"Battery voltage", ib_abat:"Battery current",
@@ -2708,7 +2708,11 @@ function flatTar() { const w = ((S.data || {}).ustawienia || {}).tanie_okno; ret
 function tp(k) { return (S.status || {}).falownik_przycisk === false && T[LANG] && T[LANG][k + "_p"] ? k + "_p" : k; }
 function apOn() { return canInv() && (S.status || {}).falownik_przycisk !== false && modeNow() !== "proba" && ((S.status || {}).sterowanie || {}).przycisk !== false; }
 function modeNow() { return ((S.status || {}).sterowanie || {}).tryb || "doradca"; }
-function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && (d.encje || {}).limit_pradu); }
+// ładowarka, którą eManager umie sterować (jak ladowarki.rodzaj)
+function evCan(d) { const E = d.encje || {}, m = d.marka, lim = E.limit_pradu || "";
+  if (lim.endsWith("_maximum_current")) return true; if (["zappi", "ohme"].includes(m)) return (E.tryb || "").startsWith("select.");
+  if (["wallbox", "hypervolt"].includes(m)) return !!lim && (E.sterowanie || "").startsWith("switch."); return !!lim; }
+function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && evCan(d)); }
 function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ciepla_woda" && (d.encje || {}).tryb_pracy); }
 // Teraz: grzałka Eddi w trybie Sterowanie / Próba – co robi i dlaczego
 function eddiCard() {
@@ -2847,7 +2851,7 @@ function controlCard() {
   const work = (k, ic, soon, dev, extra) => { const m = !u.urzadzenia[k] ? "reczny" : (u.tryby || {})[k] || "inteligentny";
     return modeCard(k, ic, tr("cd_" + k), soon ? tr(subKey(k, soon)) : "") + (soon ? "" : `<div class="wmode${trial ? "" : " dim"}">${three("wm-" + k.replace("_", "-"), m, (t) => tr(`wm_${k}_${t}_s`), !trial)}
       ${trial ? says([["does", 1], ["from", 2], ["not", 3]].map(([n, i]) => [n, tr(`wm_${k}_${m}_${i}`)])) + (m === "reczny" ? "" : (m === "inteligentny" && extra || "") + (dev ? more(dev, "wmset") : "")) : `<span class="small muted">${esc(tr("wm_mon"))}</span>`}</div>`) + "</section>"; };
-  const devOf = (c) => ((S.dev || {}).urzadzenia || []).find((d) => d.kategoria === c && (d.encje || {})[c === "ev" ? "limit_pradu" : "tryb_pracy"]);
+  const devOf = (c) => ((S.dev || {}).urzadzenia || []).find((d) => d.kategoria === c && (c === "ev" ? evCan(d) : (d.encje || {}).tryb_pracy));
   // wyłączony przełącznik mówi wprost, że eManager tego urządzenia nie rusza, i co by robił po włączeniu
   const subTxt = (k, soon) => { const t = tr(subKey(k, soon)); return !soon && trial && !u.urzadzenia[k] ? tr("cd_off", {d: t}) : t; };
   const hp = ((S.dev || {}).urzadzenia || []).find((d) => d.kategoria === "pompa_ciepla"), P = S.pumpSter, pm = ((P || {}).ustawienia || u.pompa || {}).tryb || "komfort";
@@ -4092,6 +4096,14 @@ function dupOf(role) {
   const d = S.sheet.dev, cur = d.encje[role], R = S.dev.katalog.odczyty;
   return cur ? Object.entries(d.encje).filter(([r, v]) => r !== role && v === cur && R[r]).map(([r]) => L(R[r].label)) : [];
 }
+// Czego urządzenie potrzebuje, a czego nie rozpoznano: krótka wskazówka z przejściem prosto do właściwego pola
+function needBox() {
+  const d = S.sheet.dev, K = S.dev.katalog, need = ((K.trzeba || {})[d.marka] || []).filter((r) => !d.encje[r]);
+  if (!need.length) return "";
+  const lab = (r) => esc(L(K.odczyty[r].label));
+  return `<div class="tused" role="status" style="border-left:3px solid var(--orange)"><b>${esc(tr("need_t", {r: ""})).replace(/\s*$/, "")}</b> ${need.map((r) => `<button type="button" class="link" data-need="${r}">${lab(r)}</button>`).join(", ")}
+    <div class="small muted" style="margin-top:2px">${esc(tr("need_h", {n: L(((K.kategorie[d.kategoria] || {}).marki || {})[d.marka]) || ""}))}</div></div>`;
+}
 function selHtml(id) { const e = entBy()[id];
   return `<span class="cb-n">${esc(id ? ((e && e.nazwa) || id) : tr("pick_opt"))}</span>${id ? `<span class="cb-i">${esc(id)}</span>` : ""}`; }
 function roleField(role) {
@@ -4117,7 +4129,7 @@ const ROLE_GROUPS = {
              ["g_meter", ["energia_import_dzis", "energia_eksport_dzis"]],
              ["g_night", ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta", "prad_ladowania_tou"]],
              ["g_dis", ["prad_rozladowania_tou", "max_prad_rozladowania", "tryby"]]],
-  ev: [["g_read", ["moc", "stan", "podlaczony", "energia_sesji", "bateria_auta", "tryb"]], ["g_ctrl", ["limit_pradu", "sterowanie"]]],
+  ev: [["g_read", ["moc", "stan", "podlaczony", "energia_sesji", "bateria_auta"]], ["g_ctrl", ["tryb", "limit_pradu", "sterowanie"]]],
 };
 function roleSections(cat, roles) {
   const G = ROLE_GROUPS[cat];
@@ -4152,6 +4164,7 @@ function cbPick(role, id) {
   document.querySelectorAll("#sheet [data-rf]").forEach((f) => { const r = f.dataset.rf, dp = $("#dp_" + r), dd = dupOf(r);
     dp.hidden = !dd.length; if (dd.length) dp.lastElementChild.textContent = tr("dup_used", {r: dd.join(", ")}); }); });
   box.querySelector(".cb-btn").focus({preventScroll: true});
+  const nb = $("#needBox"); if (nb) cbHold(box, () => { nb.innerHTML = needBox(); });
 }
 function bindPickers() {
   const sh = S.sheet, el = $("#sheet .sheet"); if (!el) return;
@@ -4165,6 +4178,8 @@ function bindPickers() {
       else if (ev.key === "Escape") { ev.stopPropagation(); cbClose(); } };
   });
   el.addEventListener("click", (ev) => {
+    const go = ev.target.closest("[data-need]");
+    if (go) return document.querySelector(`#sheet [data-cb="${go.dataset.need}"]`) && cbOpen(go.dataset.need);
     const it = ev.target.closest("[data-pick]");
     if (it) return cbPick(it.closest("[data-cb]").dataset.cb, it.dataset.pick);
     if (!ev.target.closest(".cb")) cbClose();
@@ -4344,6 +4359,7 @@ function renderSheet() {
       // odczyty, których integracja tej marki nie ma (np. Zaptec: „samochód podłączony”, „tryb”), nie są pokazywane –
       // chyba że już coś w nich wybrano. Bateria auta pochodzi z integracji samochodu: pole pojawia się na życzenie.
       const hid = ((K.brak || {})[d.marka] || []).filter((r) => !d.encje[r] && !(sh.show || []).includes(r));
+      f += `<div id="needBox">${needBox()}</div>`;
       f += roleSections(d.kategoria, c.roles.filter((r) => !hid.includes(r)));
       if (hid.includes("bateria_auta")) f += `<div class="field" style="border-top:0"><button class="link" data-act="showrole" data-show="bateria_auta">${icon("plus", 14)} ${esc(tr("add_car_batt"))}</button>
         <div class="h">${esc(tr("add_car_batt_h"))}</div></div>`;

@@ -203,7 +203,8 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     grzeje = tryb_grz.lower() in {x.lower() for x in ED.ON_OPTIONS}
     gotowa = bool(heater) and (woda_komfort or soc is None or soc >= (ED.SOC_OFF if grzeje else ED.NEAR_FULL_LIVE))
     chce = bool(car) and EV.wants_solar(store, cfg, car, states, now)
-    lim = ((states.get(((car or {}).get("encje") or {}).get("limit_pradu")) or {}).get("attributes") or {}).get("max")
+    from . import ladowarki as LA
+    lim = LA.max_a(car, states) if car else None
     ster = lambda k: glob not in ("proba", "sterowanie") or on.get(k)        # noqa: E731 – w Monitorze pokazujemy, co by było
     p = rozdziel(b, val, kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A))
     p["woda"] = p["woda"] or (pelna and not M.goraca and grzeje)

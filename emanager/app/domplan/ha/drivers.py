@@ -344,24 +344,24 @@ _OCPP = {
     "bateria_auta": ["_soc"],
 }
 
-# --- Ładowarki samochodu popularne w UK (tylko odczyt i rady; sterowanie limitem prądu – przez OCPP) ---
+# --- Ładowarki samochodu popularne w UK ---
 # Integracje chmurowe nie przyjmują limitu 0 A (Wallbox, Hypervolt, Zaptec min. 6 A) albo nie mają limitu w amperach
-# (Zappi, Ohme, Pod Point – tryby / harmonogramy). Dlatego eManager je czyta, ale nie zapisuje.
+# (Zappi, Ohme, Pod Point – tryby / harmonogramy). Zappi, Ohme, Wallbox i Hypervolt steruje ladowarki.py, pozostałe tylko czytamy.
 _EV_READONLY = ["limit_pradu", "sterowanie"]
 # myenergi Zappi (Marketplace: CJNE/ha-myenergi): sensor.myenergi_zappi_<numer>_power_ct_internal_load, …_plug_status…
 _EV_ZAPPI = {
-    "moc": ["power_ct_internal_load"],
+    "moc": ["power_ct_internal_load", "power-ct_internal_load"],
     "podlaczony": ["plug_status"],
-    "stan": ["_status$"],
+    "stan": ["overall_status", "_status$"],
     "tryb": ["charge_mode"],
-    "energia_sesji": ["charge_added_session"],
+    "energia_sesji": ["charge_added_session", "charge_added"],
 }
 # Ohme (wbudowana integracja HA): sensor.ohme_home_pro_power (kW), …_status, select …_charge_mode, …_vehicle_battery
 _EV_OHME = {
     "moc": ["_power$"],
     "stan": ["_status$"],
     "tryb": ["charge_mode"],
-    "bateria_auta": ["vehicle_battery"],
+    "bateria_auta": ["vehicle_battery", "_battery$"],
     "energia_sesji": ["session_energy", "_energy$"],
 }
 # Wallbox (wbudowana integracja HA): sensor.wallbox_<nazwa>_charging_power (kW), …_added_energy, …_status_description
@@ -371,7 +371,7 @@ _EV_WALLBOX = {
     "energia_sesji": ["added_energy"],
     "bateria_auta": ["state_of_charge"],
     "limit_pradu": ["maximum_charging_current", "max_charging_current"],
-    "sterowanie": ["pause_resume"],
+    "sterowanie": ["pause_resume", "paused-"],                    # uid: „paused-<numer>”
 }
 # Easee (Marketplace: nordicopen/easee_hass): sensor.<ładowarka>_power, …_status, …_session_energy, switch …_is_enabled
 _EV_EASEE = {
@@ -383,11 +383,12 @@ _EV_EASEE = {
 # Hypervolt (Marketplace: gndean/home-assistant-hypervolt-charger): sensor.hypervolt_ev_power, …_session_energy, select …_charge_mode
 _EV_HYPERVOLT = {
     "moc": ["ev_power"],
+    "podlaczony": ["car_plugged"],
     "stan": ["charging_readiness"],
     "tryb": ["charge_mode"],
     "energia_sesji": ["session_energy"],
     "limit_pradu": ["max_current"],
-    "sterowanie": ["hypervolt_charging"],
+    "sterowanie": ["_charging$"],
 }
 # Pod Point (Marketplace: mattrayner/pod-point-home-assistant-component): sensor.psl_<numer>_status, binary_sensor …_cable_status,
 # switch …_charging_allowed. Pod Point nie podaje mocy na żywo – moc z miernika na obwodzie (np. Emporia) wybierz ręcznie.
@@ -421,26 +422,26 @@ DRIVERS = {
              "words": [], "patterns": _OCPP,
              "znaki": {"pl": "Ładowarka łączy się z Home Assistant (integracja OCPP), bez chmury producenta.",
                        "en": "The charger talks to Home Assistant (OCPP integration), without the maker's cloud."}},
-    "zappi": {"kat": "ev", "label": {"pl": "myenergi Zappi", "en": "myenergi Zappi"}, "words": ["zappi"], "patterns": _EV_ZAPPI, "zapis": False,
+    "zappi": {"kat": "ev", "label": {"pl": "myenergi Zappi", "en": "myenergi Zappi"}, "words": ["zappi"], "patterns": _EV_ZAPPI, "zapis": True,
               "brak": _EV_READONLY + ["bateria_auta"],
-              "znaki": {"pl": "Integracja myenergi (Marketplace). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "myenergi integration (Marketplace). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
-    "ohme": {"kat": "ev", "label": {"pl": "Ohme", "en": "Ohme"}, "words": ["ohme"], "patterns": _EV_OHME, "zapis": False,
+              "znaki": {"pl": "Integracja myenergi (Marketplace). eManager przełącza tryby Fast, Eco+ i Stopped.",
+                        "en": "myenergi integration (Marketplace). eManager switches between Fast, Eco+ and Stopped."}},
+    "ohme": {"kat": "ev", "label": {"pl": "Ohme", "en": "Ohme"}, "words": ["ohme"], "patterns": _EV_OHME, "zapis": True,
               "brak": _EV_READONLY + ["podlaczony"],
-              "znaki": {"pl": "Wbudowana integracja Ohme. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "Built-in Ohme integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
-    "wallbox": {"kat": "ev", "label": {"pl": "Wallbox", "en": "Wallbox"}, "words": ["wallbox"], "patterns": _EV_WALLBOX, "zapis": False,
+              "znaki": {"pl": "Wbudowana integracja Ohme. eManager przełącza ładowanie i pauzę. Prądu w amperach Ohme nie pozwala ustawić.",
+                        "en": "Built-in Ohme integration. eManager switches between charging and pause. Ohme doesn't allow setting the current in amps."}},
+    "wallbox": {"kat": "ev", "label": {"pl": "Wallbox", "en": "Wallbox"}, "words": ["wallbox"], "patterns": _EV_WALLBOX, "zapis": True,
               "brak": ["podlaczony", "tryb"],
-              "znaki": {"pl": "Wbudowana integracja Wallbox. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "Built-in Wallbox integration. eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+              "znaki": {"pl": "Wbudowana integracja Wallbox. eManager ustawia prąd ładowania i pauzę.",
+                        "en": "Built-in Wallbox integration. eManager sets the charging current and pause."}},
     "easee": {"kat": "ev", "label": {"pl": "Easee", "en": "Easee"}, "words": [], "patterns": _EV_EASEE, "zapis": False,
               "brak": ["limit_pradu", "podlaczony", "tryb", "bateria_auta"],
               "znaki": {"pl": "Integracja Easee (Marketplace). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
                         "en": "Easee integration (Marketplace). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
-    "hypervolt": {"kat": "ev", "label": {"pl": "Hypervolt", "en": "Hypervolt"}, "words": ["hypervolt"], "patterns": _EV_HYPERVOLT, "zapis": False,
-              "brak": ["podlaczony", "bateria_auta"],
-              "znaki": {"pl": "Integracja Hypervolt (Marketplace). eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
-                        "en": "Hypervolt integration (Marketplace). eManager reads the charger and counts it in the plan; it can control it over OCPP."}},
+    "hypervolt": {"kat": "ev", "label": {"pl": "Hypervolt", "en": "Hypervolt"}, "words": ["hypervolt"], "patterns": _EV_HYPERVOLT, "zapis": True,
+              "brak": ["bateria_auta"],
+              "znaki": {"pl": "Integracja Hypervolt (Marketplace). eManager ustawia prąd ładowania i pauzę.",
+                        "en": "Hypervolt integration (Marketplace). eManager sets the charging current and pause."}},
     "podpoint": {"kat": "ev", "label": {"pl": "Pod Point", "en": "Pod Point"}, "words": ["psl_", "pod_point", "podpoint"], "patterns": _EV_PODPOINT, "zapis": False,
               "brak": ["moc", "limit_pradu", "bateria_auta"],
               "znaki": {"pl": "Integracja Pod Point (Marketplace) – bez mocy na żywo. eManager czyta ładowarkę i liczy ją w planie; sterować może przez OCPP.",
@@ -622,7 +623,10 @@ _PHASE = re.compile(r"(^|_)(l[123]|[rst]_phase|phase_[abcrst123])(_|$)")
 def exact(brand: str, role: str, keys: list[str]) -> int:
     """Czy klucz to DOKŁADNIE ten odczyt: 2 = stały klucz integracji, 1 = kończy się nim (np. „SN_input_power”),
     0 = tylko go zawiera (np. „…_power_l1” – jedna faza, nie całość)."""
-    pats = [p.strip("_$") for p in (DRIVERS.get(brand) or {}).get("patterns", {}).get(role) or []]
+    drv = DRIVERS.get(brand) or {}
+    pats = [p.strip("_$-") for p in drv.get("patterns", {}).get(role) or []]
+    if drv.get("kat") == "ev":                                            # np. myenergi: „…-SN-charge_mode”, „power-ct_internal_load”
+        pats, keys = [p.replace("-", "_") for p in pats], [k.replace("-", "_") for k in keys]
     keys = [k for k in keys if k in pats or not _PHASE.search(k)]         # jedna faza to nie cały odczyt
     if any(k == p for p in pats for k in keys):
         return 2

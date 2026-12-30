@@ -11,11 +11,13 @@ bez przerywania sesji. Każda zmiana w śladzie „Zmiany”. Próba: to samo, t
 """
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import datetime, time, timedelta
 
 from ..model import SiteSpec
 from . import autoplan as AP
+from . import ladowarki as LA
 from . import tryby as TR
 from .adapter import in_window
 from .apply import _num, _same, writes_today, AUTO_LIMIT_DEFAULT
@@ -34,13 +36,8 @@ IDLE = ("available", "unavailable", "unknown", "faulted", "none", "")
 
 
 def ev_device(devices: list[dict]) -> dict | None:
-    """Pierwsza ładowarka z polem „limit prądu”, którą eManager może sterować (dziś: OCPP i „Inna” z ręcznym limitem)."""
-    from .drivers import can_write          # szablony chmurowe (Zappi, Ohme, Wallbox…) – tylko odczyt, bez sterowania
-    def ok(d):
-        lim = (d.get("encje") or {}).get("limit_pradu") or ""
-        # limit z integracji OCPP („…_maximum_current”) przyjmuje 0 A – sterujemy, nawet gdy wybrano markę (np. Zaptec Go 2)
-        return bool(lim) and (can_write(d.get("marka")) or lim.endswith("_maximum_current"))
-    return next((d for d in devices if d.get("kategoria") == "ev" and ok(d)), None)
+    """Pierwsza ładowarka, którą eManager umie sterować: OCPP albo Zappi, Ohme, Wallbox i Hypervolt przez ich integracje (ladowarki.py)."""
+    return next((d for d in devices if d.get("kategoria") == "ev" and LA.rodzaj(d)), None)
 
 
 def _entry(src: str, recs: list[dict], now: datetime, dev: str = "ev") -> dict:
@@ -56,7 +53,7 @@ def _v(x):
 def wants_solar(store, cfg, d: dict, states: dict, now: datetime) -> bool:
     """Czy auto czeka teraz na słońce: podłączone, z włączoną opcją, nienaładowane i poza tanim oknem / „Ładuj teraz”."""
     E, p, over = d.get("encje") or {}, d.get("parametry") or {}, store.ev_copy().get("teraz_do")
-    status = str((states.get(E.get("stan")) or {}).get("state") or "").lower() if E.get("stan") else "charging"
+    status = LA.status(d, states)
     soc, target = _num((states.get(E.get("bateria_auta")) or {}).get("state")), float(p.get("cel_proc") or 0)
     if AP.teraz(store.snapshot(), now) in ("siec", "okazja") or TR.tryb(store.control_copy(), "ev") == "komfort":
         return False                                                # zaplanowana półgodzina z sieci albo Komfort (bierze i tak)
@@ -106,6 +103,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ev")
     ev = store.ev_copy()
     d = ev_device(devices)
+    if ev.get("marka") and (mode != "sterowanie" or not on or not d):
+        _oddaj(client, store, next((x for x in devices if x.get("id") == ev["marka"].get("id")), None), states, ev, now)
     if mode not in ("sterowanie", "proba") or not on or not d:
         _release_hold(client, store, cfg, ev, now, notice)          # bezpiecznie: nic nie trzymamy
         if ev.get("stan"):
@@ -113,8 +112,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         return None
     dry = mode == "proba"
     E = d.get("encje") or {}
-    lim_e = E["limit_pradu"]
-    status = str((states.get(E.get("stan")) or {}).get("state") or "").lower() if E.get("stan") else "charging"
+    marka = LA.rodzaj(d) in LA.MARKI
+    lim_e = E.get("limit_pradu")
+    status = LA.status(d, states)
     connected = status not in IDLE
     over = ev.get("teraz_do")
     override = bool(over) and now < datetime.fromisoformat(over)
@@ -133,10 +133,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     cheap_now = in_window(now.time(), *cfg.cheap_window)
     cheap = cheap_now and not selling                               # w czasie sprzedaży z baterii samo nic się nie włącza; tylko „Ładuj teraz”
     # zapas bezpiecznika: wszystko, co idzie przez licznik, oprócz samego auta
-    attrs = (states.get(lim_e) or {}).get("attributes") or {}
-    emax = min(MAX_A, _num(attrs.get("max")) or MAX_A)
+    emax = LA.max_a(d, states)
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
     head = fuse_headroom_a(cfg, flow, car_w, fuse, cheap) if fuse else int(emax)
+    if marka and car_w < 500 and not cheap_now and flow.get("bateria_znana", True):   # poza tanim oknem bateria na czas ładowania staje: dom przejdzie wtedy na sieć
+        head -= math.ceil(max(0.0, -(_num(flow.get("bateria")) or 0.0)) / V)
     if woda_czeka(store, now):                                       # Komfort wody czeka na miejsce: auto ustępuje grzałce
         head -= HEATER_A
     # cel SOC auta: ładuj aż bateria auta osiągnie próg (gdy jest encja SOC i ustawiony cel)
@@ -166,7 +167,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     target = float(min(emax, cap)) if allowed else 0.0
     if target < MIN_A:                                               # także ujemny zapas: przeciążony bezpiecznik → 0 A, nigdy „minus”
         target = 0.0                                                 # za mało zapasu/słońca, by w ogóle ładować
-    cur = _num((states.get(lim_e) or {}).get("state"))
+    pelny = min(emax, max(MIN_A, round((ev.get("moc_max_w") or emax * V) / V)))       # tyle bierze to auto, gdy ładowarka nie zna amperów
+    ze_slonca = solar_ok and not (cheap and not past_dep) and not override
+    if marka:
+        target = LA.cel(d, target, ze_slonca, pelny, LA.prad(d, states) == 0)
+    cur = LA.prad(d, states, pelny)
     if car_w > 1000 and cur and (cur >= emax - STEP_A or car_w < cur * V * 0.85) and car_w > (ev.get("moc_max_w") or 0):
         store.ev_update(moc_max_w=round(car_w))                      # ile to auto naprawdę bierze – z tą mocą liczy plan
     toczone = bool((store.snapshot() or {}).get("okna_toczone"))
@@ -194,10 +199,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         _release_hold(client, store, cfg, ev, now, notice)
     elif trzyma and target > 0:
         pass                                                         # już trzyma (wyżej)
+    elif marka and override and why in ("bezpiecznik", "teraz") and car_w <= 500 and ev.get("trzyma") and LA.swiezy_stop(ev, now):
+        pass                                                         # krótka przerwa na czajnik: bez dwóch zapisów do falownika
     elif override and not stoi and car_w > 500:
-        _hold(client, store, cfg, ev, now, notice, ponad=4)
+        _hold(client, store, cfg, ev, now, notice, ponad=10)
     else:
         _release_hold(client, store, cfg, ev, now, notice)
+    if marka:
+        return _krok_marki(client, store, d, states, ev, now, notice, dry, target, ze_slonca, why, override, plan)
     if cur is not None and (_same(cur, target) or (target > 0 and cur > 0 and abs(target - cur) < STEP_A)):
         return {"stan": why, "prad": cur}
     if cur is not None and target > cur > 0:                        # podnoszenie – nie częściej niż co 2 min
@@ -224,6 +233,70 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     if target > (cur or 0):
         store.ev_update(podniesiono=now.isoformat(timespec="seconds"))
     # powiadomienia tylko przy pauzie / wznowieniu (nie przy każdej korekcie limitu)
+    _powiedz(notice, entry, cur, target, why, plan, target_pct)
+    return {"stan": why, "prad": target}
+
+
+def _krok_marki(client, store, d, states, ev, now, notice, dry, target, slonce, why, prosba, plan) -> dict:
+    """Zappi, Ohme, Wallbox, Hypervolt: polecenia ich integracji zamiast limitu 0 A."""
+    ev, cur = store.ev_copy(), LA.prad(d, states)
+    kom = [list(k) for k in LA.polecenia(d, states, target, slonce)] if cur is not None else []      # bez odczytu nic nie zapisujemy
+    if not kom:
+        return {"stan": why, "prad": target if cur else cur}
+    recs = LA.opis(d, kom, states)
+    if dry:
+        sig = f"ev|{why}|{recs[-1]['ustaw']}"
+        if not any(x.get("sig") == sig and str(x.get("czas", ""))[:13] == now.strftime("%Y-%m-%dT%H") for x in store.trial_copy()):
+            store.add_trial({"czas": now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig, "stan": "zapis", "ile": 0,
+                             "zmiany": [{"co": r["co"], "encja": r["encja"], "teraz": r["bylo"], "powinno": r["ustaw"]} for r in recs], "limit": 0, "uzyte": 0})
+        return {"stan": why, "prad": target, "proba": True}
+    # „Ładuj teraz” włącza od razu, ale po wstrzymaniu przez bezpiecznik i ono czeka: inaczej ładowarka i bateria przełączałyby się w kółko
+    stop = (ev.get("marka") or {}).get("stop")
+    nowa = prosba and ev.get("teraz_do") and (not stop or datetime.fromisoformat(ev["teraz_do"]) - timedelta(hours=NOW_HOURS) >= datetime.fromisoformat(stop))
+    if czemu := LA.wolno_wyslac(ev, kom, now, bool(nowa), obniza=target < (cur or 0)):
+        return {"stan": why, "prad": cur, "czeka": czemu}
+    M = {**LA.zanotuj(ev, kom, now, LA.zapamietaj(d, states)), "id": d.get("id")}
+    try:
+        for dom, svc, x in kom:
+            client.charger_call(dom, svc, x, confirmed=True)
+        for r in recs:
+            r["stan"] = "potwierdzone"
+    except Exception as e:  # noqa: BLE001
+        for r in recs:
+            r.update(stan=r.get("stan") or "blad", blad=str(e)[:200])
+    store.ev_update(marka=M)
+    entry = _entry("auto", recs, now)
+    if any(r["stan"] == "blad" for r in recs):
+        entry["wynik"] = "blad"
+    store.add_write(entry)
+    if M["razy"] == LA.PROBY and notice:
+        notice("ev_glucha:" + now.strftime("%Y-%m-%d"), "Ładowarka nie wykonuje poleceń eManagera. Sprawdź ją w aplikacji producenta; spróbuję znowu za pół godziny.",
+               "The charger isn't following eManager's commands. Check it in the maker's app; I'll try again in half an hour.")
+    elif M["razy"] == 1:
+        _powiedz(notice, entry, cur, target, why, plan, float((d.get("parametry") or {}).get("cel_proc") or 0), marka=True)
+    return {"stan": why, "prad": target}
+
+
+def _oddaj(client, store, d, states, ev, now) -> None:
+    """Koniec sterowania: ładowarka wraca do ustawień, które miała wcześniej."""
+    kom = LA.oddaj(d, states, ev)
+    if kom and LA.prad(d, states) is None:
+        return                                                       # bez odczytu spróbujemy za minutę
+    recs = LA.opis(d, kom, states) if kom else []
+    try:
+        for dom, svc, x in kom:
+            client.charger_call(dom, svc, x, confirmed=True)
+        for r in recs:
+            r["stan"] = "potwierdzone"
+        if recs:
+            store.add_write(_entry("auto", recs, now))
+        store.ev_update(marka=None)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _powiedz(notice, entry, cur, target, why, plan, target_pct, marka: bool = False) -> None:
+    """Powiadomienie tylko przy pauzie i wznowieniu."""
     if notice and ((cur or 0) == 0) != (target == 0):
         t = target == 0
         src_pl = " (słońce)." if why == "slonce" else (" (najtańsze godziny)." if plan else " (tanie okno).") if why == "okno" else " (tryb Komfort)." if why == "komfort" else " („Ładuj teraz”)."
@@ -237,7 +310,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
                "Ładowanie auta wstrzymane – minęła godzina wyjazdu." if t and why == "po_wyjezdzie" else
                "Ładowanie auta wstrzymane na czas sprzedaży z baterii." if t and why == "sprzedaz" else
                "Ładowanie auta wstrzymane – brak zapasu na bezpieczniku." if t else
-               f"Ładowanie auta: {target:.0f} A" + src_pl,
+               ("Auto się ładuje" if marka else f"Ładowanie auta: {target:.0f} A") + src_pl,
                f"Car charged to target ({target_pct:.0f}%)." if t and why == "pelne" else
                "Car charging paused – waiting for the cheap window or sun." if t and why == "czeka" else
                "The car has received the amount you set." if t and why == "dostalo" else
@@ -246,8 +319,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
                "Car charging paused – the departure time has passed." if t and why == "po_wyjezdzie" else
                "Car charging paused while the battery sells to the grid." if t and why == "sprzedaz" else
                "Car charging paused – no headroom on the main fuse." if t else
-               f"Car charging: {target:.0f} A" + src_en)
-    return {"stan": why, "prad": target}
+               ("The car is charging" if marka else f"Car charging: {target:.0f} A") + src_en)
 
 
 def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
