@@ -110,6 +110,7 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
     bez: dzień, w którym baterii nie da się już zatrzymać (limit zapisów)."""
     now = now.replace(tzinfo=None)
     tanie_do = max((r["cena"] for r in rows if r.get("tanie")), default=None)
+    # bez taniego okna (jedna cena przez całą dobę) żadna godzina nie jest „droższa”: auto dostaje najtańsze z tych, które są
     siec, panele = [], []
     for r in rows:
         t = datetime.fromisoformat(r["t"])
@@ -118,7 +119,7 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
         if h <= 0.02 or r.get("stan") == "export":
             continue
         wolne = kw if not fuse_a else min(kw, fuse_a * FUSE_MARGIN * V / 1000 - (r.get("import") or 0) * 2)
-        tani = r.get("tanie") or (tanie_do is not None and r["cena"] <= tanie_do + 0.01)
+        tani = r.get("tanie") or tanie_do is None or (tanie_do is not None and r["cena"] <= tanie_do + 0.01)
         if wolne >= MIN_KW and (r.get("tanie") or (trzyma and r["t"][:10] != bez)) and (tani or drozej):
             siec.append((0 if zaraz else round(r["cena"], 1), t, wolne * h, r["cena"], (r.get("cena_eks") or 0) - r["cena"]))
         slon = min(kw, (r.get("eksport") or 0) * 2)
@@ -170,6 +171,12 @@ def dolicz(koszt: dict | None, auto: dict | None, dzis) -> dict | None:
     if koszt.get("jutro_p") is not None:
         out["jutro_p"] = round(koszt["jutro_p"] + b, 1)
     return out
+
+
+def jedna_cena(snap: dict | None) -> bool:
+    """Prąd kosztuje tyle samo o każdej porze – czekanie na tanie okno nic nie da."""
+    c = [r.get("cena") for r in (snap or {}).get("plan") or [] if r.get("cena") is not None]
+    return len(c) >= 24 and max(c) - min(c) < 0.05
 
 
 def teraz(snap: dict | None, now: datetime) -> str | None:

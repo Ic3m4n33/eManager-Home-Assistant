@@ -245,3 +245,11 @@ def test_a_boost_ends_with_the_cheap_window():
     _, calls, _ = water("komfort", 10, rise=0.01)
     t, n = calls[-1]
     assert (t + timedelta(minutes=n)).strftime("%H:%M") <= "08:00"
+
+
+def test_one_price_all_day_still_charges_the_car():
+    """Znalezione przez losowe domy: bez taniego okna żadna godzina nie była „tania”, więc auto w trybie Inteligentnym nie ładowało się wcale."""
+    flat = rows(lambda t: 27.0, tanie=lambda t: False)
+    a = plan(flat, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert a["zabraknie_kwh"] == 0 and sum(b["kwh"] for b in a["godziny"]) == pytest.approx(20, abs=.2)
+    assert AP.jedna_cena({"plan": flat}) and not AP.jedna_cena({"plan": rows()}) and not AP.jedna_cena(None)

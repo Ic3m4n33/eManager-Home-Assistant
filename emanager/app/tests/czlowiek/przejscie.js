@@ -1,5 +1,5 @@
 // Używa GOTOWEGO dodatku (obraz Dockera + udawany Home Assistant z ha.py) tak jak człowiek: klika, wpisuje, zapisuje.
-// node przejscie.js ADRES KROK   kroki: kreator | ustaw | klikanie | stan PLIK
+// node przejscie.js ADRES KROK   kroki: kreator | ustaw | palec | klikanie | stan PLIK
 // Kończy się kodem 1, gdy strona zgłosi błąd, serwer odmówi, zapis się nie przyjmie albo przycisk nic nie robi.
 const {chromium} = require(process.env.PLAYWRIGHT || "playwright"), fs = require("fs");
 const [URL, STEP, FILE] = process.argv.slice(2), LANG = process.env.JEZYK || "pl", W = +(process.env.SZER || 900);
@@ -12,13 +12,13 @@ const api = (u, b) => p.evaluate(async ([u, b]) => { const r = await fetch(u, b 
 // Wszystko, w co da się kliknąć, z nazwą, po której ten sam element odnajdę po przerysowaniu strony
 const controls = () => p.evaluate(() => {
   const s = document.querySelector("#sheet"), root = s && s.children.length ? s : document.body, seen = {};
-  return [...root.querySelectorAll("button,a[href],select,input,summary,textarea,[role=button],[onclick]")].filter((x) => x.offsetParent && !x.disabled).map((x) => {
+  return [...root.querySelectorAll("button,a[href],select,input,summary,textarea,[role=button],[onclick]")].filter((x) => x.checkVisibility() && !x.disabled).map((x) => {
     const k = [x.tagName, x.id, JSON.stringify(x.dataset), x.id || Object.keys(x.dataset).length ? "" : x.textContent.trim().replace(/[\d.,:%]+/g, "#").slice(0, 40)].join("|");
     seen[k] = (seen[k] || 0) + 1; x.setAttribute("data-t-k", ""); x.__k = k + "|" + seen[k]; x.removeAttribute("data-t-k");
     return {k: x.__k, tag: x.tagName, type: x.type, sheet: root === s, text: (x.textContent || x.value || "").trim().slice(0, 50)}; }); });
 const grab = (k) => p.evaluateHandle((k) => {
   const s = document.querySelector("#sheet"), root = s && s.children.length ? s : document.body, seen = {};
-  for (const x of root.querySelectorAll("button,a[href],select,input,summary,textarea,[role=button],[onclick]")) { if (!x.offsetParent || x.disabled) continue;
+  for (const x of root.querySelectorAll("button,a[href],select,input,summary,textarea,[role=button],[onclick]")) { if (!x.checkVisibility() || x.disabled) continue;
     const j = [x.tagName, x.id, JSON.stringify(x.dataset), x.id || Object.keys(x.dataset).length ? "" : x.textContent.trim().replace(/[\d.,:%]+/g, "#").slice(0, 40)].join("|");
     seen[j] = (seen[j] || 0) + 1; if (j + "|" + seen[j] === k) return x; } return null; }, k);
 const sheetOpen = () => p.evaluate(() => !!(document.querySelector("#sheet") || {children: []}).children.length);
@@ -39,12 +39,12 @@ async function use(c) {                                   // dotknięcie jednego
     const g = (await grab(c.k)).asElement(); if (!g) return true;                 // przerysowało się pod palcem – nie błąd
     const why = await g.evaluate((x) => { const r = x.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t && !x.contains(t) && !t.contains(x) ? "zasłania go " + t.tagName + "." + t.className + "#" + t.id : ""; });
     if (await g.evaluate((x) => x.type === "checkbox")) { await g.evaluate((x) => (x.closest("label") || x).click()); return true; }
-    fail(`„${c.text || c.k}” nie daje się nacisnąć ${why || String(e.message).slice(0, 120)}`); }
+    fail(`„${c.text}” ${c.k} nie daje się nacisnąć ${why || String(e.message).replace(/\s+/g, " ").slice(0, 700)}`); }
   return true; }
 
 async function go(tab) { where = tab; await closeSheet();
   if (await p.$(`[data-tab=${tab}]`)) await p.click(`[data-tab=${tab}] >> visible=true`);
-  else { if (!await p.$(`[data-sub=${tab}]`)) await p.click("#settingsBtn"); await wait(300); const s = await p.$(`[data-sub=${tab}]`); if (!s) return fail("brak zakładki"); await s.click(); }
+  else { if (!await p.$(`[data-sub=${tab}]`)) await p.click("#settingsBtn"); await wait(300); if (!await p.$(`[data-sub=${tab}]`)) return fail("brak zakładki"); await p.click(`[data-sub=${tab}]`); }
   await wait(700); await health(); }
 async function health() {                                 // co widać: puste miejsca, „undefined”, wyjście poza ekran
   const r = await p.evaluate(() => { const t = document.body.innerText; return {junk: (t.match(/.{0,30}(undefined|NaN|\[object|null\b|Infinity|\{\w\}).{0,20}/) || [])[0], over: document.documentElement.scrollWidth - innerWidth, len: t.length}; });
@@ -77,9 +77,9 @@ async function wizard() { where = "kreator"; const has = (s) => p.waitForSelecto
 (async () => {
   const b = await chromium.launch(), ctx = await b.newContext({viewport: {width: W, height: 1100}, acceptDownloads: true}); p = await ctx.newPage(); p.setDefaultTimeout(8000);
   p.on("pageerror", (e) => fail("błąd strony: " + e.message)); p.on("dialog", (d) => d.accept());
-  p.on("console", (m) => { if (m.type() === "error" && !/status of 40[04]|favicon|WebGL|GPU|THREE/.test(m.text())) fail("konsola: " + m.text().slice(0, 200)); });
+  p.on("console", (m) => { if (m.type() === "error" && !/status of 40[049]|favicon|WebGL|GPU|THREE/.test(m.text())) fail("konsola: " + m.text().slice(0, 200)); });
   p.on("response", async (r) => { if (r.status() < 400) return; const t = await r.text().catch(() => "");
-    if (r.status() === 400 && /"blad": *\{"pl"/.test(t)) return say("odmowa z wyjaśnieniem:", t.slice(0, 150));      // zły wpis, użytkownik widzi dlaczego
+    if ([400, 409].includes(r.status()) && /"blad": *\{"pl"/.test(t)) return say("odmowa z wyjaśnieniem:", t.slice(0, 150));      // zły wpis, użytkownik widzi dlaczego
     fail(`${r.request().method()} ${r.status()} ${r.url().split("/api/")[1] || r.url()} ${t.slice(0, 160)}`); });
   await p.goto(URL); await wait(2500);
   if (STEP === "kreator") await wizard();
@@ -91,10 +91,15 @@ async function wizard() { where = "kreator"; const has = (s) => p.waitForSelecto
     for (const k of await p.$$eval("[data-cdev]", (e) => e.map((x) => x.dataset.cdev))) { await p.evaluate((k) => { const x = document.querySelector(`[data-cdev="${k}"]`); if (x && !x.checked) x.click(); }, k); await wait(700); }
     for (const s of ['[data-wm-ev="inteligentny"]', '[data-wm-ciepla-woda="inteligentny"]', '[data-pcm="inteligentny"]', '[data-sun="sterowanie"]', '[data-sale="proba"]']) if (await p.$(s + ":not([disabled])")) { await p.click(s); await wait(700); }
     await go("powiadomienia"); await wait(800); const c = await p.$('[data-nsvc="notify.mobile_app_telefon"]');
-    const u = (await api("api/stan")).status.sterowanie; if (u.tryb !== "sterowanie" || !u.urzadzenia.falownik) fail("tryb Sterowanie się nie zapisał: " + JSON.stringify(u));
+    const u = (await api("api/sterowanie")).ustawienia; if (u.tryb !== "sterowanie" || !(u.urzadzenia || {}).falownik) fail("tryb Sterowanie się nie zapisał: " + JSON.stringify(u));
     if (c && !await c.isChecked()) await c.evaluate((x) => x.click()); await wait(500);
     const sv = await p.$("#nsave"); if (sv) await sv.click(); await wait(800); }
+  if (STEP === "palec") {                                // ekran odświeża się dokładnie wtedy, gdy palec jest na przycisku
+    await go("ustawienia"); for (const [q, k] of [["cautious", "render()"], ["bold", "keepPlace(renderHeader)"], ["auto", "loadState()"]]) {
+      await p.locator(`[data-risk=${q}]`).scrollIntoViewIfNeeded(); const r = await p.locator(`[data-risk=${q}]`).boundingBox(); await p.mouse.move(r.x + 20, r.y + 20); await p.mouse.down(); await p.evaluate(k); await wait(150); await p.mouse.up();
+      if (!await p.waitForSelector(`[data-risk=${q}][aria-pressed=true]`, {timeout: 5000}).catch(() => null)) fail(`odświeżenie ${k} zgubiło kliknięcie`); }
+    await p.mouse.move(5, 5); await p.mouse.down(); await p.evaluate("render()"); await wait(60); await p.mouse.up(); await wait(300); if (await p.evaluate("PRESS.on || PRESS.late.size")) fail("ekran nie wrócił do odświeżania"); }
   if (STEP === "stan") { const st = await api("api/stan"), d = await api("api/urzadzenia"), n = await api("api/powiadomienia");
-    fs.writeFileSync(FILE, JSON.stringify({urzadzenia: d.urzadzenia, sterowanie: st.status.sterowanie, powiadomienia: n}, null, 1)); }
+    fs.writeFileSync(FILE, JSON.stringify({urzadzenia: d.urzadzenia, sterowanie: (await api("api/sterowanie")).ustawienia, powiadomienia: n}, null, 1)); }
   await b.close(); console.log(bad.length ? "NIE PRZESZŁO, błędów: " + bad.length : "OK " + JSON.stringify(done)); process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.log("PRZERWANE w", where, e.message); process.exit(2); });

@@ -230,6 +230,8 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     done = soc is not None and target_pct and soc >= target_pct
     dostalo = left_kwh == 0 and not done                             # „dołóż N kWh” gotowe: z sieci już nie, darmowe słońce nadal może
     plan = AP.teraz(store.snapshot(), now) if left_kwh is not None else None      # None = po staremu: całe tanie okno
+    if left_kwh is None and AP.jedna_cena(store.snapshot()):          # nie wiemy, ile auto potrzebuje, a taniego okna nie ma: od razu, a ze słońcem – nocą to, czego nie dało
+        plan = "siec" if not p.get("slonce") or now.hour < 6 else "czekaj"
     if komfort:
         plan = "siec"                                                # Komfort: od razu, o każdej porze
     if dostalo and plan != "okazja":

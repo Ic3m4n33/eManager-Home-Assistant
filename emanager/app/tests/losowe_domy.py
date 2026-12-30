@@ -89,7 +89,7 @@ N, X = "number." + S, "sensor." + S
 HELD, AMP, CH = N + "maksymalny_prad_rozladowania", N + "tou_prad_rozladowania", N + "tou_prad_ladowania"
 WIN = [N + x for x in ("tou_start_ladowania_h", "tou_start_ladowania_m", "tou_zakonczenia_ladowania_h", "tou_zakonczenia_ladowania_m")]
 SELL = [N + "rozladowanie_" + x for x in ("start_godzina", "start_minuta", "stop_godzina", "stop_minuta")]
-SEL, CAR = "select.eddi_1_operating_mode", "number.zaptec_go_charger_max_current"
+SEL, CAR = "select.eddi_1_operating_mode", "number.charger_maximum_current"
 
 TARIFFS = {                                                  # [(od, do, cena)], waluta w pensach; najtańsze okno dostaje „zwykły” licznik czasowy
     "dwie strefy 1–8": [("01:00", "08:00", 17.8), ("08:00", "01:00", 37.3)],
@@ -249,7 +249,7 @@ class Dom(HAClient):
     def live(self, f):
         return {X + "aktualna_moc_pv": round(f["pv"]), X + "aktualne_zuzycie_domu": round(f["base"] + f["car"] + f["water"]), X + "kierunek_baterii": round(f["bat"]), X + "sygnowana_moc_licznika": round(f["grid"]),
                 X + "poziom_naladowania_baterii": round(self.soc), X + "pobor_z_sieci_dzisiaj": round(self.imp, 1), X + "oddanie_do_sieci_dzisiaj": round(self.exp_k, 1),
-                "sensor.zaptec_go_charge_power": round(f["car"]), "sensor.eddi_1_power_ct_internal_load": round(f["water"]), "sensor.eddi_1_temp_1": round(self.tank, 1), "sensor.auto_battery_level": round(self.car_soc)}
+                "sensor.charger_power_active_import": round(f["car"]), "sensor.eddi_1_power_ct_internal_load": round(f["water"]), "sensor.eddi_1_temp_1": round(self.tank, 1), "sensor.auto_battery_level": round(self.car_soc)}
 
     UNIT = {"kwh": ("_dzisiaj",), "%": ("_baterii_proc", "naladowania_baterii", "battery_level"), "°C": ("temp_1",)}
 
@@ -268,7 +268,7 @@ class Dom(HAClient):
             o[k] = (v, {"options": ["Normal", "Stopped"]} if k == SEL else {"min": 0, "max": 32 if k == CAR else self.amax if "prad" in k else 59 if "minut" in k or k.endswith("_m") else 23, "unit_of_measurement": "A" if "prad" in k or k == CAR else None, "step": .1 if "prad" in k else 1})
         o |= {X + "aktywne_tryby": ("35: Self-Use + TOU", {}), X + "status_pracy": ("Normal", {}), X + "napiecie_baterii": (52.0, {"unit_of_measurement": "V"}),
               X + "bms_limit_pradu_ladowania": (200, {"unit_of_measurement": "A"}), X + "bms_limit_pradu_rozladowania": (200, {"unit_of_measurement": "A"}),
-              "sensor.zaptec_go_charger_mode": ("Connected_Charging" if f["car"] else "Connected_Requesting" if f["here"] else "Disconnected", {}),
+              "sensor.charger_status_connector": ("Charging" if f["car"] else "SuspendedEVSE" if f["here"] else "Available", {}),
               "sensor.eddi_1_status": ("Diverting" if f["water"] else "Paused", {}), "sensor.na_zewnatrz_temperatura": (round(self.cold, 1), {"unit_of_measurement": "°C"}),
               "weather.forecast_dom": ("unavailable" if self.bad("brak pogody") else "cloudy", {"temperature": 5, "cloud_coverage": 60})}
         if not self.bad("brak prognozy słońca"):
@@ -278,7 +278,7 @@ class Dom(HAClient):
                 p = [(d + 30 * k * M, self.sun_w(d + (30 * k + 15) * M, True) / 1000) for k in range(48)]
                 o[f"sensor.solcast_pv_forecast_forecast_{n}"] = (round(sum(x for _, x in p) / 2, 2), {"unit_of_measurement": "kWh", "detailedForecast": [{"period_start": a.isoformat(), "pv_estimate": x, "pv_estimate10": x * .6, "pv_estimate90": x * 1.3} for a, x in p]})
         if not self.has["ev"]:
-            o = {k: v for k, v in o.items() if "zaptec" not in k and "auto_" not in k}
+            o = {k: v for k, v in o.items() if "charger_" not in k and "auto_" not in k}
         if not self.has["eddi"]:
             o = {k: v for k, v in o.items() if "eddi" not in k}
         if self.pump:
@@ -329,6 +329,8 @@ class Dom(HAClient):
                 raise HAError("HTTP 500 (próba: zapis się nie udaje)")
             e, v = body.get("entity_id"), body.get("value", body.get("option"))
             self.calls.append((datetime.AT, f"{d}.{s}", e, v))
+            if s == "update_entity":                          # prośba o świeży odczyt, nie zapis
+                return []
             if e in self.v:
                 self.v[e] = v
             elif self.pump and e in self.pump.st:
@@ -341,7 +343,7 @@ class Dom(HAClient):
         return {}
 
     def registry(self):
-        plat = lambda e: "solcast_solar" if "solcast" in e else "myenergi" if "eddi" in e else "zaptec" if "zaptec" in e else "esphome" if S in e else "met" if e.startswith("weather") else "mqtt"        # noqa: E731
+        plat = lambda e: "solcast_solar" if "solcast" in e else "myenergi" if "eddi" in e else "ocpp" if "charger_" in e else "esphome" if S in e else "met" if e.startswith("weather") else "mqtt"        # noqa: E731
         reg = {e: {"platforma": plat(e), "uid": "u_" + e, "producent": "", "urzadzenie": plat(e), "wpis": plat(e)} for e in self.ents()}
         return reg | (self.pump.reg if self.pump else {})
 
@@ -390,13 +392,13 @@ class Proba:
             ov, core = DV.save_device(store.devices_copy(), dev, set(st), DV.core_devices(cfg, store.devices_copy()))
             store.set_devices(ov, core)
             return enc
-        self.enc = add("falownik", "solis_esphome", {"pojemnosc_baterii_kwh": d.cap, "moc_paneli_kwp": d.kwp, "moc_falownika_w": d.inv_w})
+        self.enc = add("falownik", "solis_esphome", {"pojemnosc_baterii_kwh": d.cap, "moc_paneli_kwp": d.kwp, "moc_falownika_w": d.inv_w}, {"max_prad_rozladowania": HELD} if d.seed % 3 else None)      # co trzeci dom bez tej encji
         low = d.cheapest()
         hm = lambda x: f"{x // 60 % 24:02d}:{x % 60:02d}"                                    # noqa: E731
         add("taryfa", None, {"taryfa": [{"od": a, "do": b, "pensy": p} for a, b, p in d.tariff], "eksport_pensy": d.exp, "oplata_stala_pensy": 40, "waluta": "GBP", "zrodlo": "custom", "tanie_okno": [hm(low[0]), hm(low[1])], "bezpiecznik_a": d.fuse})
         add("pogoda", None, {}, {"pogoda": "weather.forecast_dom", "temperatura_zewnetrzna": "sensor.na_zewnatrz_temperatura", **{k: f"sensor.solcast_pv_forecast_forecast_{n}" for k, n in (("solcast_dzis", "today"), ("solcast_jutro", "tomorrow"), ("solcast_dzien_3", "day_3"))}})
         if d.has["ev"]:
-            self.enc_ev = add("ev", "zaptec_go", d.par, {"bateria_auta": "sensor.auto_battery_level"})
+            self.enc_ev = add("ev", "ocpp", d.par, {"bateria_auta": "sensor.auto_battery_level", "limit_pradu": CAR, "stan": "sensor.charger_status_connector", "moc": "sensor.charger_power_active_import"})
         if d.has["eddi"]:
             self.enc_ed = add("ciepla_woda", "eddi", {})
         if d.pump:
@@ -461,8 +463,8 @@ def simulate(seed, bare=False, hours=48):
                 except HAError:
                     dog += 1
                 datetime.AT = t
-        elif d.has["ev"]:                                     # zwykły licznik czasowy ładowarki: pełna moc w najtańszych godzinach, do celu
-            low = d.price(t) == min(p for *_, p in d.tariff) and len(d.tariff) > 1 or len(d.tariff) == 1 and d.local(t)[0] < 8
+        elif d.has["ev"]:                                     # zwykły licznik czasowy ładowarki: pełna moc w najtańszych godzinach (w trybie Komfort od razu), do celu
+            low = d.mode["ev"] == "komfort" or d.price(t) == min(p for *_, p in d.tariff) and len(d.tariff) > 1 or len(d.tariff) == 1 and d.local(t)[0] < 8
             d.v[CAR] = 16.0 if low and d.car_soc < d.par["cel_proc"] else 0.0
         f = d.tick()
         car_kwh += f["car"] / 60000
@@ -473,12 +475,19 @@ def simulate(seed, bare=False, hours=48):
 
 
 def bill(d, rows, x):
-    """Rachunek dwóch dób po odjęciu wartości tego, co zostało w baterii, i z prądem do auta i wody liczonym tak samo w obu domach."""
+    """Koszt prądu domu i baterii przez dwie doby, bez tego, co wzięły auto i woda: w obu domach wzięły inne ilości, więc ich prąd
+    odejmujemy po cenie, jaką naprawdę kosztował w tej minucie (z sieci: cena z sieci, ze słońca: cena oddawania). To, co zostało w baterii,
+    liczy się po najtańszym prądzie. Zwraca (koszt, średnia cena kWh dla auta)."""
     low = min(p for *_, p in d.tariff)
     avg = sum(r[9] for r in rows) / len(rows)
     keep = low / .9 if len(d.tariff) > 1 else min(avg, max(d.exp, avg * .6))
-    p = sum(max(0, r[6]) * r[9] - max(0, -r[6]) * d.exp for r in rows) / 60000
-    return p - (d.soc - x["soc0"]) / 100 * d.cap * keep - x["car_kwh"] * low - sum(r[4] for r in rows) / 60000 * min(low, 9.0)
+    p = own = car = 0.0
+    for _, pv, base, ev, water, bat, grid, _, _, price in rows:
+        sun = min(ev + water, max(0.0, pv - base - max(0.0, bat)))
+        each = (sun * d.exp + (ev + water - sun) * price) / (ev + water) if ev + water else 0.0
+        p += max(0, grid) * price - max(0, -grid) * d.exp - (ev + water) * each
+        car, own = car + ev * each, own + ev
+    return p / 60000 - (d.soc - x["soc0"]) / 100 * d.cap * keep, car / own if own else None
 
 
 def streaks(rows, bad):
@@ -526,10 +535,10 @@ def judge(seed):
     if not store.snapshot():
         broken.append("nie powstał plan")
     b, _, rb, xb = simulate(seed, True)
-    mine, plain = bill(d, rows, x), bill(b, rb, xb)
+    (mine, cm), (plain, cp) = bill(d, rows, x), bill(b, rb, xb)
     return {"dom": seed, "pora": d.season, "taryfa": d.tname, "eksport": d.exp, "bateria": d.cap, "falownik": d.inv_w, "kwp": d.kwp, "zuzycie": round(d.use, 1), "ma": [k for k, v in d.has.items() if v], "tryby": d.mode,
             "usterki": {k: [round(z, 1) for z in v] for k, v in d.faults.items()}, "zlamane": broken, "koszt": round(mine / 2, 1), "zwykly": round(plain / 2, 1), "zapisy": days, "wszystkie_zapisy": len(d.calls),
-            "sprzedane": round(sum(max(0, -r[6]) for r in rows if r[7]) / 60000, 1), "auto_kwh": round(x["car_kwh"], 1), "auto_zwykle": round(xb["car_kwh"], 1), "woda": round(sum(r[4] for r in rows) / 60000, 1), "z_baterii": round(kwh, 2), "bez_planu": x["plan_err"]}
+            "sprzedane": round(sum(max(0, -r[6]) for r in rows if r[7]) / 60000, 1), "auto_kwh": round(x["car_kwh"], 1), "auto_zwykle": round(xb["car_kwh"], 1), "auto_p": cm and round(cm, 1), "auto_p_zwykle": cp and round(cp, 1), "woda": round(sum(r[4] for r in rows) / 60000, 1), "z_baterii": round(kwh, 2), "bez_planu": x["plan_err"]}
 
 
 def report(files):
@@ -539,6 +548,11 @@ def report(files):
     print(f"domów {len(rows)}, złamana zasada w {len(bad)}; z usterkami {sum(bool(r.get('usterki')) for r in rows)}")
     if gain:
         print(f"taniej od ładowania do pełna: średnio {sum(gain) / len(gain):.1f} p na dobę, mediana {gain[len(gain) // 2]:.1f}, najgorzej {gain[0]:.1f}, najlepiej {gain[-1]:.1f}; drożej o ponad 5 p: {sum(g < -5 for g in gain)}")
+        cars = [r for r in rows if r.get("auto_p") and r.get("auto_p_zwykle")]
+        for t in ("inteligentny", "komfort"):
+            c = [r for r in cars if r["tryby"]["ev"] == t]
+            if c:
+                print(f"auto, {t}: {sum(r['auto_p'] for r in c) / len(c):.1f} p/kWh wobec {sum(r['auto_p_zwykle'] for r in c) / len(c):.1f} p/kWh na liczniku czasowym, energii {sum(r['auto_kwh'] for r in c):.0f} i {sum(r['auto_zwykle'] for r in c):.0f} kWh, domów {len(c)}")
         print("zapisy do falownika na dobę: średnio", round(sum(sum(r["zapisy"]) for r in rows) / 2 / len(rows), 1), "najwięcej", max(max(r["zapisy"]) for r in rows))
     for r in bad:
         print(r["dom"], r.get("taryfa"), r.get("usterki"), "|", " | ".join(r["zlamane"]))
