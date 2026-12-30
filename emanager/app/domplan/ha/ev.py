@@ -74,31 +74,40 @@ def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool
 
 
 ODDAJE_W, ODDAJE_S = 300, 180                             # bateria, która miała stać, oddaje tyle i tak długo: auto czeka
-DOM_ZAPAS_W = 2500                                        # tyle zostaje dla domu, gdy nikt nie patrzy na licznik
+DOM_ZAPAS_W = 2500                                        # tyle zostaje dla domu, gdy nikt nie patrzy na licznik, a historii jeszcze nie ma
 
 
 def _ladowanie_w(cfg, flow: dict | None = None) -> float:
     return float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or (flow or {}).get("ladowanie_w") or SiteSpec().grid_charge_w)
 
 
+def _szczyt_domu(flow: dict | None) -> float:
+    """Ile ten dom potrafi wziąć naraz: z jego historii, a do czasu pomiarów DOM_ZAPAS_W."""
+    return float((flow or {}).get("dom_szczyt_w") or DOM_ZAPAS_W)
+
+
 def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> int:
     """Ile amperów może wziąć auto, żeby pobór z sieci nie przekroczył głównego bezpiecznika (z marginesem).
     Oddawanie do sieci nie zabiera miejsca, bo auto je zmniejsza (ale też go nie dodaje: słońce może zniknąć w każdej chwili).
     Bez odczytu z licznika sieci liczymy ostrożnie: cały dom z sieci i, w tanim oknie, bateria ładowana pełną mocą.
-    Gdy nie ma nawet zużycia domu – najwyżej najmniejszy prąd ładowania."""
+    Gdy nie ma nawet zużycia domu albo odczyty stanęły – najwyżej najmniejszy prąd ładowania, a gdy obok największego zużycia
+    tego domu i ładującej się baterii nie zmieści się nawet on, auto czeka."""
+    bateria = cheap or flow.get("laduje_plan")
     grid = _num(flow.get("siec"))
     if grid is not None and flow.get("siec_znana", True) and not flow.get("przyblizone"):
         wchodzi = max(0.0, grid) + (_num(flow.get("pv")) or 0.0) + max(0.0, -(_num(flow.get("bateria")) or 0.0))
         # auto bierze więcej, niż w ogóle wchodzi do domu: licznik się zaciął i pokazuje dom sprzed ładowania
         rest = max(0.0, grid) if car_w > wchodzi + 300 else max(0.0, grid - car_w)
-        if flow.get("zaciety") and (cheap or flow.get("laduje_plan")):      # odczyt stoi w miejscu, a bateria mogła właśnie zacząć się ładować
-            rest = max(rest, (_num(flow.get("dom")) or 0.0) - min(car_w, _num(flow.get("dom")) or 0.0) + _ladowanie_w(cfg, flow))
+        if flow.get("zaciety"):                             # odczyt stoi w miejscu: nie widać, co dom właśnie włączył ani czy bateria zaczęła się ładować
+            dom = _num(flow.get("dom")) or 0.0
+            rest = max(rest, max(dom - min(car_w, dom), _szczyt_domu(flow)) + (_ladowanie_w(cfg, flow) if bateria else 0.0))
+            return min(MIN_A, int(fuse * FUSE_MARGIN - rest / V))
     else:
         home = _num(flow.get("dom")) if flow.get("dom_znany", True) else None
         if home is None:
-            return min(MIN_A, int(fuse * FUSE_MARGIN))
+            return min(MIN_A, int(fuse * FUSE_MARGIN - (_szczyt_domu(flow) + (_ladowanie_w(cfg, flow) if bateria else 0.0)) / V))
         rest = home - car_w if home >= car_w else home
-        if cheap:
+        if bateria:
             rest += _ladowanie_w(cfg, flow)
     return int(fuse * FUSE_MARGIN - rest / V)
 
@@ -430,7 +439,7 @@ def _po_petli(client, store, cfg, d, states, now, flow) -> None:
     cur = _num((states.get(e) or {}).get("state")) if e else None
     if not fuse or not cur or LA.rodzaj(d) in LA.MARKI:
         return
-    moze = math.floor(fuse - (_ladowanie_w(cfg, flow) + DOM_ZAPAS_W) / V)
+    moze = math.floor(fuse - (_ladowanie_w(cfg, flow) + _szczyt_domu(flow)) / V)
     moze = float(moze) if moze >= MIN_A else 0.0
     if cur <= moze:
         return

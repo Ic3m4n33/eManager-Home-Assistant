@@ -32,7 +32,7 @@ from . import data as D
 from . import pvsources as PV
 from .adapter import _w, PlannedChange, ReadOnlyHAAdapter, in_window
 from .cache import SlotCache, chunks
-from .capacity import amp_limits, power_limits, wear_p_per_kwh
+from .capacity import amp_limits, power_limits, wear_p_per_kwh, zuzycie_szacowane
 from .learning import correct_load, learn, window_start
 from .client import HAClient
 from .config import LiveConfig
@@ -134,6 +134,7 @@ class LiveResult:
     osobno: dict = field(default_factory=dict)          # {ev|dhw|dom: [(czas, kWh)]}
     polozenie: tuple | None = None                      # szerokość, długość, strefa czasowa
     moc_w: float | None = None                          # zmierzona moc ładowania baterii (capacity.moc_ladowania)
+    dom_szczyt_w: float | None = None                   # ile ten dom potrafi wziąć naraz (capacity.szczyt_domu)
     taper: tuple = ()                                   # prawie pełna bateria ładuje się wolniej: ((od %, W), …), zmierzone (capacity.taper)
     tz: object = None
     nadmiar: dict | None = None                         # słońce, które według planu pójdzie do sieci (nadmiar.py)
@@ -297,6 +298,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if not solar_fix_ok:
         warn.append(("w.cloud_hist", {"have": int(round(cloud_days)), "need": MIN_CLOUD_DAYS}))
     recs = D.build_records(starts, load, pv, temps, pv_fc_hist)
+    from .capacity import szczyt_domu
+    szczyt_w = szczyt_domu(house)                          # największe zużycie tego domu: zapas na bezpieczniku, gdy odczyty staną
 
     # ---- 2. prognozy: pogoda i PV na 3 dni
     hourly = D.parse_hourly(client.forecasts(E.weather, "hourly"), tz)
@@ -688,7 +691,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -780,6 +783,7 @@ def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> in
 MIN_WORTH_P = 5.0        # poniżej tej korzyści (48 h, w pensach) nie proponujemy żadnej zmiany w falowniku
 AHEAD_SHOW_H = 14        # zmianę „zawczasu” pokazujemy najwcześniej tyle godzin przed terminem
 FROZEN_S = 360                                         # tyle bez najmniejszej zmiany odczytów znaczy, że stoją
+FROZEN_MIN_S = 150                                     # a tyle, gdy licznik zwykle odświeża się co minutę
 
 
 def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, state_now, oil_left, now, ahead):
@@ -1806,8 +1810,14 @@ class Runner:
         # cztery odczyty co do wata takie same przez kilka minut: licznik się zaciął (chmura odświeża co 5 minut, więc krócej to nic złego)
         sig = tuple(f.get(k) for k in ("siec", "dom", "pv", "bateria"))
         if sig != getattr(self, "_odczyt", (None, None))[0]:
+            stal = (now - self._odczyt[1]).total_seconds() if hasattr(self, "_odczyt") else 0
+            if 0 < stal < FROZEN_S:                            # jak często ten licznik zwykle się odświeża
+                self._rytm = [*getattr(self, "_rytm", []), stal][-20:]
             self._odczyt = (sig, now)
-        f["zaciety"] = any(sig) and (now - self._odczyt[1]).total_seconds() >= FROZEN_S
+        rytm = getattr(self, "_rytm", [])
+        prog = min(FROZEN_S, max(FROZEN_MIN_S, 2 * max(rytm))) if len(rytm) >= 10 else FROZEN_S      # szybki licznik: stoi już po 2,5 minuty
+        f["zaciety"] = any(sig) and (now - self._odczyt[1]).total_seconds() >= prog
+        f["dom_szczyt_w"] = (self.store.snapshot() or {}).get("dom_szczyt_w")
         from . import okna as OK
         f["ladowanie_w"] = 1000 * (((self.store.snapshot() or {}).get("ladowanie") or {}).get("typowa_moc_kw") or 0)
         f["laduje_plan"] = plan_state == "charge" or OK.bateria_stoi(cfg, self.store.snapshot(), states, now)      # albo falownik jest w swoim oknie ładowania
@@ -2285,7 +2295,7 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
             "wyjscie_ac_w": round(site.inverter_ac_w), "wyjscie_zrodlo": "ustawienie" if getattr(cfg, "inverter_ac_w", None) else "domyslne",
             "eksport_w": round(site.export_limit_w), "eksport_zrodlo": "ustawienie" if getattr(cfg, "export_limit_w", None) else "domyslne",
             "wolniej": [[round(p), round(w)] for p, w in b.taper if w < b.max_charge_w],
-            "sprawnosc_proc": round(100 * b.charge_eff * b.discharge_eff), "zuzycie_p_kwh": b.wear_p_per_kwh}
+            "sprawnosc_proc": round(100 * b.charge_eff * b.discharge_eff), "zuzycie_p_kwh": b.wear_p_per_kwh, "zuzycie_szacunek": zuzycie_szacowane(cfg)}
     return {"odczyty": rows, "plan": plan, "zapis": [{"rola": r, "encja": inv.get(r)} for r in WRITABLE if inv.get(r)]}
 
 

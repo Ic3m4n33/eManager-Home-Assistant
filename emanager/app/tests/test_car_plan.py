@@ -206,7 +206,36 @@ def test_a_frozen_grid_reading_does_not_hide_the_house_behind_the_car():
     assert EV.fuse_headroom_a(CFG, {**f, "pv": 6000, "siec": 1500}, 7360, 40, False) == 36      # część daje słońce: licznik jest w porządku
     k = NS(**{**CFG.__dict__, "charge_w": 5000})                                  # losowy dom 402: odczyt stanął, a bateria zaczęła się ładować
     g = {**f, "dom": 9460, "siec": 9460}
-    assert EV.fuse_headroom_a(k, {**g, "zaciety": True, "laduje_plan": True}, 7360, 40, False) == 5 and EV.fuse_headroom_a(k, g, 7360, 40, False) == 26
+    assert EV.fuse_headroom_a(k, {**g, "zaciety": True, "laduje_plan": True}, 7360, 40, False) == 3 and EV.fuse_headroom_a(k, g, 7360, 40, False) == 26
+
+
+def test_frozen_or_missing_readings_limit_the_car_at_once():
+    """Nie widać, co dom właśnie włączył: auto schodzi na 6 A, a gdy obok największego zużycia tego domu nie ma miejsca nawet na tyle, czeka."""
+    f = {"pv": 0, "dom": 7760, "siec": 7760, "bateria": 0, "siec_znana": True}
+    assert EV.fuse_headroom_a(CFG, f, 7360, 80, False) == 70
+    assert EV.fuse_headroom_a(CFG, {**f, "zaciety": True}, 7360, 80, False) == 6
+    assert EV.fuse_headroom_a(CFG, {**f, "zaciety": True, "dom_szczyt_w": 9000}, 7360, 40, False) < 6
+    brak = {"siec_znana": False, "dom_znany": False}
+    assert EV.fuse_headroom_a(CFG, brak, 7360, 80, True) == 6 and EV.fuse_headroom_a(CFG, {**brak, "dom_szczyt_w": 9000}, 7360, 40, False) < 6
+
+
+def test_house_peak_comes_from_history():
+    from domplan.ha import capacity as CP
+    dni = [.2] * 40 + [1.0] * 6 + [2.0, 2.0]
+    assert CP.szczyt_domu(dni * 10 + [40.0]) == 5000 and CP.szczyt_domu(dni) is None        # jeden bzdurny odczyt się nie liczy; za krótka historia
+
+
+def test_battery_wear_is_always_counted():
+    from domplan.ha import capacity as CP
+    from domplan.ha import rozdzielacz as RZ
+    c = lambda **k: NS(**{"battery_kwh": 10, "battery_min_pct": 20, "battery_price_gbp": None, "battery_cycles": None, "currency": "GBP", **k})      # noqa: E731
+    assert CP.wear_p_per_kwh(c()) == 1.0 and CP.zuzycie_szacowane(c()) and CP.wear_p_per_kwh(c(currency="PLN")) == 5.0
+    assert CP.wear_p_per_kwh(c(battery_price_gbp=0)) == 0 and not CP.zuzycie_szacowane(c(battery_price_gbp=0))
+    own = c(battery_price_gbp=1920, battery_cycles=6000)
+    assert CP.wear_p_per_kwh(own) == 2.0 and not CP.zuzycie_szacowane(own)
+    r = [{"t": f"2026-12-30T{i // 2:02d}:{i % 2 * 30:02d}", "cena": 30.0, "cena_eks": 5.0, "tanie": False, "stan": "normal", "bateria": max(10, 60 - 4 * i), "eksport": 0} for i in range(40)]
+    bez, z = (RZ.wartosci(r, 10, None, False, w)["bateria"][0] for w in (0, 1))
+    assert round(bez - z, 6) == 2.0                                                # włożyć i wyjąć
 
 
 def test_window_writes_do_not_use_up_the_battery_hold():

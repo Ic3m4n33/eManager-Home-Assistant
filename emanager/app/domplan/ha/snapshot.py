@@ -248,6 +248,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "olej_litry": getattr(res, "oil_now", None), "olej_dni_danych": getattr(res, "oil_days_n", 0),
         "olej_polaczony": bool(cfg.entities.oil_litres),
         "pojemnosc_wykryta": getattr(res, "capacity_found", None),
+        "dom_szczyt_w": getattr(res, "dom_szczyt_w", None),
         "ladowanie": getattr(res, "charge_report", None),          # ostatnia noc + wymuszone ładowania (poranne sprawdzenie)
         # ostatnie dni: koszt z opłatą stałą – tak jak na rachunku i w „Koszt prądu dzisiaj”
         "dni": [dict(d, koszt_p=round(d["koszt_p"] + (cfg.standing_pence or 0), 1)) if d.get("koszt_p") is not None else d

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 
 from . import bilans as BL
 from . import tryby as TR
+from .capacity import wear_p_per_kwh
 from .data import _num, pct
 
 MODES = ("proba", "sterowanie")
@@ -59,8 +60,9 @@ def _rows(snap: dict | None, now: datetime) -> list[dict]:
     return [r for r in (snap or {}).get("plan") or [] if lo <= str(r.get("t")) < hi]
 
 
-def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: bool) -> dict | None:
-    """Ile pensów warta jest kWh słońca w każdym miejscu → {co: (pensy, powód)}. None = brak planu z cenami."""
+def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: bool, zuzycie: float = 0.0) -> dict | None:
+    """Ile pensów warta jest kWh słońca w każdym miejscu → {co: (pensy, powód)}. None = brak planu z cenami.
+    zuzycie: koszt zużycia baterii za kWh włożoną lub wyjętą. Przy „mniej ładowania w nocy” nic nie zmienia: cykl jest ten sam."""
     if not rows or any(_num(r.get("cena")) is None for r in rows):
         return None
     cheap = min(r["cena"] for r in rows)
@@ -79,10 +81,10 @@ def wartosci(rows: list[dict], reserve: float, olej_p: float | None, goraca: boo
         bat = (min(exp(r) for r in spare), "pelna")
     elif empty is not None:
         dear = [r["cena"] for r in ahead[empty:]]
-        bat = (sum(dear) / len(dear) * EFF, "wieczor")
+        bat = (max(0.0, sum(dear) / len(dear) * EFF - 2 * zuzycie), "wieczor")
     else:
         bat = (cheap / EFF, "noc")
-    sold = max((exp(r) for r in ahead if r.get("stan") == "export"), default=0.0) * EFF
+    sold = max((exp(r) for r in ahead if r.get("stan") == "export"), default=0.0) * EFF - 2 * zuzycie
     if bat[1] != "pelna" and sold > bat[0]:                  # plan sprzeda tę energię później drożej, niż oszczędziłaby w domu
         bat = (sold, "sprzeda")
     return {"bateria": bat, "auto": (cheap, "tanie"),
@@ -192,7 +194,7 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     pelna = bool(M.pelna_do and now < M.pelna_do)         # termostat odciął: grzałki nie wyłączamy, bo i tak nic nie bierze
     goraca = M.goraca or pelna
     olej = (((snap or {}).get("ciepla_woda_ster") or {}).get("oil_p")) if getattr(cfg.entities, "oil_litres", None) else None
-    val = wartosci(_rows(snap, now), getattr(cfg, "battery_min_pct", 0) or 0, olej, goraca)
+    val = wartosci(_rows(snap, now), getattr(cfg, "battery_min_pct", 0) or 0, olej, goraca, wear_p_per_kwh(cfg))
     stan = "sprzedaz" if selling else "brak_odczytu" if not b.pewny else "brak_planu" if val is None else None
     if stan:                                              # nie wiadomo, skąd jest prąd – z nadwyżki nie bierze nikt
         M.jedzie, M.pula = False, []

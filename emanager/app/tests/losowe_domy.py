@@ -518,7 +518,7 @@ def judge(seed):
         broken.append(f"auto/woda z baterii: {kwh:.2f} kWh, {n} min do {f1(at or 0)}")
     n, at = streaks(rows, lambda r: r[6] > d.fuse * 230 and r[3] + r[4] > 0)
     a, b = d.faults.get("zamarznięty odczyt", (0, 0))
-    if n > (5 if a <= at <= b + .1 else 2) if n else False:            # przy zaciętym liczniku nikt nie wie, że w domu przybyło; parę minut tuż nad granicą bezpiecznik wytrzyma
+    if n > (4 if a <= at <= b + .1 else 2) if n else False:            # przy zaciętym liczniku nikt nie wie, że w domu przybyło; parę minut tuż nad granicą bezpiecznik wytrzyma
         broken.append(f"bezpiecznik {d.fuse} A przekroczony {n} min do {f1(at)}")
     n, at = streaks(rows, lambda r: r[7] and r[4] > 100)
     if n > 1:

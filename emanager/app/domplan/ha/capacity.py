@@ -87,14 +87,34 @@ def amp_limits(view, volts: float | None) -> tuple[dict, dict]:
     return bat, site
 
 
+def szczyt_domu(kwh) -> float | None:
+    """Ile watów ten dom (bez auta i wody) potrafi wziąć naraz: prawie najwyższa półgodzina z historii z ćwiercią zapasu,
+    bo w środku półgodziny bywa więcej. Jedna na dwieście najwyższych się nie liczy (błąd odczytu)."""
+    v = sorted(float(x) for x in kwh if x is not None and x == x)
+    return round(v[int(len(v) * .995) - 1] * 2000 * 1.25) if len(v) >= 3 * 48 else None
+
+
+# Szacunek, gdy nikt nie podał ceny baterii: bateria LiFePO4 za około 160 funtów za kWh i 8000 cykli, czyli 1 pens za każdą
+# kWh włożoną lub wyjętą. W innych walutach ta sama kwota w przybliżeniu.
+ZUZYCIE_SZACUNEK = {"GBP": 1.0, "EUR": 1.2, "USD": 1.3, "PLN": 5.0}
+
+
+def zuzycie_szacowane(cfg) -> bool:
+    """Cena 0 = użytkownik nie chce liczyć zużycia; brak ceny albo cykli = szacunek."""
+    price = getattr(cfg, "battery_price_gbp", None)
+    return price != 0 and not (price and getattr(cfg, "battery_cycles", None)) and wear_p_per_kwh(cfg) > 0
+
+
 def wear_p_per_kwh(cfg) -> float:
     """Koszt zużycia baterii w pensach za każdą kWh włożoną LUB wyjętą:
     cena ÷ (cykle × 2 × pojemność użytkowa). Pełny cykl = naładowanie i rozładowanie całej pojemności użytkowej.
-    Puste ustawienia → 0 (plan bez kosztu zużycia, jak dotąd)."""
+    Puste ustawienia → szacunek dla typowej baterii; cena 0 → plan bez kosztu zużycia."""
     price, cycles = getattr(cfg, "battery_price_gbp", None), getattr(cfg, "battery_cycles", None)
     usable = getattr(cfg, "battery_kwh", 0) * (1 - getattr(cfg, "battery_min_pct", 20.0) / 100)
-    if not price or not cycles or usable <= 0:
+    if price == 0 or usable <= 0:
         return 0.0
+    if not price or not cycles:
+        return ZUZYCIE_SZACUNEK.get(str(getattr(cfg, "currency", "GBP") or "GBP").upper(), 0.0)
     return round(price * 100 / (cycles * 2 * usable), 3)
 
 

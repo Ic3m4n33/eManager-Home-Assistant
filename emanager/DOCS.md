@@ -198,7 +198,7 @@ charge current to 0 A on nights when no grid charge is needed, and then goes bac
 
 **Battery wear (optional).** Fill in *Battery price (£)* and *Battery cycles* and the plan counts the wear of every
 kWh that goes in and out of the battery, so it never cycles the battery for less than the wear costs. Leave them
-empty for no wear cost. If your battery will more likely age with time than with cycles (typical at under one cycle a
+empty and eManager uses an estimate for a typical LiFePO4 battery, about 1p for every kWh in or out. Enter 0 as the price for no wear cost. If your battery will more likely age with time than with cycles (typical at under one cycle a
 day), enter a higher cycle count, e.g. 10000.
 
 **Battery efficiency is measured for you.** From charges and discharges of at least 25 % points eManager works out
@@ -1011,7 +1011,7 @@ eManager compares several ways of running the battery for the next 48 hours:
 
 Each option is costed for an expected, a dull and a sunny day, and for 24 more realistic futures drawn from the
 forecasts' typical errors. eManager picks the cheapest one that stays safe on a **bad day** (the average of the 20%
-most expensive futures), and it counts the wear of every inverter write – and, if set, of the battery – as a small cost. Options often cost the
+most expensive futures), and it counts the wear of every inverter write – and of the battery – as a small cost. Options often cost the
 same: when the battery is full, or when there is little sun, they end up doing the same thing.
 
 **Leave room for the sun.** eManager prices seven levels between 50% and 95% in many possible kinds of weather and usage. It shows the highest
