@@ -141,6 +141,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "czeka", "zmiany": 0}                 # poprzedni zapis jeszcze w sprawdzaniu
     cov = covered(e, states)                                  # ta sama decyzja co dla innych marek (sterowniki.charge_block)
     block = keep_start(SW.charge_block(snap.get("plan") or [], now), now, cov)
+    if SW.pilnuje(store, devices):                            # auto w tanich godzinach: bateria stoi do ich końca
+        block = keep_start(SW.z_trzymaniem(block, snap.get("plan") or [], now, getattr(cfg, "battery_min_pct", 0) or 0), now, cov)
     want = (_hhmm(block["od"]), _hhmm(block["do"]), block["cel"]) if block else None
     from . import pilnuj as PI
     need = desired_writes(e, states, want)

@@ -73,6 +73,7 @@ def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool
     return 0 < d <= since(t)
 
 
+ODDAJE_W, ODDAJE_S = 300, 180                             # bateria, która miała stać, oddaje tyle i tak długo: auto czeka
 DOM_ZAPAS_W = 2500                                        # tyle zostaje dla domu, gdy nikt nie patrzy na licznik
 
 
@@ -279,7 +280,21 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         dno = live.inverter_min_pct(getattr(cfg.entities, "inverter", None) or {}, states)
         dno = dno if dno is not None else float(getattr(cfg, "battery_min_pct", 0) or 0)
         stoi = dom_soc is not None and dom_soc <= dno + AP.PUSTA_PCT
-    poza = (bool(plan) or toczone) and not override and cheap and not stoi and target > 0      # z sieci poza tanim oknem: bateria domu musi stać
+    if cheap_now and not toczone:                                    # falownik miał stać w tanich godzinach, a oddaje prąd: auto nie może z tego korzystać
+        bat = _num(flow.get("bateria")) if flow.get("bateria_znana", True) else None
+        od = ev.get("oddaje_od")
+        if bat is not None and bat < -ODDAJE_W:
+            store.ev_update(oddaje_od=od or now.isoformat(timespec="seconds"))
+        elif od and not ev.get("trzyma"):
+            store.ev_update(oddaje_od=None)
+            od = None
+        oddaje = bool(od) and (now - datetime.fromisoformat(od)).total_seconds() >= ODDAJE_S
+        stoi = stoi and not oddaje
+    else:
+        oddaje = False
+        if ev.get("oddaje_od"):
+            store.ev_update(oddaje_od=None)
+    poza = (bool(plan) or toczone or oddaje) and not override and cheap and not stoi and target > 0      # z sieci poza tanim oknem: bateria domu musi stać
     if car_w > 500 or not cur:
         store.ev_update(pobor_t=now.isoformat(timespec="seconds"))
     bierze = car_w > 500 or not cur or not ev.get("pobor_t") or (now - datetime.fromisoformat(ev["pobor_t"])).total_seconds() < IDLE_S

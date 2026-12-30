@@ -18,6 +18,8 @@
 - **Battery charging power:** if you left it empty, eManager now measures it from recent nights instead of assuming 3.2 kW.
 - **Car plan:** if the car gets no grid power because the inverter can't hold the house battery, the Plan tab says so and what you can do.
 - **Loop protection** no longer mistakes holding the battery for the car for a loop. If Control ever switches itself off, the car charger is left at a current that is safe for the main fuse.
+- **The car never charges from the home battery in cheap hours, on every inverter:** Huawei, Sigenergy and SolarEdge used to go back to normal work once the battery reached its target, so it could then feed the car while power was still cheap. Now the battery stands still until the cheap hours end, and your own settings come back afterwards. On GivEnergy, Deye and Sunsynk the charge window covers all the cheap hours when eManager controls a car or hot water. If the battery gives power anyway, the car waits.
+- **Switching Control off** on Huawei, Sigenergy and SolarEdge while the battery is charging now hands the inverter back at once.
 - **Holding the battery for the car** no longer runs out of its daily limit on tariffs where the charge window is moved several times a day.
 - **Faster planning:** the 48-hour plan is worked out in about 40% less time, with the same result.
 - **First setup asks for your tariff:** the example prices are no longer taken for yours.

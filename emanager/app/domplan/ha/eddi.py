@@ -306,6 +306,8 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
         return False
     if selling or not dogrzewa(d, store.control_copy()) or not OK.bateria_stoi(cfg, store.snapshot(), states, now):
         return False
+    if (flow or {}).get("bateria_znana") and (_num(flow.get("bateria")) or 0.0) < -150:      # bateria właśnie zasila dom: grzałka brałaby z niej
+        return do is not None and now < do
     t = temperature(states, d["encje"]["temperatura"])
     cel = _num((d.get("parametry") or {}).get("temp_min")) or TEMP_MIN
     trwa = do is not None and now < do

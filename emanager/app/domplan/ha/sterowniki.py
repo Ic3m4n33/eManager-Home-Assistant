@@ -67,6 +67,45 @@ def charge_block(plan: list[dict], now: datetime) -> dict | None:
     return {"od": block[0][0], "do": block[-1][0] + timedelta(minutes=30), "cel": cel}
 
 
+def tani_ciag(plan: list[dict], now: datetime) -> list[tuple[datetime, dict]]:
+    """Trwające albo najbliższe tanie godziny z planu, bez przerwy i w jednej cenie."""
+    out = []
+    for p in plan or []:
+        try:
+            t = datetime.fromisoformat(p["t"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if t + timedelta(minutes=30) <= now:
+            continue
+        if t + timedelta(minutes=30) > now + timedelta(hours=AHEAD_H):
+            break
+        if p.get("tanie") and p.get("stan") != "export" and (not out or abs((p.get("cena") or 0) - (out[0][1].get("cena") or 0)) < .01):
+            out.append((t, p))
+        elif out:
+            break
+    return out
+
+
+def z_trzymaniem(block: dict | None, plan: list[dict], now: datetime, dno: float = 0) -> dict | None:
+    """Auto albo woda biorą prąd z sieci w tanich godzinach: okno falownika obejmuje je całe, bo po dojściu do celu bateria w oknie stoi,
+    a za oknem zasilałaby auto. Bez ładowania w planie cel to obecny poziom. Dla falowników, które mają cel (SOC) okna."""
+    ciag = tani_ciag(plan, now)
+    if not ciag:
+        return block
+    od, do = ciag[0][0], ciag[-1][0] + timedelta(minutes=30)
+    if block and block["od"] < do and block["do"] > od:
+        cena = next((p.get("cena") for p in plan if p.get("t") == block["od"].strftime("%Y-%m-%dT%H:%M")), None)
+        return {**block, "od": min(od, block["od"]), "do": max(do, block["do"])} if cena is None or abs(cena - (ciag[0][1].get("cena") or 0)) < .01 else block
+    cel = int(round(float(ciag[0][1].get("bateria") or 0)))
+    return {"od": od, "do": do, "cel": min(100, cel)} if cel > dno + 1 else block
+
+
+def pilnuje(store, devices: list[dict]) -> bool:
+    """Czy eManager steruje autem albo grzałką: tylko wtedy bateria musi stać przez całe tanie godziny."""
+    on = store.control_copy().get("urzadzenia") or {}
+    return any(d.get("kategoria") in ("ev", "ciepla_woda") and on.get(d.get("kategoria")) for d in devices or [])
+
+
 def _mins(v) -> int | None:
     """„1:00”, „01:00”, „01:00:00” → minuty od północy."""
     try:
@@ -340,7 +379,7 @@ def _ours(store, encja: str, value: str) -> bool:
     return False
 
 
-def huawei(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+def huawei(es, states, want, now, soc, cfg, store=None, trzymaj=False) -> tuple[list[dict], dict | None]:
     batts = {e["urzadzenie"] for e in es if (e.get("klucz") or "") in ("storage_state_of_capacity",) and e.get("urzadzenie")}
     if not batts:
         return [], {"pl": "Nie widzę baterii Huawei w tym falowniku.", "en": "I can't see a Huawei battery on this inverter."}
@@ -370,16 +409,33 @@ def huawei(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dic
         elif running and store is not None and _ours(store, summ["id"], "charging"):
             out.append(_w("wymuszone_ladowanie", summ, cur, "Stopped", "Wymuszone ładowanie", "Forcible charge",
                           ("huawei_solar", "stop_forcible_charge", {"device_id": dev}), "poczatek"))
+        lim = find(mine, "storage_maximum_discharging_power", ("number",))      # po naładowaniu: bateria nie oddaje, dopóki jest tanio
+        moc = _num(_st(states, lim).get("state"))
+        if lim and moc is not None and store is not None:
+            bylo = _przed(store, lim["id"], 0)
+            ile = 0 if trzymaj and moc > 0 else bylo if not trzymaj and moc == 0 and bylo else None
+            if ile is not None:
+                out.append(_w("trzymanie_baterii", lim, _st(states, lim).get("state"), ile, "Maks. moc rozładowania", "Max discharge power",
+                              ("number", "set_value", {"entity_id": lim["id"], "value": ile}), "num"))
     return out, problem
 
 
-def sigen(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+def _przed(store, encja: str, nasze) -> float | None:
+    """Wartość sprzed naszego zapisu – tylko gdy ostatni zapis tej encji jest nasz i nadal obowiązuje."""
+    for w in reversed(store.writes_copy()):
+        for r in w.get("zmiany") or []:
+            if r.get("encja") == encja:
+                return _num(r.get("bylo")) if w.get("zrodlo") == "auto" and _num(r.get("ustaw")) == nasze else None
+    return None
+
+
+def sigen(es, states, want, now, soc, cfg, store=None, trzymaj=False) -> tuple[list[dict], dict | None]:
     sw, sel = find(es, "plant_remote_ems_enable", ("switch",)), find(es, "plant_remote_ems_control_mode", ("select",))
     if not sw or not sel:
         return [], {"pl": "Włącz w Home Assistant encje „Remote EMS” Sigenergy (domyślnie są wyłączone).", "en": "Enable the Sigenergy “Remote EMS” entities in Home Assistant (they're off by default)."}
     on = str(_st(states, sw).get("state")).lower() == "on"
     mode = str(_st(states, sel).get("state") or "")
-    GRID = "Command Charging (Grid First)"
+    GRID, STOI = "Command Charging (Grid First)", "Standby"
     running = on and mode == GRID
     out = []
     if _active(want, now, soc, running):
@@ -387,12 +443,17 @@ def sigen(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict
             out.append(_w("zdalny_ems", sw, "off", "on", "Zdalne sterowanie (EMS)", "Remote EMS", ("switch", "turn_on", {"entity_id": sw["id"]})))
         if mode != GRID:
             out.append(_w("tryb_ems", sel, mode, GRID, "Tryb EMS", "EMS mode", ("select", "select_option", {"entity_id": sel["id"], "option": GRID})))
+    elif trzymaj and (not on or store is not None and _ours(store, sw["id"], "on")):       # cel osiągnięty: bateria stoi do końca tanich godzin
+        if mode != STOI:
+            out.append(_w("tryb_ems", sel, mode, STOI, "Tryb EMS", "EMS mode", ("select", "select_option", {"entity_id": sel["id"], "option": STOI})))
+        if not on:
+            out.append(_w("zdalny_ems", sw, "off", "on", "Zdalne sterowanie (EMS)", "Remote EMS", ("switch", "turn_on", {"entity_id": sw["id"]})))
     elif on and store is not None and _ours(store, sw["id"], "on"):
         out.append(_w("zdalny_ems", sw, "on", "off", "Zdalne sterowanie (EMS)", "Remote EMS", ("switch", "turn_off", {"entity_id": sw["id"]})))
     return out, None
 
 
-def solaredge(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dict | None]:
+def solaredge(es, states, want, now, soc, cfg, store=None, trzymaj=False) -> tuple[list[dict], dict | None]:
     ctl, cmd = find(es, "storage_control_mode", ("select",)), find(es, "storage_command_mode", ("select",))
     if not ctl or not cmd:
         return [], {"pl": "Włącz w integracji SolarEdge Modbus Multi „Storage Control” (sterowanie baterią).", "en": "Enable “Storage Control” in the SolarEdge Modbus Multi integration."}
@@ -403,7 +464,9 @@ def solaredge(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], 
     CHG = "Charge from Solar Power and Grid"
     running = c_now == "Remote Control" and m_now == CHG
     out = []
-    if _active(want, now, soc, running):
+    laduj = _active(want, now, soc, running)
+    if laduj or trzymaj and (c_now != "Remote Control" or store is not None and _ours(store, ctl["id"], "remote control")):
+        CHG = CHG if laduj else "Charge from Solar Power"         # cel osiągnięty: bateria bierze najwyżej słońce i niczego nie oddaje
         if c_now != "Remote Control":
             out.append(_w("sterowanie_baterii", ctl, c_now, "Remote Control", "Sterowanie baterią", "Storage control mode",
                           ("select", "select_option", {"entity_id": ctl["id"], "option": "Remote Control"})))
@@ -613,7 +676,45 @@ def covered(name: str, es, states):
     return lambda m: any(a <= m < b if a < b else (m >= a or m < b) for a, b in per)
 
 
-def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
+NA_ZADANIE = ("huawei", "sigenergy", "solaredge")
+
+
+def _okno_ma_cel(es) -> bool:
+    w = next((w for w in WINDOWS if find(es, w[1], ("time",)) and find(es, w[2], ("time",)) and (not w[4] or find(es, w[4][0], ("select",)))), None)
+    return bool(w and w[5] and find(es, w[5], ("number",)))
+
+
+def _oddaj(client, store, cfg, devices, states, brand, now) -> None:
+    """Sterowanie wyłączone w trakcie: falownik „na żądanie” nie może zostać w naszym ładowaniu ani z zatrzymaną baterią."""
+    ost = next((w for w in reversed(store.writes_copy()) if w.get("sterownik") in NA_ZADANIE and w.get("zrodlo") == "auto" and w.get("urzadzenie") != "sprzedaz"), None)
+    last = getattr(store, "_oddane", None)
+    if not ost or last and last[0] == ost.get("id") and now - last[1] < timedelta(minutes=15):
+        return
+    es = inverter_entities(brand, devices, states, registry(client))
+    fn, name = profile(brand, es or [])
+    if name not in NA_ZADANIE:
+        return
+    ws = fn(es, states, None, now, None, cfg, store=store)[0]
+    if not ws or unread(ws, states):
+        return
+    from .ev import _entry
+    recs = []
+    for w in ws:
+        rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz", "czytaj") if k in w}
+        try:
+            client.inverter_call(*w["call"], confirmed=True)
+            rec["stan"] = "potwierdzone"
+        except Exception as ex:  # noqa: BLE001
+            rec.update(stan="blad", blad=str(ex)[:200])
+        recs.append(rec)
+    e = {**_entry("auto", recs, now, dev="falownik"), "sterownik": name}
+    if any(r["stan"] == "blad" for r in recs):
+        store._oddane = (ost.get("id"), now)                  # nie udało się: jeszcze raz za kwadrans, bez zaśmiecania dziennika
+        return
+    store.add_write(e)
+
+
+def plan_writes(brand, es, states, snap, now, soc, cfg, store=None, trzymaj=False) -> dict:
     """Co trzeba teraz zapisać → {"profil", "zapisy", "problem", "decyzja"}. Bez zapisu – też do Próby i testów."""
     fn, name = profile(brand, es)
     if not fn:
@@ -621,6 +722,13 @@ def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
     cov = covered(name, es, states)
     want = keep_start(charge_block((snap or {}).get("plan") or [], now), now, cov)
     kw = {"store": store} if name in ("huawei", "sigenergy", "solaredge", "foxess") else {}
+    if trzymaj:
+        rows = (snap or {}).get("plan") or []
+        if name in NA_ZADANIE:
+            ciag = tani_ciag(rows, now)
+            kw["trzymaj"] = bool(ciag) and ciag[0][0] <= now
+        elif name in ("programy", "solis_chmura") or name == "okno" and _okno_ma_cel(es):
+            want = keep_start(z_trzymaniem(want, rows, now, getattr(cfg, "battery_min_pct", 0) or 0), now, cov)
     out, problem = fn(es, states, want, now, soc, cfg, **kw)
     return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want, "pokrycie": cov}
 
@@ -671,6 +779,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return None
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("falownik")
+    if (mode != "sterowanie" or not on) and brand in ("huawei_solar", "sigenergy", "solaredge_modbus"):
+        _oddaj(client, store, cfg, devices, states, brand, now)
     if mode not in ("sterowanie", "proba") or not on or not snap:
         return None
     es = [] if okna else inverter_entities(brand, devices, states, registry(client))
@@ -685,7 +795,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         from . import okna as OK
         res = OK.zapisy(cfg, states, registry(client), store, snap, now, soc)
     else:
-        res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
+        res = plan_writes(brand, es, states, snap, now, soc, cfg, store, trzymaj=pilnuje(store, devices))
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
     from . import pilnuj as PI
     need = res["zapisy"]
