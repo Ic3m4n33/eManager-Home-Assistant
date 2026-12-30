@@ -213,7 +213,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         for e in slot_ids:
             hist[e].sort(key=lambda x: x[0])
         units = _units(client)
-        cache.put(E.load_power, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[E.load_power], tz), units.get(E.load_power)), sub),
+        cache.put(E.load_power, sub, D.slot_energy_kwh(_dodatnie(_as_watts(D.to_local(hist[E.load_power], tz), units.get(E.load_power))), sub),
                   need[E.load_power])
         cache.put(E.pv_power, sub, D.slot_energy_kwh(_as_watts(D.to_local(hist[E.pv_power], tz), units.get(E.pv_power)), sub),
                   need[E.pv_power])
@@ -1177,6 +1177,13 @@ MAX_W = 50_000.0         # więcej w domu z jednym falownikiem to błąd czujnik
 def _as_watts(series: list, unit: str | None) -> list:
     k = 1000 if unit == "kW" else 1
     return [(t, None if v is None or abs(v * k) > MAX_W else v * k) for t, v in series]
+
+
+def _dodatnie(series: list) -> list:
+    """Zużycie domu nie bywa ujemne: taki odczyt to błąd czujnika, czyli brak danych, a nie dom bez prądu. Kilka watów pod zerem to szum.
+    Gdy ujemna jest większość, czujnik ma po prostu odwrotny znak i nie ma czego tu odrzucać."""
+    zle = sum(1 for _, v in series if v is not None and v < -50)
+    return [(t, None if v is not None and v < -50 else v) for t, v in series] if zle and 2 * zle < len(series) else series
 
 
 def _debug_lines(snap: dict) -> dict:
