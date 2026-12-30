@@ -562,7 +562,7 @@ def loop_detected(store, now: datetime) -> dict | None:
     mark = store.control_copy().get("od_zapisu")
     start = next((i + 1 for i, w in enumerate(writes) if mark and w.get("id") == mark), 0)
     for w in writes[start:]:
-        if w.get("zrodlo") != "auto" or w.get("urzadzenie") in OTHER_DEVICES:
+        if w.get("zrodlo") != "auto" or w.get("urzadzenie") in OTHER_DEVICES or w.get("dla_auta"):      # bateria staje na czas ładowania auta i wraca: ma własny limit
             continue
         t = _when(w.get("czas"))
         if not t or not since <= t <= now + timedelta(minutes=1):

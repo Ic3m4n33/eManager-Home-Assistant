@@ -59,6 +59,8 @@ def power_limits(cfg) -> tuple[dict, dict]:
     bat, site = {}, {}
     if getattr(cfg, "charge_w", None):
         bat["max_charge_w"] = site["grid_charge_w"] = float(cfg.charge_w)
+    elif getattr(cfg, "battery_moc_w", None):               # nikt nie wpisał mocy: liczy się zmierzona, a nie domyślna 3,2 kW
+        bat["max_charge_w"] = site["grid_charge_w"] = float(cfg.battery_moc_w)
     if getattr(cfg, "discharge_w", None):
         bat["max_discharge_w"] = float(cfg.discharge_w)
     if getattr(cfg, "inverter_ac_w", None):
@@ -177,6 +179,18 @@ def charge_speed(points: list, slots: list) -> dict:
             prev = None
         last = (t, v)
     return {b: [p / h if h > 0 else nan for p, h in a] for b, a in acc.items()}
+
+
+def moc_ladowania(speed: dict, cap_kwh: float, charge_eff: float) -> float | None:
+    """Tempo ładowania z ciemnych, tanich godzin → moc w W, z jaką bateria naprawdę się ładuje; None = za mało nocy.
+    Drugi najlepszy dzień: słabsza noc (mniejszy prąd, krótkie okno) nie zaniża, a jeden dziwny odczyt nie zawyża."""
+    by = {}
+    for d, v in speed.get(0) or []:
+        by.setdefault(d, []).append(v)
+    if len(by) < TAPER_NIGHTS:
+        return None
+    w = sorted((statistics.median(v) for v in by.values()), reverse=True)[1] / 100 * cap_kwh * 1000 / charge_eff
+    return max(500.0, round(w / 100) * 100.0)
 
 
 def taper(speed: dict, cap_kwh: float, charge_eff: float) -> tuple:

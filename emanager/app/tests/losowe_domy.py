@@ -398,7 +398,7 @@ class Proba:
             ov, core = DV.save_device(store.devices_copy(), dev, set(st), DV.core_devices(cfg, store.devices_copy()))
             store.set_devices(ov, core)
             return enc
-        self.enc = add("falownik", "solis_esphome", {"pojemnosc_baterii_kwh": d.cap, "moc_paneli_kwp": d.kwp, "moc_falownika_w": d.inv_w}, {"max_prad_rozladowania": HELD} if d.seed % 3 else None)      # co trzeci dom bez tej encji
+        self.enc = add("falownik", "solis_esphome", {"pojemnosc_baterii_kwh": d.cap, "moc_paneli_kwp": d.kwp, **({"limit_falownika_w": d.inv_w, "moc_ladowania_w": d.inv_w, "moc_rozladowania_w": d.inv_w} if d.seed % 3 else {})}, {"max_prad_rozladowania": HELD} if d.seed % 3 else None)      # co trzeci dom bez tej encji
         low = d.cheapest()
         hm = lambda x: f"{x // 60 % 24:02d}:{x % 60:02d}"                                    # noqa: E731
         add("taryfa", None, {"taryfa": [{"od": a, "do": b, "pensy": p} for a, b, p in d.tariff], "eksport_pensy": d.exp, "oplata_stala_pensy": 40, "waluta": "GBP", "zrodlo": "custom", "tanie_okno": [hm(low[0]), hm(low[1])], "bezpiecznik_a": d.fuse})

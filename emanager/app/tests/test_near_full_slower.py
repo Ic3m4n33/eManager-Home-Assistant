@@ -1,5 +1,6 @@
 """Prawie pełna bateria ładuje się wolniej: eManager mierzy to z własnych nocy i liczy tak plan, godzinę „pełna” i powtórkę dni."""
 from datetime import datetime, time, timedelta, timezone
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -104,3 +105,14 @@ def test_whole_app_learns_it_and_every_screen_agrees():
     assert s["falownik_teraz"]["plan"]["wolniej"] == [[95, r.taper[-1][1]]]
     assert check_screens(r, s, out) == []
     assert s["noc"]["zdazy"]
+
+
+def test_measures_the_charging_power_nobody_entered():
+    def moc(nights):
+        pts = [x for n in nights for x in n]
+        sl = [D0 + i * H for i in range(48 * 10)]
+        return CP.moc_ladowania({b: [(t.date(), x) for t, x in zip(sl, v) if x == x] for b, v in CP.charge_speed(pts, sl).items()}, 40.0, 1.0)
+    assert moc([night(d, 1) for d in range(4)]) == 8000 and moc([night(d, 1) for d in range(2)]) is None
+    c = NS(charge_w=None, discharge_w=None, inverter_ac_w=None, export_limit_w=None, battery_moc_w=8000.0)
+    assert CP.power_limits(c)[0]["max_charge_w"] == 8000
+    assert CP.power_limits(NS(**{**c.__dict__, "charge_w": 5000}))[0]["max_charge_w"] == 5000      # wpisana moc jest ważniejsza

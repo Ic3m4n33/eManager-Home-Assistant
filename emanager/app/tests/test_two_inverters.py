@@ -113,7 +113,7 @@ def test_solar_only_second_inverter():
     assert c.battery_kwh == 20.2 and c.entities.soc == "sensor.soc" and c.pv_kwp == 8 and c.entities.pv_power.startswith(FA.PRE)
     h = dom()
     r = run_once(c, h, NOW, publish=True)
-    assert r.inverter_view["plan"]["ladowanie_w"] == 3200 and not check_screens(r, SN.build(r, c, Store(None), 1.0), h.out)
+    assert r.inverter_view["plan"]["ladowanie_w"] == 3800 and r.inverter_view["plan"]["ladowanie_zrodlo"] == "zmierzone" and not check_screens(r, SN.build(r, c, Store(None), 1.0), h.out)
 
 
 class Fal:

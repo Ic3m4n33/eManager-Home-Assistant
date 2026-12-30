@@ -133,6 +133,7 @@ class LiveResult:
     intents_state: dict | None = None                   # zamiary po posprzątaniu skończonych – do zapisania
     osobno: dict = field(default_factory=dict)          # {ev|dhw|dom: [(czas, kWh)]}
     polozenie: tuple | None = None                      # szerokość, długość, strefa czasowa
+    moc_w: float | None = None                          # zmierzona moc ładowania baterii (capacity.moc_ladowania)
     taper: tuple = ()                                   # prawie pełna bateria ładuje się wolniej: ((od %, W), …), zmierzone (capacity.taper)
     tz: object = None
     nadmiar: dict | None = None                         # słońce, które według planu pójdzie do sieci (nadmiar.py)
@@ -427,6 +428,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
 
     # ---- 6. mózg: kandydaci × scenariusze → decyzja
     # limity BMS (0.12.1): gdy bateria pozwala TERAZ na mniej niż falownik (zimno), plan liczy z mniejszym
+    soc_hist, inv_changes, capacity, meter, taper, moc_w = _history_extras(client, cfg, tz, starts, now, cache_path, pv)
+    cfg = replace(cfg, battery_taper=taper, battery_moc_w=moc_w)              # prawie pełna bateria ładuje się wolniej – tak, jak naprawdę było ostatnimi nocami
     lim_bat, lim_site = power_limits(cfg)                  # limity mocy z ustawień (puste = Solis RHI-3K)
     volts = D._num((states.get((E.inverter or {}).get("napiecie_baterii") or "") or {}).get("state"))
     from .drivers import controller as _ctl
@@ -456,8 +459,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         for k in d_bat:
             bms.pop(k, None)
         lim_site.update({k: (lim_site.get(k) or getattr(SiteSpec, k)) + v for k, v in d_site.items()})
-    soc_hist, inv_changes, capacity, meter, taper = _history_extras(client, cfg, tz, starts, now, cache_path, pv)
-    cfg = replace(cfg, battery_taper=taper)                # prawie pełna bateria ładuje się wolniej – tak, jak naprawdę było ostatnimi nocami
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
@@ -687,7 +688,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -1172,7 +1173,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
     potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod Predbatem)."""
     E = cfg.entities
     tail = starts[-8 * D.SLOTS_PER_DAY:]
-    soc_hist, changes, capacity, meter, taper = [], {}, None, {}, ()
+    soc_hist, changes, capacity, meter, taper, moc_w = [], {}, None, {}, (), None
     try:
         cache = SlotCache(cache_path)
         key = E.soc + "@start"
@@ -1199,8 +1200,9 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
         since = getattr(cfg, "battery_since", None) or ""
         nights = [i for i, t in enumerate(tail) if dark.get(t, True) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since
                   and in_window(t.time(), *cfg.cheap_window)]
-        taper = CP.taper({b: [(tail[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, tail)]},
-                         cfg.battery_kwh, _eff(cfg).get("charge_eff") or BatterySpec.charge_eff)
+        tempo = {b: [(tail[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, tail)]}
+        eff = _eff(cfg).get("charge_eff") or BatterySpec.charge_eff
+        taper, moc_w = CP.taper(tempo, cfg.battery_kwh, eff), CP.moc_ladowania(tempo, cfg.battery_kwh, eff)
         # energia baterii w każdej półgodzinie (wartość bezwzględna) – do wykrycia pojemności baterii
         bp = (E.inverter or {}).get("moc_baterii")
         if bp:
@@ -1250,7 +1252,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
                     prev = v
     except Exception:  # noqa: BLE001 – dodatki do porównań nie mogą zatrzymać planu
         pass
-    return soc_hist, changes, capacity, meter, taper
+    return soc_hist, changes, capacity, meter, taper, moc_w
 
 
 MAX_SLOT_KWH = 15.0      # więcej w pół godziny to błąd odczytu licznika (np. chwilowe zero), nie zużycie
@@ -1671,7 +1673,7 @@ class Runner:
             return
         from .replay import Replayer
         cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
-        cfg = replace(cfg, battery_taper=getattr(r, "taper", ()))
+        cfg = replace(cfg, battery_taper=getattr(r, "taper", ()), battery_moc_w=getattr(r, "moc_w", None))
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
                 r.solar_err, r.learned.pv_spread() if r.learned else None, bool(r.okna_toczone))
         now = r.now
@@ -1696,7 +1698,7 @@ class Runner:
 
     def maybe_tariffs(self, r) -> None:
         self._sim_cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
-        self._sim_cfg = replace(self._sim_cfg, battery_taper=getattr(r, "taper", ()))
+        self._sim_cfg = replace(self._sim_cfg, battery_taper=getattr(r, "taper", ()), battery_moc_w=getattr(r, "moc_w", None))
         self._sim_miejsce = r.polozenie
         t = getattr(r, "tariff", None) or self.cfg.tariff       # ceny z integracji zna tylko przeliczenie, nie ustawienia
         self._sim_cfg = replace(self._sim_cfg, tariff=t)
@@ -1807,6 +1809,7 @@ class Runner:
             self._odczyt = (sig, now)
         f["zaciety"] = any(sig) and (now - self._odczyt[1]).total_seconds() >= FROZEN_S
         from . import okna as OK
+        f["ladowanie_w"] = 1000 * (((self.store.snapshot() or {}).get("ladowanie") or {}).get("typowa_moc_kw") or 0)
         f["laduje_plan"] = plan_state == "charge" or OK.bateria_stoi(cfg, self.store.snapshot(), states, now)      # albo falownik jest w swoim oknie ładowania
         try:                                                  # ustawienia falownika zmienione poza eManager (wszystkie marki)
             self.guard_step(states, now)
@@ -2270,7 +2273,7 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
         else:
             rows.append(val(role))
     b = site.battery
-    src_ch = "bms" if "max_charge_w" in bms else "falownik" if "max_charge_w" in from_inv else ("ustawienie" if getattr(cfg, "charge_w", None) else "domyslne")
+    src_ch = "bms" if "max_charge_w" in bms else "falownik" if "max_charge_w" in from_inv else ("ustawienie" if getattr(cfg, "charge_w", None) else "zmierzone" if getattr(cfg, "battery_moc_w", None) else "domyslne")
     src_dis = "bms" if "max_discharge_w" in bms else "falownik" if "max_discharge_w" in from_inv else ("ustawienie" if getattr(cfg, "discharge_w", None) else "domyslne")
     plan = {"pojemnosc_kwh": b.capacity_kwh, "min_proc": b.reserve_pct,
             "min_zrodlo": "falownik" if min_inv is not None else "ustawienie",

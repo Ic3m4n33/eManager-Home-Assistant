@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from domplan.ha import apply as AY
 from domplan.ha import autoplan as AP
 from domplan.ha import eddi as ED
 from domplan.ha import ev as EV
@@ -291,3 +292,27 @@ def test_one_price_all_day_still_charges_the_car():
     a = plan(flat, cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
     assert a["zabraknie_kwh"] == 0 and sum(b["kwh"] for b in a["godziny"]) == pytest.approx(20, abs=.2)
     assert AP.jedna_cena({"plan": flat}) and not AP.jedna_cena({"plan": rows()}) and not AP.jedna_cena(None)
+
+
+def test_holding_the_battery_for_the_car_is_not_a_loop():
+    """Losowy dom 602: trzy zatrzymania baterii w jeden wieczór wyłączały Sterowanie, a ładowarka zostawała na pełnym prądzie."""
+    s, c, v = Store(), None, {"number.dis": 62.0}
+    c = NS(state=lambda e: {"state": str(v[e])}, set_number=lambda e, x, confirmed=False: v.update({e: x}))
+    s.set_control(ctl())
+    for i in range(3):
+        EV._hold(c, s, CFG, s.ev_copy(), D0 + timedelta(minutes=30 * i), None, ponad=20)
+        assert v["number.dis"] == 0
+        EV._release_hold(c, s, CFG, s.ev_copy(), D0 + timedelta(minutes=30 * i + 15), None)
+        assert v["number.dis"] == 62
+    assert AY.loop_detected(s, D0 + timedelta(hours=2)) is None
+
+
+def test_after_control_switches_itself_off_the_charger_keeps_a_safe_current():
+    s, v = Store(), {}
+    c = NS(state=lambda e: {"state": "62"}, set_number=lambda e, x, confirmed=False: v.update({e: x}))
+    s.set_control({**ctl(), "tryb": "doradca", "petla": {"czas": "x"}})
+    s.ev_update(stan="komfort", prad=30)
+    k = NS(**{**CFG.__dict__, "main_fuse_a": 60, "charge_w": 5000})
+    for _ in range(2):
+        EV.step(c, s, k, [car()], st(amp=30, w=6900), {"siec": 8000}, D0, None)
+    assert v == {LIM: 27.0} and s.ev_copy()["stan"] is None

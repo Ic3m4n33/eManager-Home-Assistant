@@ -63,6 +63,7 @@ class LiveConfig:
     grid_charge_max_w: float | None = None   # ile falownik najwyżej ładuje baterię z sieci (puste = jak moc AC); bywa mniejsze niż oddawanie
     export_limit_w: float | None = None
     battery_taper: tuple = ()              # zmierzone: ((od ilu %, najwyżej tyle W), …) – prawie pełna bateria ładuje się wolniej (capacity.taper)
+    battery_moc_w: float | None = None     # zmierzone ostatnimi nocami: z jaką mocą naprawdę ładuje się bateria; używane, gdy charge_w puste (capacity.moc_ladowania)
     battery_rt: float | None = None        # zmierzona sprawność baterii w obie strony (z Raportów) – do planu          # minimalny poziom baterii – ten sam co w falowniku (over-discharge SoC)
     drugie: tuple = ()                     # pozostałe falowniki tego domu (falowniki.py); sumy są już wliczone w pola wyżej
     glowny: "LiveConfig | None" = None     # ta sama konfiguracja z samym głównym falownikiem

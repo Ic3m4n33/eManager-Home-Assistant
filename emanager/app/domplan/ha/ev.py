@@ -73,8 +73,11 @@ def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool
     return 0 < d <= since(t)
 
 
-def _ladowanie_w(cfg) -> float:
-    return float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or SiteSpec().grid_charge_w)
+DOM_ZAPAS_W = 2500                                        # tyle zostaje dla domu, gdy nikt nie patrzy na licznik
+
+
+def _ladowanie_w(cfg, flow: dict | None = None) -> float:
+    return float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or (flow or {}).get("ladowanie_w") or SiteSpec().grid_charge_w)
 
 
 def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> int:
@@ -88,14 +91,14 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
         # auto bierze więcej, niż w ogóle wchodzi do domu: licznik się zaciął i pokazuje dom sprzed ładowania
         rest = max(0.0, grid) if car_w > wchodzi + 300 else max(0.0, grid - car_w)
         if flow.get("zaciety") and (cheap or flow.get("laduje_plan")):      # odczyt stoi w miejscu, a bateria mogła właśnie zacząć się ładować
-            rest = max(rest, (_num(flow.get("dom")) or 0.0) - min(car_w, _num(flow.get("dom")) or 0.0) + _ladowanie_w(cfg))
+            rest = max(rest, (_num(flow.get("dom")) or 0.0) - min(car_w, _num(flow.get("dom")) or 0.0) + _ladowanie_w(cfg, flow))
     else:
         home = _num(flow.get("dom")) if flow.get("dom_znany", True) else None
         if home is None:
             return min(MIN_A, int(fuse * FUSE_MARGIN))
         rest = home - car_w if home >= car_w else home
         if cheap:
-            rest += _ladowanie_w(cfg)
+            rest += _ladowanie_w(cfg, flow)
     return int(fuse * FUSE_MARGIN - rest / V)
 
 
@@ -197,6 +200,8 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         _oddaj(client, store, next((x for x in devices if x.get("id") == ev["marka"].get("id")), None), states, ev, now)
     if mode not in ("sterowanie", "proba") or not on or not d:
         _release_hold(client, store, cfg, ev, now, notice)          # bezpiecznie: nic nie trzymamy
+        if ev.get("stan") and c.get("petla") and d and on:
+            _po_petli(client, store, cfg, d, states, now, flow)
         if ev.get("stan"):
             store.ev_update(stan=None, prad=None)
         return None
@@ -403,6 +408,25 @@ def _krok_marki(client, store, d, states, ev, now, notice, dry, target, slonce, 
     return {"stan": why, "prad": target}
 
 
+def _po_petli(client, store, cfg, d, states, now, flow) -> None:
+    """Sterowanie wyłączyło się samo: nikt już nie pilnuje bezpiecznika, więc ładowarka zostaje z prądem, który zmieści się
+    obok ładującej się baterii i zwykłego zużycia domu."""
+    e, fuse = (d.get("encje") or {}).get("limit_pradu"), float(getattr(cfg, "main_fuse_a", 0) or 0)
+    cur = _num((states.get(e) or {}).get("state")) if e else None
+    if not fuse or not cur or LA.rodzaj(d) in LA.MARKI:
+        return
+    moze = math.floor(fuse - (_ladowanie_w(cfg, flow) + DOM_ZAPAS_W) / V)
+    moze = float(moze) if moze >= MIN_A else 0.0
+    if cur <= moze:
+        return
+    try:
+        client.set_number(e, moze, confirmed=True)
+        store.add_write(_entry("auto", [{"rola": "ev_limit", "co": {"pl": "Ładowarka – limit prądu", "en": "Charger – current limit"},
+                                          "encja": e, "bylo": cur, "ustaw": moze, "stan": "potwierdzone"}], now))
+    except Exception:  # noqa: BLE001 – strażnik i tak już tylko patrzy
+        pass
+
+
 def _oddaj(client, store, d, states, ev, now) -> None:
     """Koniec sterowania: ładowarka wraca do ustawień, które miała wcześniej."""
     kom = LA.oddaj(d, states, ev)
@@ -472,7 +496,7 @@ def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
             return
         client.set_number(e, 0, confirmed=True)
         store.ev_update(trzyma=True, trzyma_bylo=was, trzyma_dla=[kto])
-        store.add_write(_entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
+        store.add_write({"dla_auta": True} | _entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
                                           "encja": e, "bylo": was, "ustaw": 0.0, "stan": "potwierdzone"}], now, "falownik"))
     except Exception:  # noqa: BLE001
         pass
@@ -494,7 +518,7 @@ def _release_hold(client, store, cfg, ev, now, notice) -> None:
     try:
         client.set_number(e, was, confirmed=True)
         store.ev_update(trzyma=False, trzyma_bylo=None)
-        store.add_write(_entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
+        store.add_write({"dla_auta": True} | _entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
                                           "encja": e, "bylo": 0.0, "ustaw": was, "stan": "potwierdzone"}], now, "falownik"))
     except Exception:  # noqa: BLE001
         pass                                                         # spróbujemy w następnym kroku
