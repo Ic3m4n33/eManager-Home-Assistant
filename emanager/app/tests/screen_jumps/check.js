@@ -35,6 +35,7 @@ async function open(b, size, lang, step) {
     const day = String(x.wynik.czas).slice(0, 10);                         // sprzedaż z baterii: kafelek w „Dziś w nocy” pojawia się i znika
     x.wynik.sprzedaz = {tryb: "sterowanie", aktywna: true, min_soc: 50, zysk_p: 60, bloki: i % 3 ? [{od: day + "T16:00", do: day + "T19:00", z: 90, cel: 50, kwh: 5}] : []};
     // plan auta: raz bez auta, raz z jedną, raz z kilkoma godzinami i brakiem
+    x.wynik.pompa_plan = i % 5 ? {wykonuje: i % 2 > 0, sprzedaz_oplaca: null, godziny: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", zamiar: ["oszczedzaj", "magazynuj"][k], zysk_p_kwh: 9.5}))} : null;
     x.wynik.auto_plan = i % 4 ? {wykonuje: i % 2 > 0, do: day + "T23:30", potrzeba_kwh: 20, koszt_p: 312, zabraknie_kwh: i % 4 === 3 ? 6.5 : 0, godziny: Array.from({length: i % 4}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", kwh: 3.6, koszt_p: 54, skad: ["siec", "slonce", "okazja"][k]}))} : null;
     r.fulfill({json: x}); });
   const inv = (n, i) => ({id: n + i, marka: "solis", nazwa: `${n} ${i}`, pelna: `${n} ${i}`, model: "S5", producent: n, integracja: n.toLowerCase(), integracja_nazwa: n, dziala: true});

@@ -216,6 +216,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
         "auto_plan": {k: v for k, v in auto.items() if k != "sloty"} or None,
+        "pompa_plan": getattr(res, "pump_plan", None),
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
         "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                    for c in res.changes if c.needed],

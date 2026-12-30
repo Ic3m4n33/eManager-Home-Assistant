@@ -151,6 +151,8 @@ class Dom(World):
         from domplan.ha import autoplan as AP
         rows = [{"import": 3.3 if r["tanie"] else 0.0, **r} for r in self.store.latest["plan"] if r["t"] >= (self.now - 30 * M).strftime("%Y-%m-%dT%H:%M")]
         self.store.latest["auto_plan"] = AP.policz(self.car_dev, self.store.ev_copy(), self.store.control_copy(), self.states(), self.cfg, rows, self.now)
+        from domplan.ha import pompaplan as PP
+        self.store.latest["pompa_plan"] = PP.policz(rows, self.store.control_copy(), True, self.now, self.cfg.main_fuse_a)
         self.store.latest["ciepla_woda_ster"] = {"gate": False, "solar_kwh": 0, "oil_p": 13.8}
 
     def day(self):
@@ -209,6 +211,7 @@ def check(w):
     assert p.get("SET1") == "on" and p.get("SET9") == "Heat+DHW" and {k for _, k, _ in p.calls} <= {"SET5", "SET11"}, "pompa: tylko temperatury"
     assert {k: float(p.get(k)) for k in w.hp_first} == {k: float(v) for k, v in w.hp_first.items()}, "ustawienia pompy nie wróciły"
     assert len(p.calls) <= 16, "za dużo zapisów do pompy"
+    assert max(x[1] for x in w.warm) <= 56, "woda za gorąca"
     assert not [1 for room, tank, heat, water, _ in w.warm if heat and room < 18.9 or water and tank < 41], "za zimno przy obniżonych ustawieniach"
 
 

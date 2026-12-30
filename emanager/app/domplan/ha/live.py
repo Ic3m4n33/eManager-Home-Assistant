@@ -120,6 +120,7 @@ class LiveResult:
     days_stats: list = field(default_factory=list)      # ostatnie dni: słońce, zużycie, sieć, koszt, samowystarczalność
     sale: dict | None = None                            # sprzedaż z baterii: bloki z planu i ile daje (sprzedaz.py)
     auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
+    pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -551,9 +552,13 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     today_cost = _today_cost(cfg, site, actual, soc_hist, soc_pct, slot_now, played, meter)
     from . import autoplan as AP                           # auto: godziny i koszt na tle gotowego planu domu
     from .ev import ev_device
-    auto_plan = None if car is None else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, [
+    prows = [
         {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p, "cena_eks": p.slot.export_p, "tanie": in_window(p.slot.start.time(), *win),
-         "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p)} for p in played], now)
+         "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p)} for p in played]
+    auto_plan = None if car is None else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, prows, now)
+    from . import pompaplan as PP                          # pompa: kiedy brać mniej, a kiedy zrobić zapas ciepła
+    from .pompa_ster import pump_device
+    pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [])), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
     today_cost = AP.dolicz(today_cost, auto_plan, slot_now.date())
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).
@@ -580,7 +585,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan)
     if publish:
         _publish(client, cfg, res, mode)
     return res

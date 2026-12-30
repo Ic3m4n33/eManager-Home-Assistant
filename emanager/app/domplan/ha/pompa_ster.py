@@ -270,12 +270,26 @@ def _pump(client, d: dict | None, states: dict, s: dict) -> Pompa | None:
 # Zamiar planu
 # ---------------------------------------------------------------------------------------------------------------
 def zamiar(store, now: datetime) -> dict:
-    """Czego plan chce teraz od pompy. Na razie jeden powód: trwa (albo zaraz ruszy) sprzedaż z baterii – każdy wat, którego
-    pompa nie weźmie, idzie do sieci. Tu wejdzie wspólny plan domu."""
+    """Czego plan domu chce teraz od pompy. Najpierw sprzedaż z baterii (każdy wat, którego pompa nie weźmie, idzie do sieci),
+    potem godziny wybrane w planie (pompaplan.py). Rozpoczęta zmiana trwa do swojej godziny: nowe przeliczenie co pół godziny
+    nie ma jej przerywać i zaczynać od nowa."""
+    from . import pompaplan as PP
     from . import sprzedaz as SP
+    snap = store.snapshot()
     if SP.holding(store, now):
+        if ((snap or {}).get("pompa_plan") or {}).get("sprzedaz_oplaca") is False:
+            return {"zamiar": "normalnie", "do": None, "powod": _b("nadrobienie ciepła kosztowałoby więcej, niż da sprzedaż", "making up the heat would cost more than the sale pays")}
         T = store.sale_copy().get("trwa") or {}
         return {"zamiar": "oszczedzaj", "do": T.get("do"), "powod": _b("bateria sprzedaje teraz prąd", "the battery is selling power now")}
+    T = store.pump_copy().get("trwa") or {}
+    if T.get("plan_do") and T.get("zamiar") in INTENTS and (t := _t(T["plan_do"])) and now.replace(tzinfo=None) < t:
+        return {"zamiar": T["zamiar"], "do": T["plan_do"], "plan_do": T["plan_do"], "powod": T["powod"]}
+    b = PP.teraz(snap, now)
+    if b:
+        g = b["do"][11:]
+        why = _b(f"do {g} prąd jest droższy niż zaraz potem", f"power costs more until {g} than right after") if b["zamiar"] == "oszczedzaj" else \
+            _b(f"do {g} prąd jest wyraźnie tańszy niż zaraz potem", f"power is much cheaper until {g} than right after")
+        return {"zamiar": b["zamiar"], "do": b["do"], "plan_do": b["do"], "powod": why}
     return {"zamiar": "normalnie", "do": None, "powod": _b("nic nie jest teraz potrzebne", "nothing is needed now")}
 
 
@@ -472,7 +486,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, now: datetime, c
         return out("normalnie", WHY["limit"])
     # Najpierw na dysk, potem do pompy: gdyby dodatek padł między zapisami, i tak wiadomo, co przywrócić
     before = _median([p for t, p, k in power if k in ("dom", "woda", "pracuje") and now - t < timedelta(minutes=15)])
-    T = {"zamiar": intent, "od": _iso(now), "powod": chce["powod"], "nie": no, "przed_w": before,
+    T = {"zamiar": intent, "od": _iso(now), "powod": chce["powod"], "nie": no, "przed_w": before, "plan_do": chce.get("plan_do"),
          "nast": [{k: r[k] for k in ("klucz", "encja", "bylo", "ustaw", "czesc", "co")} | {"wyslano": _iso(now), "proby": 1} for r in rows]}
     store.pump_update(trwa=T, starty=starts + [_iso(now)])
     why = _b("Plan domu, " + chce["powod"]["pl"], "Home plan, " + chce["powod"]["en"])
