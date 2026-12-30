@@ -73,6 +73,10 @@ def after_departure(dep: str | None, t: time, window: tuple[time, time]) -> bool
     return 0 < d <= since(t)
 
 
+def _ladowanie_w(cfg) -> float:
+    return float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or SiteSpec().grid_charge_w)
+
+
 def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> int:
     """Ile amperów może wziąć auto, żeby pobór z sieci nie przekroczył głównego bezpiecznika (z marginesem).
     Oddawanie do sieci nie zabiera miejsca, bo auto je zmniejsza (ale też go nie dodaje: słońce może zniknąć w każdej chwili).
@@ -83,13 +87,15 @@ def fuse_headroom_a(cfg, flow: dict, car_w: float, fuse: float, cheap: bool) -> 
         wchodzi = max(0.0, grid) + (_num(flow.get("pv")) or 0.0) + max(0.0, -(_num(flow.get("bateria")) or 0.0))
         # auto bierze więcej, niż w ogóle wchodzi do domu: licznik się zaciął i pokazuje dom sprzed ładowania
         rest = max(0.0, grid) if car_w > wchodzi + 300 else max(0.0, grid - car_w)
+        if flow.get("zaciety") and (cheap or flow.get("laduje_plan")):      # odczyt stoi w miejscu, a bateria mogła właśnie zacząć się ładować
+            rest = max(rest, (_num(flow.get("dom")) or 0.0) - min(car_w, _num(flow.get("dom")) or 0.0) + _ladowanie_w(cfg))
     else:
         home = _num(flow.get("dom")) if flow.get("dom_znany", True) else None
         if home is None:
             return min(MIN_A, int(fuse * FUSE_MARGIN))
         rest = home - car_w if home >= car_w else home
         if cheap:
-            rest += float(getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "charge_w", None) or SiteSpec().grid_charge_w)
+            rest += _ladowanie_w(cfg)
     return int(fuse * FUSE_MARGIN - rest / V)
 
 

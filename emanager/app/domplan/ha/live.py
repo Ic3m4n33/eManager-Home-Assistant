@@ -778,6 +778,7 @@ def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> in
 
 MIN_WORTH_P = 5.0        # poniżej tej korzyści (48 h, w pensach) nie proponujemy żadnej zmiany w falowniku
 AHEAD_SHOW_H = 14        # zmianę „zawczasu” pokazujemy najwcześniej tyle godzin przed terminem
+FROZEN_S = 360                                         # tyle bez najmniejszej zmiany odczytów znaczy, że stoją
 
 
 def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, state_now, oil_left, now, ahead):
@@ -1800,6 +1801,13 @@ class Runner:
             pass
         f = FL.compute(states, cfg, DV.all_devices(cfg, self.store.devices_copy()), trend, now=now)
         plan_state = FL.plan_state_now(self.store.snapshot(), now)
+        # cztery odczyty co do wata takie same przez kilka minut: licznik się zaciął (chmura odświeża co 5 minut, więc krócej to nic złego)
+        sig = tuple(f.get(k) for k in ("siec", "dom", "pv", "bateria"))
+        if sig != getattr(self, "_odczyt", (None, None))[0]:
+            self._odczyt = (sig, now)
+        f["zaciety"] = any(sig) and (now - self._odczyt[1]).total_seconds() >= FROZEN_S
+        from . import okna as OK
+        f["laduje_plan"] = plan_state == "charge" or OK.bateria_stoi(cfg, self.store.snapshot(), states, now)      # albo falownik jest w swoim oknie ładowania
         try:                                                  # ustawienia falownika zmienione poza eManager (wszystkie marki)
             self.guard_step(states, now)
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika

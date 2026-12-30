@@ -203,6 +203,9 @@ def test_a_frozen_grid_reading_does_not_hide_the_house_behind_the_car():
     assert EV.fuse_headroom_a(CFG, f, 7360, 40, False) == 26                      # dom dalej się liczy
     assert EV.fuse_headroom_a(CFG, {**f, "siec": 9460}, 7360, 40, False) == 26    # sprawny licznik: tyle samo
     assert EV.fuse_headroom_a(CFG, {**f, "pv": 6000, "siec": 1500}, 7360, 40, False) == 36      # część daje słońce: licznik jest w porządku
+    k = NS(**{**CFG.__dict__, "charge_w": 5000})                                  # losowy dom 402: odczyt stanął, a bateria zaczęła się ładować
+    g = {**f, "dom": 9460, "siec": 9460}
+    assert EV.fuse_headroom_a(k, {**g, "zaciety": True, "laduje_plan": True}, 7360, 40, False) == 5 and EV.fuse_headroom_a(k, g, 7360, 40, False) == 26
 
 
 def test_window_writes_do_not_use_up_the_battery_hold():
