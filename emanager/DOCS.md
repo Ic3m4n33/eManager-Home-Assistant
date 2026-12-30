@@ -430,6 +430,34 @@ indoor sensor, near your lowest house temperature, or in frost close to the outd
 defrosting, forced hot water and sterilisation come first; at most 4 changes a day, 3 hours each. If you change a setting
 meanwhile, yours stays. After a restart eManager still remembers what to put back.
 
+#### Other heat pumps popular in the UK, Ireland and Poland
+
+eManager recognises these pumps by the integration's own fixed identifiers, so entity names don't matter. It offers the pump under
+**Found in your home** and fills in the readings that integration has. Work modes and limits are the same as above.
+
+| Heat pump | Home Assistant integration | Readings | Heating control | Hot water control |
+|---|---|---|---|---|
+| **Mitsubishi Ecodan** | MELCloud | yes | room or flow temperature; not when the zone runs on its curve | yes |
+| | MELCloud Home (HACS) | yes | room temperature; not in flow or curve mode | yes |
+| | MELCloud Home (built in) | yes | no: it doesn't say what the number means | yes |
+| **Vaillant** | myVAILLANT (HACS) | yes | room temperature; with a schedule, a 3-hour Quick Veto | yes |
+| **Daikin Altherma** | Daikin Onecta, Daikin Altherma (HACS) | yes | curve shift, room or flow temperature | yes |
+| **Samsung EHS** | SmartThings | yes | room or flow temperature; not in Auto | yes |
+| **Viessmann** | ViCare | yes | curve shift | yes |
+| **Grant Aerona** | Grant Aerona3 (HACS) | yes | no: the integration can't shift the curve | yes |
+| | ecoNET24 (HACS) | yes | curve shift or fixed flow temperature | yes |
+| **Bosch / Worcester / Buderus** | EMS-ESP, Bosch HomeCom (HACS) | yes | room temperature | EMS-ESP: Comfort or Auto mode; HomeCom: Manual mode |
+| **LG Therma V** | LG ThinQ, LG Heat Pump (HACS) | yes | room or flow temperature; Modbus: curve shift or flow temperature | yes |
+| **NIBE** | Nibe Heat Pump, myUplink | yes (myUplink S series: pick them from the list) | curve offset | no: it depends on the comfort level chosen in the pump |
+| **Midea and related** | Midea AC LAN (HACS) | yes | room or flow temperature; not when the zone runs on its curve | yes |
+| **Hitachi Yutaki** | Hitachi (HACS) | yes | room temperature | yes |
+| **Stiebel Eltron** | Stiebel Eltron ISG (HACS) | yes | room temperature | yes |
+| **Alpha Innotec / Novelan** | Luxtronik (HACS) | yes | curve shift | yes |
+
+If an integration doesn't report the outdoor temperature (SmartThings, LG ThinQ), choose an outdoor sensor in the pump's settings: without it
+eManager leaves the heating alone. A pump connected in another way, for example through your own ESPHome or MQTT controller, is read only:
+pick its readings from the list. The pump's card always says what eManager doesn't change and why.
+
 #### EV chargers popular in the UK
 
 eManager has ready templates for these chargers: it recognises the integration from the entity names and fills in

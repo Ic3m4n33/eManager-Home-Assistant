@@ -18,6 +18,7 @@ from datetime import date, datetime, time
 
 from ..i18n import CURRENCIES
 from ..inputs import Rate, Tariff, rate_from_row
+from . import pompy
 from .config import Entities, LiveConfig
 
 # ----------------------------------------------------------------------------------------------
@@ -310,8 +311,8 @@ CATALOG = {
              "inny": ({"pl": "Inna", "en": "Other"}, [])}),
     "pompa_ciepla": C("Pompa ciepła", "Heat pump", "heat", "Ogrzewanie i ciepła woda z pompy ciepła.", "Heating and hot water from a heat pump.",
                       ["moc", "temperatura", "temp_zasilania", "tryb", "co_grzeje", "temp_pokoju", "moc_cieplna", "odszranianie", "temp_zewn_pompy", "temp_powrotu", "sprezarka"],
-                      {"panasonic_heishamon": (DRIVERS["panasonic_heishamon"]["label"], DRIVERS["panasonic_heishamon"]["words"]), "daikin": ("Daikin", ["daikin"]), "ecodan": ("Mitsubishi Ecodan", ["ecodan", "melcloud"]),
-                       "samsung": ("Samsung", ["samsung"]), "vaillant": ("Vaillant", ["vaillant", "mypyllant"]), "inny": ({"pl": "Inna", "en": "Other"}, [])}),
+                      {"panasonic_heishamon": (DRIVERS["panasonic_heishamon"]["label"], DRIVERS["panasonic_heishamon"]["words"]), **pompy.MARKI,
+                       "inny": ({"pl": "Inna", "en": "Other"}, [])}),
     "ogrzewanie": C("Ogrzewanie i ciepła woda (Wiser)", "Heating and hot water (Wiser)", "heat",
                     "Podgląd z Wiser lub innych termostatów: czy woda się grzeje, temperatury pokoi i co teraz grzeje. "
                     "Wybierz ciepłą wodę i pokoje, które chcesz widzieć – eManager nie dobiera ich sam. Tylko odczyt: eManager nie steruje "
@@ -374,7 +375,7 @@ def entity_list(states: dict[str, dict], registry: dict | None = None) -> list[d
         r = reg.get(eid) or {}
         if isinstance(r, str):
             r = {"platforma": r}
-        out.append({"id": eid, "nazwa": a.get("friendly_name") or eid, "stan": st.get("state"),
+        out.append({"id": eid, "nazwa": a.get("friendly_name") or eid, "stan": st.get("state"), "temp": a.get("current_temperature"),
                     "jednostka": a.get("unit_of_measurement"), "domena": eid.split(".")[0],
                     "klasa": a.get("device_class") or r.get("klasa"),
                     "platforma": r.get("platforma") or "", "klucz": r.get("klucz") or r.get("uid") or "",
@@ -553,6 +554,9 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
     devof = {e["id"]: e.get("urzadzenie") or "" for e in entities}
     # Rejestr HA jest, a falownika tej marki w nim nie rozpoznaliśmy → NICZEGO nie wstawiamy po nazwach. Tylko propozycje.
     only_hint = category == "falownik" and any(e.get("platforma") for e in entities)
+    # Pompa z katalogu integracji: odczyty z szablonu, nigdy po samych nazwach (chyba że Home Assistant nie dał rejestru)
+    pump = pompy.wykryj(brand, entities, taken) if category == "pompa_ciepla" and brand in pompy.MARKI else None
+    only_hint = only_hint or category == "pompa_ciepla" and brand in pompy.MARKI and any(e.get("platforma") for e in entities)
     # Pompa z gotowym szablonem: wstawiamy tylko encje, które szablon zna, i tylko z jednej pompy; czujnik w domu wskazuje użytkownik
     drv = DRIVERS.get(brand) or {}
     exact_only, entry, entry_of = drv.get("kat") == "pompa_ciepla", None, {e["id"]: e.get("wpis") or "" for e in entities}
@@ -573,6 +577,9 @@ def detect(category: str, brand: str, entities: list[dict], taken: set[str] = fr
         if pick:
             taken = set(taken) | {pick}
             dev = dev or devof.get(pick, "")
+    for role, eid in (pump or {}).items():
+        best[role] = eid
+        cands[role] = [eid] + [i for i in cands[role] if i != eid]
     return {"encje": best, "kandydaci": cands}
 
 
@@ -586,7 +593,7 @@ NOT_INVERTER = {"backup", "hassio", "update", "person", "sun", "device_tracker",
 DISCOVERABLE = {
     "ciepla_woda": ["eddi", "iboost"],
     "ev": ["ocpp", "zappi", "zaptec_go", "zaptec_go2", "ohme", "wallbox", "easee", "hypervolt", "podpoint", "tesla"],
-    "pompa_ciepla": ["panasonic_heishamon", "ecodan", "vaillant", "daikin"],
+    "pompa_ciepla": ["panasonic_heishamon", *pompy.MARKI],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
 }
@@ -606,6 +613,12 @@ def suggest(entities: list[dict], devices: list[dict]) -> list[dict]:
             if (cat, b) in have:
                 continue
             words = CATALOG[cat]["brands"][b][1]
+            if b in pompy.MARKI:                              # po szablonie integracji; pompa bez czujnika mocy też jest w pełni dobra
+                got = pompy.wykryj(b, entities, used | seen) if pompy.na_pewno(b, entities) else None
+                if got:
+                    seen |= set(got.values())
+                    out.append({"kategoria": cat, "marka": b, "encje": {r: got[r] for r in CATALOG[cat]["roles"] if r in got}})
+                continue
             if b == "ocpp":     # ładowarka OCPP: encje z tym samym początkiem nazwy co „…_power_active_import”
                 pre = {e["id"].split(".", 1)[-1].split("power_active_import")[0] for e in entities if "power_active_import" in e["id"]}
                 mine = [e for e in entities if any(p and e["id"].split(".", 1)[-1].startswith(p) for p in pre)]
@@ -832,6 +845,10 @@ def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = froze
             raise DeviceError(f"Nie ma takiej encji w Home Assistant: {eid}", f"No such entity in Home Assistant: {eid}")
         ents[role] = eid
     for role in c["roles"]:
+        if cat == "pompa_ciepla":                              # wiele integracji (np. MELCloud) nie podaje mocy: wystarczy dowolny odczyt
+            if not any(ents.values()):
+                raise DeviceError("Wybierz przynajmniej jeden odczyt pompy", "Choose at least one reading of the pump")
+            continue
         if ROLES[role]["required"] and not ents.get(role) and (c["core"] or role == c["roles"][0]):
             raise DeviceError(f"Wybierz encję: {ROLES[role]['label']['pl']}", f"Choose an entity: {ROLES[role]['label']['en']}")
     params = {}
@@ -1101,7 +1118,7 @@ def catalog_for_ui() -> dict:
     return {"kategorie": {k: {kk: vv for kk, vv in c.items() if kk != "brands"} | {"marki": {b: n for b, (n, _) in c["brands"].items()}}
                           for k, c in CATALOG.items()},
             # podpowiedź o znakach mocy dla sterowników falownika (pokazywana pod wyborem marki)
-            "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")},
+            "znaki": {k: v["znaki"] for k, v in DRIVERS.items() if v.get("znaki")} | {k: pompy.opis(k) for k in pompy.MARKI},
             # odczyty, których integracja danej marki w ogóle nie ma – formularz ich nie pokazuje
             "brak": {k: [r for r in ROLES if _drv_missing(k, r)] for k in DRIVERS if any(_drv_missing(k, r) for r in ROLES)},
             "odczyty": {k: {"label": r["label"], "help": r["help"], "required": r["required"], "domains": r["domains"], "units": r["units"]}

@@ -579,7 +579,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     auto_plan = None if car is None else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, prows, now)
     from . import pompaplan as PP                          # pompa: kiedy brać mniej, a kiedy zrobić zapas ciepła
     from .pompa_ster import pump_device
-    pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [])), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
+    pump_plan = None if car is None else PP.policz(prows, car["control"], bool(pump_device(devices or [], _reg(client))), now, float(getattr(cfg, "main_fuse_a", 0) or 0))
     today_cost = AP.dolicz(today_cost, auto_plan, slot_now.date())
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).

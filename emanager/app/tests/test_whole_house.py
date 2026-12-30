@@ -14,6 +14,7 @@ from datetime import datetime, timedelta
 
 import pytest
 from test_battery_export_house import AMP, WIN, World
+from test_other_pumps import HOMES, House as Other
 from test_pump_control import Pump
 
 from domplan.ha import sterowniki as SW
@@ -220,6 +221,35 @@ def check(w):
 def test_a_day_in_the_house(monkeypatch, seed, share):
     order = ("oplacalnosc", "auto", "woda")[seed % 3]
     check(Dom(monkeypatch, seed, share, order, exp=(5.0, 14.5, 20.0)[seed // 3 % 3]).day())
+
+
+class OtherPump(Other):
+    """Pompa z katalogu w tym samym domu: SET5 = zmiana ogrzewania od zwykłego ustawienia, SET11 = temperatura ciepłej wody."""
+    brand = "melcloud"
+
+    def __init__(self, *_):
+        super().__init__(self.brand)
+        self.ids, keys = self.dev["encje"], list(HOMES[self.brand][2])
+        self.keys = {"SET5": keys[0], "SET11": keys[1]}
+        self.base, self.k = self.val(keys[0]), 3 / (self.val(keys[0]) - HOMES[self.brand][2][keys[0]])
+
+    def get(self, k):
+        return {"SET1": "on", "SET9": "Heat+DHW"}.get(k) or str((self.val(self.keys["SET5"]) - self.base) * self.k if k == "SET5" else self.val(self.keys["SET11"]))
+
+
+@pytest.mark.parametrize("seed,brand", list(enumerate(["melcloud", "melcloudhome", "mypyllant", "vicare", "ems_esp", "hitachi_yutaki", "luxtronik2", "stiebel_eltron_isg"])))
+def test_a_day_with_another_brand_of_pump(monkeypatch, seed, brand):
+    monkeypatch.setattr(OtherPump, "brand", brand)
+    monkeypatch.setitem(globals(), "Pump", OtherPump)
+    w = Dom(monkeypatch, 3 + seed, "sterowanie", exp=20.0)
+    w.hp.ids.setdefault("moc", "sensor.hpw")
+    w.hp.st.setdefault("sensor.hpw", {"state": "0", "attributes": {"unit_of_measurement": "W"}})
+    w.block, w.soc, w.room = ("17:00", "19:00", 50), 95, 21.0
+    w.hp.st[w.hp.ids["temp_zewn_pompy"]]["state"] = "5"
+    w.day()
+    assert w.hp.calls and {u for u, *_ in w.hp.calls} <= set(w.hp.keys.values())
+    w.hp.calls = [(None, {v: k for k, v in w.hp.keys.items()}[u], v) for u, _, v in w.hp.calls]
+    check(w)
 
 
 def test_pump_leaves_more_power_for_the_sale(monkeypatch):
