@@ -85,6 +85,22 @@ class BatterySpec:
 
 
 @dataclass(frozen=True)
+class Requirement:
+    """Życzenie: tyle kWh w baterii o danej chwili (od = do) albo przez cały czas od–do (zapas).
+    Kara jest tylko do wyboru planu i nigdy nie trafia do kosztów na ekranie."""
+    od: datetime
+    do: datetime
+    kwh: float
+    penalty_p: float                   # pensy za każdą brakującą kWh w każdej półgodzinie
+
+    def missing_p(self, t: datetime, soc_kwh: float) -> float:
+        return self.penalty_p * max(0.0, self.kwh - soc_kwh - 0.05) if self.od <= t <= self.do else 0.0
+
+    def holds(self, t: datetime) -> bool:
+        return self.od < self.do and self.od <= t <= self.do
+
+
+@dataclass(frozen=True)
 class SiteSpec:
     """Physical limits of the site, mostly filled in from the device profile."""
 
@@ -104,6 +120,7 @@ class SiteSpec:
 class HotWaterSpec:
     daily_need_kwh: float = 4.0        # heat needed in the cylinder per day
     ready_by_hour: int = 18            # must be hot by this local hour
+    skip_days: frozenset = frozenset() # dni, w których nikogo nie ma w domu: ciepła woda niepotrzebna
     diverter_max_w: float = 3000.0     # Eddi element
     oil_price_per_litre: float = 1.0   # £/L
     oil_kwh_per_litre: float = 10.35   # kerosene, approx.
@@ -146,6 +163,7 @@ class SlotPlan:
     heat_cost_p: float = 0.0
     oil_cost_p: float = 0.0               # oil part of heat_cost_p
     diverted_curtailed_kwh: float = 0.0   # solar that would have been wasted, sent to hot water
+    reserve: bool = False                 # „ładuj” trwa dalej, choć cel osiągnięty: bateria trzyma zapas (Requirement)
 
     def soc_pct(self, spec: BatterySpec, end: bool = True) -> float:
         kwh = self.soc_end_kwh if end else self.soc_start_kwh

@@ -356,6 +356,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     stt["zmiany_poza"] = PI.view(store, runner.local_now() if runner else datetime.now())
                 except Exception:  # noqa: BLE001
                     stt["zmiany_poza"] = []
+                stt["zamiary"] = store.intents_copy()      # to, co wpisał użytkownik – także zanim plan się przeliczy
                 return self._json({"status": stt, "wynik": store.snapshot()})
             if path == "/api/historia":
                 return self._json(list(reversed(store.history_list())))
@@ -672,6 +673,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     return self._json({"ok": False, "blad": e.msg}, getattr(e, "code", 400))
                 except Exception as e:  # noqa: BLE001 – HA nie odpowiada: nic nie zapisujemy
                     return self._json({"ok": False, "blad": {"pl": f"Nie udało się zapisać: {e}", "en": f"Couldn't write: {e}"}}, 502)
+            if path == "/api/zamiary":               # wyjazd, bateria na godzinę, zmywarka i pralka – zmienia tylko plan
+                from . import zamiary as ZM
+                try:
+                    store.set_intents(ZM.zmien(store.intents_copy(), self._body(), runner.local_now() if runner is not None else datetime.now()))
+                except (ZM.IntentError, DV.DeviceError) as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                store.wake.set()
+                return self._json({"ok": True, "zamiary": store.intents_copy()})
             if path == "/api/ev":                    # „Ładuj teraz” / „Wróć do taniego okna”
                 from . import ev as EV
                 body = self._body()

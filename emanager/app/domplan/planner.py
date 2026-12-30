@@ -185,6 +185,7 @@ class PlannerConfig:
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
     extra_entry_penalty: object = None       # callable(Slot, BatteryState) -> float
+    requirements: tuple = ()                 # życzenia użytkownika co do poziomu baterii (model.Requirement)
     end_value_p_per_kwh: float | None = None  # value of energy left at the end of the horizon
 
     def __post_init__(self):
@@ -244,6 +245,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         ac_room = max(ac_cap - slot.pv_kwh, 0.0)
         can_charge = not cfg.charge_allowed or cfg.charge_allowed(slot)
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
+        reserve = any(r.holds(slot.start) for r in cfg.requirements)
+        wanted = [r for r in cfg.requirements if r.od <= slot.start <= r.do]
 
         for s in range(lo, hi + 1):
             best_state = [INF] * len(states)
@@ -259,6 +262,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             options: dict[int, BatteryState] = {}
             if nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot)):
                 options[0] = BatteryState.HOLD
+            if reserve and can_charge:                 # zapas: okno ładowania trwa, bateria stoi, dom bierze z sieci
+                options[0] = BatteryState.CHARGE
             for d in range(max(math.floor(nat), 0) + 1, min(max_ch[s], hi - s) + 1) if can_charge else ():
                 options[d] = BatteryState.CHARGE
             if can_export:
@@ -270,11 +275,11 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                 f = flows_cache.get(d)
                 if f is None:
                     f = flows_cache[d] = slot_flows(site, slot, d * STEP_KWH)
-                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9:
+                if st is BatteryState.CHARGE and f.grid_to_battery_kwh <= 1e-9 and not (reserve and d == 0):
                     continue  # solar alone does this - that is just NORMAL
                 si = states.index(st)
                 tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s)
+                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not reserve
                 v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
                 if v < best_state[si]:
                     best_state[si] = v
@@ -290,6 +295,9 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                     if v < best_by_prev[pi]:
                         best_by_prev[pi] = v
                         arg_by_prev[pi] = arg_state[si]
+            if wanted:                                 # za mało w baterii o tej porze: kara, więc plan naładuje wcześniej
+                short = sum(r.missing_p(slot.start, s * STEP_KWH) for r in wanted)
+                best_by_prev = [v + short for v in best_by_prev]
             V_t[s] = best_by_prev
             ch_t[s] = arg_by_prev
         V_next = V_t
@@ -311,7 +319,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         out.append(SlotPlan(slot, st, soc, soc + delta,
                             f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
         soc += delta
-        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s)
+        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not any(r.holds(slot.start) for r in cfg.requirements)
         prev = NORMAL if part else states.index(st)
     return out
 
@@ -328,7 +336,7 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
     slot_cap = hw.diverter_max_w / 1000 * SLOT_HOURS
     days: dict = {}
     for i, p in enumerate(plans):
-        if p.slot.start.hour < hw.ready_by_hour:
+        if p.slot.start.hour < hw.ready_by_hour and p.slot.start.date() not in hw.skip_days:
             days.setdefault(p.slot.start.date(), []).append(i)
 
     for idxs in days.values():

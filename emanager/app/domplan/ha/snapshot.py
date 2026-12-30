@@ -128,7 +128,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         s = p.slot
         plan.append({
             "t": s.start.strftime("%Y-%m-%dT%H:%M"),
-            "stan": shown_state(p),
+            "stan": shown_state(p), **({"zapas": True} if p.reserve and p.soc_end_kwh - p.soc_start_kwh < 0.01 else {}),
             "bateria": round(100 * p.soc_end_kwh / cap, 1),
             "import": round(p.import_kwh, 3), "eksport": round(p.export_kwh, 3),
             "pv": round(s.pv_kwh, 3), "zu": round(s.load_kwh, 3),
@@ -215,6 +215,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "opcje": opcje, "warianty": warianty,
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
+        "zamiary": getattr(res, "intents", None),
         "auto_plan": {k: v for k, v in auto.items() if k != "sloty"} or None,
         "pompa_plan": getattr(res, "pump_plan", None),
         "okna_toczone": bool(getattr(res, "okna_toczone", False)),

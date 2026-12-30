@@ -272,6 +272,9 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
     from .ev import HEATER_A, fuse_headroom_a
     e = store.eddi_copy()
     do = datetime.fromisoformat(e["boost_do"]) if e.get("boost_do") else None
+    from . import zamiary as ZM
+    if now.date() in ZM.dni_bez_wody(ZM.normal(store.intents_copy())):         # wyjazd: nikt nie potrzebuje dziś ciepłej wody
+        return False
     if selling or not dogrzewa(d, store.control_copy()) or not OK.bateria_stoi(cfg, store.snapshot(), states, now):
         return False
     t = _num((states.get(d["encje"]["temperatura"]) or {}).get("state"))

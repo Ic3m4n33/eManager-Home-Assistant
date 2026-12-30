@@ -75,6 +75,7 @@ class Store:
         self.guard: dict = {}                      # ustawienia falownika zmienione poza eManager (pilnuj.json, pilnuj.py)
         self.sale: dict = {}                       # sprzedaż z baterii (sprzedaz.json): co trwa i co przywrócić
         self.pump: dict = {}                       # sterowanie pompą ciepła (pompa_ster.json): co trwa i co przywrócić
+        self.intents: dict = {}                    # zamiary domowników (zamiary.json): wyjazd, bateria na godzinę, zmywarka i pralka
         self.sale_info: dict | None = None         # czy z tego falownika da się sprzedawać
         self.eddi: dict = {}                       # stan sterowania grzałką (eddi.json): tryb teraz, nadwyżka słońca
         self.writes: list = []                    # ślad zmian w falowniku: kiedy, co, z czego na co, czy potwierdzone
@@ -148,7 +149,7 @@ class Store:
                     self.eddi = dict(json.loads(dp.read_text()) or {})
             except (ValueError, OSError):
                 pass
-            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump")):
+            for name, attr in (("sprawdzenie.json", "verify"), ("zegar.json", "clock"), ("pilnuj.json", "guard"), ("sprzedaz.json", "sale"), ("pompa_ster.json", "pump"), ("zamiary.json", "intents")):
                 try:
                     vp = self._p(name)
                     if vp.exists():
@@ -189,7 +190,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json")
+                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -226,7 +227,7 @@ class Store:
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "limit_dzienny": 4}
-            self.verify, self.clock, self.guard = {}, {}, {}
+            self.verify, self.clock, self.guard, self.intents = {}, {}, {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self.wcount = {}
             self._load()
@@ -500,6 +501,20 @@ class Store:
         with self.lock:
             self.pump.update(json.loads(json.dumps(kw)))
             self._save("pompa_ster.json", self.pump)
+
+    def intents_copy(self) -> dict:
+        with self.lock:
+            return json.loads(json.dumps(self.intents))
+
+    def set_intents(self, new: dict, was: dict | None = None) -> bool:
+        """was: stan, od którego zaczęło się przeliczenie – gdy użytkownik zmienił coś w międzyczasie, jego zmiana wygrywa."""
+        with self.lock:
+            if was is not None and was != self.intents:
+                return False
+            if new != self.intents:
+                self.intents = new
+                self._save("zamiary.json", new)
+            return True
 
     def eddi_copy(self) -> dict:
         with self.lock:

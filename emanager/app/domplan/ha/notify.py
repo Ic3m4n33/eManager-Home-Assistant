@@ -14,7 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
-            "tydzien": True, "bledy": True, "jezyk": "", "zmiany_czest": "kazda"}
+            "tydzien": True, "bledy": True, "zamiary": True, "jezyk": "", "zmiany_czest": "kazda"}
 
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
@@ -141,6 +141,15 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
             msg += (f" Ładowanie wymuszone poza tanim oknem: {kwh:.1f} kWh ≈ {_money(cost)}." if pl else
                     f" Forced charging outside the cheap window: {kwh:.1f} kWh ≈ {_money(cost)}.")
         out.append(("rano", "🔋 eManager" if (full and not slow and not forced) else "⚠ eManager", msg, today))
+
+    if s["zamiary"]:                                       # zaplanowana zmywarka albo pralka: teraz trzeba ją włączyć
+        from .zamiary import powiadom
+        for w in powiadom(snap, now):
+            key, what = "sprzet_" + w["rodzaj"], {"zmywarka": ("zmywarkę", "the dishwasher"), "pralka": ("pralkę", "the washing machine"),
+                                                  "suszarka": ("suszarkę", "the tumble dryer")}[w["rodzaj"]]
+            if sent.get(key) != w["plan"]:
+                out.append((key, "🧺 eManager", f"Włącz teraz {what[0]}. To najtańsza pora: ok. {_money(w['plan_p'] or 0)}." if pl else
+                            f"Switch on {what[1]} now. This is the cheapest time: about {_money(w['plan_p'] or 0)}.", w["plan"]))
 
     if s["olej"] and snap and snap.get("olej_litry") is not None and now.hour >= 9 and sent.get("olej") != today:
         litres, prog = float(snap["olej_litry"]), float(s["olej_prog"])
