@@ -43,15 +43,17 @@ def test_scale_of_a_blend_uses_the_blend():
     assert L.pv_scale() == pytest.approx(1.0, abs=0.15)      # stare: 0,6
 
 
-def test_scale_does_not_change_during_the_night():
+def test_scale_does_not_jump_during_the_night():
     ratio = {1: .5, 2: .6, 3: .7, 4: .8, 5: 1.1, 6: 1.2, 7: 1.3, 8: 1.4}
-    seen = set()
+    seen = []
     for hm in ((1, 0), (4, 0), (4, 30), (7, 30)):
         now = datetime(2026, 12, 26, *hm)
         arch, act = _data({d: (4, {"glowna": 4}, 4 * r) for d, r in ratio.items()}, now)
         L = learn(arch, act, now, IDS)
-        seen.add((L.pv_days, L.pv_scale(), L.pv_spread()))
-    assert len(seen) == 1 and next(iter(seen))[0] == 7
+        seen.append((L.pv_scale(), *L.pv_spread()))
+        assert L.pv_days == 7
+    # nauka przesuwa się równo przez całą dobę, więc przez noc zmienia się tylko odrobinę (kiedyś: skok o 04:30)
+    assert all(max(abs(x - y) for x, y in zip(a, b)) < .015 for a, b in zip(seen, seen[1:]))
 
 
 def test_days_with_panels_off_are_ignored():

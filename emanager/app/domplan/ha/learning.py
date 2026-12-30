@@ -26,6 +26,7 @@ MIN_LOAD_DAYS = 3        # od tylu dni zużycie jest korygowane
 PV_HALF_LIFE = 10.0
 LOAD_HALF_LIFE = 7.0
 LEARN_DAYS = 7           # tyle ostatnich PEŁNYCH dni bierze udział w nauce
+BLEND_DAYS = 2           # nauka z dziś, wczoraj i przedwczoraj przechodzi w siebie płynnie (bez skoku o północy)
 SHRINK = 8.0             # „ściąganie do zera”: waga n / (n + SHRINK)
 
 
@@ -97,7 +98,7 @@ def _trusted_scale(r: np.ndarray, w: np.ndarray) -> float:
 def window_start(now: datetime) -> datetime:
     """Początek danych do nauki: zawsze północ. Okno liczone od bieżącej półgodziny gubiło najstarszy dzień
     o 04:30 (< 40 z 48 półgodzin), więc korekta słońca skakała w środku nocnego ładowania bez nowych danych."""
-    return datetime.combine(now.date() - timedelta(days=LEARN_DAYS), time(0))
+    return datetime.combine(now.date() - timedelta(days=LEARN_DAYS + BLEND_DAYS), time(0))
 
 
 def _source_pv(f: dict, mode: dict | None, ids: list[str]) -> float | None:
@@ -116,11 +117,52 @@ def _source_pv(f: dict, mode: dict | None, ids: list[str]) -> float | None:
 
 
 def learn(archive: dict, actual: list, now: datetime, ids: list[str] | tuple = ("glowna",)) -> Learned:
-    """archive: {"YYYY-MM-DDTHH:MM": {"pv": kWh, "zu": kWh, ...}} – surowe prognozy z wyprzedzeniem;
+    """Nauka bez skoku o północy. Jeden nowy dzień potrafił zmienić mnożnik słońca z 1,0 na 1,5 między 23:56 a 00:01
+    (koszt 48 h: −£1,08), bo o północy cały dochodził do nauki, a najstarszy cały z niej wypadał. Teraz liczy się
+    średnia z nauki na koniec trzech ostatnich dni, z wagami przesuwającymi się równo przez dobę: o 00:00 nowy dzień
+    waży zero, a potem rośnie."""
+    f = (now - datetime.combine(now.date(), time(0))) / timedelta(days=1)
+    parts = [(_learn_until(archive, actual, now.date() - timedelta(days=k), ids), w / BLEND_DAYS)
+             for k, w in enumerate((f, *[1.0] * (BLEND_DAYS - 1), 1 - f))]
+    L = parts[0][0]                                     # dane do pokazania (dni, trafność) – najnowsze
+    on = [(p, w) for p, w in parts if p.pv_active]
+    if on:
+        scales = sum(w * p.pv_scale() for p, w in parts)           # nauka jeszcze nieczynna = bez korekty (×1)
+        n = sum(w for _, w in on)
+        low, high = [sum(w * p.pv_spread()[i] for p, w in on) / n if n else on[0][0].pv_spread()[i] for i in (0, 1)]
+        L.pv_days, L.pv_k = max(p.pv_days for p, _ in on), scales
+        L.pv_p10, L.pv_p90 = low * scales, high * scales
+        L.pv_p50 = scales if L.pv_p50 is None else L.pv_p50
+    L.load_bias = [round(sum(w * p.load_bias[h] for p, w in parts if p.load_active), 4) for h in range(24)] \
+        if any(p.load_active for p, _ in parts) else L.load_bias
+    L.load_days = max(p.load_days for p, _ in parts)
+    L.pv_mode = _blend_modes([(p.pv_mode, w) for p, w in parts], ids)
+    return L
+
+
+def _blend_modes(modes: list, ids: list[str] | tuple) -> dict | None:
+    """Wybór źródeł prognozy też zmienia się stopniowo: wagi są średnią z kolejnych dni."""
+    first = lambda m: (m["wagi"] if m["tryb"] == "mix" else {m["id"]: 1.0}) if m else {ids[0]: 1.0} if ids else {}      # noqa: E731
+    new = modes[0][0]
+    old = [m for m, _ in modes if m]
+    if not old or all(m and first(m) == first(new) for m, _ in modes):
+        return new
+    out: dict = {}
+    for m, w in modes:
+        for i, v in first(m).items():
+            out[i] = out.get(i, 0.0) + w * v
+    base = new or old[0]
+    return {"tryb": "mix", "wagi": {i: round(v, 4) for i, v in out.items() if v > 0}, "blad": base["blad"],
+            "blad_najlepszego": base.get("blad_najlepszego", base["blad"])}
+
+
+def _learn_until(archive: dict, actual: list, today, ids: list[str] | tuple) -> Learned:
+    """Czego nauczyły go pełne dni przed `today` (LEARN_DAYS ostatnich).
+    archive: {"YYYY-MM-DDTHH:MM": {"pv": kWh, "zu": kWh, ...}} – surowe prognozy z wyprzedzeniem;
     actual: [(start, zużycie kWh | None, PV kWh | None)] – pomiary;
     ids: źródła prognozy słońca dodane w Urządzeniach – inne (np. dawny zapis zachmurzenia) się nie liczą."""
     L = Learned()
-    today = now.date()
+    actual = [x for x in actual if today - timedelta(days=LEARN_DAYS) <= x[0].date() < today]
     L.sources, L.pv_mode = score_sources(archive, actual, today, ids)
     pairs = []
     for t, zu, pv in actual:
