@@ -778,7 +778,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 low = max(SP.normal(store.control.get("sprzedaz"))["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
                 if soc is None or soc < low + 5:
                     return self._json({"ok": False, "blad": {"pl": f"Do próby bateria musi mieć co najmniej {low + 5:.0f}%.", "en": f"The test needs the battery at {low + 5:.0f}% or more."}}, 409)
-                if plan_state_now(store.snapshot(), now) == "charge" or store.ev_copy().get("trzyma"):
+                if plan_state_now(store.snapshot(), now) in ("charge", "hold") or store.ev_copy().get("trzyma"):
                     return self._json({"ok": False, "blad": {"pl": "Teraz bateria się ładuje albo jest trzymana. Zrób próbę później.",
                                                              "en": "The battery is charging or being held now. Run the test later."}}, 409)
                 store.sale_update(test_do=(now + _td(minutes=SP.TEST_MIN + 1)).strftime("%Y-%m-%dT%H:%M:00"))

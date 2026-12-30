@@ -34,7 +34,7 @@ def _month_summary(rows: list[dict], month: str) -> dict | None:
             "koszt_p": round(cost, 1), "na_dzien_p": round(per_day, 1), "szacunek_miesiac_p": round(per_day * n_days, 1),
             "import_kwh": _sum(rows, "import_kwh"), "eksport_kwh": _sum(rows, "eksport_kwh"),
             "pv_kwh": _sum(rows, "pv_kwh"), "zu_kwh": _sum(rows, "zu_kwh"),
-            "samowystarczalnosc": _self({k: sum(r.get(k) or 0 for r in rows) for k in ("zu_kwh", "import_kwh", "eksport_kwh", "pv_kwh")}),
+            "samowystarczalnosc": _self({k: sum(r.get(k) or 0 for r in rows) for k in ("zu_kwh", "import_kwh", "eksport_kwh", "eksport_bat_kwh", "pv_kwh")}),
             "cykle": round(sum(r.get("cykle") or 0 for r in rows), 1)}
 
 
@@ -49,7 +49,7 @@ def _self(r: dict) -> int | None:
     from .live import self_sufficiency
     if r.get("zu_kwh") is None or r.get("import_kwh") is None:
         return r.get("samowystarczalnosc")
-    return self_sufficiency(r.get("pv_kwh") or 0.0, r["import_kwh"], r.get("eksport_kwh") or 0.0, r["zu_kwh"])
+    return self_sufficiency(r.get("pv_kwh") or 0.0, r["import_kwh"], r.get("eksport_kwh") or 0.0, r["zu_kwh"], r.get("eksport_bat_kwh") or 0.0)
 
 
 def halves(actual, soc_hist, meter=None) -> dict:
@@ -76,7 +76,7 @@ def halves(actual, soc_hist, meter=None) -> dict:
 def history(days: dict, halves_by_day: dict, standing: float, today: date) -> dict:
     """Dane do karty Historia (osobne zapytanie, tylko gdy otwarta zakładka Raporty): wszystkie zapisane dni
     z kosztem jak na rachunku i półgodziny ostatnich tygodni."""
-    keep = ("data", "koszt_p", "energia_p", "import_kwh", "eksport_kwh", "pv_kwh", "zu_kwh", "samowystarczalnosc", "z_licznika")
+    keep = ("data", "koszt_p", "energia_p", "import_kwh", "eksport_kwh", "eksport_bat_kwh", "pv_kwh", "zu_kwh", "samowystarczalnosc", "z_licznika")
     rows = [{k: r.get(k) for k in keep} for r in
             (_with_standing(dict(v, data=k), standing) for k, v in sorted(days.items()) if v.get("zu_kwh") is not None)]
     return {"dni": rows, "polgodziny": halves_by_day, "oplata_p": standing, "dzis": today.isoformat()}

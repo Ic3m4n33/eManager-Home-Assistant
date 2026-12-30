@@ -28,6 +28,7 @@ FAILS = 2                # tyle nieudanych prób dziennie → przerwa do jutra
 STALE_H = 3              # plan starszy niż tyle godzin – nie sprzedajemy
 NO_SOC_MIN = 10          # tyle minut bez odczytu baterii → koniec sprzedaży
 CHECK_MIN = 10           # po tylu minutach prąd musi już płynąć do sieci
+CAR_W = 500              # auto bierze więcej = ładuje się (tak samo w ev.py)
 TEST_MIN = 10            # krótka próba na prawdziwym falowniku
 RETRY_MIN = 15           # co ile ponawiamy nieudane przywracanie ustawień
 
@@ -416,14 +417,14 @@ def check(client, store, cfg, devices: list[dict], states: dict, now: datetime) 
     return store.sale_info
 
 
-def for_plan(store) -> dict | None:
+def for_plan(store, now: datetime | None = None) -> dict | None:
     """Co plan ma wiedzieć o sprzedaży. None = wyłączona. aktywna = plan może na nią liczyć, bo eManager ją wykona."""
     c = store.control_copy()
     m = mode(c)
     if m == "wyl":
         return None
     S, info = store.sale_copy(), getattr(store, "sale_info", None) or {}
-    paused = S.get("pauza") == datetime.now().strftime("%Y-%m-%d")
+    paused = S.get("pauza") == (now or datetime.now()).strftime("%Y-%m-%d")
     T = S.get("trwa") or {}
     return {"tryb": m, "min_soc": normal(c.get("sprzedaz"))["min_soc"], "aktywna": m == "sterowanie" and bool(info.get("moze")) and not paused,
             "trwa": bool(T) and not T.get("zamyka") and not T.get("test")}
@@ -503,6 +504,12 @@ def _notice(notice, key: str, pl: str, en: str) -> None:
         notice(key, pl, en)
 
 
+def _car(store, flow: dict | None) -> bool:
+    """Czy auto się ładuje albo bateria jest przez nie trzymana (ev.py)."""
+    held = (store.ev_copy() if hasattr(store, "ev_copy") else {}).get("trzyma")
+    return bool(held) or any(d.get("kategoria") == "ev" and (d.get("w") or 0) > CAR_W for d in (flow or {}).get("urzadzenia") or [])
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None, flow: dict | None = None) -> dict | None:
     """→ {"stan"}: „sprzedaje” / „konczy” (wtedy sterownik ładowania czeka), „proba”, „czeka”, „pauza” albo None."""
     S = store.sale_copy()
@@ -528,7 +535,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     starts = [t for t in S.get("starty") or [] if str(t)[:10] == day]
     if not test and (len(starts) >= MAX_STARTS or (_dt(S.get("koniec")) and now - _dt(S["koniec"]) < timedelta(minutes=REST_MIN))):
         return {"stan": "czeka"}
-    if (store.ev_copy() if hasattr(store, "ev_copy") else {}).get("trzyma"):      # bateria trzymana, bo auto się ładuje
+    if _car(store, flow):                                        # auto się ładuje: prąd z baterii poszedłby do auta, nie do sieci
         return {"stan": "czeka"}
     rows, bad, btn = settings(cfg, devices, states, SW.registry(client), now, want["od"], want["do"], want["cel"])
     store.sale_info = {"moze": bad is None, "powod": bad}
@@ -569,6 +576,7 @@ WHY = {"koniec": _b("koniec zaplanowanego czasu", "end of the planned time"), "p
        "plan": _b("plan się zmienił", "the plan changed"), "wylaczona": _b("sprzedaż została wyłączona", "selling was switched off"),
        "odczyt": _b("nie ma odczytu poziomu baterii", "there is no battery level reading"), "odmowa": _b("falownik nie przyjął ustawień", "the inverter didn't take the settings"),
        "inne": _b("ktoś zmienił ustawienia falownika", "someone changed the inverter settings"), "brak_pradu": _b("prąd nie popłynął do sieci", "no power went to the grid"),
+       "auto": _b("ładuje się auto", "the car is charging"),
        "stop": _b("eManager jest zatrzymywany", "eManager is being stopped"), "falownik": _b("zmienił się wybrany falownik", "the chosen inverter changed")}
 
 
@@ -587,6 +595,8 @@ def _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m,
     why = None
     if not T["test"] and m != "sterowanie":
         why = "wylaczona"
+    elif _car(store, flow):
+        why = "auto"
     elif T["bez_soc"] and now - _dt(T["bez_soc"]) >= timedelta(minutes=NO_SOC_MIN):
         why = "odczyt"
     elif entry and entry.get("wynik") in ("blad", "niepotwierdzone"):
@@ -639,6 +649,12 @@ def stop(client, store, cfg, states: dict, now: datetime, notice, why: str, T: d
         if n >= FAILS:
             _notice(notice, "sprzedaz_pauza:" + day, "Sprzedaż z baterii wstrzymana do jutra: " + WHY[why]["pl"] + ". Sprawdź falownik.",
                     "Battery export paused until tomorrow: " + WHY[why]["en"] + ". Check the inverter.")
+    if why == "auto" and hasattr(store, "ev_copy") and store.ev_copy().get("trzyma"):
+        held = (cfg.entities.inverter or {}).get("max_prad_rozladowania")
+        r = next((r for r in T["nast"] if r["encja"] == held), None)
+        if r and r.get("wroc", r["bylo"]) is not None:           # to samo ustawienie trzyma teraz ładowarka: ona odda wartość sprzed sprzedaży
+            store.ev_update(trzyma_bylo=_num(r.get("wroc", r["bylo"])))
+            r["zostaw"] = True
     if why == "inne":
         store.sale_update(nie_przed=T["do"])                     # do końca tego bloku ustawienia należą do użytkownika
     store.sale_update(trwa=T)

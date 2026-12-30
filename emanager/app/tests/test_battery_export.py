@@ -414,6 +414,21 @@ def test_whole_run_plans_selling_only_when_it_will_be_done():
     assert not [c for c in on["zmiany"] if c["klucz"] == "chg.export"]
 
 
+def test_never_charges_at_the_day_price_only_to_sell(monkeypatch):
+    """Eksport droższy niż dzienny import: bez tej granicy plan ładowałby z sieci w dzień, żeby sprzedać. Solis ma jedno okno ładowania, więc by tego nie zrobił."""
+    from domplan.ha import live as LV
+    s = slots(45)
+    s = [Slot(x.start, 0.0, 0.3, 8.5 if 1 <= i % 48 < 11 else 30, 45) for i, x in enumerate(s)]
+    b = Brain(SITE, PlannerConfig(export_allowed=lambda x: False), HotWaterSpec())
+    adapter = NS(export_allowed=lambda x: True)
+    info, on = LV._sale_plan(b, s, 18, BatteryState.NORMAL, NS(battery_min_pct=10, battery_kwh=20), adapter, {"tryb": "sterowanie", "aktywna": True, "min_soc": 50})
+    p = plan(SITE, s, 18, on)
+    assert info["bloki"] and any(x.state is BatteryState.EXPORT for x in p)
+    assert all(x.slot.import_p < 9 for x in p if x.state is BatteryState.CHARGE)
+    free = plan(SITE, s, 18, PlannerConfig(export_floor_kwh=10))
+    assert any(x.slot.import_p > 9 for x in free if x.state is BatteryState.CHARGE)      # bez granicy: błąd, który tu pilnujemy
+
+
 # ---- interfejs --------------------------------------------------------------------------------------------------
 def test_settings_page_saves_selling_only_after_confirmation(monkeypatch):
     import json

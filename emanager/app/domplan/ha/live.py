@@ -578,11 +578,15 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None):
     floor = max(sell["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
     on = replace(brain.cfg, export_allowed=adapter.export_allowed, export_floor_kwh=cfg.battery_kwh * floor / 100)
     plans, cost, keep = {}, {}, brain.cfg
-    for key, c in (("tak", on), ("nie", keep)):
+    for key in ("nie", "tak"):
+        c = on if key == "tak" else keep
         brain.cfg = c
         plans[key] = plan(brain.site, slots, soc_kwh, c, state)
         played, _ = brain.follow(Candidate(key, plans[key]), slots, soc_kwh, state)
         cost[key] = brain.cost(played, brain.hw) + brain.wear(played)
+        if key == "nie":       # sprzedaż nie dokłada ładowania droższego niż to, które i tak jest w planie
+            dear = [p.slot.import_p for p in plans[key] if p.state is BatteryState.CHARGE]
+            on = replace(on, charge_max_p=max(dear + [min(s.import_p for s in slots) + 0.5]))
     brain.cfg = keep
     gain = round(cost["nie"] - cost["tak"], 1)
     found = blocks(plans["tak"], brain.site, floor)
@@ -769,13 +773,16 @@ def shown_state(p) -> str:
     return p.state.value
 
 
-def self_sufficiency(pv: float, imp: float, exp: float, use: float) -> int | None:
+def self_sufficiency(pv: float, imp: float, exp: float, use: float, sold: float = 0.0) -> int | None:
     """Ile % prądu domu to własne słońce. Sam wzór „1 − pobór ÷ zużycie” dawał 0% w każdy dzień, w którym bateria
     ładuje się nocą z sieci: pobór (z ładowaniem i stratami) jest wtedy większy niż zużycie. Dlatego liczymy udział
     słońca w całej energii, którą dom dostał (słońce + sieć). Drugi wzór zostaje dla dni na baterii naładowanej
-    słońcem dzień wcześniej."""
+    słońcem dzień wcześniej. sold: prąd sprzedany z baterii – dom go nie zużył, więc nie zmniejsza udziału słońca
+    ani nie liczy się jako kupiony dla domu."""
     if use <= 0.1:
         return None
+    sold = min(max(sold, 0.0), exp)
+    imp, exp = max(0.0, imp - sold), exp - sold
     own = max(0.0, pv - exp)
     share = own / (own + imp) if own + imp > 0.05 else 0.0
     return round(100 * min(1.0, max(share, 1 - imp / use)))
@@ -845,7 +852,7 @@ def _days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now, days: int = 7, s
         d0 = slot_now.replace(hour=0, minute=0) - timedelta(days=back)
         end = min(d0 + timedelta(days=1), slot_now)
         t, pv_s = d0, 0.0
-        zu_s = imp = exp = cost = b_in = b_out = pot = 0.0
+        zu_s = imp = exp = cost = b_in = b_out = pot = earned = sold = 0.0
         done = total = 0
         while t < end:
             total += 1
@@ -853,6 +860,8 @@ def _days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now, days: int = 7, s
             r = _slot_money(cfg, site, t, a, s0, s1, cap, meter)
             if r is not None and a and a[0] is not None and a[1] is not None:
                 pv_s += a[1]; zu_s += a[0]; imp += r[0]; exp += r[1]; cost += r[2]
+                earned += r[1] * cfg.tariff.export_at(t)
+                sold += max(0.0, r[1] - max(0.0, a[1] - a[0]))          # oddane ponad nadwyżkę słońca = z baterii
                 if s0 is not None and s1 is not None:
                     dk = (s1 - s0) * cap / 100                            # energia zmagazynowana (+) / oddana (−)
                     b_in += max(0.0, dk); b_out += max(0.0, -dk)
@@ -864,8 +873,9 @@ def _days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now, days: int = 7, s
             continue
         out.append({"data": d0.strftime("%Y-%m-%d"), "dzis": back == 0, "pv_kwh": round(pv_s, 1), "zu_kwh": round(zu_s, 1),
                     "import_kwh": round(imp, 1), "eksport_kwh": round(exp, 1), "koszt_p": round(cost, 1),
-                    "samowystarczalnosc": self_sufficiency(pv_s, imp, exp, zu_s),
-                    "srednia_cena_p": round((cost + exp * cfg.tariff.export_pence) / imp, 1) if imp > 0.1 else None,
+                    "samowystarczalnosc": self_sufficiency(pv_s, imp, exp, zu_s, sold),
+                    "eksport_bat_kwh": round(sold, 1),
+                    "srednia_cena_p": round((cost + earned) / imp, 1) if imp > 0.1 else None,
                     "bateria_in_kwh": round(b_in, 1), "bateria_out_kwh": round(b_out, 1),
                     "cykle": round(b_in / cap, 2) if cap else None,
                     # sprawność paneli: produkcja ÷ produkcja przy czystym niebie (pogoda + stan paneli)
@@ -1435,7 +1445,7 @@ class Runner:
             if SP.mode(self.store.control_copy()) == "wyl":
                 return None
             SP.check(self.client, self.store, self.cfg, DV.all_devices(self.cfg, self.store.devices_copy()), self.client.states(), self.local_now())
-            return SP.for_plan(self.store)
+            return SP.for_plan(self.store, self.local_now())
         except Exception as e:  # noqa: BLE001 – plan ma powstać także bez sprzedaży
             self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
             return None

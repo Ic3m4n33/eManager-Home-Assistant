@@ -297,7 +297,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
     # koszt TERAZ (pensy na godzinę): pobór × cena w tej chwili, oddawanie × cena eksportu
     tariff, price, exp_p, cost_ph = getattr(cfg, "tariff", None), None, None, None
     if tariff is not None and tariff.import_rates and grid is not None:
-        price, exp_p = tariff.import_at(now or datetime.now()), tariff.export_pence
+        price, exp_p = tariff.import_at(now or datetime.now()), tariff.export_at(now or datetime.now())
         cost_ph = round(grid / 1000 * price if grid >= 0 else grid / 1000 * exp_p, 1)
     # obciążenie przyłącza: prąd przez bezpiecznik w amperach (230 V) – w obie strony, bo oddawanie też go obciąża
     fuse, conn = float(getattr(cfg, "main_fuse_a", 0) or 0), None

@@ -30,6 +30,8 @@ async function open(b, size, lang, step) {
     x.wynik.czas = new Date(Date.now() - [0, 1, 12, 59][i % 4] * 6e4).toISOString().slice(0, 19);
     x.wynik.ogrzewanie = {pokoje: Array.from({length: 11}, (_, k) => ({nazwa: "Pokój " + k, grzeje: (k + i) % 2 === 0, temp: 19 + k / 3, cel: 20})), pokoi: 11, grzeje: 5};
     if (i % 4 === 2 && x.wynik.noc) Object.assign(x.wynik.noc, {zdazy: false, koniec_proc: 88, moc_kw: 2.1});
+    const day = String(x.wynik.czas).slice(0, 10);                         // sprzedaż z baterii: kafelek w „Dziś w nocy” pojawia się i znika
+    x.wynik.sprzedaz = {tryb: "sterowanie", aktywna: true, min_soc: 50, zysk_p: 60, bloki: i % 3 ? [{od: day + "T16:00", do: day + "T19:00", z: 90, cel: 50, kwh: 5}] : []};
     r.fulfill({json: x}); });
   const inv = (n, i) => ({id: n + i, marka: "solis", nazwa: `${n} ${i}`, pelna: `${n} ${i}`, model: "S5", producent: n, integracja: n.toLowerCase(), integracja_nazwa: n, dziala: true});
   const con = ["Solis", "GivEnergy", "Fox"].map((n, k) => ({integracja: n.toLowerCase(), nazwa: n, pewne: k < 2, falowniki: [1, 2, 3, 4, 5, 6].map((i) => inv(n, i))}));

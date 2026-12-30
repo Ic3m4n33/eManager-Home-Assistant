@@ -24,7 +24,7 @@ KEYS_EN = {
  "cena": "price", "cena_eks": "export_price", "ciepla_woda": "hot_water", "cieplo": "heat", "cykle": "cycles", "cykle_dzien": "cycles_per_day",
  "cykle_razem": "cycles_total", "czas": "time", "czas_s": "duration_s", "data": "date", "decyzja": "decision", "dni": "days",
  "dni_historii": "history_days", "dni_w_miesiacu": "days_in_month", "do": "to", "do_godz": "until", "do_teraz_p": "so_far_p",
- "dodatkowe": "extra_devices", "dziennik": "log", "dzis": "today", "eksport": "export", "eksport_kwh": "export_kwh", "eksport_p": "export_p",
+ "dodatkowe": "extra_devices", "dziennik": "log", "dzis": "today", "eksport": "export", "eksport_kwh": "export_kwh", "eksport_bat_kwh": "export_battery_kwh", "eksport_p": "export_p",
  "eksport_pensy": "export_pence", "encje": "entities", "falownik": "inverter", "grzalka_droga_p": "immersion_peak_p",
  "grzalka_tania_p": "immersion_cheap_p", "jak": "how", "jednostka": "unit", "jezyk": "language", "jutro_p": "tomorrow_p",
  "kategoria": "category", "klucz": "key", "konfiguracja": "configuration", "koniec_dnia_p": "end_of_day_p", "koszt_dzis": "cost_today",
@@ -129,7 +129,7 @@ def bundle(store, cfg, lang: str = "pl") -> dict:
 
 
 def days_csv(store, standing: float = 0.0, lang: str = "pl") -> str:
-    cols = ["data", "koszt_p", "energia_p", "oplata_stala_p", "import_kwh", "eksport_kwh", "pv_kwh", "zu_kwh",
+    cols = ["data", "koszt_p", "energia_p", "oplata_stala_p", "import_kwh", "eksport_kwh", "eksport_bat_kwh", "pv_kwh", "zu_kwh",
             "samowystarczalnosc", "bateria_in_kwh", "bateria_out_kwh", "cykle", "z_licznika"]
     out = io.StringIO()
     w = csv.writer(out)

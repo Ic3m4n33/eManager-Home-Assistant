@@ -177,6 +177,7 @@ class PlannerConfig:
     # holds the battery inside its TOU charge window even at 0 A). From the adapter.
     normal_blocks_discharge: object = None   # callable(Slot) -> bool
     export_allowed: object = None            # callable(Slot) -> bool
+    charge_max_p: float | None = None        # nie ładuj z sieci drożej (sprzedaż nie może opierać się na ładowaniu w drogich godzinach)
     export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
@@ -236,6 +237,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         entry_cost = [cfg.entry_penalty_p[st] + (cfg.extra_entry_penalty(slot, st)
                       if cfg.extra_entry_penalty else 0.0) for st in states]
         ac_room = max(ac_cap - slot.pv_kwh, 0.0)
+        can_charge = cfg.charge_max_p is None or slot.import_p <= cfg.charge_max_p + 1e-6
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
 
         for s in range(lo, hi + 1):
@@ -252,7 +254,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             options: dict[int, BatteryState] = {}
             if nd < -1e-9:
                 options[0] = BatteryState.HOLD
-            for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1):
+            for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1) if can_charge else ():
                 options[d] = BatteryState.CHARGE
             if can_export:
                 for d in range(-min(max_dis, max(s - lo_exp, 0)), min(math.ceil(nat), 0)):
@@ -333,8 +335,9 @@ def plan_hot_water(plans: list[SlotPlan], hw: HotWaterSpec) -> None:
             p = plans[i]
             if p.curtailed_kwh > 0:
                 chunks.append((0.0, i, "curtailed", min(p.curtailed_kwh, slot_cap)))
-            if p.export_kwh > 0:
-                chunks.append((p.slot.export_p, i, "export", p.export_kwh))
+            sun = p.export_kwh if p.state is not BatteryState.EXPORT else min(p.export_kwh, max(0.0, p.slot.pv_kwh - p.slot.load_kwh))
+            if sun > 0:                                # prąd sprzedawany z baterii to nie nadwyżka słońca
+                chunks.append((p.slot.export_p, i, "export", sun))
             chunks.append((p.slot.import_p, i, "grid", slot_cap))
         chunks.sort(key=lambda c: c[0])
 
