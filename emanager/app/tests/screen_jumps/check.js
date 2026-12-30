@@ -37,6 +37,10 @@ async function open(b, size, lang, step) {
     // plan auta: raz bez auta, raz z jedną, raz z kilkoma godzinami i brakiem
     x.wynik.pompa_plan = i % 5 ? {wykonuje: i % 2 > 0, sprzedaz_oplaca: null, godziny: Array.from({length: i % 3}, (_, k) => ({od: day + "T1" + k + ":00", do: day + "T1" + k + ":30", zamiar: ["oszczedzaj", "magazynuj"][k], zysk_p_kwh: 9.5}))} : null;
     x.wynik.okna_toczone = i % 2 > 0;
+    // zamiary: zapisane życzenia te same, za to wyliczenia zmieniają się i raz ich nie ma
+    x.status.zamiary = {wyjazd: null, pelna: {o: "17:00", proc: 100, codziennie: true}, sprzety: {}, zlecenia: [{rodzaj: "pralka", start: day + "T13:00"}]};
+    x.wynik.zamiary = {pelna: i % 3 ? {o: "17:00", proc: 100, bedzie_proc: [100, 71][i % 2], koszt_p: 40 + i} : null,
+      sprzety: ["zmywarka", "pralka", "suszarka"].map((r) => ({rodzaj: r, kwh: 1, h: 2, skad: "domyslne", noc: false, start: day + "T13:00", koszt_p: i, teraz_p: i % 2 ? 30 : i, godziny: [[day + "T13:00", i], [day + "T14:00", 9]]}))};
     // ocena dnia: te same dni (nowy dochodzi raz na dobę), za to inne powody i długość tekstu
     x.wynik.powtorka = {dni: [0, 1, 2].map((k) => [["nic", "slonce_mniej", "bateria"][(k + i) % 3], k]).map(([powod, k]) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
       ocena: {slowo: ["bardzo_dobra", "slaba", "dobra"][k], strata_p: 40, powod, powod_p: 30, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};

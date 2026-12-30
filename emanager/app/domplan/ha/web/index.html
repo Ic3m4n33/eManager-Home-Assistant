@@ -347,6 +347,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .htip{position:absolute;top:6px;z-index:5;min-width:170px;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.97);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--sep);box-shadow:0 10px 28px -10px rgba(0,0,0,.45);font-size:12.5px;pointer-events:none;display:flex;flex-direction:column;gap:4px}
 [data-theme=dark] .htip{background:rgba(16,22,40,.96)}
 .pcrow{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--sep)}.pcrow>span>span{display:block}.hpw p+.pcrow,.hpw p+.field{margin-top:14px}.pcst{display:flex;align-items:center;gap:6px}.pcst b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums}.pcst .icon-btn{font-size:20px;min-width:44px;min-height:44px}.pcgo{grid-column:1/-1;justify-self:end}
+.zam h3{margin:22px 0 4px;font-size:15px}.zam details{margin:0 0 6px;border-top:0;padding-top:0}.zam details[open]{padding-bottom:6px}.zform{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 14px;margin:8px 0}.zam .btn{min-height:44px}@media (max-width:520px){.zam .pcrow{grid-template-columns:1fr}.zam .zact .btn{width:100%;justify-content:center}}
 .hpb{cursor:pointer}.hpb:hover{background:var(--fill)}.hpb .h3l-l svg{margin-left:auto;flex:none}.hcwp{position:relative}.hcwp svg{touch-action:pan-y;display:block}.hpw h3{margin:20px 0 8px;font-size:15px}.hpw .hnav{margin:6px 0 12px}.hptiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hptiles .big{font-size:22px;white-space:nowrap}@media (max-width:480px){.hptiles .htile{padding:10px}.hptiles .big{font-size:17px}}
 .htip[hidden]{display:none}   /* bez tego display:flex wygrywał z „hidden” i pusta podpowiedź wisiała w rogu */
 .htip b{font-weight:600;margin-bottom:2px}.htip span{display:flex;align-items:center;gap:7px;color:var(--text2)}.htip i{width:9px;height:9px;border-radius:3px;flex:none}
@@ -775,7 +776,23 @@ const T = {
   src_mode_best:"Plan korzysta z jednego źródła – na minionych dniach było wyraźnie dokładniejsze niż mieszanka.", src_mode_mix:"Plan korzysta z mieszanki – żadne źródło nie było od niej wyraźnie dokładniejsze.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
   dt_time:"Czas", dt_batt:"Bateria", dt_pv:"Słońce", dt_use:"Zużycie", dt_grid:"Z sieci", dt_exp:"Do sieci", dt_price:"Cena",
   p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
+  p_reserve:"Bateria pełna i trzymana na zapas, dom korzysta z sieci", sk_reserve:"Zapas",
   p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
+  nt_zamiary:"Kiedy włączyć zaplanowaną zmywarkę, pralkę lub suszarkę",
+  fn_slow:"Wolniej pod koniec ładowania", fn_slow_v:"od {a}%: do {w} kW", fn_slow_s:"zmierzone z Twoich nocy; plan zaczyna ładować odpowiednio wcześniej",
+  zam_t:"Twoje zamiary", zam_lead:"Tego żadna prognoza nie zgadnie. Napisz, co planujesz, a eManager ułoży pod to baterię i policzy, ile to kosztuje.",
+  zam_away:"Wyjazd", zam_away_d:"Gdy nikogo nie ma, plan kupuje na noc mniej prądu i nie grzeje wody z sieci. Po powrocie wszystko wraca do normy, a dni wyjazdu nie psują prognozy zużycia.",
+  zam_away_add:"Zaplanuj wyjazd", zam_away_set:"Zaplanowany: od {a} do {b}. Do wyjazdu wszystko działa jak zwykle.", zam_away_now:"Dom jest pusty do {b}. Plan liczy małe zużycie, a woda nie jest grzana z sieci.",
+  zam_from:"Od kiedy nikogo nie będzie", zam_to:"Kiedy wracacie", zam_back:"Już wróciliśmy", zam_cancel:"Odwołaj", zam_save:"Zapisz", zam_edit:"Zmień", zam_ok:"Zapisane. Plan liczy się od nowa.", zam_err:"Nie udało się zapisać. Spróbuj jeszcze raz.", zam_wait:"Plan właśnie to liczy.",
+  zam_full:"Bateria naładowana na godzinę", zam_full_d:"Przydaje się przed gotowaniem dla wielu osób albo zapowiedzianą przerwą w prądzie. eManager znajdzie najtańsze godziny, w których zdąży.",
+  zam_full_add:"Ustaw godzinę", zam_hour:"Na którą godzinę", zam_level:"Do ilu procent", zam_daily:"Codziennie o tej godzinie", zam_full_once:"Na {o} bateria ma mieć {n}%.", zam_full_day:"Codziennie na {o} bateria ma mieć {n}%.",
+  zam_full_ok:"Zdąży. Dodatkowy koszt według planu: {k}.", zam_full_miss:"Nie zdąży: będzie około {n}%. Ładuje się z pełną mocą.", zam_full_later:"To później niż 48 godzin planu, więc koszt będzie znany bliżej tej godziny.",
+  zam_full_how:"Poza tanią taryfą ładowanie wykonuje tylko tryb Sterowanie. W trybie Doradca zobaczysz w planie, co i kiedy ustawić. Zapas po tej godzinie dom zużywa normalnie.",
+  zam_ap_t:"Kiedy włączyć", zam_ap_lead:"Dla każdej godziny eManager odgrywa cały plan z tym praniem lub zmywaniem i pokazuje, ile naprawdę dołoży do rachunku. Niczego sam nie włącza: o zaplanowanej godzinie wyśle wiadomość na telefon, jeśli masz włączone powiadomienia.",
+  zam_zmywarka:"Zmywarka", zam_pralka:"Pralka", zam_suszarka:"Suszarka", zam_ap_best:"Najtaniej {t}: {p}. Teraz kosztuje {n}.", zam_ap_now:"Możesz włączyć teraz ({p}), później nie będzie wyraźnie taniej.",
+  zam_ap_set:"Włącz {t}. Plan już to uwzględnia.", zam_ap_delay:"Ustaw w urządzeniu opóźniony start na {t}. Plan już to uwzględnia.", zam_ap_on:"Zaplanowane od {t}. Plan liczy, że pracuje.", zam_ap_moved:"(Wcześniej było {t}, ale zrobiło się taniej).",
+  zam_ap_plan:"Zaplanuj", zam_ap_more:"Inna godzina i ustawienia", zam_ap_pick:"Godzina włączenia i koszt", zam_ap_this:"Zaplanuj wybraną", zam_ap_kwh:"Ile zużywa jeden przebieg (kWh)", zam_ap_h:"Ile godzin pracuje", zam_ap_night:"Ma opóźniony start, więc może pracować w nocy",
+  zam_ap_src_domyslne:"Zużycie to typowa wartość. Wpisz swoją z instrukcji urządzenia, wtedy koszt będzie dokładniejszy.", zam_ap_src_wpisane:"Zużycie wpisane przez Ciebie.", zam_ap_src_pomiar:"Zużycie zmierzone u Ciebie w domu.",
   pplan_t:"Pompa ciepła", pplan_lead:"Godziny, w których opłaca się przesunąć jej pracę. Poza nimi pompa ma Twoje ustawienia.", pplan_none:"W tym planie nie ma godzin, w których przesuwanie pracy pompy by się opłacało, więc pracuje według Twoich ustawień.", pplan_oszczedzaj:"bierze mniej prądu; każda kWh przesunięta na później jest tańsza o około {p}", pplan_magazynuj:"robi zapas ciepła; każda zapasowa kWh oszczędza około {p}", pplan_safe:"Kosztu planu u góry to nie zmienia, bo nie wiadomo z góry, ile kWh uda się przesunąć.", pplan_trial:"To próba: eManager nie zmienia teraz ustawień pompy.", cplan_t:"Auto", cplan_lead:"Do {t} dostanie {k} kWh za około {p}. Ta kwota jest już w koszcie planu u góry.", cplan_leadp:"W Sterowaniu do {t} dostałoby {k} kWh za około {p}.", cplan_done:"Ma już tyle, ile potrzebuje. Z sieci nie będzie więcej ładowane.", cplan_none:"Do {t} nie ma ani jednej godziny, w której mogłoby się tanio naładować.", cplan_siec:"z sieci", cplan_slonce:"ze słońca", cplan_okazja:"z sieci, wyjątkowo tanio", cplan_short:"Do {t} zabraknie {k} kWh. Możesz nacisnąć „Ładuj teraz” na ekranie Teraz albo pozwolić na droższe godziny w ustawieniach ładowarki.", cplan_trial:"To próba: eManager nie steruje teraz ładowarką.",
   p_now:"teraz", p_what:"Co się dzieje", p_cost:"Koszt prądu", p_cost_f:"bez opłaty stałej", p_cost_s:"Koszt", p_gain:"Zysk", p_out:"do sieci {v} kWh", p_noout:"nic nie oddajemy", p_rng:"możliwe {lo}–{hi} kWh", p_slot:"kWh na pół godziny", p_pvrng:"zakres słońca",
   steps:"Godzina po godzinie", steps_lead:"Dotknij wykresu lub najedź myszą, żeby zobaczyć liczby dla wybranej półgodziny.", 
@@ -1151,7 +1168,23 @@ const T = {
   src_mode_best:"The plan uses one source – on past days it was clearly more accurate than the blend.", src_mode_mix:"The plan uses a blend – no single source was clearly more accurate.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
   dt_time:"Time", dt_batt:"Charge", dt_pv:"Solar", dt_use:"Use", dt_grid:"From grid", dt_exp:"To grid", dt_price:"Price",
   p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
+  p_reserve:"Battery full and kept in reserve, house uses the grid", sk_reserve:"Reserve",
   p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
+  nt_zamiary:"When to start the planned dishwasher, washing machine or dryer",
+  fn_slow:"Slower near the end of charging", fn_slow_v:"from {a}%: up to {w} kW", fn_slow_s:"measured on your nights; the plan starts charging that much earlier",
+  zam_t:"Your intentions", zam_lead:"No forecast can guess these. Say what you are planning and eManager arranges the battery around it and works out the cost.",
+  zam_away:"Away from home", zam_away_d:"While nobody is in, the plan buys less electricity at night and doesn't heat water from the grid. After you return everything goes back to normal, and the days away don't spoil the usage forecast.",
+  zam_away_add:"Plan a trip", zam_away_set:"Planned: {a} to {b}. Until then everything works as usual.", zam_away_now:"The house is empty until {b}. The plan expects low usage and water isn't heated from the grid.",
+  zam_from:"Nobody home from", zam_to:"You return", zam_back:"We're back", zam_cancel:"Cancel", zam_save:"Save", zam_edit:"Change", zam_ok:"Saved. The plan is being recalculated.", zam_err:"Couldn't save. Please try again.", zam_wait:"The plan is working on it.",
+  zam_full:"Battery charged by a time", zam_full_d:"Useful before cooking for many people or an announced power cut. eManager finds the cheapest hours that still make it in time.",
+  zam_full_add:"Set a time", zam_hour:"By what time", zam_level:"Up to what percent", zam_daily:"Every day at this time", zam_full_once:"By {o} the battery should be at {n}%.", zam_full_day:"Every day by {o} the battery should be at {n}%.",
+  zam_full_ok:"It will make it. Extra cost according to the plan: {k}.", zam_full_miss:"It won't make it: about {n}%. It charges at full power.", zam_full_later:"That is beyond the 48-hour plan, so the cost will be known closer to the time.",
+  zam_full_how:"Outside the cheap rate only Control mode carries out the charging. In Advisor mode the plan shows what to set and when. After that time the house uses the battery normally.",
+  zam_ap_t:"When to start", zam_ap_lead:"For every hour eManager replays the whole plan with this wash and shows what it really adds to the bill. It never switches anything on: at the planned time it sends a message to your phone, if notifications are on.",
+  zam_zmywarka:"Dishwasher", zam_pralka:"Washing machine", zam_suszarka:"Tumble dryer", zam_ap_best:"Cheapest {t}: {p}. Right now it costs {n}.", zam_ap_now:"You can start now ({p}); waiting won't be clearly cheaper.",
+  zam_ap_set:"Start it {t}. The plan already includes it.", zam_ap_delay:"Set the machine's delayed start to {t}. The plan already includes it.", zam_ap_on:"Planned from {t}. The plan assumes it is running.", zam_ap_moved:"(It was {t} before, but a cheaper time came up).",
+  zam_ap_plan:"Plan it", zam_ap_more:"Another time and settings", zam_ap_pick:"Start time and cost", zam_ap_this:"Plan the chosen time", zam_ap_kwh:"Energy used per run (kWh)", zam_ap_h:"Hours it runs", zam_ap_night:"Has a delayed start, so it may run at night",
+  zam_ap_src_domyslne:"The usage is a typical value. Enter yours from the machine's manual for a more accurate cost.", zam_ap_src_wpisane:"Usage entered by you.", zam_ap_src_pomiar:"Usage measured in your home.",
   pplan_t:"Heat pump", pplan_lead:"Hours when moving its work pays off. Outside them the pump keeps your settings.", pplan_none:"This plan has no hours when moving the pump's work would pay off, so it follows your settings.", pplan_oszczedzaj:"uses less power; each kWh moved to later is about {p} cheaper", pplan_magazynuj:"stores heat; each stored kWh saves about {p}", pplan_safe:"The plan cost above doesn't include this, because nobody knows in advance how many kWh will move.", pplan_trial:"This is a trial: eManager isn't changing the pump's settings now.", cplan_t:"Car", cplan_lead:"Will get {k} kWh by {t} for about {p}. This is already in the plan cost above.", cplan_leadp:"In Control it would get {k} kWh by {t} for about {p}.", cplan_done:"It already has what it needs. No more grid charging.", cplan_none:"There is no hour before {t} when it could charge cheaply.", cplan_siec:"from the grid", cplan_slonce:"from the sun", cplan_okazja:"from the grid, unusually cheap", cplan_short:"It will be {k} kWh short by {t}. You can press Charge now on the Now tab or allow dearer hours in the charger settings.", cplan_trial:"This is a trial: eManager isn't controlling the charger now.",
   p_now:"now", p_what:"What happens", p_cost:"Electricity cost", p_cost_f:"without standing charge", p_cost_s:"Cost", p_gain:"Earnings", p_out:"to the grid {v} kWh", p_noout:"nothing exported", p_rng:"likely {lo}–{hi} kWh", p_slot:"kWh per half hour", p_pvrng:"solar range",
   steps:"Hour by hour", steps_lead:"Tap the chart or hover over it to see the numbers for any half hour.", 
@@ -1834,7 +1867,7 @@ function renderInner() {
   if (S.tab === "teraz" || S.tab === "raporty") setView(v, page2); else v.innerHTML = page2;
   if (S.tab === "urzadzenia") { bindDevices(); bindSettings(); }
   if (S.tab === "raporty") bindReports();
-  if (S.tab === "plan") drawPlan();
+  if (S.tab === "plan") { drawPlan(); bindZam(); }
   if (S.tab === "teraz") { if (S.flow) { drawFlow(S.flow); costNow(S.flow); } pollFlow(); bindApply();
     document.querySelectorAll("[data-nfix]").forEach((b) => b.onclick = async () => {      // „Popraw”: od razu właściwe pole w Urządzeniach
       if (!S.dev) await loadDevices();
@@ -2910,6 +2943,7 @@ function invNowCard(d) {
   const plan = [
     row(tr("fn_min"), esc(`${num(P.min_proc)}%`), srcl(P.min_zrodlo)),
     amps ? "" : row(tr("fn_ch"), esc(`${num(P.ladowanie_w)} W`), srcl(P.ladowanie_zrodlo)),
+    (P.wolniej || []).length ? row(tr("fn_slow"), P.wolniej.map(([a, w]) => esc(tr("fn_slow_v", {a: num(a), w: num(w / 1000, 1)}))).join("<br>"), tr("fn_slow_s")) : "",
     P.z_sieci_w && !amps ? row(tr("fn_chg"), esc(`${num(P.z_sieci_w)} W`), srcl(P.z_sieci_zrodlo)) : "",
     amps ? "" : row(tr("fn_dis"), esc(`${num(P.rozladowanie_w)} W`), srcl(P.rozladowanie_zrodlo)),
     amps ? "" : row(tr("fn_ac"), esc(`${num(P.wyjscie_ac_w)} W`), srcl(P.wyjscie_zrodlo)),
@@ -3384,6 +3418,7 @@ function bindReports() {
 // =====================================================================
 // Rodzaj kroku do opisu słowami: „normalnie” rozbijamy na to, skąd dom naprawdę bierze prąd
 function stepKind(p) {
+  if (p.zapas) return "reserve";
   if (p.stan !== "normal") return p.stan;
   if (p.pv > p.zu + 0.02) return "solar";                                   // słońce zasila dom i ładuje baterię
   // większość braku pokrywa sieć: bateria jest na zapasie albo stoi, bo trwa okno ładowania falownika
@@ -3391,7 +3426,7 @@ function stepKind(p) {
   return "battery";                                                         // dom z baterii (i słońca)
 }
 function groups(plan) {
-  const out = [], fixed = (g) => ["charge", "export", "hold"].includes(g.stan), short = (g) => g.end - g.start < 2 && !fixed(g);
+  const out = [], fixed = (g) => ["charge", "export", "hold", "reserve"].includes(g.stan), short = (g) => g.end - g.start < 2 && !fixed(g);
   plan.forEach((p, i) => { const k = stepKind(p), g = out[out.length - 1];
     if (g && g.stan === k) { g.end = i; } else out.push({stan: k, start: i, end: i}); });
   // bardzo krótkie wtrącenia (≤ 1 h) dołączamy do poprzedniego kroku – opis ma być czytelny, nie poszatkowany
@@ -3408,7 +3443,7 @@ function groups(plan) {
   if (out.length > 1 && short(out[0]) && !fixed(out[1])) { out[1].start = 0; out.shift(); }      // krótki początek → do następnego kroku
   return out;
 }
-const KIND = {battery: {c: "var(--green)", i: "batt"}, solar: {c: "var(--yellow)", i: "sun"}, grid: {c: "var(--gray)", i: "pylon"}};
+const KIND = {reserve: {c: "var(--blue)", i: "shield"}, battery: {c: "var(--green)", i: "batt"}, solar: {c: "var(--yellow)", i: "sun"}, grid: {c: "var(--gray)", i: "pylon"}};
 const kindOf = (k) => KIND[k] || st(k);
 const planCost = (rows) => rows.reduce((s, p) => s + p.import * p.cena - p.eksport * (p.cena_eks || 0), 0);
 // Plan auta: ile dostanie, na kiedy, za ile i w których godzinach (tylko tutaj)
@@ -3425,6 +3460,53 @@ function pumpPlan(d, ref) {
   const p = d.pompa_plan; if (!p) return "";
   const rows = p.godziny.map((g) => { const a = parseT(g.od), dw = dayWord(a, ref); return `<div class="tl"><span class="tt" style="min-width:104px">${dw === dayWord(ref, ref) ? "" : esc(dw) + "<br>"}${esc(hm(a))}–${esc(hm(parseT(g.do)))}</span><span class="small">${esc(tr("pplan_" + g.zamiar, {p: money(g.zysk_p_kwh)}))}</span></div>`; }).join("");
   return `<section class="card s12"><h2 class="sh">${icon("heat", 18)}${esc(tr("pplan_t"))}</h2><p class="lead">${esc(tr(rows ? "pplan_lead" : "pplan_none"))}${p.wykonuje ? "" : " " + esc(tr("pplan_trial"))}</p>${rows ? `<div class="tls" data-hold="pumpplan">${rows}</div><p class="small muted">${esc(tr("pplan_safe"))}</p>` : ""}</section>`;
+}
+// Zamiary: wyjazd, bateria na godzinę, zmywarka i pralka. Zapisany stan bierzemy ze status (od razu po kliknięciu), wyliczenia z planu.
+// To, co ktoś wpisuje, mieszka w S.zam, bo odświeżenie co 20 s rysuje zakładkę od nowa.
+const zamNow = () => (S.status || {}).zamiary || {};
+function zamCard(d, ref) {
+  const z = zamNow(), c = d.zamiary || {}, D = S.zam = S.zam || {}, pad = (x) => String(x).padStart(2, "0");
+  const loc = (t) => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}T${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  const when = (s) => { const t = parseT(s); return `${dayWord(t, ref).toLowerCase()} ${hm(t)}`; }, val = (k, v) => esc(D[k] ?? v), hour = (n) => { const t = new Date(ref); t.setHours(t.getHours() + n, 0, 0, 0); return loc(t); };
+  const full = (s) => { const t = parseT(s); return t.toLocaleDateString(LANG === "pl" ? "pl-PL" : "en-GB", {weekday: "short", day: "numeric", month: "short"}) + " " + hm(t); };
+  const chk = (k, l, on) => `<label class="switch" style="margin:10px 0"><input type="checkbox" data-zk="${k}" ${(D[k] ?? on) ? "checked" : ""}>${esc(l)}</label>`;
+  const inp = (k, l, v, a) => `<div class="field" style="border-top:0;padding:4px 0"><label for="z_${k}">${esc(l)}</label><input id="z_${k}" data-zk="${k}" value="${val(k, v)}" ${a}></div>`;
+  const row = (ic, t, now, acts) => `<div class="pcrow" data-hold="zam_${esc(t)}"><span><b class="sh">${icon(ic, 17)}${esc(t)}</b><span class="small muted zst" style="margin-top:4px">${now}</span></span><span class="zact">${acts}</span></div>`;
+  const btn = (a, l, ghost) => `<button class="btn${ghost ? " ghost" : ""}" ${a}>${esc(l)}</button>`;
+  // --- wyjazd
+  const w = z.wyjazd, away = w && parseT(w.od) <= ref;
+  let h = row("home", tr("zam_away"), esc(w ? tr(away ? "zam_away_now" : "zam_away_set", {a: full(w.od), b: full(w.do)}) : tr("zam_away_d")), w ? btn('data-zdo="powrot"', tr(away ? "zam_back" : "zam_cancel"), 1) : "")
+    + `<details><summary>${esc(tr(w ? "zam_edit" : "zam_away_add"))}</summary><div class="zform">${inp("od", tr("zam_from"), w ? w.od : hour(1), 'type="datetime-local"')}${inp("do", tr("zam_to"), w ? w.do : hour(49), 'type="datetime-local"')}</div>${btn('data-zdo="wyjazd"', tr("zam_save"))}</details>`;
+  // --- bateria na godzinę
+  const p = z.pelna, q = p && c.pelna && c.pelna.o === p.o && c.pelna.proc === p.proc ? c.pelna : null;
+  const st = !p ? tr("zam_full_d") : tr(p.codziennie ? "zam_full_day" : "zam_full_once", {o: p.o, n: p.proc}) + (!q ? " " + tr("zam_wait") : q.bedzie_proc === undefined ? " " + tr("zam_full_later") :
+    " " + (q.bedzie_proc >= p.proc - 2 ? tr("zam_full_ok", {k: money(q.koszt_p)}) : tr("zam_full_miss", {n: q.bedzie_proc})));
+  h += row("batt", tr("zam_full"), `<span${q && q.bedzie_proc < p.proc - 2 ? ' style="color:var(--orange)"' : ""}>${esc(st)}</span>`, p ? btn('data-zdo="pelna_usun"', tr("zam_cancel"), 1) : "")
+    + `<details><summary>${esc(tr(p ? "zam_edit" : "zam_full_add"))}</summary><div class="zform">${inp("o", tr("zam_hour"), p ? p.o : "17:00", 'type="time"')}${inp("proc", tr("zam_level"), p ? p.proc : 100, 'type="number" min="20" max="100" step="5" inputmode="numeric"')}</div>
+      ${chk("codz", tr("zam_daily"), p && p.codziennie)}<p class="small muted">${esc(tr("zam_full_how"))}</p>${btn('data-zdo="pelna"', tr("zam_save"))}</details>`;
+  // --- sprzęty
+  const ap = (c.sprzety || []).map((a) => { const r = a.rodzaj, job = (z.zlecenia || []).find((x) => x.rodzaj === r), own = (z.sprzety || {})[r] || {}, H = a.godziny || [], pr = Object.fromEntries(H), pick = D["g_" + r] && pr[D["g_" + r]] !== undefined ? D["g_" + r] : a.start;
+    const save = a.teraz_p === null ? 0 : a.teraz_p - a.koszt_p, txt = job ? tr(parseT(job.start) <= ref ? "zam_ap_on" : a.noc ? "zam_ap_delay" : "zam_ap_set", {t: when(job.start)}) + (job.bylo ? " " + tr("zam_ap_moved", {t: when(job.bylo)}) : "")
+      : save > 1 ? tr("zam_ap_best", {t: when(a.start), p: money(a.koszt_p), n: money(a.teraz_p)}) : tr("zam_ap_now", {p: money(a.koszt_p)});
+    return row("plug", tr("zam_" + r), esc(txt), job ? btn(`data-zdo="odwolaj" data-zr="${r}"`, tr("zam_cancel"), 1) : btn(`data-zdo="zaplanuj" data-zr="${r}" data-zt="${esc(a.start)}"`, tr("zam_ap_plan")))
+      + `<details><summary>${esc(tr("zam_ap_more"))}</summary><div class="field" style="border-top:0;padding:4px 0"><label for="z_g_${r}">${esc(tr("zam_ap_pick"))}</label><select id="z_g_${r}" data-zk="g_${r}">${H.map(([t, k]) => `<option value="${esc(t)}" ${t === pick ? "selected" : ""}>${esc(cap1(when(t)))} · ${esc(money(k))}</option>`).join("")}</select></div>
+        ${btn(`data-zdo="zaplanuj" data-zr="${r}"`, tr("zam_ap_this"))}
+        <div class="zform" style="margin-top:14px">${inp("k_" + r, tr("zam_ap_kwh"), own.kwh ?? a.kwh, 'type="number" min="0.1" max="6" step="0.1" inputmode="decimal"')}${inp("h_" + r, tr("zam_ap_h"), own.h ?? a.h, 'type="number" min="0.5" max="6" step="0.5" inputmode="decimal"')}</div>
+        ${chk("n_" + r, tr("zam_ap_night"), a.noc)}<p class="small muted">${esc(tr("zam_ap_src_" + a.skad))}</p>${btn(`data-zdo="sprzet" data-zr="${r}"`, tr("zam_save"), 1)}</details>`; }).join("");
+  return `<section class="card s12 zam"><h2 class="sh">${icon("clock", 18)}${esc(tr("zam_t"))}</h2><p class="lead">${esc(tr("zam_lead"))}</p>${h}${ap ? `<h3>${esc(tr("zam_ap_t"))}</h3><p class="small muted">${esc(tr("zam_ap_lead"))}</p>${ap}` : ""}</section>`;
+}
+function bindZam() {
+  const D = S.zam = S.zam || {}, box = document.querySelector(".zam"); if (!box) return;
+  box.querySelectorAll("[data-zk]").forEach((el) => el.oninput = el.onchange = () => { D[el.dataset.zk] = el.type === "checkbox" ? el.checked : el.value; });
+  const v = (k) => { const el = box.querySelector(`[data-zk="${k}"]`); return el && (el.type === "checkbox" ? el.checked : el.value); };
+  box.querySelectorAll("[data-zdo]").forEach((b) => b.onclick = async () => {
+    const a = b.dataset.zdo, r = b.dataset.zr, n = (k) => { const x = String(v(k)).replace(",", "."); return x.trim() === "" ? null : Number(x); };
+    const body = {wyjazd: () => ({co: a, od: v("od"), do: v("do")}), powrot: () => ({co: a}), pelna: () => ({co: a, o: v("o"), proc: n("proc"), codziennie: v("codz")}), pelna_usun: () => ({co: "pelna", usun: true}),
+      zaplanuj: () => ({co: a, rodzaj: r, start: b.dataset.zt || v("g_" + r)}), odwolaj: () => ({co: a, rodzaj: r}), sprzet: () => ({co: a, rodzaj: r, kwh: n("k_" + r), h: n("h_" + r), noc: v("n_" + r)})}[a]();
+    b.disabled = true; let j = null;
+    try { j = await (await fetch("api/zamiary", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json(); } catch (e) {}
+    if (!j || !j.ok) { b.disabled = false; return toast(j && j.blad ? L(j.blad) : tr("zam_err")); }
+    if (S.status) S.status.zamiary = j.zamiary; S.zam = {}; render(); toastOk(tr("zam_ok")); });
 }
 function viewPlan() {
   const d = S.data, ref = parseT(d.czas), plan = d.plan, gs = groups(plan), sum = (rows, k) => rows.reduce((s, p) => s + (p[k] || 0), 0);
@@ -3461,7 +3543,7 @@ function viewPlan() {
     <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p>
       <div class="legend" style="margin:0 0 14px">${lg}</div><div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div>
       <details><summary>${esc(tr("eng"))}</summary><div class="scroll"><table><thead><tr>${th.map((x) => `<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></details></section>
-    ${pumpPlan(d, ref)}${carPlan(d, ref)}</div>`;      // na końcu: gdy auto się podłącza, nic nad nim się nie przesuwa
+    ${zamCard(d, ref)}${pumpPlan(d, ref)}${carPlan(d, ref)}</div>`;      // na końcu: gdy auto się podłącza, nic nad nim się nie przesuwa
 }
 
 function drawPlan() {
@@ -3735,7 +3817,7 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("zamiary")}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">

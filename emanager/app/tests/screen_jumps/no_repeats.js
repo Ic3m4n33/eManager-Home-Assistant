@@ -14,7 +14,7 @@ const WHERE = {"ocena dnia": ["cost £1.43 more", "nauka"], "powód oceny": ["£
   "napięcie baterii": ["52.9 V", "teraz"], "prąd baterii": ["63.4 A", "teraz"], "moc grzałki": ["2.76 kW", "teraz"], "moc ładowarki": ["7.13 kW", "teraz"], "koszt do teraz": ["So far £2.67", "teraz"],
   "koszt całego dnia": ["Whole day (forecast) £3.79", "teraz"], "koszt jutra": ["Tomorrow (forecast) £4.13", "teraz"], "godziny ładowania w falowniku": ["01:07–07:53", "plan"], "słońce jutro": ["7.37 kWh", null], "słońce jutro (powód)": ["about 7.4 kWh", "dlaczego"],
   "zużycie jutro": ["about 18.7 kWh", "dlaczego"], "pojemność zmierzona": ["Capacity 19.3 kWh", "raporty"], "kondycja baterii": ["Condition 93%", "raporty"], "zdrowie wg falownika": ["SoH 96%", "raporty"], "sprawność": ["Efficiency 91%", "raporty"],
-  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
+  "pobór dziś": ["13.9 kWh", null], "średnia temperatura pokoi": ["18.9°", "ogrzewanie"], "opłata stała": ["13.80 p", "urzadzenia"], "ostatni zapis": ["09:41", null], "prąd dla auta": ["17.9 kWh", "plan"], "koszt auta": ["£2.91", "plan"], "koszt baterii na godzinę": ["£1.57", "plan"], "koszt zmywarki": ["29 p", "plan"], "zysk pompy": ["about 37 p", "plan"], "godziny pompy": ["16:00–18:30", "plan"]};
 
 async function run(b, size) {
   const p = await b.newPage({viewport: {width: SIZES[size][0], height: SIZES[size][1]}, locale: "en-GB"});
@@ -28,6 +28,8 @@ async function run(b, size) {
       ostatni_zapis: {czas: day + "T09:41:00", zrodlo: "auto", wynik: "ok", opis: {pl: "Okno", en: "Window"}, zmiany: []}});
     Object.assign(w.noc, {pv_jutro_kwh: 7.37, zuzycie_jutro_kwh: 18.7, falownik_okno: ["01:07", "07:53"], falownik_laduje: true});
     Object.assign(w.koszt_dzis, {do_teraz_p: 267, koniec_dnia_p: 379, jutro_p: 413, import_kwh: 13.9});
+    x.status.zamiary = {wyjazd: null, pelna: {o: "17:00", proc: 95, codziennie: false}, sprzety: {}, zlecenia: []};
+    w.zamiary = {pelna: {o: "17:00", proc: 95, bedzie_proc: 95, koszt_p: 157}, sprzety: [{rodzaj: "zmywarka", kwh: 1, h: 2, skad: "domyslne", noc: false, start: day + "T13:00", koszt_p: 7.3, teraz_p: 29.1, godziny: [[day + "T13:00", 7.3]]}]};
     w.pompa_plan = {wykonuje: true, sprzedaz_oplaca: null, godziny: [{od: day + "T16:00", do: day + "T18:30", zamiar: "oszczedzaj", zysk_p_kwh: 37.3}]};
     w.powtorka = {dni: [["bardzo_dobra", "nic", 3], ["slaba", "slonce_mniej", 143]].map(([s, powod, p], k) => ({data: `2026-12-1${k + 1}`, rzeczywistosc_p: 300, stale_p: 400, sufit_p: 200, zapisy_rzeczywiste: 1, emanager: {balanced: {koszt_p: 250, zapisy: 2}},
       ocena: {slowo: s, strata_p: p, powod, powod_p: 121, prognoza_kwh: 8.3, bylo_kwh: 3.9}}))};
