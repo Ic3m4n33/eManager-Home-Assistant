@@ -267,6 +267,7 @@ later clears the old readings first.
 | **Solis – Solax Modbus (RS485 → Ethernet)** | Solax Modbus integration (wills106) with the Solis plugin, over an RS485-to-Ethernet converter (Modbus TCP) | `battery_capacity` (%), `pv_power_total`, `house_load`, `battery_power_charge`, `measured_power`, `timed_charge_*` |
 | **Solis – Solis Modbus (RS485 → Ethernet)** | Solis Modbus integration (Pho3niX90) | `battery_soc`, `total_dc_output`, `battery_power`, `ac_grid_port_power`, `time_charging_*` |
 | **Solis – ESPHome (RS485)** | an ESP32 with an RS485 module, running ESPHome | common Polish and English names, e.g. *Poziom naładowania baterii*, *Aktualna moc PV*, *Kierunek baterii*, *Sygnowana moc licznika*, *TOU prąd ładowania* |
+| **Solis – SolisCloud (cloud)** | no cable: Solis Inverter integration (HACS: hultenvp/solis-sensor); for Control also Solis Cloud Control (HACS: mkuthan/solis-cloud-control) | `remaining_battery_capacity`, `battery_power`, `total_consumption_power`, `power_grid_total_power`, `daily_grid_energy_purchased`; solar power needs a helper with two strings (below) |
 | **SolaX – Solax Modbus** | Solax Modbus integration with a SolaX inverter | same names as the first row |
 | **Deye / Sunsynk – Solarman** (e.g. SUN-8K-SG04LP3) | Solarman integration (Marketplace: davidrapan/ha-solarman), profile `deye_p3` (three-phase) or `deye_hybrid` (single-phase) | `…_battery` (%), `pv_power`, `load_power`, `battery_power`, `grid_power`, `today_energy_import/export`, `battery_shutdown_soc`, `battery_bms_*_current_limit` |
 | **Huawei SUN2000 – Huawei Solar** | Huawei Solar integration (Marketplace: wlcrs/huawei_solar), Modbus over the SDongle or the inverter's own Wi-Fi | `batteries_state_of_capacity`, `inverter_input_power`, `batteries_charge_discharge_power`, `power_meter_active_power`, `batteries_end_of_discharge_soc` |
@@ -284,6 +285,7 @@ what %) – and sets it the way that integration works:
 | Integration | What Control sets |
 |---|---|
 | **Solis, SolaX** | TOU charge window and current, as before; the **Apply** button works in Monitor |
+| **Solis over SolisCloud** | charge slot 1: hours, plus target SOC and the slot's switch on inverters with six slots |
 | **GivEnergy (GivTCP)** | charge slot, target SOC and grid charging, as before |
 | **Deye – Solarman, Sunsynk add-on** | the *Time of Use* programs: time, SOC and grid charging, and *Battery Grid Charging* on |
 | **Other inverters on Solarman** (Kstar, Afore, Sofar, Solis) | the grid charge window: start, end, enable and SOC where the profile has them |
@@ -300,6 +302,7 @@ Control would write. If something is missing, the Mode page says what (for examp
 entities*).
 
 What each integration needs:
+- **Solis over SolisCloud:** both integrations, set up for the same inverter, and API access from Solis (see below).
 - **Huawei Solar:** settings changes (write access) enabled in the integration's options.
 - **Sigenergy:** the *Remote EMS* switch and *Remote EMS control mode* entities enabled in Home Assistant (they
   are off by default).
@@ -315,6 +318,23 @@ What each integration needs:
 
 These controllers are checked against each integration's own entities, not yet on every real inverter: run
 **Trial** for a few nights first – the log shows exactly what Control would write.
+
+**Solis over the internet (SolisCloud).** For homes where the Solis inverter is connected only to the maker's cloud. A
+local connection (RS485) is still better when it is possible: it is faster and works without the internet.
+1. Ask Solis support for API access to your SolisCloud account, then copy the *KeyID* and *KeySecret* from
+   SolisCloud → API management.
+2. Install **Solis Inverter** (HACS) – the readings, refreshed about every 5 minutes.
+3. For Control, also install **Solis Cloud Control** (HACS) and choose the same inverter. The data logger has to
+   support it (S2-WL-ST, S3-WiFi-ST and S5-WiFi-ST do; DLS-W and DLS-L don't).
+4. Solar power: the cloud gives each string separately. With one string pick *DC Power PV1*. With two or more, go to
+   **Settings → Devices & services → Helpers → Create helper → Combine the state of several sensors**, choose all the
+   *DC Power PV…* sensors and the type **Sum**, then pick that helper as *Solar power*.
+
+eManager only sets charge slot 1; your other slots and all discharge slots stay as they are. Because the cloud is slow,
+a write is confirmed only after at least 4 minutes, when the integration has really read the inverter again. After a
+failed write eManager tries again after 5, 10, 20 and 40 minutes, and after five failures pauses until tomorrow. When
+SolisCloud has had no data from the inverter for 45 minutes, nothing is written. If the internet goes down, the inverter
+keeps the last hours it was given. Older inverters with three slots have no target SOC, so they charge for the whole slot.
 
 **Huawei: house load.** Huawei Solar has no "house load" sensor. Add one without touching any file:
 **Settings → Devices & services → Helpers → Create helper → Template → Template a sensor**, name it

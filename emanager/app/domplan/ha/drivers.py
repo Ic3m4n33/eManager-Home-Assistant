@@ -9,6 +9,7 @@ Obsługiwane połączenia z Solisem:
   • Solax Modbus (wills106) – RS485 → Ethernet (Modbus TCP), wtyczka Solis
   • Solis Modbus (Pho3niX90) – RS485 → Ethernet / USB
   • ESPHome – moduł RS485 na ESP32 (własna konfiguracja; wzorce obejmują typowe nazwy PL/EN)
+  • SolisCloud – tylko przez internet: odczyty „Solis Inverter”, ustawienia „Solis Cloud Control”
 oraz SolaX przez Solax Modbus, Deye / Sunsynk przez Solarman (davidrapan/ha-solarman)
 i Huawei SUN2000 przez Huawei Solar (wlcrs/huawei_solar).
 
@@ -173,6 +174,28 @@ _HUAWEI_SOLAR = {
     "pv1_prad": ["pv_1_current", "pv1_current"],
     "pv2_napiecie": ["pv_2_voltage", "pv2_voltage"],
     "pv2_prad": ["pv_2_current", "pv2_current"],
+}
+# Solis tylko przez chmurę SolisCloud: odczyty daje „Solis Inverter” (HACS: hultenvp/solis-sensor, domena „solis”),
+# ustawienia zmienia osobna integracja „Solis Cloud Control” (HACS: mkuthan/solis-cloud-control) – patrz sterowniki.py.
+# Stały klucz to „<numer seryjny><nazwa z podkreśleniami>”, np. „1031…Solis_Battery_Power”. Sumy mocy paneli ta integracja
+# nie podaje (tylko każdy string osobno), więc moc paneli wskazuje użytkownik – pomocnik „suma”, opis w DOCS.md.
+_SOLIS_CLOUD = {
+    "bateria_procent": ["remaining_battery_capacity"],
+    "zuzycie_domu": ["total_consumption_power"],
+    "moc_baterii": ["battery_power"],
+    "moc_sieci_falownik": ["power_grid_total_power"],
+    "status_falownika": ["_status$"],
+    "energia_import_dzis": ["daily_grid_energy_purchased"],
+    "energia_eksport_dzis": ["daily_on-grid_energy", "daily_on_grid_energy"],
+    "prad_baterii": ["battery_current"],
+    "napiecie_baterii": ["battery_voltage"],
+    "zdrowie_baterii": ["battery_state_of_health"],
+    "moc_ac_falownika": ["ac_output_total_power"],
+    "moc_backup": ["backup_load_power"],
+    "pv1_napiecie": ["dc_voltage_pv1$"],
+    "pv1_prad": ["dc_current_pv1$"],
+    "pv2_napiecie": ["dc_voltage_pv2$"],
+    "pv2_prad": ["dc_current_pv2$"],
 }
 _TOU_ROLES = ["ladowanie_start_godzina", "ladowanie_start_minuta", "ladowanie_stop_godzina", "ladowanie_stop_minuta"]
 
@@ -447,6 +470,16 @@ DRIVERS = {
     "solis_esphome": {"integracja": ['esphome'], "pewne": True, "label": {"pl": "Solis – ESPHome (RS485)", "en": "Solis – ESPHome (RS485)"},
                       "words": [], "patterns": _ESPHOME,
                       "znaki": {"pl": "Typowo: bateria minus = ładowanie, licznik minus = pobór.", "en": "Typically: battery minus = charging, meter minus = import."}},
+    "solis_cloud": {"integracja": ['solis'], "zapis_przez": "solis_cloud_control", "chmura": True, "glowny": "moc_baterii",
+                    "label": {"pl": "Solis – chmura SolisCloud", "en": "Solis – SolisCloud (cloud)"},
+                    "words": [], "patterns": _SOLIS_CLOUD, "zapis": True, "sterownik": "profil",
+                    "brak": _NO_CONTROL + ["tryby", "bms_limit_ladowania", "bms_limit_rozladowania", "temperatura_baterii", "min_soc_falownika"],
+                    "znaki": {"pl": "Przez internet, bez kabla do falownika. Odczyty daje integracja „Solis Inverter” (HACS) i odświeża je co ok. 5 minut. "
+                                    "Do Sterowania potrzebna jest druga integracja, „Solis Cloud Control” (HACS), dla tego samego falownika. "
+                                    "Moc paneli: gdy masz dwa stringi, dodaj pomocnika, który je sumuje – opis jest w Dokumentacji.",
+                              "en": "Over the internet, no cable to the inverter. Readings come from the “Solis Inverter” integration (HACS), refreshed about every 5 minutes. "
+                                    "Control also needs a second integration, “Solis Cloud Control” (HACS), for the same inverter. "
+                                    "Solar power: with two strings, add a helper that sums them – see the Documentation."}},
     "solax_modbus": {"integracja": ['solax_modbus'], "label": {"pl": "SolaX – Solax Modbus", "en": "SolaX – Solax Modbus"},
                      "words": ["solax"], "patterns": _SOLAX_MODBUS,
                      "znaki": {"pl": "Moc z licznika: plus = oddawanie, minus = pobór.", "en": "Meter power: plus = export, minus = import."}},
@@ -545,6 +578,11 @@ def can_write(brand: str | None) -> bool:
 
 
 
+def cloud(brand: str | None) -> bool:
+    """Falownik ustawiany przez chmurę producenta: zapis trwa dłużej, a odczyt po zapisie dociera z opóźnieniem."""
+    return bool((DRIVERS.get(brand) or {}).get("chmura"))
+
+
 def controller(brand: str | None) -> str | None:
     """Którym sterownikiem pisać do falownika: None = model Solis (okno TOU + prądy), „givtcp” = GivEnergy (sloty + SOC)."""
     return (DRIVERS.get(brand) or {}).get("sterownik")
@@ -617,7 +655,7 @@ def guess(entity_ids: list[str]) -> str | None:
         if (p := _platform(e)) in plats and not DRIVERS[plats[p][0]].get("pewne"):
             present.setdefault(p, []).append(e)
     if present:
-        p = max(present, key=lambda x: len(present[x]))
+        p = max(present, key=lambda x: (not cloud(plats[x][0]), len(present[x])))     # lokalne połączenie przed chmurą
         b = brand_from(plats[p], " ".join(_origin(e) + " " + e for e in present[p]),
                        next((str(r.get("producent") or "") for e in present[p] if (r := REG.get(e))), ""))
         return None if b == "obcy" else b

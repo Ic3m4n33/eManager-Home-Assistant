@@ -111,6 +111,7 @@ def _profil(brand: str, es: list[dict], states: dict) -> dict:
     """Ustawienia, które czyta albo zapisuje sterownik tej marki (sterowniki.py) – te same stałe klucze integracji."""
     from . import sterowniki as SW
     fn, name = SW.profile(brand, es)
+    out: dict = {}
     rows: list[tuple] = []                       # (klucz encji, domeny, pl, en, auto, jednostka)
     if name == "programy":
         sun = SW.find(es, "prog1_time") is not None
@@ -130,6 +131,16 @@ def _profil(brand: str, es: list[dict], states: dict) -> dict:
                 rows += [(sel[0], ("select",), "Ładowanie czasowe", "Timed charging", True, "")] if sel else []
                 rows += [(soc, ("number",), "Ładuj do (SOC)", "Charge to (SOC)", True, "%")] if soc else []
                 break
+    elif name == "solis_chmura":
+        es = [e for e in es if e.get("platforma") == "solis_cloud_control"]
+        slot, new, _ = SW.solis_slots(es)
+        out = {"slot1_charge_time": _row(states, slot["id"], "Slot 1 – godziny ładowania", "Slot 1 – charge hours", True, "")} if slot else {}
+        rows = [("slot1_charge_switch", ("switch",), "Slot 1 – ładowanie", "Slot 1 – charging", True, ""),
+                ("slot1_charge_soc", ("number",), "Slot 1 – ładuj do (SOC)", "Slot 1 – charge to (SOC)", True, "%"),
+                ("allow_grid_charging", ("switch",), "Ładowanie z sieci", "Grid charging", True, ""),
+                ("time_of_use_switch", ("switch",), "Time of Use", "Time of Use", True, ""),
+                ("storage_mode", ("select",), "Tryb pracy falownika", "Inverter working mode", False, ""),
+                ("battery_over_discharge_soc", ("number",), "Minimalny poziom baterii", "Minimum battery level", False, "%")]
     elif name == "foxess":
         for i in (1, 2):
             rows += [(f"time_period_{i}_start", (), f"Okres {i} – start", f"Period {i} – start", True, ""),
@@ -146,7 +157,6 @@ def _profil(brand: str, es: list[dict], states: dict) -> dict:
         # „Command mode” pomijamy: falownik sam go cofa po upływie czasu polecenia
         rows = [("storage_control_mode", ("select",), "Sterowanie baterią", "Storage control mode", True, ""),
                 ("ac_charge_policy", ("select",), "Zasady ładowania z sieci", "AC charge policy", False, "")]
-    out = {}
     for key, dom, pl, en, auto, jedn in rows:
         e = SW.find(es, key, dom)
         if e:
@@ -230,6 +240,12 @@ def tick(store, rows: dict, now: datetime, brand: str | None = None) -> list[dic
     cand, cases = ({}, {}) if first else (st.get("kandydat") or {}, st.get("sprawy") or {})
     before = (dict(base), dict(cand), {k: dict(v) for k, v in cases.items()})
     writes, new = store.writes_copy(), []
+    from .drivers import cloud
+    if cloud(brand):
+        # chmura przez kilka minut po naszym zapisie może jeszcze pokazać starą wartość – to nie jest zmiana zrobiona przez kogoś
+        wait = {x.get("encja") for w in writes if w.get("urzadzenie") == "falownik" for x in w.get("zmiany") or [] if x.get("stan") == "wyslane"
+                and now - _t(w["czas"]) < timedelta(minutes=OWN_MIN)}
+        rows = {k: r for k, r in rows.items() if not wait & set(r["encje"])}
     for key, r in rows.items():
         b = base.get(key)
         if b is None or b["encje"] != r["encje"]:                  # pierwszy odczyt albo inna encja – tylko zapamiętaj

@@ -14,7 +14,8 @@ Profile (sprawdzone na kodzie integracji, nie na żywym sprzęcie):
   • Huawei Solar: wymuszone ładowanie do SOC (akcja integracji), gdy plan ładuje z sieci,
   • Fox ESS (foxess_modbus): okresy ładowania 1 i 2 (akcja integracji, okres nie może przechodzić przez północ),
   • Sigenergy: zdalny EMS „Command Charging (Grid First)”, gdy plan ładuje z sieci,
-  • SolarEdge (Modbus Multi): sterowanie baterią „Remote Control” + „Charge from Solar Power and Grid”.
+  • SolarEdge (Modbus Multi): sterowanie baterią „Remote Control” + „Charge from Solar Power and Grid”,
+  • Solis przez chmurę (Solis Cloud Control): slot ładowania 1 (godziny jako tekst, SOC i włącznik – jeśli falownik je ma).
 """
 from __future__ import annotations
 
@@ -28,6 +29,14 @@ PENDING_MIN = 5          # tyle minut czekamy na potwierdzenie zapisu (potem „
 FAILS_PAUSE = 2          # tyle niepotwierdzonych zapisów dziś → przerwa do jutra
 AHEAD_H = 24             # jak daleko w przód szukamy ładowania z sieci. Okno w falowniku powtarza się co dobę, więc dalej nie wolno
 START_GAP = 3            # wymuszone ładowanie (Huawei, Sigenergy, SolarEdge) zaczynamy, gdy brakuje ≥ tylu % do celu
+# Chmura (drivers.cloud): integracja od razu pokazuje wartość, którą dopiero wysłała, a prawdziwą odczytuje później
+# (10 s przerwy + do 3 min prób). Wcześniejszy „odczyt kontrolny” potwierdzałby więc sam siebie.
+CLOUD_SETTLE_MIN = 4     # dopiero po tylu minutach wierzymy odczytowi kontrolnemu
+CLOUD_PENDING_MIN = 15   # tyle czekamy na potwierdzenie (integracja czyta falownik co 5 min)
+CLOUD_TIMEOUT_S = 75     # integracja ponawia zapis do ok. 60 s; krótszy limit HA zgłaszałby błąd mimo udanego zapisu
+CLOUD_FAILS = 5          # chmura miewa krótkie awarie: tyle nieudanych prób dziś (coraz rzadszych) → przerwa do jutra
+CLOUD_RETRY_MIN = 5      # odstęp po nieudanej próbie: 5, 10, 20, 40 min
+CLOUD_STALE_MIN = 45     # dane z falownika starsze niż tyle minut → nic nie zapisujemy
 REG_TTL = 1800           # rejestr HA odświeżamy najwyżej co 30 min (strażnik działa co minutę)
 
 _REG = {"t": -1e9, "v": {}}
@@ -102,13 +111,19 @@ def inverter_entities(brand: str, devices: list[dict], states: dict, reg: dict) 
     """Encje TYLKO z falownika, którego używa eManager (ten sam wybór, co przy dodawaniu falownika)."""
     from . import devices as DV
     from . import inverters as INV
+    from .drivers import DRIVERS
     ents = DV.entity_list(states, reg)
     dev = next((d for d in devices if d.get("kategoria") == "falownik"), None)
     used = [e for e in ((dev or {}).get("encje") or {}).values() if e]
     sc = INV.scope(brand, ents, used=used)
     if not sc or sc.get("stan") not in ("ok", "nie_odpowiada") or not sc.get("ids"):
         return None
-    return [e for e in ents if e["id"] in sc["ids"]]
+    mine = [e for e in ents if e["id"] in sc["ids"]]
+    # ustawienia w osobnej integracji (Solis Cloud Control): tylko urządzenie o TYM SAMYM numerze seryjnym
+    if other := (DRIVERS.get(brand) or {}).get("zapis_przez"):
+        uids = [e["uid"].lower() for e in mine if e.get("uid")]
+        mine += [e for e in ents if e.get("platforma") == other and e.get("sn") and any(u.startswith(e["sn"].lower()) for u in uids)]
+    return mine
 
 
 def find(es: list[dict], key: str, domains: tuple = ()) -> dict | None:
@@ -441,6 +456,99 @@ def foxess(es, states, want, now, soc, cfg, store=None) -> tuple[list[dict], dic
 
 
 # ---------------------------------------------------------------------------------------------------------------
+# Profil: Solis przez chmurę (integracja Solis Cloud Control)
+# ---------------------------------------------------------------------------------------------------------------
+SOLIS_OFF = "00:00-00:00"
+
+
+def solis_slots(es: list[dict]) -> tuple[dict | None, bool, dict]:
+    """→ (pole godzin slotu 1, czy nowszy układ: 6 slotów z włącznikiem i SOC, {numer slotu: pole godzin})."""
+    cc = [e for e in es if e.get("platforma") == "solis_cloud_control"]
+    new = find(cc, "slot1_charge_switch", ("switch",)) is not None
+    T = {i: find(cc, f"slot{i}_charge_time" + ("" if new else "_v1"), ("text",)) or find(cc, f"slot{i}_charge_time", ("text",))
+         for i in range(1, 7 if new else 4)}
+    return T[1], new, {i: e for i, e in T.items() if e}
+
+
+def _slot(v) -> tuple[int, int] | None:
+    """„01:00-05:30” → (60, 330); puste okno albo brak odczytu → None."""
+    a, _, b = str(v or "").replace("–", "-").partition("-")
+    x, y = _mins(a), _mins(b)
+    return None if x is None or y is None or x == y else (x, y)
+
+
+def solis_cloud(es, states, want, now, soc, cfg) -> tuple[list[dict], dict | None]:
+    slot, new, slots = solis_slots(es)
+    if not slot:
+        return [], {"pl": "Do Sterowania zainstaluj w Home Assistant integrację „Solis Cloud Control” (HACS) i wybierz w niej ten sam falownik.",
+                    "en": "For Control, install the “Solis Cloud Control” integration (HACS) in Home Assistant and choose the same inverter in it."}
+    fresh = _num(_st(states, find(es, "timestamp_measurements_received", ("sensor",))).get("state"))
+    if fresh is not None and _time.time() - fresh > CLOUD_STALE_MIN * 60:
+        return [], {"pl": "Chmura Solisa od dawna nie dostała danych z falownika. Czekam, aż wrócą – do tego czasu nic nie zmieniam.",
+                    "en": "SolisCloud hasn't had data from the inverter for a while. Waiting for it to return – nothing is changed until then."}
+    cc = [e for e in es if e.get("platforma") == "solis_cloud_control"]
+
+    def val(e):
+        return str(_st(states, e).get("state") or "")
+
+    def switch(rola, e, to, pl, en):
+        return _w(rola, e, val(e), to, pl, en, ("switch", "turn_" + to, {"entity_id": e["id"]}))
+    sw = find(cc, "slot1_charge_switch", ("switch",)) if new else None
+    if not want:
+        if sw:                                            # wyłączamy włącznikiem, godzin nie ruszamy
+            return ([switch("slot_1", sw, "off", "Slot 1 – ładowanie", "Slot 1 – charging")] if val(sw).lower() == "on" else []), _solis_other(states, cc, slots, new)
+        out = [] if val(slot) == SOLIS_OFF else [_w("slot_1_okno", slot, val(slot), SOLIS_OFF, "Slot 1 – godziny ładowania", "Slot 1 – charge hours",
+                                                    ("text", "set_value", {"entity_id": slot["id"], "value": SOLIS_OFF}))]
+        if _slot(val(slot)) is None and val(slot).lower() not in ("", "unknown", "unavailable"):
+            out = []                                      # okno już puste (np. 05:00-05:00)
+        return out, _solis_other(states, cc, slots, new)
+    if val(find(cc, "storage_mode", ("select",))) in ("Off-Grid", "Peak-Shaving"):
+        return [], {"pl": "Falownik jest w trybie „Off-Grid” albo „Peak-Shaving”, w którym nie ładuje według godzin. Przełącz go na „Self-Use” albo „Feed-In Priority”.",
+                    "en": "The inverter is in “Off-Grid” or “Peak-Shaving” mode, which doesn't charge by the clock. Switch it to “Self-Use” or “Feed-In Priority”."}
+    amps = find(cc, "slot1_charge_current" + ("" if new else "_v1"), ("number",)) or find(cc, "slot1_charge_current", ("number",))
+    if amps and _num(val(amps)) == 0:
+        return [], {"pl": "Prąd ładowania w slocie 1 to 0 A, więc bateria nie ładowałaby się z sieci. Ustaw go raz w Urządzeniach → Prąd baterii.",
+                    "en": "The slot 1 charge current is 0 A, so the battery wouldn't charge from the grid. Set it once in Devices → Battery current."}
+    out: list[dict] = []
+    tou = None if new else find(cc, "time_of_use_switch", ("switch",))
+    if tou and val(tou).lower() == "off":
+        for i in range(1, 4):                             # Time of Use włącza też rozładowanie według godzin – nie robimy tego za plecami
+            d = find(cc, f"slot{i}_discharge_time_v1", ("text",)) or find(cc, f"slot{i}_discharge_time", ("text",))
+            a = find(cc, f"slot{i}_discharge_current_v1", ("number",)) or find(cc, f"slot{i}_discharge_current", ("number",))
+            if _slot(val(d)) and _num(val(a)) != 0:
+                return [], {"pl": f"„Time of Use” jest wyłączone, a w slocie {i} są godziny rozładowania baterii – po włączeniu zaczęłyby działać. Wyczyść je albo włącz „Time of Use” sam.",
+                            "en": f"“Time of Use” is off and slot {i} has battery discharge hours that would become active. Clear them, or switch “Time of Use” on yourself."}
+    grid = find(cc, "allow_grid_charging", ("switch",))
+    if grid and val(grid).lower() == "off":
+        out.append(switch("ladowanie_z_sieci", grid, "on", "Ładowanie z sieci", "Grid charging"))
+    span = f"{want['od']:%H:%M}-{want['do']:%H:%M}"
+    if val(slot) != span:
+        out.append(_w("slot_1_okno", slot, val(slot), span, "Slot 1 – godziny ładowania", "Slot 1 – charge hours",
+                      ("text", "set_value", {"entity_id": slot["id"], "value": span})))
+    if new and (e := find(cc, "slot1_charge_soc", ("number",))):
+        a = _st(states, e).get("attributes") or {}        # zakres zależy od granic baterii ustawionych w falowniku
+        cel = int(max(_num(a.get("min")) or 0, min(_num(a.get("max")) or 100, want["cel"])))
+        if not matches(val(e), cel, "num"):
+            out.append(_w("slot_1_soc", e, val(e), cel, "Slot 1 – ładuj do (SOC)", "Slot 1 – charge to (SOC)",
+                          ("number", "set_value", {"entity_id": e["id"], "value": cel}), "num"))
+    if tou and val(tou).lower() == "off":
+        out.append(switch("time_of_use", tou, "on", "Time of Use", "Time of Use"))
+    if sw and val(sw).lower() == "off":                   # włącznik na końcu: slot rusza dopiero z nowymi godzinami i celem
+        out.append(switch("slot_1", sw, "on", "Slot 1 – ładowanie", "Slot 1 – charging"))
+    return out, _solis_other(states, cc, slots, new)
+
+
+def _solis_other(states, cc, slots, new) -> dict | None:
+    """Inne sloty ładowania są użytkownika – nie ruszamy ich, ale mówimy, że bateria będzie się ładować także wtedy."""
+    on = [str(i) for i, e in slots.items() if i > 1 and _slot(_st(states, e).get("state"))
+          and (not new or str(_st(states, find(cc, f"slot{i}_charge_switch", ("switch",))).get("state")).lower() == "on")]
+    if not on:
+        return None
+    return {"pl": f"eManager ustawia tylko slot 1. Włączone są też inne godziny ładowania (slot {', '.join(on)}) – bateria ładuje się wtedy poza planem. Wyłącz je w aplikacji Solisa.",
+            "en": f"eManager only sets slot 1. Other charge hours are on too (slot {', '.join(on)}), so the battery also charges outside the plan. Switch them off in the Solis app."}
+
+
+# ---------------------------------------------------------------------------------------------------------------
 # Który profil – po integracji i po tym, jakie ustawienia ma wybrany falownik
 # ---------------------------------------------------------------------------------------------------------------
 def profile(brand: str, es: list[dict]):
@@ -452,6 +560,8 @@ def profile(brand: str, es: list[dict]):
         return solaredge, "solaredge"
     if brand == "foxess_modbus":
         return foxess, "foxess"
+    if brand == "solis_cloud":
+        return solis_cloud, "solis_chmura"
     if brand in ("deye_solarman", "sunsynk_kellerza"):
         if find(es, "prog1_time") or find(es, "program_1_time"):
             return deye_programs, "programy"
@@ -491,6 +601,12 @@ def covered(name: str, es, states):
             a, b = mins(find(es, f"time_period_{i}_start")), mins(find(es, f"time_period_{i}_end"))
             if f and on(f) and on(g):
                 per.append((a, 1440 if b == 1439 else b))       # 23:59 = do północy
+    elif name == "solis_chmura":
+        slot, new, _ = solis_slots(es)
+        cc = [e for e in es if e.get("platforma") == "solis_cloud_control"]
+        if on(find(cc, "allow_grid_charging", ("switch",))) and on(find(cc, "slot1_charge_switch" if new else "time_of_use_switch", ("switch",))) \
+                and (s := _slot(_st(states, slot).get("state"))):
+            per = [s]
     else:
         return None
     per = [(a, b) for a, b in per if a is not None and b is not None and a != b]
@@ -509,7 +625,7 @@ def plan_writes(brand, es, states, snap, now, soc, cfg, store=None) -> dict:
     return {"profil": name, "zapisy": out, "problem": problem, "decyzja": want, "pokrycie": cov}
 
 
-def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", wait: int = PENDING_MIN) -> bool:
+def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", wait: int = PENDING_MIN, settle_min: int = 0) -> bool:
     """Odczyt kontrolny poprzednich zapisów tego sterownika. → True, gdy któryś jeszcze czeka (nic nowego nie wysyłamy)."""
     waiting = False
     for w in store.writes_copy()[-10:]:
@@ -519,6 +635,9 @@ def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", 
         if not rows:
             continue
         age = (now - datetime.fromisoformat(w["czas"])).total_seconds() / 60
+        if 0 <= age < settle_min:
+            waiting = True
+            continue
 
         def upd(x, age=age):
             for r in x["zmiany"]:
@@ -538,9 +657,14 @@ def _confirm(client, store, states: dict, now: datetime, dev: str = "falownik", 
     return waiting
 
 
+def lost_answer(ex: Exception) -> bool:
+    """Zapytanie dotarło, ale nie doczekaliśmy się odpowiedzi – nie wiadomo, czy zapis się udał."""
+    return isinstance(ex, TimeoutError) or bool(getattr(ex, "transient", False) and not getattr(ex, "safe_retry", False))
+
+
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None) -> dict | None:
     """Jeden krok (co minutę). → podsumowanie albo None (ten falownik nie ma tu sterownika / tryb bez zapisu)."""
-    from .drivers import controller
+    from .drivers import cloud, controller
     brand = getattr(cfg, "inverter_brand", None)
     if controller(brand) != "profil":
         return None
@@ -553,7 +677,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         store.inverter_ctl = {"stan": "brak", "opis": {"pl": "Nie znalazłem wybranego falownika w Home Assistant.", "en": "I couldn't find the chosen inverter in Home Assistant."}}
         return {"stan": "brak"}
     soc = pct((states.get(getattr(cfg.entities, "soc", None) or "") or {}).get("state"))
-    if mode == "sterowanie" and _confirm(client, store, states, now):
+    slow = cloud(brand)
+    if mode == "sterowanie" and _confirm(client, store, states, now, **({"wait": CLOUD_PENDING_MIN, "settle_min": CLOUD_SETTLE_MIN} if slow else {})):
         return {"stan": "czeka"}
     res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
@@ -582,12 +707,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "proba", "zmiany": len(writes)}
     fails = [w for w in store.writes_copy() if w.get("sterownik") and w.get("urzadzenie") != "sprzedaz" and str(w.get("czas", ""))[:10] == day
              and w.get("wynik") in ("blad", "niepotwierdzone")]
-    if len(fails) >= FAILS_PAUSE:
+    if len(fails) >= (CLOUD_FAILS if slow else FAILS_PAUSE):
         if notice:
             notice("auto_pauza:" + day,
-                   "Sterowanie falownikiem wstrzymane do jutra: falownik dwa razy nie przyjął zmiany. Sprawdź ustawienia w aplikacji falownika.",
-                   "Inverter control paused until tomorrow: the inverter twice didn't take a change. Check its settings in the inverter's app.")
+                   f"Sterowanie falownikiem wstrzymane do jutra: falownik {'pięć' if slow else 'dwa'} razy nie przyjął zmiany. Sprawdź ustawienia w aplikacji falownika.",
+                   f"Inverter control paused until tomorrow: the inverter {'five times' if slow else 'twice'} didn't take a change. Check its settings in the inverter's app.")
         return {"stan": "pauza"}
+    if slow and fails and timedelta(0) <= now - datetime.fromisoformat(fails[-1]["czas"]) < timedelta(minutes=CLOUD_RETRY_MIN * 2 ** (len(fails) - 1)):
+        return {"stan": "czeka"}
     loop = AP.loop_detected(store, now)
     if loop:
         AP.trip(store, now, loop, notice)
@@ -597,11 +724,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     for w in writes:
         rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz")}
         try:
-            client.inverter_call(*w["call"], confirmed=True)
+            client.inverter_call(*w["call"], confirmed=True, **({"timeout": CLOUD_TIMEOUT_S} if slow else {}))
             rec["stan"] = "wyslane"
         except Exception as ex:  # noqa: BLE001
-            rec.update(stan="blad", blad=str(ex)[:200])
+            # chmura: brak odpowiedzi na czas to nie odmowa – zapis mógł się udać, rozstrzygnie odczyt kontrolny
+            rec.update(stan="wyslane" if slow and lost_answer(ex) else "blad", blad=str(ex)[:200])
         recs.append(rec)
+        if slow and rec.get("blad"):                      # nie włączamy slotu, którego godzin albo celu nie udało się ustawić
+            break
     entry = _entry("auto", recs, now, dev="falownik")
     entry["sterownik"] = res["profil"]
     entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
@@ -630,6 +760,8 @@ def inverter_times(cfg, devices: list[dict], states: dict, reg: dict) -> dict:
             if all(m is not None for m in got):
                 mins, skad = got, {"pl": pl, "en": en}
                 break
+        if not mins and brand == "solis_cloud" and (s := _slot(_st(states, solis_slots(es)[0]).get("state"))):
+            mins, skad = list(s), {"pl": "slot ładowania 1", "en": "charge slot 1"}
         if not mins:
             for _n, a, b, *_ in WINDOWS:
                 A, B = find(es, a, ("time",)), find(es, b, ("time",))

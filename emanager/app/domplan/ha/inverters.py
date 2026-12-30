@@ -6,7 +6,7 @@ Gdy integracji nie ma – mówimy o tym. Gdy falowników jest kilka – wybiera 
 """
 from __future__ import annotations
 
-from .drivers import DRIVERS, _names, exact
+from .drivers import DRIVERS, _names, cloud, exact
 
 DEAD = (None, "", "unavailable", "unknown")
 
@@ -92,7 +92,8 @@ def find(entities: list[dict]) -> list[dict]:
             devs.setdefault(e.get("urzadzenie") or "", []).append(e)
         entry = {d: es[0].get("wpis") or "" for d, es in devs.items()}
         via = {d: es[0].get("via") or "" for d, es in devs.items()}
-        mains = [d for d, es in devs.items() if _has(es, brands, "moc_pv")
+        main_role = DRIVERS[brands[0]].get("glowny") or "moc_pv"          # SolisCloud nie ma sumy mocy paneli
+        mains = [d for d, es in devs.items() if _has(es, brands, main_role)
                  and (not sure or _has(es, brands, "bateria_procent"))
                  and not (aux and any((e.get("klucz") or "").startswith(aux) for e in es))]
         if sure:
@@ -127,7 +128,7 @@ def find(entities: list[dict]) -> list[dict]:
                         "nazwa": head.get("nazwa_urz") or "", "model": head.get("model") or "", "producent": head.get("producent") or "",
                         "calosc": gid in whole or "gateway" in str(head.get("model")).lower(), "dziala": any(e["domena"] == "sensor" and e.get("stan") not in DEAD for e in es),
                         "ids": {e["id"] for e in es}})
-    return sorted(out, key=lambda u: (not u["calosc"], u["marka"], u["nazwa"], u["id"]))
+    return sorted(out, key=lambda u: (cloud(u["marka"]), not u["calosc"], u["marka"], u["nazwa"], u["id"]))      # chmura na końcu
 
 
 # integracje, w których jeden wpis to wiele niezwiązanych urządzeń – tam falownikiem jest pojedyncze urządzenie
@@ -238,7 +239,7 @@ def search_list(entities: list[dict]) -> list[dict]:
 
 TITLES = {"solax_modbus": "SolaX Inverter Modbus", "solis_modbus": "Solis Modbus", "esphome": "ESPHome", "solarman": "Solarman", "huawei_solar": "Huawei Solar",
           "givtcp": "GivTCP (MQTT)", "sunsynk": "Sunsynk (MQTT)", "foxess_modbus": "FoxESS Modbus", "solaredge_modbus_multi": "SolarEdge Modbus Multi",
-          "solaredge_modbus": "SolarEdge Modbus", "sigen": "Sigenergy ESS", "sigenergy": "Sigenergy", "powerwall": "Tesla Powerwall"}
+          "solaredge_modbus": "SolarEdge Modbus", "solis": "Solis Inverter (SolisCloud)", "sigen": "Sigenergy ESS", "sigenergy": "Sigenergy", "powerwall": "Tesla Powerwall"}
 
 
 def connections(entities: list[dict], names: dict[str, str] | None = None) -> list[dict]:

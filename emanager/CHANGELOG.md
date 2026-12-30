@@ -15,6 +15,7 @@
 - **Past car charging and water heating are no longer taken for normal house use.** One daytime charge used to raise the usage forecast and the night charge of the battery for days. eManager checks in the data whether your usage sensor includes the charger and subtracts it only then.
 - **Hot water in the plan:** its cost is counted only in homes with a solar immersion heater, and the plan no longer assumes water heating from the grid, which eManager never switches on. Costs shown for the 48 hours can therefore be lower than before.
 - **Car charging:** a departure time no longer blocks *Charge now*, solar charging or a cheap window that starts before midnight; it only ends the cheap window it falls in. Power sent to the grid no longer uses up the car's share of the main fuse. When the grid reading is missing, the car's limit is worked out cautiously instead of allowing full power.
+- **New connection in Devices: *Solis – SolisCloud (cloud)*,** for homes where the inverter is only in the maker's cloud and has no RS485 cable. Readings come from the *Solis Inverter* integration (HACS). With *Solis Cloud Control* (HACS) eManager also sets the hours of charge slot 1 and, on newer inverters, the target SOC and the slot's switch; your other slots are not touched. A write is confirmed only once the inverter has really been read again, and nothing is written when the cloud has old data.
 
 ## 0.37.11
 **Saving devices works again**

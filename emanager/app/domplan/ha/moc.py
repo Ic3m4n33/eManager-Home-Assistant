@@ -33,6 +33,9 @@ POLA = {
         ("rozladowanie", ("storage_maximum_discharging_power",), "W")], 5),
     # GivTCP zamienia waty na całe procenty pojemności baterii, więc falownik pokaże wartość trochę inną niż wpisana
     "givenergy_givtcp": (True, [("ladowanie", ("battery_charge_rate",), "W"), ("rozladowanie", ("battery_discharge_rate",), "W")], 300),
+    # Solis przez chmurę: „siec” to prąd slotu 1, pozostałe dwa to granice baterii w falowniku (całe ampery)
+    "solis_cloud": (False, [("siec", ("slot1_charge_current", "slot1_charge_current_v1"), "A"), ("ladowanie", ("battery_max_charge_current",), "A"),
+                            ("rozladowanie", ("battery_max_discharge_current",), "A")], 0.6),
     "foxess_modbus": (False, [("ladowanie", ("max_charge_current",), "A"), ("rozladowanie", ("max_discharge_current",), "A")], 0.15),
     "solaredge_modbus": (False, [("ladowanie", ("storage_charge_limit",), "W"), ("rozladowanie", ("storage_discharge_limit",), "W")], 5),
     "sigenergy": (False, [("ladowanie", ("plant_ess_max_charging_limit",), "kW"), ("rozladowanie", ("plant_ess_max_discharging_limit",), "kW")], 0.02),
@@ -43,6 +46,8 @@ UWAGI = {
                   "en": "Enable the “ESS Max Charging Limit” and “ESS Max Discharging Limit” entities in Home Assistant – the integration has them off by default."},
     "solaredge_modbus": {"pl": "SolarEdge pozwala zmienić te limity tylko wtedy, gdy bateria jest w trybie „Remote Control” (np. gdy eManager ładuje z sieci).",
                          "en": "SolarEdge lets you change these limits only while the battery is in “Remote Control” (for example while eManager charges from the grid)."},
+    "solis_cloud": {"pl": "Zmiana prądu wymaga integracji „Solis Cloud Control” (HACS) dla tego samego falownika.",
+                    "en": "Changing the current needs the “Solis Cloud Control” integration (HACS) for the same inverter."},
     "huawei_solar": {"pl": "Włącz zmianę ustawień (uprawnienia do zapisu) w opcjach integracji Huawei Solar.",
                      "en": "Enable settings changes (write access) in the Huawei Solar integration's options."},
 }
@@ -129,8 +134,9 @@ def limits(fs: list[dict], volts: float | None, own_ch: float | None, own_dis: f
     return bat, site
 
 
-def set_power(client, store, fs: list[dict], want: dict, now: datetime, verify: bool = True) -> dict:
+def set_power(client, store, fs: list[dict], want: dict, now: datetime, verify: bool = True, slow: bool = False) -> dict:
     """Wartości wpisane przez użytkownika ({pole: liczba}) – sprawdzone wszystkie, zanim zapiszemy pierwszą."""
+    from . import sterowniki as SW
     from .ev import _entry
     have, todo = {f["rola"]: f for f in fs}, []
     for role, v in (want or {}).items():
@@ -150,9 +156,10 @@ def set_power(client, store, fs: list[dict], want: dict, now: datetime, verify: 
         rec = {"rola": "moc_" + f["rola"], "co": {lg: f"{t} ({f['jedn']})" for lg, t in f["co"].items()}, "encja": f["encja"],
                "bylo": f["teraz"], "ustaw": x, "tol": f["tol"], "stan": "wyslane"}
         try:
-            client.inverter_call("number", "set_value", {"entity_id": f["encja"], "value": int(x) if float(x).is_integer() else x}, confirmed=True)
+            client.inverter_call("number", "set_value", {"entity_id": f["encja"], "value": int(x) if float(x).is_integer() else x}, confirmed=True,
+                                 **({"timeout": SW.CLOUD_TIMEOUT_S} if slow else {}))
         except Exception as ex:  # noqa: BLE001
-            rec.update(stan="blad", blad=str(ex)[:200])
+            rec.update(stan="wyslane" if slow and SW.lost_answer(ex) else "blad", blad=str(ex)[:200])
         recs.append(rec)
     entry = _entry("przycisk", recs, now, dev="falownik")
     entry["reczne"] = True
@@ -165,7 +172,8 @@ def set_power(client, store, fs: list[dict], want: dict, now: datetime, verify: 
         import threading
 
         from .apply import verify_writes
-        threading.Thread(target=verify_writes, args=(client, store, entry["id"]), kwargs={"timeout": 240.0, "every": 5.0}, daemon=True).start()
+        threading.Thread(target=verify_writes, args=(client, store, entry["id"]), kwargs={"timeout": 60.0 * SW.CLOUD_PENDING_MIN, "every": 30.0, "first": 60.0 * SW.CLOUD_SETTLE_MIN} if slow else {"timeout": 240.0, "every": 5.0},
+                         daemon=True).start()
     return entry
 
 

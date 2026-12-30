@@ -49,13 +49,13 @@ class HAClient:
         self._down_until = 0.0
 
     # ---- niskopoziomowe ----------------------------------------------------
-    def _req(self, method: str, path: str, body: dict | None = None, query: dict | None = None):
+    def _req(self, method: str, path: str, body: dict | None = None, query: dict | None = None, **kw):
         """Zapytanie z ponawianiem przy CHWILOWYM braku połączenia. GET ponawiamy zawsze; zapis (POST) tylko,
         gdy połączenie w ogóle nie powstało (safe_retry) – wtedy na pewno nic się nie wykonało."""
         delays = () if time.monotonic() < self._down_until else self.retry_delays
         for attempt in range(len(delays) + 1):
             try:
-                return self._req_once(method, path, body, query)
+                return self._req_once(method, path, body, query, **kw)
             except HAError as e:
                 if not e.transient or (method != "GET" and not e.safe_retry):
                     raise
@@ -71,7 +71,7 @@ class HAClient:
                                          f"(attempt {attempt + 2} of {n})"})
                 self._sleep(wait)
 
-    def _req_once(self, method: str, path: str, body: dict | None = None, query: dict | None = None):
+    def _req_once(self, method: str, path: str, body: dict | None = None, query: dict | None = None, timeout: float | None = None):
         q = ("?" + urllib.parse.urlencode(query, safe=",:")) if query else ""
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + path + q, data=data, method=method, headers={
@@ -79,7 +79,7 @@ class HAClient:
             "Content-Type": "application/json",
         })
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as e:
             # 502/503: Supervisor nie dosięgnął HA Core (restart) – zapytanie nie zostało wykonane;
@@ -336,12 +336,12 @@ class HAClient:
     # ---- Sterowanie innymi falownikami (sterowniki.py) ---------------------------------------------------------
     # Tylko te akcje i tylko po potwierdzeniu. Encje wybiera sterownik WYŁĄCZNIE z falownika wskazanego przez
     # użytkownika (po stałych kluczach integracji), więc niczego poza falownikiem tu nie zmieniamy.
-    INVERTER_CALLS = {("time", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
+    INVERTER_CALLS = {("time", "set_value"), ("text", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
                       ("switch", "turn_off"), ("button", "press"), ("huawei_solar", "forcible_charge_soc"),
                       ("huawei_solar", "stop_forcible_charge"), ("huawei_solar", "forcible_discharge_soc"),
                       ("input_number", "set_value"), ("foxess_modbus", "update_all_charge_periods")}
 
-    def inverter_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False) -> None:
+    def inverter_call(self, domain: str, service: str, data: dict, *, confirmed: bool = False, timeout: float | None = None) -> None:
         if not confirmed:
             raise HAError(f"Zapis bez potwierdzenia zablokowany: {domain}.{service}")
         if (domain, service) not in self.INVERTER_CALLS:
@@ -349,7 +349,7 @@ class HAClient:
         eid = str(data.get("entity_id") or "")
         if eid and ("/" in eid or eid.split(".", 1)[0] != domain):
             raise HAError(f"Zła encja dla {domain}.{service}: {eid}")
-        self._req("POST", f"/api/services/{domain}/{service}", body=data)
+        self._req("POST", f"/api/services/{domain}/{service}", body=data, **({"timeout": timeout} if timeout else {}))
 
     # ---- Sterowanie pompą ciepła (pompa_ster.py): tylko temperatury zadane i cicha praca. Bez włączników, więc pompy nie da się stąd wyłączyć.
     PUMP_CALLS = {("number", "set_value"), ("select", "select_option")}
