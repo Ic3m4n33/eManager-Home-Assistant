@@ -21,7 +21,7 @@ SEL = "select.eddi"
 
 
 class Dom(World):
-    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True):
+    def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None):
         R = random.Random(seed)
         self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
         self.clouds = [(R.uniform(8, 18), R.uniform(.05, .8), R.uniform(.02, .5)) for _ in range(R.randint(0, 9))]
@@ -34,10 +34,11 @@ class Dom(World):
         super().__init__(monkeypatch, min_soc=50, soc=R.uniform(20, 100), block=(f"{a}:00", f"{a + 2}:00", 50) if R.random() < .6 else ("00:00", "00:00", 50))
         self.now, self.cfg.main_fuse_a = DAY + 6 * 60 * M, FUSE
         self.v[SEL] = "Stopped"
-        car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw"}, "parametry": {"slonce": True}}
-        eddi = {"id": "eddi", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"tryb_pracy": SEL, "moc": "sensor.eddiw"}, "parametry": {}}
+        car = {"id": "auto", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": "number.car", "stan": "sensor.carst", "moc": "sensor.carw", "bateria_auta": "sensor.carsoc"}, "parametry": {"slonce": True, **(auto or {})}}
+        eddi = {"id": "eddi", "kategoria": "ciepla_woda", "marka": "eddi", "encje": {"tryb_pracy": SEL, "moc": "sensor.eddiw", "temperatura": "sensor.tank"}, "parametry": {}}
         monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [car, eddi])
-        self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "nadwyzka": {"tryb": share, "kolejnosc": order}})
+        self.store.set_control({**self.store.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "tryby": tryby or {}, "nadwyzka": {"tryb": share, "kolejnosc": order, "prog_baterii": prog}})
+        self.car_dev, self.car_soc, self.boost, self.price = car, R.uniform(15, 70) if auto else None, None, price
         self.first, self.rows, self.money = dict(self.v), [], 0.0
 
     # --- fizyka ---
@@ -62,7 +63,7 @@ class Dom(World):
         h = self.hour()
         pv, base = self.sun(h), 400 + 2500 * (int(h * 60) in self.spikes)
         amp = float(self.v["number.car"])
-        car = amp * 230 if self.car and amp >= 6 else 0.0
+        car = amp * 230 if self.car and amp >= 6 and (self.car_soc or 0) < 100 else 0.0
         left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
         if self.cheap(h):
             bat = 3000 if self.soc < 100 else 0
@@ -74,6 +75,8 @@ class Dom(World):
             bat = -min(-left, cap) if self.soc > 10 else 0
         spare = left - bat
         water = min(3000, max(0.0, spare)) if self.v[SEL] == "Normal" and self.tank < self.tank_max else 0.0
+        if self.boost and self.now < self.boost and self.tank < self.tank_max:
+            water = 3000.0
         return base + car + water, car, bat, base + car + water + bat - pv, pv, water
 
     def states(self):
@@ -86,6 +89,9 @@ class Dom(World):
         out[SEL] = {"state": self.v[SEL], "attributes": {"options": ["Normal", "Stopped"]}}
         for k, w in (("sensor.carw", car), ("sensor.eddiw", water)):
             out[k] = {"state": str(round(w)), "attributes": {"unit_of_measurement": "W"}}
+        out["sensor.tank"] = {"state": str(38 + 3 * self.tank), "attributes": {"unit_of_measurement": "°C"}}
+        if self.car_soc is not None:
+            out["sensor.carsoc"] = {"state": str(round(self.car_soc, 1)), "attributes": {}}
         out["sensor.carst"] = {"state": "Charging" if self.car else "Disconnected", "attributes": {}}
         return out
 
@@ -100,6 +106,10 @@ class Dom(World):
         self.log.append((self.now, e, v))
         self.v[e] = v
 
+    def boost_eddi(self, e, minutes, confirmed=False):
+        self.log.append((self.now, "boost", minutes))
+        self.boost = self.now + minutes * M
+
     def snapshot(self):
         """Plan co pół godziny z prostą prognozą (bez chmur) – ceny, bateria i oddawanie, jak w prawdziwym."""
         super().snapshot()
@@ -109,9 +119,12 @@ class Dom(World):
             pv = self.peak * max(0.0, math.sin(math.pi * (h % 24 - 6) / 14)) if 6 < h % 24 < 20 else 0.0
             d = 3000 if self.cheap(h) else pv - 400
             new = min(100.0, max(10.0, soc + d / 2000 / 20.2 * 100))
-            r |= {"cena": 15.0 if self.cheap(h) else 30.0, "cena_eks": self.exp, "tanie": self.cheap(h), "bateria": new,
+            r |= {"cena": self.price(h % 24) if self.price else 15.0 if self.cheap(h) else 30.0, "cena_eks": self.exp, "tanie": self.cheap(h), "bateria": new,
                   "eksport": max(0.0, d / 2000 - (new - soc) / 100 * 20.2) if not self.cheap(h) else 0.0}
             soc = new
+        from domplan.ha import autoplan as AP
+        rows = [{"import": 3.3 if r["tanie"] else 0.0, **r} for r in self.store.latest["plan"] if r["t"] >= (self.now - 30 * M).strftime("%Y-%m-%dT%H:%M")]
+        self.store.latest["auto_plan"] = AP.policz(self.car_dev, self.store.ev_copy(), self.store.control_copy(), self.states(), self.cfg, rows, self.now)
         self.store.latest["ciepla_woda_ster"] = {"gate": False, "solar_kwh": 0, "oil_p": 13.8}
 
     def day(self):
@@ -136,6 +149,8 @@ class Dom(World):
             load, car, bat, grid, pv, water = self.full()
             self.now += M
             self.tank += water / 60000
+            if self.car_soc is not None:
+                self.car_soc += car / 60000 * .9 / 60 * 100
             self.rows.append((self.now, pv, load - car - water, car, water, bat, grid, self.selling and self.sell_on()))
             self.money += (max(0, grid) * (15 if self.cheap(self.hour()) else 30) - max(0, -grid) * self.exp - car * 15 - water * 13.8 - bat * 15) / 60000
         return self
@@ -181,3 +196,17 @@ def test_the_heater_and_the_car_stand_still_while_the_battery_sells(monkeypatch,
     before = [r for r in w.rows if r[0].hour == int(sale[0][:2]) - 1]
     assert len(sold) > 60 and any(r[4] > 100 or r[3] > 100 for r in before), "ten dzień miał sprawdzić sprzedaż przy grzejącej wodzie lub aucie"
     check(w)
+
+
+@pytest.mark.parametrize("seed", range(16))
+def test_every_work_mode_in_the_house(monkeypatch, seed):
+    """Komfort i Inteligentny auta i wody we wszystkich połączeniach, z celem auta, progiem baterii i tanimi godzinami także po południu."""
+    R = random.Random(seed)
+    auto = {"cel_proc": R.choice([60, 80, 100]), "pojemnosc_auta_kwh": 60, "wyjazd": R.choice(["07:00", "17:00", None]), "drozej": R.random() < .5,
+            "min_proc": R.choice([None, 40])}
+    price = (lambda h: 9.0 if 13 <= h < 15 else 15.0 if 1 <= h < 8 else 30.0) if seed % 2 else None
+    w = Dom(monkeypatch, 100 + seed, ("proba", "sterowanie")[seed // 2 % 2], exp=(5.0, 14.5)[seed // 8], auto=auto, prog=R.choice([None, 60, 80]), price=price,
+            tryby={"ev": ("komfort", "inteligentny")[seed // 4 % 2], "ciepla_woda": R.choice(["komfort", "inteligentny"])})
+    w.day()
+    check(w)
+    assert all(w.cheap(w.hour(t)) for t, e, _ in w.log if e == "boost"), "woda z sieci poza tanim oknem"

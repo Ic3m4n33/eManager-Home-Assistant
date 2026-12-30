@@ -19,8 +19,10 @@ tylko wpis do dziennika, bez zapisu. Grzałka to nie falownik – te zapisy nie 
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from . import tryby as TR
+from .adapter import in_window
 from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
 from .flow import solar_surplus_w
@@ -46,6 +48,8 @@ MIN_ON_MIN = 20            # raz włączona grzeje co najmniej tyle (chyba że p
 MIN_OFF_MIN = 10           # raz zatrzymana stoi co najmniej tyle, zanim znów się włączy
 MAX_SWITCH_H = 4           # najwyżej tyle przełączeń na godzinę – potem trzymamy stan (zabezpieczenie przed „pętlą”)
 KEEP_MIN = 30              # ile minut próbek trzymamy w pamięci
+TEMP_MIN, TEMP_HIST = 50.0, 3.0   # Komfort: cel nocnego dogrzewania (°C) i o ile woda musi być chłodniejsza, żeby zacząć
+BOOST_MIN = 30             # dogrzewamy po tyle minut i sprawdzamy temperaturę
 SALE_WAIT_MIN = 3          # tyle minut sprzedaż z baterii czeka, aż grzałka potwierdzi zatrzymanie
 
 
@@ -163,8 +167,15 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     held = (now - last).total_seconds() / 60 if last else 1e9
     sw = [x for x in T.get("przelaczenia", []) if (now - x).total_seconds() < 3600]
     T["przelaczenia"] = sw
+    komfort = TR.tryb(c, "ciepla_woda") == "komfort"
+    e0 = store.eddi_copy()
+    boost = bool(e0.get("boost_do")) and now < datetime.fromisoformat(e0["boost_do"]) and not selling
+    if komfort:
+        boost = _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on)
     if selling:
         divert, why = False, "sprzedaz"
+    elif boost:
+        divert, why = True, "tani_prad"
     elif przydzial is not None and not przydzial["woda"]:         # rozdzielacz: to słońce jest gdzie indziej więcej warte
         divert, why = False, "kolej"
     elif is_on:
@@ -173,7 +184,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
             divert, why = False, "pobor"
         elif from_batt:
             divert, why = False, "z_baterii"
-        elif soc is not None and soc < SOC_OFF:
+        elif soc is not None and soc < SOC_OFF and not komfort:
             divert, why = False, "bateria"
         elif not optimistic and held >= MIN_ON_MIN and sun_avg is not None and sun_avg < SUN_OFF_W:
             divert, why = False, "czeka"                      # słońce zeszło poniżej zużycia domu – na 10 min
@@ -182,7 +193,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         else:
             divert, why = True, "slonce"
     else:
-        battery_ready = soc is None or soc >= NEAR_FULL_LIVE
+        battery_ready = komfort or soc is None or soc >= NEAR_FULL_LIVE
         if not battery_ready:
             divert, why = False, ("bateria" if optimistic or sun_ok else "czeka")
         elif cool:
@@ -230,6 +241,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     store.add_write(entry)
     if notice:                                            # powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
         notice("auto:" + entry["id"],
+               "Grzałka włączona: tryb Komfort dogrzeje wodę tanim prądem." if why == "tani_prad" else
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
                "Grzałka wstrzymana – szedł prąd z sieci (nadwyżki słońca było za mało)." if why == "pobor" else
                "Grzałka wstrzymana – grzała z baterii, nie ze słońca." if why == "z_baterii" else
@@ -237,6 +249,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                "Grzałka wstrzymana – nadwyżka słońca bardziej opłaca się gdzie indziej." if why == "kolej" else
                "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
+               "Immersion on: Comfort mode will heat the water with cheap power." if why == "tani_prad" else
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
                "Immersion paused – it was drawing from the grid (not enough surplus solar)." if why == "pobor" else
                "Immersion paused – it was heating from the battery, not from the sun." if why == "z_baterii" else
@@ -245,6 +258,63 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                "Immersion paused – let the battery charge first." if why == "bateria" else
                "Immersion paused – the solar forecast is too weak; night-rate or oil will be cheaper for water.")
     return {"stan": why, "tryb": want}
+
+
+def dogrzewa(d: dict | None, control: dict) -> bool:
+    """Czy Komfort może dogrzać wodę tanim prądem z sieci: potrzebny jest czujnik temperatury i Eddi (umie grzać na czas)."""
+    return bool(d) and TR.tryb(control, "ciepla_woda") == "komfort" and d.get("marka") == "eddi" and bool((d.get("encje") or {}).get("temperatura"))
+
+
+def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on) -> bool:
+    """Komfort: w tanim oknie woda chłodniejsza niż ustawiona → grzałka grzeje z sieci po pół godziny, najwyżej do końca okna.
+    Eddi samo kończy po podanym czasie, więc zerwane połączenie ani restart nie zostawią grzałki włączonej. True = teraz dogrzewa."""
+    from .ev import HEATER_A, fuse_headroom_a
+    e = store.eddi_copy()
+    do = datetime.fromisoformat(e["boost_do"]) if e.get("boost_do") else None
+    if selling or not dogrzewa(d, store.control_copy()) or not in_window(now.time(), *cfg.cheap_window):
+        return False
+    t = _num((states.get(d["encje"]["temperatura"]) or {}).get("state"))
+    cel = _num((d.get("parametry") or {}).get("temp_min")) or TEMP_MIN
+    trwa = do is not None and now < do
+    if trwa and (do - now).total_seconds() > 90:
+        return True                                        # następne pół godziny zamawiamy tuż przed końcem, bez przerwy
+    grzal = do is not None and (now - do).total_seconds() < 300
+    if t is None or t >= (cel if grzal else cel - TEMP_HIST):
+        return trwa
+    k = datetime.combine(now.date(), cfg.cheap_window[1], tzinfo=now.tzinfo)
+    k = k if k > now else k + timedelta(days=1)
+    minut = min(BOOST_MIN, int((k - now).total_seconds() // 60))
+    fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
+    if minut < 5:
+        return trwa
+    store.eddi_update(czeka_na_moc=now.isoformat(timespec="seconds"))          # auto robi miejsce na bezpieczniku (ev.py)
+    if fuse and fuse_headroom_a(cfg, flow or {}, live_view(flow, [], d)["grzalka"], fuse, True) < HEATER_A - 1:      # auto oddaje o 1 A więcej, niż bierze grzałka
+        return trwa
+    if not is_on and not dry:                              # dogrzewanie działa tylko w „Normal”: najpierw tryb, za minutę grzanie
+        return True
+    rec = {"rola": "woda_boost", "co": {"pl": "Grzałka – dogrzanie z sieci (min)", "en": "Immersion – grid boost (min)"},
+           "encja": d["encje"]["tryb_pracy"], "bylo": None, "ustaw": minut}
+    if dry:
+        sig = f"eddi|boost|{minut}"
+        if not any(x.get("sig") == sig and str(x.get("czas", ""))[:13] == now.strftime("%Y-%m-%dT%H") for x in store.trial_copy()):
+            store.add_trial({"czas": now.strftime("%Y-%m-%dT%H:%M"), "dry": True, "sig": sig, "stan": "zapis", "ile": 0,
+                             "zmiany": [{"co": rec["co"], "encja": rec["encja"], "teraz": None, "powinno": minut}], "limit": 0, "uzyte": 0})
+        return True
+    try:
+        client.boost_eddi(rec["encja"], minut, confirmed=True)
+        rec["stan"] = "potwierdzone"
+        store.eddi_update(boost_do=(now + timedelta(minutes=minut)).isoformat(timespec="seconds"))
+    except Exception as ex:  # noqa: BLE001
+        rec.update(stan="blad", blad=str(ex)[:200])
+        store.eddi_update(boost_do=None)
+    entry = _entry("auto", [rec], now, dev="eddi")
+    if rec["stan"] == "blad":
+        entry["wynik"] = "blad"
+    store.add_write(entry)
+    if notice and not grzal and rec["stan"] != "blad":
+        notice("auto:" + entry["id"], f"Woda ma {t:.0f} °C, więc grzałka dogrzewa ją tanim prądem (tryb Komfort).",
+               f"The water is at {t:.0f} °C, so the immersion heats it with cheap power (Comfort mode).")
+    return rec["stan"] != "blad"
 
 
 def ready_for_sale(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None,

@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from . import bilans as BL
+from . import tryby as TR
 from .data import _num, pct
 
 MODES = ("proba", "sterowanie")
@@ -28,6 +29,7 @@ V, MIN_A = 230.0, 6
 START_MIN = 5             # auto rusza, gdy nadwyżka starcza przez tyle minut…
 STOP_MIN = 3              # …i staje dopiero, gdy brakuje jej przez tyle (chmura nie przerywa ładowania)
 FULL_MIN = 60             # grzałka nic nie bierze mimo nadwyżki → woda gorąca przez tyle minut
+PROG_HIST = 3             # % – tyle musi spaść bateria poniżej progu, żeby znów była pierwsza
 KEEP = 20                 # ile ostatnich zmian decyzji pokazujemy
 
 NAME = {"bateria": ("bateria", "battery"), "auto": ("auto", "car"), "woda": ("woda", "hot water"), "siec": ("sieć", "grid")}
@@ -46,7 +48,8 @@ WHY = {
 def normal(x) -> dict:
     x = x if isinstance(x, dict) else {}
     return {"tryb": x.get("tryb") if x.get("tryb") in MODES else "proba",
-            "kolejnosc": x.get("kolejnosc") if x.get("kolejnosc") in ORDERS else "oplacalnosc"}
+            "kolejnosc": x.get("kolejnosc") if x.get("kolejnosc") in ORDERS else "oplacalnosc",
+            "prog_baterii": min(100, max(10, int(p))) if (p := _num(x.get("prog_baterii"))) else None}
 
 
 def _rows(snap: dict | None, now: datetime) -> list[dict]:
@@ -107,12 +110,24 @@ def kolejnosc(val: dict, wybor: str, ostatnia: list[str]) -> list[str]:
     return out
 
 
+def z_progiem(kolej: list[str], prog: int | None, soc: float | None, przed: bool) -> tuple[list[str], bool]:
+    """Własny próg: poniżej niego bateria jest przed autem, od niego auto przed baterią. Woda i sieć zostają na swoich miejscach
+    względem auta (dom, który wybrał „najpierw woda”, dalej ma ją przed autem). → (kolejność, czy auto jest teraz przed baterią)"""
+    if not prog or soc is None:
+        return kolej, False
+    przed = soc >= (prog - PROG_HIST if przed else prog)
+    out = [k for k in kolej if k != "bateria"]
+    i = out.index("auto")
+    out.insert(i + 1 if przed else 0, "bateria")
+    return out, przed
+
+
 class Pamiec:
     """Pamięć między minutami (po restarcie liczymy od nowa: auto czeka START_MIN)."""
 
     def __init__(self):
         self.pula, self.krotko, self.jedzie, self.zimna, self.pelna_do, self.kolej, self.historia, self.ost = [], 0, False, 0, None, [], [], None
-        self.goraca = False
+        self.goraca = self.przed = False
 
 
 def _mem(store) -> Pamiec:
@@ -154,6 +169,9 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     from . import ev as EV
     c, M, b = store.control_copy(), _mem(store), BL.licz(flow)
     ust = normal(c.get("nadwyzka"))
+    woda_komfort = TR.tryb(c, "ciepla_woda") == "komfort"
+    if woda_komfort:                                      # Komfort wody: jej słońce idzie przed autem i przed sprzedażą
+        ust["kolejnosc"] = "woda"
     on = c.get("urzadzenia") or {}
     glob = c.get("tryb")
     car, heater = EV.ev_device(devices), ED.eddi_device(devices)
@@ -181,18 +199,24 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     M.kolej = kolejnosc(val, ust["kolejnosc"], M.kolej if ust["kolejnosc"] == "oplacalnosc" else [])
     # grzałka rusza dopiero przy (prawie) pełnej baterii (eddi.py) – do tego czasu nie rezerwujemy dla niej słońca
     soc = pct((states.get(cfg.entities.soc) or {}).get("state"))
+    kolej, M.przed = z_progiem(M.kolej, ust["prog_baterii"] if car else None, soc, M.przed)
     grzeje = tryb_grz.lower() in {x.lower() for x in ED.ON_OPTIONS}
-    gotowa = bool(heater) and (soc is None or soc >= (ED.SOC_OFF if grzeje else ED.NEAR_FULL_LIVE))
+    gotowa = bool(heater) and (woda_komfort or soc is None or soc >= (ED.SOC_OFF if grzeje else ED.NEAR_FULL_LIVE))
     chce = bool(car) and EV.wants_solar(store, cfg, car, states, now)
     lim = ((states.get(((car or {}).get("encje") or {}).get("limit_pradu")) or {}).get("attributes") or {}).get("max")
     ster = lambda k: glob not in ("proba", "sterowanie") or on.get(k)        # noqa: E731 – w Monitorze pokazujemy, co by było
-    p = rozdziel(b, val, M.kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A))
+    p = rozdziel(b, val, kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A))
     p["woda"] = p["woda"] or (pelna and not M.goraca and grzeje)
     mam = {"bateria": True, "siec": True, "auto": chce, "woda": bool(heater)}
-    out.update(przydzial=p, kolej=[{"co": k, "nazwa": _b(NAME[k]), "p": round(val[k][0], 1), "powod": _b(WHY[val[k][1]])} for k in M.kolej if mam[k]],
+    out.update(przydzial=p, kolej=[{"co": k, "nazwa": _b(NAME[k]), "p": round(val[k][0], 1), "powod": _b(WHY[val[k][1]])} for k in kolej if mam[k]],
                stan=("bateria" if b.z("bateria", "slonce") >= 150 else "brak_slonca") if b.nadwyzka() < 150 and not p["auto_w"] else "auto" if p["auto_w"] else
                "woda" if p["woda"] and not goraca and (b.moc.get("woda", 0) >= 100 or p["pula_w"] >= ED.EXPORT_ON_W) else "siec")
     out["zdanie"] = zdanie(out, b, val, ust["kolejnosc"])
+    if chce and ust["prog_baterii"] and soc is not None and out["stan"] in ("auto", "bateria"):
+        n = ust["prog_baterii"]
+        x = (f" Bateria ma już co najmniej {n}%, więc zgodnie z Twoim ustawieniem auto jest teraz przed nią.", f" The battery is at {n}% or more, so by your setting the car now goes before it.") \
+            if M.przed else (f" Do {n}% bateria jest przed autem, zgodnie z Twoim ustawieniem.", f" Up to {n}% the battery goes before the car, by your setting.")
+        out["zdanie"] = {"pl": out["zdanie"]["pl"] + x[0], "en": out["zdanie"]["en"] + x[1]}
     return _zapisz(store, M, out, now)
 
 

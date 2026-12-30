@@ -1,0 +1,247 @@
+"""Auto w planie: ile, na kiedy, w których godzinach i za ile; tryby Komfort / Inteligentny / Ręczny; próg baterii."""
+from datetime import datetime, time, timedelta
+from types import SimpleNamespace as NS
+
+import pytest
+
+from domplan.ha import autoplan as AP
+from domplan.ha import eddi as ED
+from domplan.ha import ev as EV
+from domplan.ha import rozdzielacz as RZ
+from domplan.ha import tryby as TR
+from domplan.ha.store import Store
+
+D0 = datetime(2026, 6, 10, 18, 0)
+LIM, ST, W, SOC = "number.car", "sensor.st", "sensor.w", "sensor.carsoc"
+CFG = NS(entities=NS(soc="sensor.soc", inverter={"max_prad_rozladowania": "number.dis"}, oil_litres=None), cheap_window=(time(1), time(8)), main_fuse_a=60, battery_min_pct=20)
+
+
+def rows(price=None, start=D0, n=60, **per):
+    out = []
+    for i in range(n):
+        t = start + i * AP.HALF
+        cheap = 1 <= t.hour < 8
+        r = {"t": t.strftime("%Y-%m-%dT%H:%M"), "cena": 15.0 if cheap else 30.0, "cena_eks": 5.0, "tanie": cheap, "import": 0.2, "eksport": 0.0, "stan": "normal", "bateria": 60}
+        r.update({k: f(t) for k, f in per.items()})
+        if price:
+            r["cena"] = price(t)
+        out.append(r)
+    return out
+
+
+def car(**p):
+    return {"id": "a", "kategoria": "ev", "marka": "zaptec", "encje": {"limit_pradu": LIM, "stan": ST, "moc": W, "bateria_auta": SOC}, "parametry": p}
+
+
+def st(soc=50, status="charging", amp=0, w=0):
+    return {LIM: {"state": str(amp), "attributes": {"max": 32}}, ST: {"state": status}, W: {"state": str(w)}, SOC: {"state": str(soc)}, "number.dis": {"state": "62"}}
+
+
+def ctl(tryb="inteligentny", mode="sterowanie"):
+    return {"tryb": mode, "urzadzenia": {"ev": tryb != "reczny", "ciepla_woda": tryb != "reczny"}, "tryby": {"ev": tryb, "ciepla_woda": tryb}}
+
+
+def plan(r=None, now=D0, soc=50, c=None, ev=None, status="charging", cfg=CFG, **p):
+    return AP.policz(car(**p), ev or {}, c or ctl(), st(soc, status), cfg, r or rows(), now)
+
+
+def test_cheapest_hours_before_departure():
+    a = plan(cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert a["potrzeba_kwh"] == 20.0 and a["do"] == "2026-06-11T07:00" and a["zabraknie_kwh"] == 0
+    assert [(b["od"][11:], b["skad"]) for b in a["godziny"]] == [("01:00", "siec")] and a["godziny"][0]["do"][11:] == "04:00"
+    assert abs(a["koszt_p"] - 300) < 1
+
+
+def test_half_hourly_prices_choose_separate_hours():
+    cheap = {(20, 0), (20, 30), (3, 0), (3, 30)}
+    r = rows(lambda t: 8.0 if (t.hour, t.minute) in cheap else 15.0 if 1 <= t.hour < 8 else 30.0)
+    a = plan(r, cel_kwh=14, wyjazd="07:00", ev={"sesja_kwh": 0}, soc="unknown")
+    assert [b["od"][11:] for b in a["godziny"]] == ["20:00", "03:00"]
+
+
+def test_not_enough_cheap_time_is_said_and_dearer_only_with_consent():
+    now = datetime(2026, 6, 10, 23)
+    a = plan(rows(start=now), now=now, cel_kwh=40, wyjazd="03:00", soc="unknown")
+    b = plan(rows(start=now), now=now, cel_kwh=40, wyjazd="03:00", soc="unknown", drozej=True)
+    assert a["zabraknie_kwh"] > 20 and all(x["od"][11:] >= "01:00" and x["od"][:10] == "2026-06-11" for x in a["godziny"])
+    assert b["zabraknie_kwh"] < a["zabraknie_kwh"] and b["koszt_p"] > a["koszt_p"]
+
+
+def test_fuse_leaves_room_for_the_house_and_its_battery():
+    a = plan(rows(**{"import": lambda t: 5.0 if t.hour < 4 else 0.2}), cel_kwh=10, wyjazd="08:00", soc="unknown")
+    assert a["godziny"][0]["do"][11:] == "04:30"            # do 4:00 tylko 2,4 kW, bo bateria domu ładuje się z sieci
+    full = plan(rows(**{"import": lambda t: 7.0}), cel_kwh=10, wyjazd="08:00", soc="unknown")
+    assert not full["godziny"] and full["zabraknie_kwh"] == 10
+
+
+def test_never_in_a_sale_and_never_outside_the_window_without_a_way_to_hold_the_battery():
+    r = rows(lambda t: 5.0 if t.hour == 20 else 15.0 if 1 <= t.hour < 8 else 30.0, stan=lambda t: "export" if t.hour == 20 else "normal")
+    assert plan(r, cel_kwh=5, wyjazd="08:00", soc="unknown")["godziny"][0]["od"][11:] == "01:00"
+    r = rows(lambda t: 5.0 if t.hour == 20 else 15.0 if 1 <= t.hour < 8 else 30.0)
+    no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
+    assert plan(r, cel_kwh=5, wyjazd="08:00", soc="unknown")["godziny"][0]["od"][11:] == "20:00"
+    assert plan(r, cel_kwh=5, wyjazd="08:00", soc="unknown", cfg=no)["godziny"][0]["od"][11:] == "01:00"
+
+
+def test_sun_counts_only_when_the_night_can_make_up_for_clouds():
+    now = datetime(2026, 6, 10, 9)
+    r = rows(start=now, eksport=lambda t: 2.0 if 11 <= t.hour < 15 else 0.0)
+    a = plan(r, now=now, cel_kwh=20, wyjazd="07:00", slonce=True, soc="unknown")
+    b = plan(r, now=now, cel_kwh=20, wyjazd="17:00", slonce=True, soc="unknown")
+    assert {x["skad"] for x in a["godziny"]} == {"slonce", "siec"} and a["koszt_p"] < 20 * 15
+    assert not any(x["skad"] == "slonce" for x in b["godziny"]) and b["zabraknie_kwh"] == 20
+
+
+def test_minimum_from_the_grid_and_the_rest_only_from_sun_or_really_cheap_power():
+    p = dict(cel_proc=80, min_proc=40, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert plan(soc=30, **p)["potrzeba_kwh"] == 6.7 and not plan(soc=50, **p)["godziny"]
+    r = rows(lambda t: 2.0 if t.hour == 3 else 15.0 if 1 <= t.hour < 8 else 30.0)
+    a = plan(r, soc=50, **p)
+    assert [(b["od"][11:], b["skad"]) for b in a["godziny"]] == [("03:00", "okazja")]
+
+
+def test_comfort_starts_at_once_and_manual_plans_nothing():
+    a = plan(c=ctl("komfort"), cel_proc=80, min_proc=40, pojemnosc_auta_kwh=60, wyjazd="07:00")
+    assert a["godziny"][0]["od"][11:] == "18:00" and a["potrzeba_kwh"] == 20.0
+    assert plan(c=ctl("reczny"), cel_kwh=5) is None and plan(status="available", cel_kwh=5) is None
+    assert plan(cel_proc=80) is None                       # bez pojemności auta nie zgadujemy
+
+
+def test_cost_joins_today_and_tomorrow_only_when_it_will_really_happen():
+    k = {"reszta_p": 100.0, "koniec_dnia_p": 200.0, "jutro_p": 300.0}
+    a = plan(cel_kwh=20, wyjazd="07:00", soc="unknown")
+    assert AP.dolicz(k, a, D0.date()) == {"reszta_p": 100.0, "koniec_dnia_p": 200.0, "jutro_p": 600.0}
+    assert AP.dolicz(k, plan(c=ctl(mode="proba"), cel_kwh=20, soc="unknown"), D0.date()) == k
+
+
+# ---------- ładowarka słucha planu ----------
+class Client:
+    def __init__(self):
+        self.v = {LIM: 0.0, "number.dis": 62.0}
+
+    def set_number(self, e, v, confirmed=False):
+        self.v[e] = float(v)
+
+    def state(self, e):
+        return {"state": str(self.v[e])}
+
+
+def drive(p, r, tryb="inteligentny", start=D0, hours=16, soc=50.0, full=100.0, cfg=CFG, sale=lambda t: False, btn=None):
+    """Co minutę prawdziwy ev.step, co pół godziny nowy plan; auto 60 kWh ładuje się tyle, ile pozwala limit."""
+    s, c, log = Store(None), Client(), []
+    s.control_copy = lambda: ctl(tryb)
+    for m in range(int(hours * 60)):
+        now = start + timedelta(minutes=m)
+        amp = c.v[LIM]
+        w = amp * 230 if amp >= 6 and soc < full else 0.0
+        x = st(round(soc, 2), "charging", amp, w)
+        x["number.dis"] = {"state": str(c.v["number.dis"])}
+        if m % 30 == 0:
+            s.latest = {"czas": now.strftime("%Y-%m-%dT%H:%M"), "plan": r,
+                        "auto_plan": AP.policz(car(**p), s.ev_copy(), s.control_copy(), x, cfg, [q for q in r if q["t"] >= now.strftime("%Y-%m-%dT%H:%M")], now)}
+        if btn == m:
+            EV.charge_now(s, True, now)
+        out = EV.step(c, s, cfg, [car(**p)], x, {"pv": 0, "dom": 400 + w, "siec": 400 + w, "bateria": 0, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "a", "w": w}]}, now, selling=sale(now))
+        soc += w / 60000 / 60 * 100 * AP.EFF
+        log.append((now, w, c.v["number.dis"], out["stan"]))
+    return soc, log, c, s
+
+
+def test_the_charger_does_what_the_plan_shows():
+    soc, log, c, _ = drive(dict(cel_proc=80, pojemnosc_auta_kwh=60, wyjazd="07:00"), rows())
+    on = [t for t, w, *_ in log if w]
+    assert 79.5 <= soc <= 81 and on[0].strftime("%H:%M") == "01:01" and on[-1].hour < 5
+    assert c.v == {LIM: 0.0, "number.dis": 62.0}
+
+
+def test_cheap_hours_in_the_evening_hold_the_house_battery():
+    r = rows(lambda t: 5.0 if 20 <= t.hour < 22 else 15.0 if 1 <= t.hour < 8 else 30.0)
+    soc, log, c, _ = drive(dict(cel_proc=70, pojemnosc_auta_kwh=60, wyjazd="07:00"), r)
+    assert soc >= 69.5 and all(20 <= t.hour < 22 for t, w, *_ in log if w)
+    assert sum(d != 0 for t, w, d, _ in log if w) <= 1 and c.v["number.dis"] == 62      # najwyżej minuta przełączania
+
+
+def test_comfort_charges_now_and_gives_the_battery_back_when_the_car_is_full():
+    soc, log, c, _ = drive({}, rows(), "komfort", hours=8, full=60.0)
+    assert soc >= 60 and log[2][1] > 5000 and all(d == 0 for _, w, d, _ in log if w)
+    assert c.v["number.dis"] == 62 and c.v[LIM] == 32         # pełne auto nie trzyma baterii domu
+
+
+def test_comfort_waits_for_the_sale_and_obeys_the_fuse_target():
+    _, log, *_ = drive(dict(cel_proc=55, pojemnosc_auta_kwh=60), rows(), "komfort", hours=5, sale=lambda t: t.hour == 19)
+    assert all(w == 0 for t, w, *_ in log if t.hour == 19 and t.minute > 1)
+
+
+def test_comfort_without_a_way_to_hold_the_battery_waits_unless_asked():
+    no = NS(**{**CFG.__dict__, "entities": NS(soc="sensor.soc", inverter={})})
+    _, log, *_ = drive({}, rows(), "komfort", hours=3, cfg=no)
+    assert not any(w for _, w, *_ in log) and log[-1][3] == "bez_trzymania"
+    assert drive({}, rows(), "komfort", hours=3, cfg=no, btn=30)[0] > 60
+
+
+def test_manual_never_touches_the_charger():
+    s, c = Store(None), Client()
+    s.control_copy = lambda: ctl("reczny")
+    assert EV.step(c, s, CFG, [car(cel_kwh=9)], st(), {"siec": 0}, D0) is None and c.v[LIM] == 0
+
+
+def test_amount_per_connection_counts_and_starts_again_after_unplugging():
+    s = Store(None)
+    e = {}
+    for m in range(61):
+        e.update(AP.sesja(e, {}, {}, 7200.0, "charging", D0 + timedelta(minutes=m)))
+    assert abs(e["sesja_kwh"] - 7.2) < .01
+    assert AP.brakuje_kwh({"encje": {"moc": W}, "parametry": {"cel_kwh": 10}}, e, {}) == pytest.approx(2.8)
+    e.update(AP.sesja(e, {}, {}, 0, "unavailable", D0 + timedelta(minutes=70)))
+    assert e["sesja_kwh"] > 7                              # chwilowy brak odczytu to nie odłączenie
+    assert AP.sesja(e, {}, {}, 0, "available", D0)["sesja_kwh"] == 0
+    del s
+
+
+# ---------- próg baterii ----------
+@pytest.mark.parametrize("soc, przed, want", [(70, False, ["bateria", "auto", "woda", "siec"]), (80, False, ["auto", "bateria", "woda", "siec"]), (78, True, ["auto", "bateria", "woda", "siec"]), (76, True, ["bateria", "auto", "woda", "siec"])])
+def test_battery_level_before_the_car(soc, przed, want):
+    assert RZ.z_progiem(["bateria", "auto", "woda", "siec"], 80, soc, przed)[0] == want
+
+
+def test_no_level_keeps_the_calculated_order_and_settings_survive_a_restart(tmp_path):
+    assert RZ.z_progiem(["auto", "bateria", "siec"], None, 50, False)[0] == ["auto", "bateria", "siec"]
+    s = Store(str(tmp_path))
+    s.set_control({**s.control_copy(), "urzadzenia": {"falownik": True, "ev": True, "ciepla_woda": True}, "tryby": {"ev": "komfort", "ciepla_woda": "inteligentny"},
+                   "nadwyzka": {"tryb": "sterowanie", "kolejnosc": "auto", "prog_baterii": 80}})
+    c = Store(str(tmp_path)).control_copy()
+    assert TR.tryb(c, "ev") == "komfort" and c["nadwyzka"] == {"tryb": "sterowanie", "kolejnosc": "auto", "prog_baterii": 80}
+
+
+# ---------- woda: Komfort ----------
+def water(tryb, temp0, hours=10, start=datetime(2026, 6, 10, 23), brand="eddi", rise=0.16, sensor=True, soc="60"):
+    s, calls, v, temp, until = Store(None), [], {"m": "Stopped"}, temp0, None
+    s.control_copy = lambda: ctl(tryb)
+    cl = NS(set_select=lambda e, o, confirmed=False: v.update(m=o), boost_eddi=lambda e, n, confirmed=False: calls.append((now, n)))
+    E = {"tryb_pracy": "select.eddi_operating_mode", **({"temperatura": "sensor.t"} if sensor else {})}
+    d = {"id": "e", "kategoria": "ciepla_woda", "marka": brand, "encje": E, "parametry": {}}
+    for m in range(hours * 60):
+        now = start + timedelta(minutes=m)
+        n = len(calls)
+        heat = 3000.0 if until and now < until else 0.0
+        temp += rise if heat else -0.005
+        ED.step(cl, s, CFG, [d], {E["tryb_pracy"]: {"state": v["m"], "attributes": {"options": ["Stopped", "Normal"]}}, "sensor.t": {"state": str(temp)}, "sensor.soc": {"state": soc}},
+                {}, now, flow={"pv": 0, "dom": 300 + heat, "siec": 300 + heat, "bateria": 0, "siec_znana": True, "bateria_znana": True, "urzadzenia": [{"id": "e", "kategoria": "ciepla_woda", "w": heat}]})
+        if len(calls) > n:
+            until = now + timedelta(minutes=calls[-1][1])
+    return temp, calls, v["m"]
+
+
+def test_comfort_heats_cold_water_only_in_the_cheap_window():
+    temp, calls, mode = water("komfort", 40)
+    assert temp >= 49 and calls and all(1 <= t.hour < 8 for t, _ in calls) and len(calls) <= 4 and mode == "Stopped"
+
+
+def test_warm_water_smart_mode_or_no_sensor_never_boost():
+    assert not water("komfort", 55)[1] and not water("inteligentny", 40)[1] and not water("komfort", 40, sensor=False)[1] and not water("reczny", 40)[1]
+
+
+def test_a_boost_ends_with_the_cheap_window():
+    _, calls, _ = water("komfort", 10, rise=0.01)
+    t, n = calls[-1]
+    assert (t + timedelta(minutes=n)).strftime("%H:%M") <= "08:00"

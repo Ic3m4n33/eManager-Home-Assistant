@@ -287,6 +287,15 @@ class HAClient:
             raise HAError(f"Można ustawiać tylko tryb pracy grzałki (select.*_operating_mode), nie {entity_id}")
         self._req("POST", "/api/services/select/select_option", body={"entity_id": entity_id, "option": option})
 
+    def boost_eddi(self, entity_id: str, minutes: int, *, confirmed: bool = False) -> None:
+        """Dogrzanie wody prądem z sieci przez podaną liczbę minut (akcja integracji myenergi). Eddi samo kończy po tym czasie."""
+        if not confirmed:
+            raise HAError(f"Zapis bez potwierdzenia użytkownika zablokowany: {entity_id}")
+        if not entity_id.startswith("select.") or "/" in entity_id or not entity_id.endswith(self.SELECT_WRITE_SUFFIX):
+            raise HAError(f"To nie jest tryb pracy grzałki: {entity_id}")
+        self._req("POST", "/api/services/myenergi/myenergi_eddi_boost",
+                  body={"entity_id": entity_id, "target": "Heater 1", "time": max(1, min(240, int(minutes)))})
+
     # ---- Sterowanie falownikiem GivEnergy (GivTCP) ------------------------------------------------
     # GivTCP ma inny model niż Solis: zamiast godzin/minut i prądu – sloty czasowe (time/select „HH:MM:SS”),
     # docelowy SOC (number) i włącznik ładowania z sieci (switch albo tryb select). Zapis TYLKO tutaj, po

@@ -119,6 +119,7 @@ class LiveResult:
     meter: dict = field(default_factory=dict)          # {start: (pobór, oddanie) kWh} z liczników falownika
     days_stats: list = field(default_factory=list)      # ostatnie dni: słońce, zużycie, sieć, koszt, samowystarczalność
     sale: dict | None = None                            # sprzedaż z baterii: bloki z planu i ile daje (sprzedaz.py)
+    auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -133,11 +134,13 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, devices: list[dict] | None = None) -> LiveResult:
+             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, devices: list[dict] | None = None,
+             car: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
     devices: urządzenia z ustawień; auto i grzałka mają własne pomiary, więc nie uczą prognozy zużycia domu;
+    car: stan ładowarki (ev.json) i ustawienia sterowania – z nich plan wie, ile auto ma dostać; None = bez auta;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     ha_conf = client._req("GET", "/api/config") or {}
@@ -391,7 +394,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
     # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
     heater = any(x.get("kategoria") == "ciepla_woda" and (x.get("encje") or {}).get("tryb_pracy") for x in devices or [])
-    hw = HotWaterSpec(daily_need_kwh=HotWaterSpec.daily_need_kwh if heater else 0.0, oil_price_per_litre=cfg.oil_price_per_litre, from_grid=False,
+    from . import eddi as _ED                              # Komfort wody dogrzewa ją z sieci w tanim oknie
+    hw = HotWaterSpec(daily_need_kwh=HotWaterSpec.daily_need_kwh if heater else 0.0, oil_price_per_litre=cfg.oil_price_per_litre, from_grid=_ED.dogrzewa(_ED.eddi_device(devices or []), (car or {}).get("control") or {}),
                       other_p=None if E.oil_litres else min(s.import_p for s in fc[:48]))
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
@@ -545,6 +549,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             night["falownik_okno"] = [f"{x:%H:%M}" for x in (adapter.view.charge_start, adapter.view.charge_end)]
             night["falownik_laduje"] = inv_charges
     today_cost = _today_cost(cfg, site, actual, soc_hist, soc_pct, slot_now, played, meter)
+    from . import autoplan as AP                           # auto: godziny i koszt na tle gotowego planu domu
+    from .ev import ev_device
+    auto_plan = None if car is None else AP.policz(ev_device(devices or []), car["ev"], car["control"], states, cfg, [
+        {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p, "cena_eks": p.slot.export_p, "tanie": in_window(p.slot.start.time(), *win),
+         "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p)} for p in played], now)
+    today_cost = AP.dolicz(today_cost, auto_plan, slot_now.date())
     # Sterowanie grzałką (Eddi): prognoza jest „optymistyczna”, gdy bateria w planie dochodzi prawie do pełna
     # I zostaje nadwyżka słońca, którą plan i tak przeznaczył na wodę (inaczej poszłaby w eksport po ~10 p).
     peak_soc = max((p.soc_end_kwh for p in played[:48]), default=0.0)
@@ -570,7 +580,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -1412,7 +1422,7 @@ class Runner:
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
-                         devices=self._devices())
+                         devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy()})
             dt = _time.monotonic() - t0
             snap = build(r, self.cfg, self.store, dt)
             self.store.set_result(snap, history_entry(r, snap, dt))

@@ -732,6 +732,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                                                              "en": "Control has to be confirmed."}}, 400)
                 from . import sprzedaz as SP
                 from . import rozdzielacz as RZ
+                from . import tryby as TR
                 sale, was = SP.normal(body.get("sprzedaz") or store.control.get("sprzedaz")), SP.normal(store.control.get("sprzedaz"))
                 if sale["tryb"] == "sterowanie" and was["tryb"] != "sterowanie" and body.get("potwierdzam_sprzedaz") is not True:
                     return self._json({"ok": False, "blad": {"pl": "Sprzedaż z baterii trzeba potwierdzić.",
@@ -743,6 +744,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 store.set_control({"tryb": mode, "urzadzenia": dev, "debug": bool(body.get("debug")),
                                    "interwal_min": iv if iv in INTERVALS else None,
                                    "przycisk": body.get("przycisk", True) is not False, "sprzedaz": sale,
+                                   "tryby": TR.normal(body.get("tryby") or store.control.get("tryby")),
                                    "nadwyzka": RZ.normal(body.get("nadwyzka") or store.control.get("nadwyzka")),
                                    "limit_dzienny": lim if lim in (2, 4, 6) else 4})
                 store.wake.set()                      # nowy odstęp / tryb – przelicz od razu

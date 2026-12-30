@@ -123,7 +123,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
     win = res.cheap_window or cfg.cheap_window
 
     # ---- plan na 48 h (odegrany na prognozie typowej) ----
-    plan = []
+    plan, auto = [], getattr(res, "auto_plan", None) or {}
     for i, p in enumerate(res.played):
         s = p.slot
         plan.append({
@@ -137,6 +137,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
             "zu_hi": round(res.band_hi[i], 3) if i < len(res.band_hi) else None,
             "cena": round(s.import_p, 2), "cena_eks": round(s.export_p, 2),
             "tanie": in_window(s.start.time(), *win),
+            **({"auto": auto["sloty"][k][0]} if (k := s.start.strftime("%Y-%m-%dT%H:%M")) in auto.get("sloty", {}) else {}),
         })
 
     # ---- opcje i warianty pogody ----
@@ -214,6 +215,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "opcje": opcje, "warianty": warianty,
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
+        "auto_plan": {k: v for k, v in auto.items() if k != "sloty"} or None,
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
         "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                    for c in res.changes if c.needed],

@@ -24,6 +24,16 @@ WRITES_KEEP = 500                 # ślad zmian w falowniku (zapisy.json)
 INTERVALS = (5, 10, 15, 30)                     # co ile minut pełne przeliczenie (wybór w aplikacji)
 
 
+def sun_settings(x) -> dict:
+    from .rozdzielacz import normal
+    return normal(x)
+
+
+def device_modes(x) -> dict:
+    from .tryby import normal
+    return normal(x)
+
+
 def sale_settings(x) -> dict:
     from .sprzedaz import normal
     return normal(x)
@@ -50,6 +60,7 @@ class Store:
         # tryb pracy: „doradca” (tylko odczyt) albo „proba” (zapisuje w dzienniku, co BY zmienił – nadal bez zapisów)
         self.control: dict = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                               "przycisk": True,      # przycisk „Zastosuj” (zapis TYLKO po potwierdzeniu użytkownika)
+                              "nadwyzka": sun_settings(None), "tryby": device_modes(None),   # Komfort / Inteligentny (ręczny = wyłączone wyżej)
                               "sprzedaz": sale_settings(None),   # sprzedaż z baterii do sieci: domyślnie wyłączona
                               "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
@@ -111,6 +122,7 @@ class Store:
                                     "przycisk": c.get("przycisk", True) is not False,
                                     "od_zapisu": c.get("od_zapisu"),
                                     "sprzedaz": sale_settings(c.get("sprzedaz")),
+                                    "nadwyzka": sun_settings(c.get("nadwyzka")), "tryby": device_modes(c.get("tryby")),
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
                     # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
