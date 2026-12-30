@@ -285,7 +285,6 @@ class Brain:
         """Play a candidate's states through a scenario with real physics.
         Switching away from the state the inverter is in right now also counts."""
         b = self.site.battery
-        max_ch = self.site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
         res, writes, prev = [], 0.0, current
         # Falownik ładuje pełną mocą aż do celu całego ładowania. Poziomy „po drodze” są z prognozy, dla której plan
         # powstał – gdy bateria zaczyna pełniejsza, sztucznie spowalniały ładowanie (pierwsza półgodzina bez ładowania).
@@ -309,7 +308,7 @@ class Brain:
             blk = cand.blocked or self.cfg.normal_blocks_discharge   # opcja z własnym oknem (plan_early)
             blocked = blk and blk(s)
             if st is BatteryState.CHARGE:
-                delta = min(max(target - soc, 0.0), max_ch, b.capacity_kwh - soc)
+                delta = min(max(target - soc, 0.0), b.charge_gain(soc, self.site.planned_charge_w, SLOT_HOURS), b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
                 delta, _ = sell_delta(self.site, s, soc, left, self.cfg.export_floor_kwh)

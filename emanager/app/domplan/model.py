@@ -40,9 +40,48 @@ class BatterySpec:
     discharge_eff: float = 0.95
     wear_p_per_kwh: float = 0.0     # zużycie baterii: pensy za każdą kWh włożoną LUB wyjętą (0 = nie liczymy)
 
+    # prawie pełna bateria przyjmuje mniej: ((od ilu %, najwyżej tyle W), …) rosnąco; puste = zawsze pełna moc
+    taper: tuple = ()
+
     @property
     def min_kwh(self) -> float:
         return self.capacity_kwh * self.reserve_pct / 100
+
+    def _bands(self, soc_kwh: float, power_w: float):
+        """Kolejne odcinki ładowania od danego poziomu: (dokąd w kWh, ile kWh na godzinę przybywa)."""
+        cap, w = self.capacity_kwh, power_w
+        for pct, lim in self.taper:
+            top = cap * pct / 100
+            if top > soc_kwh + 1e-9:
+                yield top, w / 1000 * self.charge_eff
+            w = min(w, lim)
+        yield cap, w / 1000 * self.charge_eff
+
+    def charge_gain(self, soc_kwh: float, power_w: float, hours: float) -> float:
+        """Ile kWh przybędzie w baterii przez ten czas, gdy dostaje tyle mocy, ile chce i może przyjąć."""
+        full = power_w / 1000 * hours * self.charge_eff
+        if not self.taper or soc_kwh + full <= self.capacity_kwh * self.taper[0][0] / 100:
+            return full
+        x, left = soc_kwh, hours
+        for top, rate in self._bands(soc_kwh, power_w):
+            if rate <= 0:
+                break
+            h = (top - x) / rate
+            if h >= left:
+                return x + rate * left - soc_kwh
+            x, left = top, left - h
+        return max(0.0, x - soc_kwh)
+
+    def charge_hours(self, soc_kwh: float, target_kwh: float, power_w: float) -> float:
+        """Ile godzin trwa ładowanie do danego poziomu (nieskończoność, gdy bateria go nie osiągnie)."""
+        x, h, target = soc_kwh, 0.0, min(target_kwh, self.capacity_kwh)
+        for top, rate in self._bands(soc_kwh, power_w):
+            if x >= target - 1e-9:
+                break
+            if rate <= 0:
+                return float("inf")
+            h, x = h + (min(top, target) - x) / rate, min(top, target)
+        return h
 
 
 @dataclass(frozen=True)

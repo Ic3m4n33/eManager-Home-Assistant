@@ -122,6 +122,7 @@ class LiveResult:
     auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
+    taper: tuple = ()                                   # prawie pełna bateria ładuje się wolniej: ((od %, W), …), zmierzone (capacity.taper)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -387,6 +388,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     grid_max = getattr(cfg, "grid_charge_max_w", None) or getattr(cfg, "inverter_ac_w", None)
     if grid_max:
         lim_site["tou_charge_w"] = min(lim_site.get("tou_charge_w") or 1e9, float(grid_max))
+    soc_hist, inv_changes, capacity, meter, taper = _history_extras(client, cfg, tz, starts, now, cache_path, pv)
+    cfg = replace(cfg, battery_taper=taper)                # prawie pełna bateria ładuje się wolniej – tak, jak naprawdę było ostatnimi nocami
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
@@ -545,13 +548,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     exp = next(sc for sc in d.scenarios if sc.key == "expected")
     played, _ = brain.follow(d.chosen, exp.slots, soc_kwh, state_now)
     night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
-    soc_hist, inv_changes, capacity, meter = _history_extras(client, cfg, tz, starts, now, cache_path)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
     top_kw = float(lim_bat.get("max_charge_w") or 3200) / 1000        # z falownika albo z ustawień tego domu; puste = 3,2 kW
     cap_kw = min(top_kw, (site.tou_charge_w or 1e9) / 1000)        # realny sufit ładowania (prąd TOU / ustawiona moc)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
-        night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw))
+        night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw, taper))
         if night.get("zdazy"):                         # ta sama godzina co w zakładce Plan
             night["pelna_o"] = _full_at(played, night, cfg.battery_kwh) or night["pelna_o"]
         if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
@@ -593,7 +595,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone, taper=taper)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -775,7 +777,7 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -
     return out
 
 
-def _fill_check(night: dict, cap: float, rate_kw: float | None, default_kw: float) -> dict:
+def _fill_check(night: dict, cap: float, rate_kw: float | None, default_kw: float, taper: tuple = ()) -> dict:
     """Czy plan ładowania zmieści się w tanim oknie przy rzeczywistej mocy ładowania (przy pełnej bateria zwalnia)."""
     kw = rate_kw or default_kw
     start, end = datetime.fromisoformat(night["od"]), datetime.fromisoformat(night["do"])
@@ -783,10 +785,12 @@ def _fill_check(night: dict, cap: float, rate_kw: float | None, default_kw: floa
     base = {"moc_kw": round(kw, 1), "moc_zmierzona": rate_kw is not None}
     if need < 0.2 or kw <= 0:
         return base
-    hours = need / kw + (0.25 if night["cel_proc"] >= 95 else 0.0)
+    b = BatterySpec(capacity_kwh=cap, reserve_pct=0, charge_eff=1.0, taper=taper)
+    a = night["start_proc"] / 100 * cap
+    hours = b.charge_hours(a, a + need, kw * 1000) + (0.25 if night["cel_proc"] >= 95 and not taper else 0.0)
     full_at = start + timedelta(hours=hours)
     ok = full_at <= end
-    reach = night["cel_proc"] if ok else min(night["cel_proc"], round(night["start_proc"] + 100 * kw * (end - start).total_seconds() / 3600 / cap))
+    reach = night["cel_proc"] if ok else min(night["cel_proc"], round(100 * (a + b.charge_gain(a, kw * 1000, (end - start).total_seconds() / 3600)) / cap))
     return {**base, "pelna_o": full_at.strftime("%H:%M"), "zdazy": ok, "koniec_proc": reach}
 
 
@@ -1038,27 +1042,40 @@ def _debug_lines(snap: dict) -> dict:
     return out
 
 
-def _history_extras(client, cfg, tz, starts, now, cache_path):
+def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
     """% baterii na początku każdego slotu (8 dni) i liczba zmian ustawień falownika dzień po dniu –
     potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod Predbatem)."""
     E = cfg.entities
     tail = starts[-8 * D.SLOTS_PER_DAY:]
-    soc_hist, changes, capacity, meter = [], {}, None, {}
+    soc_hist, changes, capacity, meter, taper = [], {}, None, {}, ()
     try:
         cache = SlotCache(cache_path)
         key = E.soc + "@start"
         cache.follow("bateria_procent@start", key)
-        todo = cache.missing(key, tail)
+        from . import capacity as CP
+        bands = {b: f"{E.soc}@tempo{b}" for b in CP.TAPER_BANDS}       # jak szybko przybywało % na każdym poziomie baterii
+        for b, k in bands.items():
+            cache.follow(f"bateria_tempo{b}", k)
+        todo = sorted({s for k in (key, *bands.values()) for s in cache.missing(k, tail)})
         if todo:
             rows = []
             for c0, c1 in chunks(todo[0] - timedelta(hours=2), now):
                 rows.extend(client.history([E.soc], c0.replace(tzinfo=tz), c1.replace(tzinfo=tz)).get(E.soc, []))
             rows.sort(key=lambda x: x[0])
             sub = [s for s in tail if s >= todo[0]]
-            cache.put(key, sub, D.slot_value_at([(t, D.pct(v)) for t, v in D.to_local(rows, tz)], sub), set(todo))
+            pts = [(t, D.pct(v)) for t, v in D.to_local(rows, tz)]
+            cache.put(key, sub, D.slot_value_at(pts, sub), set(cache.missing(key, tail)))
+            for b, tempo in CP.charge_speed(pts, sub).items():
+                cache.put(bands[b], sub, np.array(tempo, dtype=float), set(cache.missing(bands[b], tail)))
             cache.save()
         vals = cache.get(key, tail)
         soc_hist = [(t, None if np.isnan(v) else float(v)) for t, v in zip(tail, vals)]
+        dark = {t: p < 0.05 for t, p in zip(starts, pv)} if pv is not None else {}
+        since = getattr(cfg, "battery_since", None) or ""
+        nights = [i for i, t in enumerate(tail) if dark.get(t, True) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since
+                  and in_window(t.time(), *cfg.cheap_window)]
+        taper = CP.taper({b: [(tail[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, tail)]},
+                         cfg.battery_kwh, _eff(cfg).get("charge_eff") or BatterySpec.charge_eff)
         # energia baterii w każdej półgodzinie (wartość bezwzględna) – do wykrycia pojemności baterii
         bp = (E.inverter or {}).get("moc_baterii")
         if bp:
@@ -1108,7 +1125,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path):
                     prev = v
     except Exception:  # noqa: BLE001 – dodatki do porównań nie mogą zatrzymać planu
         pass
-    return soc_hist, changes, capacity, meter
+    return soc_hist, changes, capacity, meter, taper
 
 
 MAX_SLOT_KWH = 15.0      # więcej w pół godziny to błąd odczytu licznika (np. chwilowe zero), nie zużycie
@@ -1518,6 +1535,7 @@ class Runner:
             return
         from .replay import Replayer
         cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
+        cfg = replace(cfg, battery_taper=getattr(r, "taper", ()))
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
                 r.solar_err, r.learned.pv_spread() if r.learned else None, bool(r.okna_toczone))
         now = r.now
@@ -1989,8 +2007,8 @@ if __name__ == "__main__":
 def _eff(cfg) -> dict:
     """Sprawność baterii w planie: zmierzona (Raporty → Bateria), a do czasu pomiarów – domyślna 95% × 95%."""
     from .capacity import plan_efficiency
-    e = plan_efficiency(getattr(cfg, "battery_rt", None))
-    return {"charge_eff": e, "discharge_eff": e} if e else {}
+    e, w = plan_efficiency(getattr(cfg, "battery_rt", None)), getattr(cfg, "battery_taper", None)
+    return ({"charge_eff": e, "discharge_eff": e} if e else {}) | ({"taper": tuple(w)} if w else {})
 
 
 # Widok „Falownik teraz” (Ustawienia): co jest ustawione w falowniku i z czym liczy plan eManager.
@@ -2031,6 +2049,7 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
             "rozladowanie_w": round(b.max_discharge_w), "rozladowanie_zrodlo": src_dis,
             "wyjscie_ac_w": round(site.inverter_ac_w), "wyjscie_zrodlo": "ustawienie" if getattr(cfg, "inverter_ac_w", None) else "domyslne",
             "eksport_w": round(site.export_limit_w), "eksport_zrodlo": "ustawienie" if getattr(cfg, "export_limit_w", None) else "domyslne",
+            "wolniej": [[round(p), round(w)] for p, w in b.taper if w < b.max_charge_w],
             "sprawnosc_proc": round(100 * b.charge_eff * b.discharge_eff), "zuzycie_p_kwh": b.wear_p_per_kwh}
     return {"odczyty": rows, "plan": plan, "zapis": [{"rola": r, "encja": inv.get(r)} for r in WRITABLE if inv.get(r)]}
 

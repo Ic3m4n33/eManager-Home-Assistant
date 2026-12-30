@@ -65,11 +65,10 @@ def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
                   hours: float = SLOT_HOURS, max_discharge_w: float | None = None) -> float:
     """What plain self-use would do to the battery this slot."""
     b = site.battery
-    max_ch = b.max_charge_w / 1000 * hours
     max_dis = (b.max_discharge_w if max_discharge_w is None else max_discharge_w) / 1000 * hours
     surplus = slot.pv_kwh - slot.load_kwh
     if surplus >= 0:
-        stored = min(surplus, max_ch) * b.charge_eff
+        stored = min(surplus * b.charge_eff, b.charge_gain(soc_kwh, b.max_charge_w, hours))
         return min(stored, b.capacity_kwh - soc_kwh)
     # falownik odda na dom najwyżej swoją moc AC, a słońce zajmuje jej część – więcej bateria nie oddaje
     out = min(-surplus, max(site.inverter_ac_w / 1000 * hours - slot.pv_kwh, 0.0))
@@ -209,7 +208,9 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     lo_exp = max(lo, math.ceil(cfg.export_floor_kwh / STEP_KWH - 1e-6))
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
-    max_ch = _grid(site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff)
+    # ile zdąży się naładować w pół godziny z danego poziomu (prawie pełna bateria przyjmuje mniej, ale zawsze rusza dalej)
+    max_ch = {s: max(1, _grid(b.charge_gain(s * STEP_KWH, site.planned_charge_w, SLOT_HOURS))) if site.planned_charge_w > 0 else 0
+              for s in range(lo, hi + 1)}
     max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
     end_value = cfg.end_value_p_per_kwh
     worth = end_worth(site, slots) if end_value is None else lambda kwh: kwh * end_value
@@ -258,7 +259,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             options: dict[int, BatteryState] = {}
             if nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot)):
                 options[0] = BatteryState.HOLD
-            for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1) if can_charge else ():
+            for d in range(max(math.floor(nat), 0) + 1, min(max_ch[s], hi - s) + 1) if can_charge else ():
                 options[d] = BatteryState.CHARGE
             if can_export:
                 for d in range(-min(max_dis, max(s - lo_exp, 0)), min(math.ceil(nat), 0)):
@@ -273,7 +274,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                     continue  # solar alone does this - that is just NORMAL
                 si = states.index(st)
                 tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
+                part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s)
                 v = f.cost(slot) + wear * abs(d) * STEP_KWH + tie + V_next[s + d][NORMAL if part else si]
                 if v < best_state[si]:
                     best_state[si] = v
@@ -310,7 +311,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         out.append(SlotPlan(slot, st, soc, soc + delta,
                             f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
         soc += delta
-        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch, hi - s)
+        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s)
         prev = NORMAL if part else states.index(st)
     return out
 

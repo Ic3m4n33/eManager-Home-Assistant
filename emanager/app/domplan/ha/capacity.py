@@ -140,3 +140,62 @@ def from_history(energy_kwh: list, soc_start: list) -> dict | None:
             out.update(kwh_lad=round(cin, 2), kwh_rozl=round(cout, 2), sprawnosc=round(rt, 3), zdarzenia_lad=len(ch),
                        zdarzenia_rozl=len(dis))
     return out
+
+
+# ---- prawie pełna bateria ładuje się wolniej -------------------------------------------------------------------
+# BMS ścina prąd, gdy bateria dochodzi do pełna; każda robi to inaczej. Zamiast zgadywać, mierzymy czas między kolejnymi
+# procentami z ostatnich nocy i porównujemy go z tempem tej samej nocy na niższym poziomie.
+TAPER_BANDS = (0, 80, 90, 95, 98)      # od ilu % zaczyna się przedział; 0 = zwykłe tempo, z którym porównujemy
+TAPER_NIGHTS = 3                       # tyle nocy musi to pokazać
+TAPER_FROM = 0.85                      # wolniej niż tyle zwykłego tempa – dopiero to zwalnianie, a nie szum
+STEP_MAX_H = 1.0                       # dłuższa przerwa między procentami = ładowanie stało
+
+
+def charge_speed(points: list, slots: list) -> dict:
+    """Odczyty % (czas, wartość) → {przedział: [tempo w % na godzinę dla każdej półgodziny albo nan]}.
+    Pierwszy procent po postoju pomijamy: nie wiadomo, kiedy ładowanie ruszyło."""
+    from datetime import timedelta
+    nan, half = float("nan"), timedelta(minutes=30)
+    acc = {b: [[0.0, 0.0] for _ in slots] for b in TAPER_BANDS}
+    idx = {s: i for i, s in enumerate(slots)}
+    last = prev = None                                # ostatni odczyt i ostatni wzrost: (czas, %)
+    for t, v in points:
+        if v is None:                                 # brak odczytu: nie wiadomo, co działo się w przerwie
+            last = prev = None
+            continue
+        if last is not None and v > last[1]:
+            h = (t - prev[0]).total_seconds() / 3600 if prev else 0.0
+            if prev and 0 < h <= STEP_MAX_H and v - prev[1] <= 3:
+                i = idx.get(t.replace(minute=t.minute // 30 * 30, second=0, microsecond=0))
+                b = max(x for x in TAPER_BANDS if x <= prev[1])
+                # krok przez granicę przedziału jest mieszany (czujnik zaokrągla: „95%” to już 94,5) – nie mówi nic o żadnym z nich
+                if i is not None and not any(prev[1] <= x < v for x in TAPER_BANDS[1:]):
+                    acc[b][i][0] += v - prev[1]
+                    acc[b][i][1] += h
+            prev = (t, v)
+        elif last is not None and v < last[1]:
+            prev = None
+        last = (t, v)
+    return {b: [p / h if h > 0 else nan for p, h in a] for b, a in acc.items()}
+
+
+def taper(speed: dict, cap_kwh: float, charge_eff: float) -> tuple:
+    """Tempo z nocy {przedział: [(dzień, % na godzinę)]} → ((od ilu %, najwyżej tyle W), …) dla planu; puste = nie zwalnia albo nie wiadomo."""
+    by = {b: {} for b in TAPER_BANDS}
+    for b, rows in speed.items():
+        for d, v in rows:
+            by[b].setdefault(d, []).append(v)
+    base = {d: statistics.median(v) for d, v in by[0].items()}
+    out, low = [], None
+    for b in TAPER_BANDS[1:]:
+        both = [d for d in by[b] if base.get(d)]
+        if len(both) < TAPER_NIGHTS:
+            continue
+        if statistics.median(statistics.median(by[b][d]) / base[d] for d in both) >= TAPER_FROM:
+            continue
+        w = statistics.median(statistics.median(by[b][d]) for d in both) / 100 * cap_kwh * 1000 / charge_eff
+        w = max(100.0, round(w / 100) * 100.0)
+        if low is None or w < low:                    # wyżej nigdy nie jest szybciej
+            out.append((float(b), w))
+            low = w
+    return tuple(out)
