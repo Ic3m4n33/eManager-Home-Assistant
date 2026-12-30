@@ -416,17 +416,39 @@ def test_whole_run_plans_selling_only_when_it_will_be_done():
 
 def test_never_charges_at_the_day_price_only_to_sell(monkeypatch):
     """Eksport droższy niż dzienny import: bez tej granicy plan ładowałby z sieci w dzień, żeby sprzedać. Solis ma jedno okno ładowania, więc by tego nie zrobił."""
+    from datetime import time
+
     from domplan.ha import live as LV
     s = slots(45)
     s = [Slot(x.start, 0.0, 0.3, 8.5 if 1 <= i % 48 < 11 else 30, 45) for i, x in enumerate(s)]
     b = Brain(SITE, PlannerConfig(export_allowed=lambda x: False), HotWaterSpec())
     adapter = NS(export_allowed=lambda x: True)
-    info, on = LV._sale_plan(b, s, 18, BatteryState.NORMAL, NS(battery_min_pct=10, battery_kwh=20), adapter, {"tryb": "sterowanie", "aktywna": True, "min_soc": 50})
+    info, on = LV._sale_plan(b, s, 18, BatteryState.NORMAL, NS(battery_min_pct=10, battery_kwh=20, cheap_window=(time(0, 30), time(5, 30))), adapter, {"tryb": "sterowanie", "aktywna": True, "min_soc": 50})
     p = plan(SITE, s, 18, on)
     assert info["bloki"] and any(x.state is BatteryState.EXPORT for x in p)
     assert all(x.slot.import_p < 9 for x in p if x.state is BatteryState.CHARGE)
     free = plan(SITE, s, 18, PlannerConfig(export_floor_kwh=10))
     assert any(x.slot.import_p > 9 for x in free if x.state is BatteryState.CHARGE)      # bez granicy: błąd, który tu pilnujemy
+
+
+
+@pytest.mark.parametrize("cheap,export,use", [(8.5, 45, 0.3), (7, 45, 0.5), (7, 60, 0.9), (28, 45, 0.3), (28, 60, 0.6)])
+@pytest.mark.parametrize("soc", [4, 12, 19])
+def test_selling_never_splits_or_moves_the_charging(cheap, export, use, soc):
+    """Drogi eksport: bez sprzedaży w tanim oknie i bez ładowania w półgodzinach, w których plan bez sprzedaży nie ładuje. 28 p = jedna cena całą dobę."""
+    from datetime import time
+
+    from domplan.ha import live as LV
+    flat = cheap == 28
+    win = (time(0), time(0)) if flat else (time(0, 30), time(5, 30))
+    s = [Slot(x.start, 0.0, use, cheap if 1 <= i % 48 < 11 else 28, export) for i, x in enumerate(slots(5))]
+    in_win = lambda x: not flat and time(0, 30) <= x.start.time() < time(5, 30)      # noqa: E731
+    b = Brain(SITE, PlannerConfig(export_allowed=lambda x: False), HotWaterSpec())
+    base = {x.slot.start for x in plan(SITE, s, soc, b.cfg) if x.state is BatteryState.CHARGE}
+    _, on = LV._sale_plan(b, s, soc, BatteryState.NORMAL, NS(battery_min_pct=10, battery_kwh=20, cheap_window=win), NS(export_allowed=lambda x: True), {"tryb": "sterowanie", "aktywna": True, "min_soc": 30})
+    p = plan(SITE, s, soc, on)
+    assert not [x.slot.start for x in p if x.state is BatteryState.EXPORT and in_win(x.slot)]
+    assert not [x.slot.start for x in p if x.state is BatteryState.CHARGE and not in_win(x.slot) and x.slot.start not in base]
 
 
 # ---- interfejs --------------------------------------------------------------------------------------------------

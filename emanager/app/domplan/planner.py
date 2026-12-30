@@ -177,7 +177,7 @@ class PlannerConfig:
     # holds the battery inside its TOU charge window even at 0 A). From the adapter.
     normal_blocks_discharge: object = None   # callable(Slot) -> bool
     export_allowed: object = None            # callable(Slot) -> bool
-    charge_max_p: float | None = None        # nie ładuj z sieci drożej (sprzedaż nie może opierać się na ładowaniu w drogich godzinach)
+    charge_allowed: object = None            # callable(Slot) -> bool; None = wszędzie (sprzedaż nie może opierać się na ładowaniu w drogich godzinach)
     export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
@@ -237,7 +237,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         entry_cost = [cfg.entry_penalty_p[st] + (cfg.extra_entry_penalty(slot, st)
                       if cfg.extra_entry_penalty else 0.0) for st in states]
         ac_room = max(ac_cap - slot.pv_kwh, 0.0)
-        can_charge = cfg.charge_max_p is None or slot.import_p <= cfg.charge_max_p + 1e-6
+        can_charge = not cfg.charge_allowed or cfg.charge_allowed(slot)
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
 
         for s in range(lo, hi + 1):

@@ -247,6 +247,19 @@ def test_self_sufficiency_ignores_what_only_passed_through_the_battery():
     assert self_sufficiency(3, 12, 5, 10) < 30                     # tak liczyło się bez tej poprawki
 
 
+@pytest.mark.parametrize("soc,sold", [((50, 50), 0.0), ((50, 40), 0.3), ((None, None), 0.0)])
+def test_mixed_cloud_is_not_a_battery_sale(soc, sold):
+    """Pół godziny zmiennych chmur: oddane 0,3 i pobrane 0,5 kWh przy bezczynnej baterii to nie sprzedaż z baterii."""
+    from domplan.ha.live import _days_stats
+    now = datetime(2026, 12, 29, 12)
+    ts = [now.replace(hour=0) + i * 30 * M for i in range(24)]
+    act = [(t, 1.2, 1.0) if t.hour == 10 and t.minute == 0 else (t, 0.3, 0.0) for t in ts]
+    meter = {t: (0.5, 0.3) if t.hour == 10 and t.minute == 0 else (0.3, 0.0) for t in ts}
+    socs = [(t, soc[0] if t <= now.replace(hour=10) else soc[1]) for t in ts]
+    d = _days_stats(config("pl"), None, act, socs, soc[1], now, days=1, meter=meter)[0]
+    assert d["eksport_bat_kwh"] == sold
+
+
 def test_cost_now_uses_the_export_price_of_this_half_hour():
     from domplan.ha import flow as FL
     from domplan.inputs import Rate, Tariff
