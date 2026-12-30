@@ -567,6 +567,10 @@ def loop_detected(store, now: datetime) -> dict | None:
         t = _when(w.get("czas"))
         if not t or not since <= t <= now + timedelta(minutes=1):
             continue
+        if w.get("okno"):                                 # okno przestawiane kilka razy na dobę: 0 i 30 minut na zmianę to nie pętla
+            if w.get("wynik") != "blad":
+                seq.setdefault("okno", []).append((t, w["okno"]))
+            continue
         for r in w.get("zmiany") or []:
             if r.get("stan") in ("wyslane", "potwierdzone", "niepotwierdzone"):
                 v = r.get("ustaw")
@@ -603,7 +607,7 @@ def does_alone(x: dict, cheap: str) -> bool:
         or is_early_end(x, cheap)
 
 
-def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: datetime, flat: bool = False) -> None:
+def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: datetime, flat: bool = False, only=None) -> None:
     """Po przeliczeniu: czego plan chce w ustawieniach zmienionych poza eManager (pilnuj.py)."""
     from . import pilnuj as PI
     snap = snap or {}
@@ -614,7 +618,7 @@ def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: 
             wants[k] = x.get("powinno")
             if flat or not (does_alone(x, cheap) or x.get("klucz") == "chg.discharge_restore"):
                 manual.add(k)
-    PI.note_plan(store, wants, now, snap.get("oszczednosc_p"), calculated, manual=manual)
+    PI.note_plan(store, wants, now, snap.get("oszczednosc_p"), calculated, only=only, manual=manual)
 
 
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:

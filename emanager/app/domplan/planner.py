@@ -178,6 +178,7 @@ class PlannerConfig:
     normal_blocks_discharge: object = None   # callable(Slot) -> bool
     export_allowed: object = None            # callable(Slot) -> bool
     charge_allowed: object = None            # callable(Slot) -> bool; None = wszędzie (sprzedaż nie może opierać się na ładowaniu w drogich godzinach)
+    hold_allowed: object = None              # callable(Slot) -> bool; None = wszędzie
     export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
@@ -252,7 +253,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             nat = nd / STEP_KWH
 
             options: dict[int, BatteryState] = {}
-            if nd < -1e-9:
+            if nd < -1e-9 and (not cfg.hold_allowed or cfg.hold_allowed(slot)):
                 options[0] = BatteryState.HOLD
             for d in range(max(math.floor(nat), 0) + 1, min(max_ch, hi - s) + 1) if can_charge else ():
                 options[d] = BatteryState.CHARGE

@@ -129,6 +129,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         store.ev_update(stan="brak_auta", prad=None)
         return {"stan": "brak_auta"}
     p = d.get("parametry") or {}
+    from . import okna as OK
     cheap_now = in_window(now.time(), *cfg.cheap_window)
     cheap = cheap_now and not selling                               # w czasie sprzedaży z baterii samo nic się nie włącza; tylko „Ładuj teraz”
     # zapas bezpiecznika: wszystko, co idzie przez licznik, oprócz samego auta
@@ -168,7 +169,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     cur = _num((states.get(lim_e) or {}).get("state"))
     if car_w > 1000 and cur and (cur >= emax - STEP_A or car_w < cur * V * 0.85) and car_w > (ev.get("moc_max_w") or 0):
         store.ev_update(moc_max_w=round(car_w))                      # ile to auto naprawdę bierze – z tą mocą liczy plan
-    poza = bool(plan) and not override and cheap and not cheap_now and target > 0      # z sieci poza tanim oknem: bateria domu musi stać
+    toczone = bool((store.snapshot() or {}).get("okna_toczone"))
+    stoi = OK.bateria_stoi(cfg, store.snapshot(), states, now) if toczone else cheap_now       # okno falownika nie zawsze jest całym tanim oknem
+    poza = (bool(plan) or toczone) and not override and cheap and not stoi and target > 0      # z sieci poza tanim oknem: bateria domu musi stać
     if car_w > 500 or not cur:
         store.ev_update(pobor_t=now.isoformat(timespec="seconds"))
     bierze = car_w > 500 or not cur or not ev.get("pobor_t") or (now - datetime.fromisoformat(ev["pobor_t"])).total_seconds() < IDLE_S
@@ -191,7 +194,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         _release_hold(client, store, cfg, ev, now, notice)
     elif trzyma and target > 0:
         pass                                                         # już trzyma (wyżej)
-    elif override and not cheap_now and car_w > 500:
+    elif override and not stoi and car_w > 500:
         _hold(client, store, cfg, ev, now, notice, ponad=4)
     else:
         _release_hold(client, store, cfg, ev, now, notice)

@@ -336,7 +336,7 @@ class HAClient:
     # ---- Sterowanie innymi falownikami (sterowniki.py) ---------------------------------------------------------
     # Tylko te akcje i tylko po potwierdzeniu. Encje wybiera sterownik WYŁĄCZNIE z falownika wskazanego przez
     # użytkownika (po stałych kluczach integracji), więc niczego poza falownikiem tu nie zmieniamy.
-    INVERTER_CALLS = {("time", "set_value"), ("text", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
+    INVERTER_CALLS = {("time", "set_value"), ("input_number", "set_value"), ("text", "set_value"), ("select", "select_option"), ("number", "set_value"), ("switch", "turn_on"),
                       ("switch", "turn_off"), ("button", "press"), ("huawei_solar", "forcible_charge_soc"),
                       ("huawei_solar", "stop_forcible_charge"), ("huawei_solar", "forcible_discharge_soc"),
                       ("input_number", "set_value"), ("foxess_modbus", "update_all_charge_periods")}

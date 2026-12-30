@@ -666,13 +666,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     """Jeden krok (co minutę). → podsumowanie albo None (ten falownik nie ma tu sterownika / tryb bez zapisu)."""
     from .drivers import cloud, controller
     brand = getattr(cfg, "inverter_brand", None)
-    if controller(brand) != "profil":
+    okna = controller(brand) is None and bool((snap or {}).get("okna_toczone"))      # Solis / SolaX: jedno okno, przestawiane kilka razy na dobę
+    if controller(brand) != "profil" and not okna:
         return None
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("falownik")
     if mode not in ("sterowanie", "proba") or not on or not snap:
         return None
-    es = inverter_entities(brand, devices, states, registry(client))
+    es = [] if okna else inverter_entities(brand, devices, states, registry(client))
     if es is None:
         store.inverter_ctl = {"stan": "brak", "opis": {"pl": "Nie znalazłem wybranego falownika w Home Assistant.", "en": "I couldn't find the chosen inverter in Home Assistant."}}
         return {"stan": "brak"}
@@ -680,19 +681,23 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     slow = cloud(brand)
     if mode == "sterowanie" and _confirm(client, store, states, now, **({"wait": CLOUD_PENDING_MIN, "settle_min": CLOUD_SETTLE_MIN} if slow else {})):
         return {"stan": "czeka"}
-    res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
+    if okna:
+        from . import okna as OK
+        res = OK.zapisy(cfg, states, registry(client), store, snap, now, soc)
+    else:
+        res = plan_writes(brand, es, states, snap, now, soc, cfg, store)
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}
     from . import pilnuj as PI
     need = res["zapisy"]
     if unread(need, states):
         return {"stan": "brak_odczytu", "problem": res["problem"]}
-    writes, at_once = PI.filter_writes(store, need, now, snap)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
+    writes, at_once = PI.filter_writes(store, need, now, snap, only=("okno", "prad_tou") if okna else None)      # zmienione poza eManager: czekamy na odpowiedź albo wracamy od razu
     if need and not writes:
         return {"stan": "czeka", "problem": res["problem"]}
     if not writes:
         settle(store, [], res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
         return {"stan": "bez_zmian", "problem": res["problem"]}
-    if not at_once:
+    if not at_once and not res.get("pilne"):
         writes = settle(store, writes, res["decyzja"], snap, now, res.get("pokrycie"), "profil", mode == "proba")
     if not writes:                                            # drobna zmiana albo za wcześnie – nie zużywamy pamięci falownika
         return {"stan": "czeka", "problem": res["problem"]}
@@ -722,7 +727,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     from .ev import _entry
     recs = []
     for w in writes:
-        rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz")}
+        rec = {k: w[k] for k in ("rola", "co", "encja", "bylo", "ustaw", "jak", "sprawdz", "czytaj") if k in w}
         try:
             client.inverter_call(*w["call"], confirmed=True, **({"timeout": CLOUD_TIMEOUT_S} if slow else {}))
             rec["stan"] = "wyslane"
@@ -732,8 +737,16 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         recs.append(rec)
         if slow and rec.get("blad"):                      # nie włączamy slotu, którego godzin albo celu nie udało się ustawić
             break
+    if res.get("przycisk") and any(r["stan"] == "wyslane" for r in recs):      # Solax Modbus: godziny wysyła do falownika przycisk
+        try:
+            client.inverter_call("button", "press", {"entity_id": res["przycisk"]}, confirmed=True)
+        except Exception as ex:  # noqa: BLE001
+            for r in recs:
+                r.update(stan="blad", blad=str(ex)[:200])
     entry = _entry("auto", recs, now, dev="falownik")
     entry["sterownik"] = res["profil"]
+    if res.get("okno"):
+        entry["okno"] = res["okno"]                       # całe okno naraz – tak je porównuje wykrywanie pętli
     entry["opis"] = {lg: "; ".join(f"{r['co'][lg]}: {r.get('bylo')} → {r['ustaw']}" for r in recs) for lg in ("pl", "en")}
     if any(r["stan"] == "blad" for r in recs):
         entry["wynik"] = "blad"

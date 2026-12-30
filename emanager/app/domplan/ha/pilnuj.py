@@ -377,7 +377,7 @@ def corrected(store, keys, now: datetime) -> None:
 
 
 @_locked
-def filter_writes(store, writes: list[dict], now: datetime, snap: dict | None = None) -> tuple[list[dict], bool]:
+def filter_writes(store, writes: list[dict], now: datetime, snap: dict | None = None, only=None) -> tuple[list[dict], bool]:
     """Falowniki z własnym sterownikiem (GivTCP, sterowniki.py): → (co wolno teraz zapisać, czy od razu, bez settle()).
     Ustawienia jednego okna idą razem: jedno wstrzymane wstrzymuje całość."""
     cases = store.guard_copy().get("sprawy") or {}
@@ -393,7 +393,7 @@ def filter_writes(store, writes: list[dict], now: datetime, snap: dict | None = 
         run = _t((snap or {}).get("czas"))
     except ValueError:
         run = None
-    note_plan(store, wants, now, run=run, only={k for k, c in cases.items() if c["auto"]})
+    note_plan(store, wants, now, run=run, only={k for k, c in cases.items() if c["auto"] and (only is None or k in only)})
     if not wants:
         return writes, False
     if set(wants) & blocked(store, now):

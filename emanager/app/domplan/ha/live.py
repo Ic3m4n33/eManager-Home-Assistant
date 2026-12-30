@@ -121,6 +121,7 @@ class LiveResult:
     sale: dict | None = None                            # sprzedaż z baterii: bloki z planu i ile daje (sprzedaz.py)
     auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
+    okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     solar_err: float = 0.2
     warnings: list[str] = field(default_factory=list)
     water_control: dict | None = None                   # Sterowanie grzałką (Eddi): czy prognoza pozwala oddać nadwyżkę na wodę
@@ -389,9 +390,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
-    pcfg = PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
+    from . import okna as OK                               # taryfa z kilkoma tanimi porami: okno w falowniku jedzie za planem
+    toczone = OK.toczy(cfg, (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]])
+    pcfg = PlannerConfig(normal_blocks_discharge=None if toczone else adapter.normal_blocks_discharge,
                          export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
-                         extra_entry_penalty=adapter.extra_entry_penalty)
+                         extra_entry_penalty=(lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else adapter.extra_entry_penalty,
+                         hold_allowed=(lambda s: False) if toczone else None)
     # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
     # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
     heater = any(x.get("kategoria") == "ciepla_woda" and (x.get("encje") or {}).get("tryb_pracy") for x in devices or [])
@@ -450,7 +454,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     ahead_at, ahead, later = None, [], None
     from .pilnuj import CHANGE_KEY
     theirs = lambda c: CHANGE_KEY.get(c.what) in outside      # noqa: E731 – ustawienie zmienione poza eManager
-    if d.chosen.key != "current_settings" and not small:
+    if d.chosen.key != "current_settings" and not small and not toczone:
         ahead_at, ahead = adapter.ahead(now, plans, cfg.battery_kwh)
         more, more_at = _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, state_now, oil_left, now, ahead)
         if more:
@@ -495,6 +499,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                 else:
                     ahead = [c for c in ahead if c.what != "chg.window"] + [ech]
                     ahead_at = min(x for x in (ahead_at, st) if x is not None)
+    if toczone:                                            # godziny wpisuje co minutę sterownik (sterowniki.step) – nie ma czego doradzać
+        changes, ahead, ahead_at, later = [c for c in changes if c.what == "chg.discharge_restore"], [], None, None
     # Każda porównana opcja: co trzeba by ustawić w falowniku, żeby z niej skorzystać, i jak naładowana będzie
     # bateria po nocy – żeby użytkownik mógł świadomie wybrać inną opcję i zrobić to sam.
     options_how, typical = {}, next(sc for sc in d.scenarios if sc.key == "expected").slots
@@ -585,7 +591,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan)
+                     water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, pump_plan=pump_plan, okna_toczone=toczone)
     if publish:
         _publish(client, cfg, res, mode)
     return res
@@ -1717,7 +1723,8 @@ class Runner:
         try:
             brand, cw = getattr(self.cfg, "inverter_brand", None), self.cfg.cheap_window
             if controller(brand) is None:
-                AP.guard_plan(self.store, snap, win_txt(*cw), r.now, self.local_now(), flat=cw[0] == cw[1] or not can_write(brand))
+                AP.guard_plan(self.store, snap, win_txt(*cw), r.now, self.local_now(), flat=cw[0] == cw[1] or not can_write(brand),
+                              only={"max_rozl"} if snap.get("okna_toczone") else None)
             self.guard_notices(self.local_now())
         except Exception as e:  # noqa: BLE001 – nie może zatrzymać planu
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})

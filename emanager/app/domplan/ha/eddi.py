@@ -268,10 +268,11 @@ def dogrzewa(d: dict | None, control: dict) -> bool:
 def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on) -> bool:
     """Komfort: w tanim oknie woda chłodniejsza niż ustawiona → grzałka grzeje z sieci po pół godziny, najwyżej do końca okna.
     Eddi samo kończy po podanym czasie, więc zerwane połączenie ani restart nie zostawią grzałki włączonej. True = teraz dogrzewa."""
+    from . import okna as OK
     from .ev import HEATER_A, fuse_headroom_a
     e = store.eddi_copy()
     do = datetime.fromisoformat(e["boost_do"]) if e.get("boost_do") else None
-    if selling or not dogrzewa(d, store.control_copy()) or not in_window(now.time(), *cfg.cheap_window):
+    if selling or not dogrzewa(d, store.control_copy()) or not OK.bateria_stoi(cfg, store.snapshot(), states, now):
         return False
     t = _num((states.get(d["encje"]["temperatura"]) or {}).get("state"))
     cel = _num((d.get("parametry") or {}).get("temp_min")) or TEMP_MIN
@@ -281,8 +282,7 @@ def _boost(client, store, cfg, d, states, flow, now, dry, selling, notice, is_on
     grzal = do is not None and (now - do).total_seconds() < 300
     if t is None or t >= (cel if grzal else cel - TEMP_HIST):
         return trwa
-    k = datetime.combine(now.date(), cfg.cheap_window[1], tzinfo=now.tzinfo)
-    k = k if k > now else k + timedelta(days=1)
+    k = OK.koniec(cfg, store.snapshot(), states, now)
     minut = min(BOOST_MIN, int((k - now).total_seconds() // 60))
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
     if minut < 5:
