@@ -73,7 +73,7 @@ def zyj(tariff, cw, godzin=24, toczy=True, **kw):
     """Plan co godzinę, sterownik co minutę. → (dom, store, kosztu pensy razem z wyceną baterii)."""
     h, store = Zycie(**kw), Store(None)
     cfg = config(tariff=tariff, cheap_window=cw, inverter_brand="solis_modbus")
-    ctl = {"tryb": "sterowanie" if toczy else "doradca", "urzadzenia": {"falownik": True}}
+    ctl = {"tryb": "sterowanie" if toczy else "doradca", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}}
     store.set_control({**store.control_copy(), **ctl})
     snap, key, h.snaps, h.soc = None, None, [], []
     for i in range(godzin * 60):
@@ -145,7 +145,7 @@ CFG = config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand="solis
 
 def dom(tryb="sterowanie", **kw):
     h, s = Zycie(**kw), Store(None)
-    s.set_control({**s.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}})
+    s.set_control({**s.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}})
     return h, s
 
 
@@ -265,7 +265,7 @@ def test_selling_works_when_the_window_moves():
     """Drogi eksport o godzinie, którą obejmuje okno wpisane w falowniku: sprzedaż i tak trafia do planu."""
     tariff = Tariff(COSY.import_rates, 12.0, half_hourly_export=tuple(((T0.replace(hour=16) + i * H).strftime("%Y-%m-%dT%H:%M"), 60.0) for i in range(4)))
     h, store = Zycie(soc=95.0, window=(16, 0, 18, 0)), Store(None)
-    ctl = {**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}}
+    ctl = {**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}}
     r = run_once(config(tariff=tariff, cheap_window=(time(4), time(7)), inverter_brand="solis_modbus"), _now(h), h.now, publish=False, archive={}, car={"ev": {}, "control": ctl},
                  sell={"tryb": "sterowanie", "aktywna": True, "min_soc": 30, "trwa": False})
     assert r.okna_toczone and r.sale["zysk_p"] > 50 and any(p.state.value == "export" for p in r.decision.chosen.plan[:12])

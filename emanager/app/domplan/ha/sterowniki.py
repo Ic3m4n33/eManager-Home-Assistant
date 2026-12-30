@@ -772,9 +772,11 @@ def lost_answer(ex: Exception) -> bool:
 
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None) -> dict | None:
     """Jeden krok (co minutę). → podsumowanie albo None (ten falownik nie ma tu sterownika / tryb bez zapisu)."""
-    from .drivers import cloud, controller
+    from .drivers import can_write, cloud, controller
     brand = getattr(cfg, "inverter_brand", None)
-    okna = controller(brand) is None and bool((snap or {}).get("okna_toczone"))      # Solis / SolaX: jedno okno, przestawiane kilka razy na dobę
+    from . import okna as OK
+    powrot = controller(brand) is None and can_write(brand) and OK.do_zwrotu(cfg, store, snap, states, now)
+    okna = controller(brand) is None and (powrot or bool((snap or {}).get("okna_toczone")))      # Solis / SolaX: jedno okno, przestawiane kilka razy na dobę
     if controller(brand) != "profil" and not okna:
         return None
     c = store.control_copy()
@@ -783,6 +785,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         _oddaj(client, store, cfg, devices, states, brand, now)
     if mode not in ("sterowanie", "proba") or not on or not snap:
         return None
+    if powrot and notice and mode == "sterowanie":
+        from . import pamiec as PA
+        if PA.wiecej(cfg, c) and not PA.wiecej(cfg, c, PA.zapisane(store, now)):
+            notice("auto_limit:" + now.strftime("%Y-%m-%d"),
+                   "Dzienny limit zapisów do falownika wyczerpany. eManager wpisuje zwykłe tanie godziny i do północy już ich nie przestawia. Limit zmienisz w Ustawieniach → Tryb.",
+                   "Today's inverter write limit is used up. eManager puts the usual cheap hours back and won't move them again until midnight. You can change the limit in Settings → Mode.")
+    if okna and not powrot and OK.wstrzymane(cfg, store, snap, now):      # zwykłe godziny już wpisane: do północy nic nie przestawiamy
+        return {"stan": "limit"}
     es = [] if okna else inverter_entities(brand, devices, states, registry(client))
     if es is None:
         store.inverter_ctl = {"stan": "brak", "opis": {"pl": "Nie znalazłem wybranego falownika w Home Assistant.", "en": "I couldn't find the chosen inverter in Home Assistant."}}
@@ -792,8 +802,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if mode == "sterowanie" and _confirm(client, store, states, now, **({"wait": CLOUD_PENDING_MIN, "settle_min": CLOUD_SETTLE_MIN} if slow else {})):
         return {"stan": "czeka"}
     if okna:
-        from . import okna as OK
-        res = OK.zapisy(cfg, states, registry(client), store, snap, now, soc)
+        res = OK.zapisy(cfg, states, registry(client), store, snap, now, soc, powrot)
     else:
         res = plan_writes(brand, es, states, snap, now, soc, cfg, store, trzymaj=pilnuje(store, devices))
     store.inverter_ctl = {"stan": "problem" if res["problem"] else "ok", "profil": res["profil"], "opis": res["problem"]}

@@ -124,6 +124,8 @@ class LiveResult:
     auto_plany: dict = field(default_factory=dict)      # to samo dla drugiego i dalszych aut: {id: plan}
     auto_plan: dict | None = None                       # auto: wybrane godziny i koszt (autoplan.py)
     pump_plan: dict | None = None                       # pompa ciepła: kiedy ma brać mniej, a kiedy zrobić zapas (pompaplan.py)
+    okna_zyczenie: bool = False                         # okno jedzie za planem, bo prosił o to użytkownik (zamiary, zapas)
+    kilka_por: bool = False                             # taryfa ma więcej niż jedną tanią porę na dobę
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     intents: dict | None = None                         # zamiary domowników w planie: wyjazd, bateria na godzinę, sprzęty (zamiary.py)
     octopus: dict | None = None                         # dodatkowe tanie godziny i sesje Octopus (octopus_dod.py)
@@ -486,10 +488,19 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     wymogi += zapas
     if storm:
         storm["zapas"] = 100 if jedno else storm["zapas"]
-    toczone = OK.toczy(cfg, (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]], ZM.poza_oknem(wymogi, cfg.cheap_window))
+    from . import pamiec as PA                             # pamięć falownika: czy wolno teraz pisać kilka razy na dobę
+    ctl, ceny_48 = (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]]
+    kilka, wolno = OK.wiele(ceny_48, cfg.cheap_window), PA.wiecej(cfg, ctl, (car or {}).get("zapisy_dzis", 0))
+    zyczy = ZM.poza_oknem(wymogi, cfg.cheap_window)
+    toczone = OK.toczy(cfg, ctl, ceny_48, zyczy, wolno)
+    steruje = (ctl or {}).get("tryb") in ("sterowanie", "proba") and ((ctl or {}).get("urzadzenia") or {}).get("falownik")
+    kara = adapter.extra_entry_penalty
+    if steruje and kilka and not wolno and not zyczy:      # chronimy pamięć: ładowanie zostaje w taniej porze taryfy
+        poza = PA.KARA_CHRON_P if own else 1000.0
+        kara = lambda s, st: poza if st is BatteryState.CHARGE and not in_window(s.start.time(), *cfg.cheap_window) else 0.0      # noqa: E731
     pcfg = PlannerConfig(normal_blocks_discharge=None if toczone else adapter.normal_blocks_discharge,
                          export_allowed=lambda s: False,      # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
-                         extra_entry_penalty=(lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else adapter.extra_entry_penalty,
+                         extra_entry_penalty=(lambda s, st: OK.KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else kara,
                          hold_allowed=(lambda s: False) if toczone else None, full_power=toczone, requirements=wymogi)
     # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
     # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
@@ -705,7 +716,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, kilka_por=kilka, okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -1596,13 +1607,14 @@ class Runner:
             rep = self.store.replay_copy() or {}
             tuned = (rep.get("autostrojenie") or {}).get("ryzyko")
             self.cfg = _with_measured_rt(self.cfg, self.store)    # zmierzona sprawność baterii → plan
+            from . import pamiec as PA
             from .adapter import user_amps
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
-                         devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy()},
+                         devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy(), "zapisy_dzis": PA.zapisane(self.store, self.local_now())},
                          intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy(), measured=lambda rodzaj: OBW.typowy(self.store.obwody_copy(), rodzaj))
             if r.intents_state is not None:
                 self.store.set_intents(r.intents_state, was=zam)
@@ -1685,24 +1697,35 @@ class Runner:
             self.log({"pl": f"[eManager] Solcast, z którego plan dotąd korzystał, jest teraz wpisany w Urządzenia → Pogoda i prognoza słońca: {names}",
                       "en": f"[eManager] Solcast, which the plan has been using, is now set in Devices → Weather and solar forecast: {names}"})
 
+    def _chroni(self, r) -> bool:
+        """Czy plan trzyma teraz ładowanie w taniej porze, żeby chronić pamięć falownika (pamiec.py)."""
+        from . import pamiec as PA
+        c = self.store.control_copy()
+        return bool(getattr(r, "kilka_por", False) and c.get("tryb") in ("sterowanie", "proba") and not PA.wiecej(self.cfg, c))
+
     def maybe_replay(self, r, force: bool = False) -> None:
         """Raz na dobę (i po zmianie urządzeń): powtórka minionych dni na prawdziwych danych
         + autostrojenie. W tle – plan i interfejs działają w tym czasie normalnie."""
         rep = self.store.replay or {}
         if self.store.replay_running or (not force and rep.get("policzono", "")[:10] == r.now.strftime("%Y-%m-%d")):
             return
-        from .replay import Replayer
+        from . import pamiec as PA
+        from .drivers import controller
+        from .replay import Replayer, pamiec
         cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
         cfg = replace(cfg, battery_taper=getattr(r, "taper", ()), battery_moc_w=getattr(r, "moc_w", None))
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
-                r.solar_err, r.learned.pv_spread() if r.learned else None, bool(r.okna_toczone))
+                r.solar_err, r.learned.pv_spread() if r.learned else None)
+        toczone, chron = bool(r.okna_toczone), self._chroni(r)
         now = r.now
 
         def work():
             self.store.replay_running = True
             t0 = _time.monotonic()
             try:
-                out = Replayer(*args).run(now)
+                out = Replayer(*args, toczone=toczone, chron=chron).run(now)
+                if getattr(r, "kilka_por", False) and PA.ograniczona(getattr(cfg, "inverter_brand", None)) and controller(getattr(cfg, "inverter_brand", None)) is None:
+                    out["pamiec"] = pamiec(args, toczone, out, now)      # ile dałoby więcej zapisów, na danych tego domu
                 self.store.set_replay(out)
                 sec = _time.monotonic() - t0
                 self.log({"pl": f"[eManager] powtórka {len(out['dni'])} dni i autostrojenie: {sec:.0f} s",

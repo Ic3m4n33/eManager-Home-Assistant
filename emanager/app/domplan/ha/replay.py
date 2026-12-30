@@ -34,7 +34,7 @@ def _key(t: datetime) -> str:
 
 class Replayer:
     def __init__(self, cfg, archive: dict, actual: list, soc_hist: list, inv_changes: dict, solar_err: float = 0.2,
-                 pv_spread=None, toczone: bool = False):
+                 pv_spread=None, toczone: bool = False, chron: bool = False):
         self.cfg = cfg
         self.cap = cfg.battery_kwh
         from .capacity import power_limits, wear_p_per_kwh
@@ -56,7 +56,7 @@ class Replayer:
         self.pcfg = PlannerConfig(export_allowed=lambda s: False, hold_allowed=lambda s: False, full_power=True,
                                   extra_entry_penalty=lambda s, st: KARA_P if st is BatteryState.CHARGE else 0.0) if toczone else \
             PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
-                                  extra_entry_penalty=lambda s, st: 8.0 if st is BatteryState.CHARGE and not wo(s) else 0.0)
+                                  extra_entry_penalty=lambda s, st: (1000.0 if chron else 8.0) if st is BatteryState.CHARGE and not wo(s) else 0.0)
         self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None, full_power=False)       # „zawsze do 100%”: okno stoi w tanich godzinach
 
     # ---- dane -------------------------------------------------------------------------
@@ -217,6 +217,29 @@ class Replayer:
             tuned = {"ryzyko": best if tot[best] < tot["balanced"] - 1 else "balanced", "dni": len(full),
                      "suma_p": {k: round(v, 1) for k, v in tot.items()}}
         return {"dni": out, "autostrojenie": tuned, "policzono": today.strftime("%Y-%m-%dT%H:%M")}
+
+
+def pamiec(args: tuple, toczone: bool, wynik: dict, today: datetime) -> dict | None:
+    """Ile na dniach TEGO domu daje przestawianie okna za planem w porównaniu z oknem stojącym w taniej porze i ile to zapisów
+    (pamiec.py). Jeden ze sposobów policzyła już powtórka (wynik), drugi liczymy tu na tych samych dniach."""
+    inny = Replayer(*args[:7], toczone=not toczone, chron=toczone)
+    rows = []
+    for d in wynik.get("dni") or []:
+        e = (d.get("emanager") or {}).get("balanced")
+        d0 = datetime.strptime(d["data"], "%Y-%m-%d")
+        slots = inny.actual_slots(d0)
+        if not e or slots is None:
+            continue
+        soc0 = inny.soc.get(_key(d0))
+        x = inny.emanager(slots, d0, (50.0 if soc0 is None else soc0) * inny.cap / 100, "balanced")
+        if x is not None:
+            ja, on = (e["koszt_p"], e["zapisy"]), x
+            rows.append((on, ja) if toczone else (ja, on))           # (chron, wiecej)
+    if len(rows) < 3:
+        return None
+    n = len(rows)
+    return {"dni": n, "zysk_p": round(sum(a[0] - b[0] for a, b in rows) / n, 1), "zapisy": round(sum(b[1] for _, b in rows) / n, 1),
+            "zapisy_chron": round(sum(a[1] for a, _ in rows) / n, 1)}
 
 
 def _eff(cfg) -> dict:

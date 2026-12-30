@@ -435,7 +435,15 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     licznik = ZP.stats(store, runner.local_now(), getattr(runner.cfg_factory(), "inverter_brand", None)) if runner else None
                 except Exception:  # noqa: BLE001 – bez licznika karta i tak działa
                     pass
-                return self._json({"ustawienia": store.control_copy(), "licznik": licznik, "proba": list(reversed(tr_))[:100],
+                pam = None
+                try:
+                    from . import pamiec as PA
+                    if runner:
+                        pam = PA.widok(runner.cfg_factory(), store.control_copy(), PA.zapisane(store, runner.local_now()),
+                                       bool((store.snapshot() or {}).get("kilka_por")), (store.replay_copy() or {}).get("pamiec"))
+                except Exception:  # noqa: BLE001 – bez tego reszta ustawień i tak działa
+                    pass
+                return self._json({"ustawienia": store.control_copy(), "licznik": licznik, "pamiec": pam, "proba": list(reversed(tr_))[:100],
                                    "zapisy": list(reversed(store.writes_copy()))[:100],
                                    "sprzedaz": SP.view(store)})
             if path == "/api/diagnostyka":
@@ -835,6 +843,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 from . import rozdzielacz as RZ
                 from . import tryby as TR
                 from . import pompa_ster as PS
+                from . import pamiec as PA
                 sale, was = SP.normal(body.get("sprzedaz") or store.control.get("sprzedaz")), SP.normal(store.control.get("sprzedaz"))
                 if sale["tryb"] == "sterowanie" and was["tryb"] != "sterowanie" and body.get("potwierdzam_sprzedaz") is not True:
                     return self._json({"ok": False, "blad": {"pl": "Sprzedaż z baterii trzeba potwierdzić.",
@@ -849,6 +858,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                                    "tryby": TR.normal(body.get("tryby") or store.control.get("tryby")),
                                    "pompa": PS.normal(body.get("pompa") or store.control.get("pompa")),
                                    "nadwyzka": RZ.normal(body.get("nadwyzka") or store.control.get("nadwyzka")),
+                                   "pamiec": PA.normal(body.get("pamiec") or store.control.get("pamiec")),
                                    "limit_dzienny": lim if lim in (2, 4, 6) else 4})
                 store.wake.set()                      # nowy odstęp / tryb – przelicz od razu
                 return self._json({"ok": True})

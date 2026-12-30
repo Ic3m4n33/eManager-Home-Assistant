@@ -40,6 +40,11 @@ def sale_settings(x) -> dict:
     return normal(x)
 
 
+def inverter_memory(x) -> dict:
+    from .pamiec import normal
+    return normal(x)
+
+
 def pump_settings(x) -> dict:
     from .pompa_ster import normal
     return normal(x)
@@ -69,6 +74,7 @@ class Store:
                               "nadwyzka": sun_settings(None), "tryby": device_modes(None),   # Komfort / Inteligentny (ręczny = wyłączone wyżej)
                               "sprzedaz": sale_settings(None),   # sprzedaż z baterii do sieci: domyślnie wyłączona
                               "pompa": pump_settings(None),      # pompa ciepła: domyślnie „komfort”, eManager nic nie zmienia
+                              "pamiec": inverter_memory(None),   # pamięć falownika: domyślnie ją chronimy
                               "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
@@ -137,6 +143,7 @@ class Store:
                                     "sprzedaz": sale_settings(c.get("sprzedaz")),
                                     "nadwyzka": sun_settings(c.get("nadwyzka")), "tryby": device_modes(c.get("tryby")),
                                     "pompa": pump_settings(c.get("pompa")),
+                                    "pamiec": inverter_memory(c.get("pamiec")),
                                     "limit_dzienny": c.get("limit_dzienny") if c.get("limit_dzienny") in (2, 4, 6) else 4}
                     # dawne przełączniki auto_prad / auto_okno są pomijane: Sterowanie robi jedno i drugie zawsze
                     self.trial = list(raw.get("proba") or [])[-TRIAL_KEEP:]
@@ -231,7 +238,7 @@ class Store:
             self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
-                            "przycisk": True, "limit_dzienny": 4}
+                            "przycisk": True, "pamiec": inverter_memory(None), "limit_dzienny": 4}
             self.verify, self.clock, self.guard, self.intents, self.tariffs, self.prices, self.obwody = {}, {}, {}, {}, {}, {}, {}
             self.ev, self.eddi, self.writes, self.trial, self.notify, self.notify_sent = {}, {}, [], [], {}, {}
             self.wcount = {}

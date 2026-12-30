@@ -37,14 +37,15 @@ def wiele(ceny: list[tuple], cw: tuple) -> bool:
     return max(poza) - min(poza) >= MIN_ROZNICA_P or bool(w) and min(poza) <= max(w) + 0.01 and max(ceny, key=lambda x: x[1])[1] - min(w) >= MIN_ROZNICA_P
 
 
-def toczy(cfg, control: dict | None, ceny: list[tuple], zyczenie: bool = False) -> bool:
+def toczy(cfg, control: dict | None, ceny: list[tuple], zyczenie: bool = False, wolno: bool = True) -> bool:
     """Czy eManager sam przestawia okno: Sterowanie albo Próba, Solis/SolaX z czterema polami godzin i taryfa z kilkoma tanimi porami
-    albo życzenie użytkownika, którego nie da się spełnić w tanim oknie (zamiary.py: bateria pełna na godzinę, zapas)."""
+    albo życzenie użytkownika, którego nie da się spełnić w tanim oknie (zamiary.py: bateria pełna na godzinę, zapas).
+    wolno: pamięć falownika na to pozwala (pamiec.wiecej)."""
     from .drivers import can_write, controller
     brand, c = getattr(cfg, "inverter_brand", None), control or {}
     inv = getattr(cfg.entities, "inverter", None) or {}
     return bool(can_write(brand) and controller(brand) is None and c.get("tryb") in ("sterowanie", "proba")
-                and (c.get("urzadzenia") or {}).get("falownik") and all(inv.get(r) for r in ROLE) and (zyczenie or wiele(ceny, cfg.cheap_window)))
+                and (c.get("urzadzenia") or {}).get("falownik") and all(inv.get(r) for r in ROLE) and (zyczenie or wolno and wiele(ceny, cfg.cheap_window)))
 
 
 def okno(inv: dict, states: dict) -> tuple[int, int] | None:
@@ -79,6 +80,41 @@ def koniec(cfg, snap: dict | None, states: dict, now: datetime) -> datetime:
     return k if k > now else k + timedelta(days=1)
 
 
+def wstrzymane(cfg, store, snap: dict | None, now: datetime) -> bool:
+    """Plan chce przestawiać okno, ale pamięć falownika już na to nie pozwala (limit na dziś albo zmieniony wybór)."""
+    from . import pamiec as PA
+    s = snap or {}
+    return bool(s.get("okna_toczone") and not s.get("okna_zyczenie") and not PA.wiecej(cfg, store.control_copy(), PA.zapisane(store, now)))
+
+
+def do_zwrotu(cfg, store, snap: dict | None, states: dict, now: datetime) -> bool:
+    """Okno w falowniku zostało z przestawiania za planem, a eManager już go nie przestawia (wybrano ochronę pamięci, wyczerpał się
+    dzienny limit albo zmieniła się taryfa) → trzeba oddać zwykłe tanie godziny, bo falownik powtarza okno co dobę."""
+    cw = cfg.cheap_window
+    if cw[0] == cw[1] or (snap or {}).get("okna_toczone") and not wstrzymane(cfg, store, snap, now):
+        return False
+    last = next((w for w in reversed(store.writes_copy()) if w.get("wynik") != "blad" and any(r.get("rola") in (*ROLE, "okno") for r in w.get("zmiany") or [])), None)
+    return bool(last and last.get("sterownik") == NAZWA and okno(getattr(cfg.entities, "inverter", None) or {}, states) not in (None, _tanie(cfg)))
+
+
+def _przed_koncem(store, o: tuple[int, int] | None, now: datetime) -> bool:
+    """Czy okno, które eManager ostatnio wpisał, jeszcze się nie odbyło?"""
+    last = next((w for w in reversed(store.writes_copy()) if w.get("sterownik") == NAZWA and w.get("okno")), None)
+    try:
+        t = datetime.fromisoformat(last["czas"]).replace(tzinfo=now.tzinfo) if last and o else None
+    except ValueError:
+        t = None
+    if t is None:
+        return False
+    k = t.replace(hour=o[1] // 60, minute=o[1] % 60, second=0, microsecond=0)
+    return now < (k if k > t else k + timedelta(days=1))
+
+
+def _tanie(cfg) -> tuple[int, int]:
+    a, b = cfg.cheap_window
+    return a.hour * 60 + a.minute, b.hour * 60 + b.minute
+
+
 def nastepne(store, plan: list[dict], now: datetime, soc: float | None) -> tuple[dict | None, bool]:
     """→ (najbliższe okno do wpisania, czy trwające ładowanie właśnie osiągnęło cel)."""
     from .sterowniki import charge_block
@@ -96,8 +132,8 @@ def nastepne(store, plan: list[dict], now: datetime, soc: float | None) -> tuple
     return want, False
 
 
-def zapisy(cfg, states: dict, reg: dict, store, snap: dict, now: datetime, soc: float | None) -> dict:
-    """To samo co sterowniki.plan_writes, ale dla jednego okna Solisa: co wpisać teraz."""
+def zapisy(cfg, states: dict, reg: dict, store, snap: dict, now: datetime, soc: float | None, powrot: bool = False) -> dict:
+    """To samo co sterowniki.plan_writes, ale dla jednego okna Solisa: co wpisać teraz. powrot: oddaj zwykłe tanie godziny (do_zwrotu)."""
     from .adapter import ReadOnlyHAAdapter, user_amps
     from .apply import LIMITS, _solax_prepare
     from .sprzedaz import _call
@@ -106,10 +142,18 @@ def zapisy(cfg, states: dict, reg: dict, store, snap: dict, now: datetime, soc: 
     inv = getattr(cfg.entities, "inverter", None) or {}
     o = okno(inv, states)
     cov = pokrycie(o)
-    want, cel = nastepne(store, (snap or {}).get("plan") or [], now, soc)
-    want = keep_start(want, now, cov)
     m = now.hour * 60 + now.minute
-    out = {"profil": NAZWA, "zapisy": [], "problem": None, "decyzja": want, "pokrycie": cov, "pilne": cel and cov(m), "przycisk": None}
+    if powrot:
+        a, b = _tanie(cfg)
+        od = now.replace(hour=a // 60, minute=a % 60, second=0, microsecond=0)
+        want, cel = {"od": od, "do": od + timedelta(minutes=(b - a) % 1440), "cel": 100}, False
+        if cov(m) and not pokrycie((a, b))(m) or (snap or {}).get("okna_toczone") and _przed_koncem(store, o, now):
+            # trwające ładowanie niech się skończy, a wpisane przed wyczerpaniem limitu – niech się jeszcze odbędzie
+            return {"profil": NAZWA, "zapisy": [], "problem": None, "decyzja": want, "pokrycie": cov, "pilne": False, "przycisk": None}
+    else:
+        want, cel = nastepne(store, (snap or {}).get("plan") or [], now, soc)
+        want = keep_start(want, now, cov)
+    out = {"profil": NAZWA, "zapisy": [], "problem": None, "decyzja": want, "pokrycie": cov, "pilne": powrot or cel and cov(m), "przycisk": None}
     mode = str((states.get(inv.get("tryby") or "") or {}).get("state") or "")
     head = _num(mode.split(":")[0].strip())
     if "no timed" in mode.lower() or (head is not None and not int(head) & 2):
