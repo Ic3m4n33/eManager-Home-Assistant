@@ -194,6 +194,7 @@ class Dom(HAClient):
     def flows(self, t):
         hr = (t - self.t0).total_seconds() / 3600
         pv, base = min(self.sun_w(t), self.inv_w * 1.3), self.base_w(t) + (6000 if self.bad("nagły duży odbiór") else 0)
+        base += int(hr * 60) * 37 % 91                          # prawdziwy pobór nigdy nie stoi co do wata: bez tego spokojny dom wygląda jak zacięty licznik
         if self.pump:
             base += (400 + 45 * max(0, 18 - self.cold) + 60 * float(self.pump.get("SET5")) + 700 * self.dhw_on) * (self.pump.get("SET1") == "on")
         here = self.has["ev"] and any(a <= hr < b for a, b in self.plug) and not self.bad("auto nagle odjeżdża i wraca")
