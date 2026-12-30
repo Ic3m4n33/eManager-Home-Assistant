@@ -2,7 +2,7 @@
 
 Pomysł (inteligentne, bezpieczne): nadwyżkę słońca chcą i bateria, i grzałka. Na żywo, na średnich z ostatnich
 minut (zużycie domu, pobór/oddawanie do sieci, bateria, słońce): „Normal”, gdy bateria ≥95% i przez 5 min oddajesz
-średnio ≥400 W (nigdy <150 W); „Stopped”, gdy przez 3 min średnio idzie >300 W z sieci albo grzałka grzeje z baterii
+średnio ≥400 W ZE SŁOŃCA (nigdy <150 W; prąd z baterii się nie liczy, a gdy eManager z niej sprzedaje, grzałka stoi); „Stopped”, gdy przez 3 min średnio idzie >300 W z sieci albo grzałka grzeje z baterii
 (potem 15 min przerwy), bateria spadnie <90% albo słońce przez 10 min jest poniżej zużycia domu. Filtry przeciw
 włączaniu/wyłączaniu co chwilę: min. 20 min grzania, min. 10 min przerwy, najwyżej 4 przełączenia na godzinę.
 Dalej: Bateria jest cenniejsza
@@ -23,6 +23,7 @@ from datetime import datetime
 
 from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
+from .flow import solar_surplus_w
 
 # Nazwy opcji trybu Eddi w różnych wersjach integracji (bierzemy pierwszą, która pasuje do odczytanych opcji)
 ON_OPTIONS = ("Normal", "On", "Boost", "Auto")
@@ -45,6 +46,7 @@ MIN_ON_MIN = 20            # raz włączona grzeje co najmniej tyle (chyba że p
 MIN_OFF_MIN = 10           # raz zatrzymana stoi co najmniej tyle, zanim znów się włączy
 MAX_SWITCH_H = 4           # najwyżej tyle przełączeń na godzinę – potem trzymamy stan (zabezpieczenie przed „pętlą”)
 KEEP_MIN = 30              # ile minut próbek trzymamy w pamięci
+SALE_WAIT_MIN = 3          # tyle minut sprzedaż z baterii czeka, aż grzałka potwierdzi zatrzymanie
 
 
 def _mem(store) -> dict:
@@ -70,7 +72,8 @@ def live_view(flow: dict | None, devices: list[dict], d: dict) -> dict:
     house = None if home is None else max(0.0, home - heater)
     return {"pv": pv, "dom": house, "siec": grid if f.get("siec_znana", True) else None,
             "bateria": batt if f.get("bateria_znana", True) else None, "grzalka": heater,
-            "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid}
+            "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid,
+            "eksport": solar_surplus_w(flow) if flow else None}      # oddawanie ZE SŁOŃCA, bez tego, co oddaje bateria
 
 
 def _push(T: dict, s: dict, now: datetime) -> None:
@@ -114,8 +117,8 @@ def _pick(options: list[str], wanted: tuple[str, ...]) -> str | None:
 
 
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None,
-         flow: dict | None = None) -> dict | None:
-    """Jeden krok (co minutę). Zwraca {"stan", ...} albo None (grzałka nie jest sterowana)."""
+         flow: dict | None = None, selling: bool = False) -> dict | None:
+    """Jeden krok (co minutę). selling – eManager sprzedaje z baterii: grzałka stoi (sama brałaby ten prąd ze swojego miernika). Zwraca {"stan", ...} albo None (grzałka nie jest sterowana)."""
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ciepla_woda")
     d = eddi_device(devices)
@@ -144,11 +147,12 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     _push(T, lv, now)
     for r in T["probki"]:                                     # nadwyżka słońca ponad dom (bez grzałki)
         r["nadw"] = None if r.get("pv") is None or r.get("dom") is None else r["pv"] - r["dom"]
-        r["eksport"] = None if r.get("siec") is None else -r["siec"]
     exp_avg, exp_min = _win(T, "eksport", now, ON_WIN), _win(T, "eksport", now, ON_WIN, "min")
     imp_avg = _win(T, "siec", now, OFF_WIN)
     bat_avg, heat_avg = _win(T, "bateria", now, OFF_WIN), _win(T, "grzalka", now, OFF_WIN)
     sun_avg = _win(T, "nadw", now, SUN_WIN)
+    sun_now = _win(T, "nadw", now, ON_WIN)                    # dobra prognoza to za mało: panele muszą już dawać więcej, niż bierze dom
+    optimistic_now = optimistic and sun_now is not None and sun_now > 0
     sun_ok = exp_avg is not None and exp_min is not None and exp_avg >= EXPORT_ON_W and exp_min >= EXPORT_MIN_W
     from_grid = imp_avg is not None and imp_avg > IMPORT_OFF_W
     from_batt = bat_avg is not None and heat_avg is not None and bat_avg < -BATT_OFF_W and heat_avg >= 200
@@ -159,7 +163,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     held = (now - last).total_seconds() / 60 if last else 1e9
     sw = [x for x in T.get("przelaczenia", []) if (now - x).total_seconds() < 3600]
     T["przelaczenia"] = sw
-    if is_on:
+    if selling:
+        divert, why = False, "sprzedaz"
+    elif is_on:
         # włączona: trzymamy, dopóki nie ma powodu do zatrzymania (histereza – bez przełączania co chwilę)
         if from_grid:
             divert, why = False, "pobor"
@@ -180,14 +186,14 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         elif cool:
             divert, why = False, T.get("powod", "pobor")
         elif held < MIN_OFF_MIN:                               # dopiero co zatrzymana – chwila przerwy
-            divert, why = False, T.get("powod", "czeka")
-        elif optimistic or sun_ok:
+            divert, why = False, "czeka" if T.get("powod") == "sprzedaz" else T.get("powod", "czeka")
+        elif optimistic_now or sun_ok:
             divert, why = True, "slonce"
         else:
             divert, why = False, "czeka"
     want = on_opt if divert else off_opt
     changing = cur is not None and str(cur).lower() != str(want).lower()
-    if changing and len(sw) >= MAX_SWITCH_H and why not in ("pobor", "z_baterii"):   # za dużo przełączeń – trzymamy obecny stan
+    if changing and len(sw) >= MAX_SWITCH_H and why not in ("pobor", "z_baterii", "sprzedaz"):   # za dużo przełączeń – trzymamy obecny stan
         divert, want, why = is_on, cur, "slonce" if is_on else "czeka"
         changing = False
     if changing:
@@ -225,11 +231,32 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
                "Grzałka wstrzymana – szedł prąd z sieci (nadwyżki słońca było za mało)." if why == "pobor" else
                "Grzałka wstrzymana – grzała z baterii, nie ze słońca." if why == "z_baterii" else
+               "Grzałka wstrzymana na czas sprzedaży z baterii." if why == "sprzedaz" else
                "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
                "Immersion paused – it was drawing from the grid (not enough surplus solar)." if why == "pobor" else
                "Immersion paused – it was heating from the battery, not from the sun." if why == "z_baterii" else
+               "Immersion paused while the battery sells to the grid." if why == "sprzedaz" else
                "Immersion paused – let the battery charge first." if why == "bateria" else
                "Immersion paused – the solar forecast is too weak; night-rate or oil will be cheaper for water.")
     return {"stan": why, "tryb": want}
+
+
+def ready_for_sale(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None,
+                   flow: dict | None = None) -> bool:
+    """Przed startem sprzedaży z baterii: zatrzymaj grzałkę. False = jeszcze grzeje, sprzedaż niech poczeka minutę.
+    Najwyżej SALE_WAIT_MIN minut; grzałki, której eManager nie steruje (albo tylko w Próbie), nie zatrzymamy – nie czekamy."""
+    c, d = store.control_copy(), eddi_device(devices)
+    if c.get("tryb") != "sterowanie" or not (c.get("urzadzenia") or {}).get("ciepla_woda") or not d:
+        return True
+    st = states.get(d["encje"]["tryb_pracy"]) or {}
+    on_opt = _pick((st.get("attributes") or {}).get("options") or [], ON_OPTIONS)
+    if not on_opt or str(st.get("state")).lower() != str(on_opt).lower():
+        return True
+    T = _mem(store)
+    asked = T.get("sprzedaz_od")
+    if asked is None or (now - asked).total_seconds() > 600:
+        asked = T["sprzedaz_od"] = now
+    step(client, store, cfg, devices, states, snap, now, notice, flow, selling=True)
+    return (now - asked).total_seconds() >= SALE_WAIT_MIN * 60

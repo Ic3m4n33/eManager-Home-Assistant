@@ -324,6 +324,18 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
 # ----------------------------------------------------------------------------------------------
 # Strażnik: czy bateria robi to, co zakłada plan? (co minutę, niezależnie od interfejsu)
 # ----------------------------------------------------------------------------------------------
+def solar_surplus_w(flow: dict | None, own_w: float = 0.0) -> float | None:
+    """Nadwyżka ze SŁOŃCA (W): to, co bez tego odbiornika (own_w – ile sam teraz bierze) szłoby do sieci, minus to, co oddaje
+    bateria, i nigdy więcej, niż dają panele. Prąd z baterii (np. sprzedaż do sieci) to nie nadwyżka. Ujemna = pobór z sieci.
+    None, gdy nie znamy sieci."""
+    f = flow or {}
+    grid = _num(f.get("siec"))
+    if grid is None or not f.get("siec_znana", True):
+        return None
+    batt = _num(f.get("bateria")) if f.get("bateria_znana", True) else None
+    return min(own_w - grid - max(0.0, -(batt or 0.0)), max(0.0, _num(f.get("pv")) or 0.0))
+
+
 def plan_state_now(snapshot: dict | None, now: datetime) -> str | None:
     """Stan baterii z planu dla bieżącej półgodziny (plan liczony co 30 min, więc bierzemy właściwy slot)."""
     if not snapshot:

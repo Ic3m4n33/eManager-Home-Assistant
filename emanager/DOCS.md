@@ -446,12 +446,17 @@ and export, the battery and the solar power – using the **median of the last f
 cloud changes nothing:
 
 - **Normal** (the Eddi takes only surplus) when the battery is at **95 %** or more and, for **5 minutes**, you've been
-  exporting typically **400 W** or more (never less than 150 W).
+  exporting typically **400 W** or more (never less than 150 W). Only power **from the panels** counts: energy leaving the
+  battery isn't surplus. With an optimistic forecast it can switch on earlier, but only once the panels give more than the
+  house uses.
 - **Stopped** when, for **3 minutes**, typically more than **300 W** comes from the grid, or the heater is running off the
   battery (battery discharging over 300 W while the heater runs) – then a 15-minute pause; also when the battery drops
   below **90 %**, or the sun stays below the house load for **10 minutes**.
 - No flapping: once on it heats for at least **20 minutes** (unless it draws from the grid or the battery), once stopped it
   waits at least **10 minutes**, and it switches at most **4 times an hour**.
+- While eManager **sells from the battery**, the Eddi is stopped first and stays off until the sale ends. An Eddi left in
+  *Normal* outside eManager's control sees the exported battery power on its own meter and takes it for hot water, so
+  stop it yourself before you use battery selling.
 
 Turn off any Home Assistant automation that also switches the Eddi, otherwise the two will fight.
 

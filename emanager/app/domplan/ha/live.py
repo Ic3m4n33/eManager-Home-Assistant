@@ -1534,22 +1534,26 @@ class Runner:
             self.guard_step(states, now)
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
+        sale = bool(self.store.sale_copy().get("trwa"))        # prąd z baterii idzie do sieci – to nie nadwyżka słońca
         try:                                                  # ładowarka auta (tryb Sterowanie / Próba)
             from . import ev as EV
-            EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice)
+            EV.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice, selling=sale)
         except Exception as e:  # noqa: BLE001 – ładowarka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] ładowarka – błąd: {e}", "en": f"[eManager] charger – error: {e}"})
         try:                                                  # grzałka ciepłej wody / Eddi (tryb Sterowanie / Próba)
             from . import eddi as ED
             ED.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
-                    self.store.snapshot(), now, self.notice, flow=f)
+                    self.store.snapshot(), now, self.notice, flow=f, selling=sale)
         except Exception as e:  # noqa: BLE001 – grzałka nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] grzałka – błąd: {e}", "en": f"[eManager] immersion – error: {e}"})
         selling = True                                        # błąd sprzedaży: ładowanie też czeka minutę
         try:                                                  # sprzedaż z baterii; dopóki trwa, sterownik ładowania czeka
+            from . import eddi as ED
             from . import sprzedaz as SP
             r = SP.step(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
-                        self.store.snapshot(), now, self.notice, f)
+                        self.store.snapshot(), now, self.notice, f,
+                        ready=lambda: ED.ready_for_sale(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
+                                                        self.store.snapshot(), now, self.notice, f))
             was, selling = self._selling, bool(r) and r["stan"] in ("sprzedaje", "konczy")
             self._selling = selling
             if was != selling:

@@ -510,8 +510,9 @@ def _car(store, flow: dict | None) -> bool:
     return bool(held) or any(d.get("kategoria") == "ev" and (d.get("w") or 0) > CAR_W for d in (flow or {}).get("urzadzenia") or [])
 
 
-def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None, flow: dict | None = None) -> dict | None:
-    """→ {"stan"}: „sprzedaje” / „konczy” (wtedy sterownik ładowania czeka), „proba”, „czeka”, „pauza” albo None."""
+def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None, flow: dict | None = None, ready=None) -> dict | None:
+    """ready() – ostatnie pytanie przed startem (grzałka już stoi?); False = spróbuj za minutę.
+    → {"stan"}: „sprzedaje” / „konczy” (wtedy sterownik ładowania czeka), „proba”, „czeka”, „pauza” albo None."""
     S = store.sale_copy()
     c = store.control_copy()
     m, floor = mode(c), max(normal(c.get("sprzedaz"))["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
@@ -556,6 +557,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     from . import pilnuj as PI
     theirs = {e for x in (store.guard_copy().get("sprawy") or {}).values() if x["stan"] in ("czeka", "zostaw") for e in x["encje"]}
     if theirs & {r["encja"] for r in rows}:                      # ktoś właśnie zmienił to ustawienie poza eManager
+        return {"stan": "czeka"}
+    if ready and not ready():                                    # grzałka jeszcze grzeje – wzięłaby prąd z baterii
         return {"stan": "czeka"}
     span = f"{want['od']:%H:%M}–{want['do']:%H:%M}"
     known = [{**r, "bylo": _read(states, r), "pewne": False} for r in rows]

@@ -16,6 +16,7 @@ from datetime import datetime, time, timedelta
 
 from .adapter import in_window
 from .apply import _num, _same, writes_today, AUTO_LIMIT_DEFAULT
+from .flow import solar_surplus_w
 
 V = 230.0
 MIN_A = 6                 # poniżej 6 A samochód nie ładuje (norma IEC 61851)
@@ -47,7 +48,7 @@ def _v(x):
     return "?" if x is None else (f"{x:.0f} A" if isinstance(x, (int, float)) else str(x))
 
 
-def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None) -> dict | None:
+def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now: datetime, notice=None, selling: bool = False) -> dict | None:
     """Jeden krok (co minutę). Zwraca {"stan", "prad", ...} albo None (ładowarka nie jest sterowana)."""
     c = store.control_copy()
     mode, on = c.get("tryb"), (c.get("urzadzenia") or {}).get("ev")
@@ -94,9 +95,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
             past_dep = now.time() >= time(dh % 24, dm % 60)
         except (ValueError, IndexError):
             past_dep = False
-    # nadwyżka słońca (opcja): moc, która BEZ auta poszłaby w eksport = car_w − siec (siec>0 pobór, <0 eksport).
+    # nadwyżka słońca (opcja): moc z paneli, która BEZ auta poszłaby w eksport; prąd z baterii się nie liczy (flow.solar_surplus_w),
+    # a gdy eManager sprzedaje z baterii (selling), auto z nadwyżki nie ładuje.
     # Bateria domu ma pierwszeństwo samoistnie: gdy się ładuje, eksportu nie ma, więc nadwyżki dla auta też nie.
-    solar_a = max(0.0, (car_w - grid_w) / V) if p.get("slonce") else 0.0
+    solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if p.get("slonce") and not selling else 0.0
     solar_ok = solar_a >= MIN_A
     allowed = (not done) and (not past_dep) and (cheap or override or solar_ok)
     cap = head if (cheap or override) else (min(head, int(solar_a)) if solar_ok else 0)   # ze słońca tylko tyle, ile daje słońce
