@@ -19,6 +19,7 @@ from . import bilans as BL
 from . import tryby as TR
 from .capacity import wear_p_per_kwh
 from .data import _num, pct
+from .flow import bez_slonca
 
 MODES = ("proba", "sterowanie")
 ORDERS = ("oplacalnosc", "auto", "woda")
@@ -215,7 +216,7 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     p["woda"] = p["woda"] or (pelna and not M.goraca and grzeje)
     mam = {"bateria": True, "siec": True, "auto": chce, "woda": bool(heater)}
     out.update(przydzial=p, kolej=[{"co": k, "nazwa": _b(NAME[k]), "p": round(val[k][0], 1), "powod": _b(WHY[val[k][1]])} for k in kolej if mam[k]],
-               stan=("bateria" if b.z("bateria", "slonce") >= 150 else "brak_slonca") if b.nadwyzka() < 150 and not p["auto_w"] else "auto" if p["auto_w"] else
+               stan=BEZ[sl] if (sl := bez_slonca(flow)) else ("bateria" if b.z("bateria", "slonce") >= 150 else "brak_slonca") if b.nadwyzka() < 150 and not p["auto_w"] else "auto" if p["auto_w"] else
                "woda" if p["woda"] and not goraca and (b.moc.get("woda", 0) >= 100 or p["pula_w"] >= ED.EXPORT_ON_W) else "siec")
     out["zdanie"] = zdanie(out, b, val, ust["kolejnosc"])
     if chce and ust["prog_baterii"] and soc is not None and out["stan"] in ("auto", "bateria"):
@@ -230,6 +231,8 @@ def zdanie(o: dict, b: BL.Bilans, val: dict, wybor: str) -> dict:
     """Decyzja i jej powód pełnym zdaniem. „Opłaca się” – to samo w Próbie i w Sterowaniu."""
     s, kw = o["stan"], lambda w: f"{w / 1000:.1f}"                                    # noqa: E731
     P = {k: f"{v[0]:.0f}" for k, v in val.items()}
+    if s in SWIATLO:
+        return _b(SWIATLO[s])
     if s == "brak_slonca":
         return {"pl": "Nie ma teraz nadwyżki słońca do podziału: wszystko, co dają panele, zużywa dom.",
                 "en": "There is no surplus sun to share right now: the house uses everything the panels give."}
@@ -271,6 +274,12 @@ def zdanie(o: dict, b: BL.Bilans, val: dict, wybor: str) -> dict:
     return {"pl": pl, "en": en}
 
 
+BEZ = {"zero": "nie_swieci", "brak_pv": "brak_pv"}
+SWIATLO = {
+    "nie_swieci": ("Panele nie dają teraz prądu, więc nie ma nadwyżki słońca do podziału.", "The panels are giving no power now, so there is no surplus sun to share."),
+    "brak_pv": ("Nie ma odczytu mocy paneli, więc nie wiadomo, czy jest nadwyżka słońca. Dopóki odczyt nie wróci, auto i grzałka jej nie dostają. Sprawdź falownik i jego połączenie z Home Assistant.",
+                "There is no reading of the panels' power, so eManager can't tell whether there is surplus sun. Until it is back, the car and the immersion get none. Check the inverter and its connection to Home Assistant."),
+}
 STOJ = {
     "sprzedaz": ("Bateria sprzedaje teraz prąd do sieci, więc auto i grzałka nie dostają nadwyżki.", "The battery is selling to the grid, so the car and the immersion get no surplus."),
     "brak_odczytu": ("Brakuje pewnego odczytu z falownika, więc nie wiadomo, czy to prąd ze słońca. Nadwyżka nie jest rozdzielana, dopóki odczyt nie wróci.",

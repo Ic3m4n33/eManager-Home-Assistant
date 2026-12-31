@@ -26,7 +26,7 @@ from . import tryby as TR
 from .adapter import in_window
 from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
-from .flow import solar_surplus_w, temperature
+from .flow import bez_slonca, solar_surplus_w, temperature
 
 # Nazwy opcji trybu Eddi w różnych wersjach integracji (bierzemy pierwszą, która pasuje do odczytanych opcji)
 ON_OPTIONS = ("Normal", "On", "Boost", "Auto")
@@ -79,13 +79,13 @@ def live_view(flow: dict | None, devices: list[dict], d: dict) -> dict:
     house = None if home is None else max(0.0, home - heater)
     return {"pv": pv, "dom": house, "siec": grid if f.get("siec_znana", True) else None,
             "bateria": batt if f.get("bateria_znana", True) else None, "grzalka": heater,
-            "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid,
+            "nadwyzka_w": None if pv is None or house is None else pv - house, "siec_w": grid, "bez": bez_slonca(flow),
             "eksport": solar_surplus_w(flow) if flow else None}      # oddawanie ZE SŁOŃCA, bez tego, co oddaje bateria
 
 
 def dlaczego_stop(T: dict, now: datetime, devices: list[dict], states: dict, bateria: bool) -> tuple[str, str]:
     """Powód zatrzymania w liczbach. Samo „grzała z baterii” myliło: za oknem świeciło słońce, a grzałka stawała."""
-    pv, dom = (sum(v) / len(v) if (v := [r[k] for r in T.get("probki", [])[-2:] if r.get(k) is not None]) else None for k in ("pv", "dom"))
+    pv, dom = (sum(v) / len(v) if (v := [r[k] for r in T.get("probki", [])[-2:] if r.get(k) is not None and r.get("bez") != "brak_pv"]) else None for k in ("pv", "dom"))
     if pv is None or dom is None:
         return (("Grzałka wstrzymana, bo brała prąd z baterii domu. " if bateria else "Grzałka wstrzymana, bo brała prąd z sieci. ") + "Włączę ją znowu, gdy wróci nadwyżka słońca.",
                 ("Immersion paused because it was taking power from the home battery. " if bateria else "Immersion paused because it was taking power from the grid. ") + "I'll switch it on again when there is spare sun.")
@@ -256,7 +256,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     from . import woda as WO                                  # ile kWh mieści zbiornik i przy ilu °C grzałka sama kończy
     WO.ucz(store, T, WO.temperatura(d, states), lv["grzalka"], is_on, exp_avg)
     r1 = lambda v: None if v is None else round(v)   # noqa: E731
-    store.eddi_update(stan=why, tryb=want, nadwyzka=wc.get("solar_kwh"),
+    store.eddi_update(stan=why, tryb=want, bez_slonca=lv["bez"], nadwyzka=wc.get("solar_kwh"),
                       teraz_w=r1(_win(T, "nadw", now, ON_WIN) if lv["nadwyzka_w"] is not None else None),
                       siec_w=r1(_win(T, "siec", now, OFF_WIN) if lv["siec"] is not None else None),
                       dom_w=r1(lv["dom"]), grzalka_w=r1(lv["grzalka"]))
@@ -287,12 +287,16 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
                "Grzałka włączona: tryb Komfort dogrzeje wodę tanim prądem." if why == "tani_prad" else
                "Grzałka bierze nadwyżkę słońca – bateria naładowana, słońca jest aż nadto." if divert else
                "Grzałka wstrzymana na czas sprzedaży z baterii." if why == "sprzedaz" else
+               "Grzałka wstrzymana – panele nie dają teraz prądu." if lv["bez"] == "zero" else
+               "Grzałka wstrzymana – nie ma odczytu mocy paneli, więc nie wiadomo, czy jest nadwyżka słońca." if lv["bez"] else
                "Grzałka wstrzymana – nadwyżka słońca bardziej opłaca się gdzie indziej." if why == "kolej" else
                "Grzałka wstrzymana – najpierw niech naładuje się bateria." if why == "bateria" else
                "Grzałka wstrzymana – prognoza słońca zbyt słaba, woda z nocy lub oleju wyjdzie taniej.",
                "Immersion on: Comfort mode will heat the water with cheap power." if why == "tani_prad" else
                "Immersion is taking surplus solar – the battery is full and there's more than enough sun." if divert else
                "Immersion paused while the battery sells to the grid." if why == "sprzedaz" else
+               "Immersion paused – the panels are giving no power now." if lv["bez"] == "zero" else
+               "Immersion paused – there is no reading of the panels' power, so I can't tell whether there is spare sun." if lv["bez"] else
                "Immersion paused – surplus solar is worth more elsewhere." if why == "kolej" else
                "Immersion paused – let the battery charge first." if why == "bateria" else
                "Immersion paused – the solar forecast is too weak; night-rate or oil will be cheaper for water.")

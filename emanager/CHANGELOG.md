@@ -10,6 +10,12 @@
 - **Removed immersion diverter:** its last state and the learnt tank size are forgotten.
 - **Removed circuits:** measured dishwasher and washing machine runs are no longer used in the cheapest-hour hint.
 
+**Texts about the sun are true at night too**
+
+- **Surplus sun and Hot water on Now:** when the panels give no power, the cards say so. Before, they said that the house was using everything the panels give, or that there wasn't enough sun above the house load.
+- **No reading from the panels:** by day it is no longer shown as 0 W or as a lack of sun. Now shows a dash and says that the reading is missing and what to check. Nothing starts on surplus sun until it is back, as before. At night, when many inverters sleep, no warning is shown.
+- **Messages about the immersion** give the same true reason when it stops.
+
 ## 0.38.1
 **Information that 0.38.0 removed is back**
 

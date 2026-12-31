@@ -328,7 +328,9 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
         amps = abs(grid) / 230.0
         conn = {"a": round(amps, 1), "max": fuse, "proc": round(100 * amps / fuse)}
     soc = pct(states.get(E.soc, {}).get("state"))
+    from .verify import sun_down
     return {"czas": datetime.now().strftime("%H:%M:%S"), "pv": round(pv), "dom": round(load),
+            "pv_znane": watts(states, E.pv_power) is not None, "ciemno": sun_down(states),      # wiele falowników zasypia na noc: wtedy brak odczytu to nie awaria
             "bateria": None if batt is None else round(batt), "siec": None if grid is None else round(grid),
             "dom_znany": watts(states, E.load_power) is not None, "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,
             "soc": soc, "urzadzenia": extra, "bilans": check, "przylacze": conn,
@@ -347,6 +349,18 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
 # ----------------------------------------------------------------------------------------------
 # Strażnik: czy bateria robi to, co zakłada plan? (co minutę, niezależnie od interfejsu)
 # ----------------------------------------------------------------------------------------------
+PV_ZERO_W = 5             # poniżej tylu watów panele nic nie dają (szum pomiaru)
+
+
+def bez_slonca(flow: dict | None) -> str | None:
+    """Dlaczego nie ma mowy o nadwyżce słońca: „zero” – panele nie dają prądu (noc, śnieg, wyłączone), „brak_pv” – nie wiadomo, bo w dzień
+    nie ma odczytu z paneli. None = panele dają prąd. Tylko do opisów: decyzje liczą brak odczytu jako 0 W (nic nie rusza na słońcu)."""
+    f = flow or {}
+    if not f.get("ciemno") and (f.get("pv_znane") is False or _num(f.get("pv")) is None):
+        return "brak_pv"
+    return "zero" if (_num(f.get("pv")) or 0.0) < PV_ZERO_W else None
+
+
 def solar_surplus_w(flow: dict | None, own_w: float = 0.0) -> float | None:
     """Nadwyżka ze SŁOŃCA (W): to, co bez tego odbiornika (own_w – ile sam teraz bierze) szłoby do sieci, minus to, co oddaje
     bateria, i nigdy więcej, niż dają panele. Prąd z baterii (np. sprzedaż do sieci) to nie nadwyżka. Ujemna = pobór z sieci.
