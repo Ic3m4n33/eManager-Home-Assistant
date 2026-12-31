@@ -229,8 +229,10 @@ def test_every_tariff_plans_the_same_whatever_was_left_in_the_inverter(nazwa, wy
     r0, s0 = na_taryfie(nazwa, wybor, "czysty", plus)
     kilka = nazwa in ("cosy", "agile")
     assert r0.okna_toczone == (plus or kilka and wybor == "automat")
-    if not plus:
-        assert (s0["oszczednosc_p"] > 20) == kilka, "przy jednej taniej porze zwykłe okno jest już najlepsze"
+    if not plus and not kilka:
+        assert abs(s0["oszczednosc_p"]) < 3, "przy jednej taniej porze zwykłe okno jest już najlepsze"
+    if kilka and wybor == "automat":
+        assert s0["oszczednosc_p"] > 20
     cw = TARYFY[nazwa][1]
     for co in ("0 A", "puste", "13-16", "krótsze"):
         r, s = na_taryfie(nazwa, wybor, co, plus)
