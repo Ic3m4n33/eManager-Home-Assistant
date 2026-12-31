@@ -34,7 +34,7 @@ if "--dwa-liczniki" in sys.argv:
 def doubled_days(house_days):
     """Kilka dni zapisanych przez 0.38.1: ten sam prąd raz z mocy, raz z licznika dziennego, a na resztę domu zostaje za mało."""
     out = {}
-    for d, x in sorted(house_days.items())[-4:]:
+    for d, x in sorted(house_days.items())[-5:-1]:                          # tylko pełne dni: rano dzisiejszy dom zużył mniej niż te stałe liczby
         k = {"sensor.vue_kuchnia": 3.1, "sensor.vue_lodowka": .8, "sensor.zmywarka": 1.1}
         k |= {n: k[e] for n, e in DZIENNE.items()}
         k["@reszta"] = max(0.0, (x.get("zu_kwh") or 12) - sum(k.values()))
