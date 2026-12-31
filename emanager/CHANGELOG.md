@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.38.2
 **A removed device is gone everywhere, at once**
 
 - **Reports, Where the electricity goes:** a circuit you untick disappears from every day, past days included. Electricity that no other circuit covers goes back to *Rest of the house*, so each day still adds up. Days saved by 0.38.0 and 0.38.1 are corrected by the update itself. Tick the circuit again and its history is back.
