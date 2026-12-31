@@ -98,11 +98,13 @@ a.btn{text-decoration:none}
 .small{font-size:13px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
 .row:first-of-type{border-top:0}
+.row.near{justify-content:flex-start;flex-wrap:wrap;gap:2px 10px}      /* wartość tuż za opisem, nie na drugim końcu karty */
 .nfacts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-top:10px}
 .nfacts>div{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--fill2);min-width:0}
 .nfacts span{font-size:11.5px;color:var(--text3)} .nfacts>div{justify-content:space-between}
 .nfacts b{font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:900px){.nfacts{grid-template-columns:repeat(min(3,var(--n)),minmax(0,1fr))}}
+@media (min-width:621px) and (max-width:900px){.nfacts>div:last-child:nth-child(3n+2){grid-column:span 2}}
 @media (max-width:620px){.nfacts{grid-template-columns:repeat(2,minmax(0,1fr))}.nfacts>div:last-child:nth-child(odd){grid-column:1/-1}}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100%}
 @media(max-width:560px){.chip{white-space:normal}}   /* długi napis na telefonie łamie się, zamiast poszerzać stronę */
@@ -121,6 +123,7 @@ details.fold>summary{font-size:17px;font-weight:600;color:var(--text)}
 details.fold{border-top:0;margin-top:0}
 details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .bsub{border-top:1px solid var(--sep);margin-top:16px;padding-top:14px}
+.ywhy{margin:8px 0 0;font-size:13.5px;color:var(--text2)} .ywhy b{color:var(--text)}
 .bsub-t{font-size:17px;font-weight:600;letter-spacing:-.01em;margin-top:2px}
 .hero{display:flex;gap:18px;align-items:flex-start}
 .hero .badge{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;flex:none;color:#fff}
@@ -785,7 +788,7 @@ const T = {
   zc_roznica:"Plan chce {v}. W tym trybie eManager sam tego nie zmieni.", zc_mala:"Plan chce {v}, ale różnica w kosztach jest mała, więc eManager sam tego nie zmieni.", zc_reka:"Plan chce {v}. Tej zmiany eManager nie robi sam.",
   zc_info:"eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", zc_spor:"Coś ciągle przestawia to ustawienie, więc eManager przestał je poprawiać. Sprawdź automatyzacje i aplikację falownika.",
   zl_t:"Zmiana jest już zaplanowana", zl_auto:"eManager zrobi to sam {o}. Potrzebne od: {t}.", zl_hand:"eManager przypomni o tym {o}. Potrzebne od: {t}.", zl_after:"{d} po {t}",
-  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.", inv_ok_now:"Na razie nic nie trzeba zmieniać", inv_ok_later:"Plan różni się od obecnych ustawień później: {n}. To {p} mniej przez 48 godzin.",
+  inv:"Ustawienia falownika", inv_ok:"Obecne ustawienia są dobre", inv_ok_lead:"Nic nie trzeba zmieniać.", inv_ok_now:"Na razie nic nie trzeba zmieniać", 
   inv_change:"Te ustawienia warto zmienić", inv_note:"eManager nie zmienia niczego sam – naciśnij „Zastosuj” albo ustaw to w falowniku.",
     oil_days:"Olej wystarczy na", oil_collect:"zbieram dane ({n}/3 dni)", oil_connect:"Połącz czujnik oleju", days:"dni", none:"—",
 
@@ -911,7 +914,8 @@ const T = {
   
   
   y_night:"Dziś w nocy", y_full:"Ładowanie do {v}%", y_partial:"Ładowanie tylko do {v}%", y_none:"Bez ładowania z sieci",
-  y_full_d:"Jutro słońce da ok. {pv} kWh, a dom zużyje ok. {use} kWh. Brakujący prąd taniej kupić w nocy.", y_partial_d:"Resztę dołoży jutro słońce: ok. {pv} kWh przy zużyciu ok. {use} kWh.", y_none_d:"Jutro wystarczy słońce: ok. {pv} kWh przy zużyciu ok. {use} kWh.", y_nonight:"Bez taniego okna", y_nonight_d:"Cena nie ma tańszych godzin, na które warto czekać.",
+  y_nonight:"Bez taniego okna", y_nonight_d:"Cena nie ma tańszych godzin, na które warto czekać.",
+  y_use_d:"Jutro dom zużyje ok. {use} kWh, a słońce da ok. {pv} kWh.", y_range:"Zależnie od pogody słońce da od {lo} do {hi}.", y_win0:"Tani prąd jest w godzinach {w}. Godziny ładowania ustawione w falowniku są na zakładce Teraz.", y_win:"Falownik może ładować {w}, bo wtedy prąd jest tani. Tej nocy wystarczy do ok. {t}.", p_cur_same:"Obecne ustawienia dają prawie to samo co ten plan.", p_cur_none:"Ten plan nie ładuje baterii w nocy z sieci. Obecne ustawienia naładowałyby ją do {v}.", p_diff:"Pierwsza różnica wobec obecnych ustawień: {n}.", p_cur_to:"Ten plan ładuje baterię w nocy do {p}. Obecne ustawienia naładowałyby ją do {v}.", y_dull:"W pochmurny dzień ten plan wyjdzie o {v} drożej niż obecne ustawienia.",
   y_gain:"Co to daje", y_cheaper:"{v} taniej", y_cheaper_d:"Tyle mniej zapłacisz przez 48 godzin niż przy obecnych ustawieniach falownika.", y_same:"Nic nie zmieniamy", y_same_d:"Obecne ustawienia falownika są już najlepsze.",
   y_bad:"Gdy pogoda się pomyli", y_worse:"{v} drożej", y_worse_d:"O tyle wzrośnie koszt 48 godzin w zły dzień: pochmurno i większe zużycie.",
   why_title:"Dlaczego taki plan", 
@@ -1135,12 +1139,11 @@ const T = {
   nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Bateria robi coś innego niż plan", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"eManager nie może policzyć planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
   n_tonight:"Dziś w nocy", n_full:"Ładowanie baterii do pełna", n_partial:"Ładowanie tylko do {v}%", n_none:"Bez ładowania z sieci",
-  n_full_d:"Jutro mało słońca, a dom zużyje ok. {use} kWh. Bateria naładuje się tanim prądem.",
-  n_partial_d:"Jutro słonecznie, a dom zużyje ok. {use} kWh. Resztę baterii naładuje słońce za darmo.",
-  n_none_d1:"Dom zużyje jutro ok. {use} kWh. Słońce doładuje baterię tylko w części, ale według planu wystarczy to do następnego taniego prądu.", n_partial_d1:"Dom zużyje jutro ok. {use} kWh. Słońce doładuje baterię, ale nie do pełna. Według planu {v}% wystarczy do następnego taniego prądu.",
-  n_none_d:"Jutro słonecznie, a dom zużyje ok. {use} kWh. Słońce naładuje baterię, prąd z sieci niepotrzebny.",
-  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_sell:"Oddaje do sieci", n_c_sell_tm:"Oddaje do sieci jutro", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Dom zużyje jutro ok. {use} kWh. Według planu {v}% wystarczy do następnego taniego prądu.", n_c_start:"Bateria przed ładowaniem", n_c_at:"Bateria o {t}", n_c_grid:"Do baterii", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
-  n_risk:"W pochmurny dzień wyszłoby ok. {v} drożej niż ładowanie do pełna – świadome, małe ryzyko.",
+  
+  
+  
+  n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_sell:"Oddaje do sieci", n_c_sell_tm:"Oddaje do sieci jutro", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_c_when:"Ładowanie z sieci, ok.", n_c_top:"Bateria jutro ze słońcem", n_c_top_v:"{v}% o {t}", n_w_partial_sun:"Resztę powinno jutro naładować słońce, więc nie opłaca się kupować w nocy pełnej baterii.", n_w_partial:"{v}% wystarczy do następnego taniego prądu.", n_w_none_sun:"Baterię powinno jutro naładować słońce, więc prąd z sieci nie jest potrzebny.", n_w_none:"To, co jest w baterii, wystarczy do następnego taniego prądu.", n_w_full:"W nocy prąd jest najtańszy, a samo słońce jutro nie wystarczy.", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_c_start:"Bateria przed ładowaniem", n_c_at:"Bateria o {t}", n_c_grid:"Do baterii", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
+  
   writes_t:"Zapisy do falownika", writes_lead:"Każda zmiana ustawień to zapis w pamięci falownika, a pamięć ma ograniczoną liczbę zapisów. eManager zapisuje tylko to, co naprawdę zmienia działanie falownika.",
   writes_need:"Potrzebne teraz", writes_skip:"Pominięte, bo nic by nie zmieniły", writes_none:"Brak – nic nie trzeba zapisywać.",
   risk_now:"Podejście do ryzyka: {v}", risk_auto_now:"automatyczne – dziś: {v}",
@@ -1267,7 +1270,7 @@ const T = {
   zc_roznica:"The plan wants {v}. In this mode eManager won't change it itself.", zc_mala:"The plan wants {v}, but the cost difference is small, so eManager won't change it itself.", zc_reka:"The plan wants {v}. eManager doesn't make this change itself.",
   zc_info:"eManager doesn't correct this itself. Check that it's what you want.", zc_spor:"Something keeps changing this setting, so eManager has stopped correcting it. Check your automations and the inverter's app.",
   zl_t:"A change is already planned", zl_auto:"eManager will do it itself {o}. Needed from: {t}.", zl_hand:"eManager will remind you {o}. Needed from: {t}.", zl_after:"{d} after {t}",
-  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.", inv_ok_now:"Nothing to change yet", inv_ok_later:"The plan differs from the current settings later: {n}. That saves {p} over 48 hours.",
+  inv:"Inverter settings", inv_ok:"Current settings are good", inv_ok_lead:"Nothing needs changing.", inv_ok_now:"Nothing to change yet", 
   inv_change:"Worth changing", inv_note:"eManager doesn't change anything by itself – press Apply, or set it on the inverter yourself.",
     oil_days:"Oil lasts", oil_collect:"collecting data ({n}/3 days)", oil_connect:"Connect an oil sensor", days:"days", none:"—",
 
@@ -1393,7 +1396,8 @@ const T = {
   
   
   y_night:"Tonight", y_full:"Charge to {v}%", y_partial:"Charge only to {v}%", y_none:"No grid charging",
-  y_full_d:"Tomorrow the sun gives about {pv} kWh and the house uses about {use} kWh. The missing power is cheaper to buy at night.", y_partial_d:"Tomorrow's sun adds the rest: about {pv} kWh against about {use} kWh of use.", y_none_d:"Tomorrow's sun is enough: about {pv} kWh against about {use} kWh of use.", y_nonight:"No cheap window", y_nonight_d:"The price has no cheaper hours worth waiting for.",
+  y_nonight:"No cheap window", y_nonight_d:"The price has no cheaper hours worth waiting for.",
+  y_use_d:"Tomorrow the house uses about {use} kWh and the sun gives about {pv} kWh.", y_range:"Depending on the weather, the sun gives from {lo} to {hi}.", y_win0:"Power is cheap {w}. The charging hours set in the inverter are on the Now tab.", y_win:"The inverter may charge {w}, because power is cheap then. Tonight it only needs until about {t}.", p_cur_same:"The current settings give almost the same result as this plan.", p_cur_none:"This plan does not charge the battery from the grid tonight. The current settings would charge it to {v}.", p_diff:"First difference from the current settings: {n}.", p_cur_to:"This plan charges the battery to {p} tonight. The current settings would charge it to {v}.", y_dull:"On a dull day this plan costs {v} more than the current settings.",
   y_gain:"What it gives you", y_cheaper:"{v} cheaper", y_cheaper_d:"What you save over 48 hours compared with your current inverter settings.", y_same:"No changes needed", y_same_d:"Your current inverter settings are already the best.",
   y_bad:"If the forecast is wrong", y_worse:"{v} more", y_worse_d:"How much the 48-hour cost rises on a bad day: dull weather and higher use.",
   why_title:"Why this plan", 
@@ -1617,12 +1621,11 @@ const T = {
   nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"The battery does something other than the plan", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"eManager can't work out the plan",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
   n_tonight:"Tonight", n_full:"Charging the battery to full", n_partial:"Charging only to {v}%", n_none:"No grid charging",
-  n_full_d:"Little sun tomorrow, and the house will use about {use} kWh. The battery fills on the cheap rate.",
-  n_partial_d:"Sunny tomorrow, and the house will use about {use} kWh. The sun fills the rest of the battery for free.",
-  n_none_d1:"The house will use about {use} kWh tomorrow. The sun will only top the battery up part of the way, but according to the plan that is enough until the next cheap rate.", n_partial_d1:"The house will use about {use} kWh tomorrow. The sun will top the battery up, but not to full. According to the plan {v}% is enough until the next cheap rate.",
-  n_none_d:"Sunny tomorrow, and the house will use about {use} kWh. The sun fills the battery, no grid power needed.",
-  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_sell:"Sells to grid", n_c_sell_tm:"Sells to grid tomorrow", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"The house will use about {use} kWh tomorrow. According to the plan {v}% is enough until the next cheap rate.", n_c_start:"Battery before charging", n_c_at:"Battery at {t}", n_c_grid:"Into the battery", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
-  n_risk:"On a dull day it would cost about {v} more than charging to full – a deliberate, small risk.",
+  
+  
+  
+  n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_sell:"Sells to grid", n_c_sell_tm:"Sells to grid tomorrow", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_c_when:"Grid charging, about", n_c_top:"Battery tomorrow with sun", n_c_top_v:"{v}% at {t}", n_w_partial_sun:"The sun should charge the rest tomorrow, so buying a full battery at night doesn't pay.", n_w_partial:"{v}% is enough until the next cheap rate.", n_w_none_sun:"The sun should charge the battery tomorrow, so no grid power is needed.", n_w_none:"What the battery holds is enough until the next cheap rate.", n_w_full:"Power is cheapest at night, and the sun alone won't be enough tomorrow.", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_c_start:"Battery before charging", n_c_at:"Battery at {t}", n_c_grid:"Into the battery", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_safe:"Even on a dull day this plan won't cost more.",
+  
   writes_t:"Inverter writes", writes_lead:"Every settings change is a write to inverter memory, which has a limited number of writes. eManager only writes what actually changes how the inverter behaves.",
   writes_need:"Needed now", writes_skip:"Skipped because they would change nothing", writes_none:"None – nothing needs writing.",
   risk_now:"Risk attitude: {v}", risk_auto_now:"automatic – today: {v}",
@@ -1865,7 +1868,8 @@ function placeOf(root, top, height) {
       // linia wypadła w pustym dole karty: czytany jest ostatni wiersz nad nią, a nie następna karta
       if (k.length && (e.classList.contains("card") || e.classList.contains("tls") || e.dataset.hold === "spec") && k.at(-1).getBoundingClientRect().bottom > line - height * .1) { out.push(at(k, k.length - 1)); rows.push(k); break; }
       // pod linią jest już tylko dolny skraj pola (np. makiety 3D), a ono samo może urosnąć: trzymamy to, co zaczyna się tuż pod nim
-      if (e.childElementCount) for (let j = out.length - 1; j >= 0; j--) {
+      // (wiersz listy, np. w „Wyjątkowych godzinach”, trzymamy sam: gdy nad nim dojdzie nowy, tekst pod listą stoi, a wiersz by uciekł)
+      if (e.childElementCount && !e.closest(".tl")) for (let j = out.length - 1; j >= 0; j--) {
         const q = rows[j].findIndex((c, x) => x > out[j].i && c.getBoundingClientRect().top >= line); if (q < 0) continue;
         if (rows[j][q].getBoundingClientRect().top < line + height * .15) out.splice(j, out.length, at(rows[j], q)); break; }
       break;
@@ -2121,8 +2125,8 @@ function bindBackup() {
 // ---- przycisk „Zastosuj”: zapis do falownika tylko po potwierdzeniu; stan w S.ap (przetrwa odświeżenie widoku)
 const AP_TONE = {juz: "var(--text2)", wyslane: "var(--blue)", potwierdzone: "var(--green)", niepotwierdzone: "var(--orange)", blad: "var(--red)", zewnetrzna: "var(--text2)"};
 function apRows(e) {
-  return (e.zmiany || []).map((r) => `<div class="row"><span>${esc(L(r.co))}</span><span class="small" style="text-align:right">
-    <span class="muted" style="white-space:nowrap">${esc(r.bylo ?? "?")} → <b style="color:var(--text)">${esc(r.ustaw)}</b></span><br>
+  return (e.zmiany || []).map((r) => `<div class="row near"><span>${esc(L(r.co))}</span><span class="small">
+    <span class="muted" style="white-space:nowrap">${esc(r.bylo ?? "?")} → <b style="color:var(--text)">${esc(r.ustaw)}</b></span> ·
     <span style="color:${AP_TONE[r.stan] || "var(--text2)"}">${esc(tr("ap_s_" + r.stan))}${r.blad ? ` (${esc(r.blad)})` : ""}</span></span></div>`).join("");
 }
 function applyBox(d, can) {
@@ -2158,7 +2162,7 @@ function outsideBox() {
       : ["wraca", "licze"].includes(x.typ) ? (x.typ === "wraca" ? [b("zostaw", "zc_keep")] : [])
       : [undo ? b("przywroc", "zc_restore", false, {v: val(x, x.bylo)}) : "", x.typ === "roznica" && x.mala ? b("plan", "zc_back") : "", b("ok", "zc_ok")];
     return `<div class="zc${ask || x.typ === "spor" ? " ask" : ""}"><b>${esc(tr(ask ? (x.drugie ? "zc_q2" : "zc_q") : "zc_t", {t: hm(parseT(x.termin))}))}</b>
-      <div class="row"><span>${esc(L(x.co))}</span><span style="text-align:right"><span class="muted" style="white-space:nowrap">${esc(val(x, x.bylo))} →</span> <b style="white-space:nowrap">${esc(val(x, x.jest))}</b></span></div>
+      <div class="row near"><span>${esc(L(x.co))}</span><span><span class="muted" style="white-space:nowrap">${esc(val(x, x.bylo))} →</span> <b style="white-space:nowrap">${esc(val(x, x.jest))}</b></span></div>
       <p class="small">${esc(conf ? tr("zc_restore_q", {v: val(x, x.bylo)}) : why)}</p><p class="muted small">${ask ? esc(tr("zc_t")) + ". " : ""}${esc(tr("zc_seen", {t: when(parseT(x.czas))}))}</p>
       ${btns.join("") ? `<div class="zb">${btns.join("")}</div>` : ""}</div>`; }).join("");
 }
@@ -2241,11 +2245,30 @@ function invLogCard() {
 function isFault(st) { return !!st && /fault|error|alarm|fail|protect|błąd|blad|awari|usterk|ochron|zabezp/i.test(String(st)); }
 // Najbliższe 24 godziny na Teraz: te same półgodziny planu, które pokazuje zakładka Plan, po jednym słupku na godzinę.
 // Kolor bierze obie połowy godziny, żeby półgodzinne ładowanie albo sprzedaż nie znikły między słupkami.
-function hoursCard(d) {
-  const day = (d.plan || []).slice(0, 48); if (!day.length) return "";
+// Najbliższa doba pełnymi godzinami – z tego samego liczy się wykres i szczyt baterii na karcie „Dziś w nocy”
+function hourBars(plan) {
+  const day = plan || [];
   // słupki idą pełnymi godzinami, jak tani prąd: gdy plan zaczyna się o wpół do, pierwszy słupek to samo pół godziny
   const bars = []; day.forEach((p) => { const t = parseT(p.t), last = bars[bars.length - 1]; if (last && t.getMinutes() >= 30 && parseT(last[0].t).getHours() === t.getHours()) last.push(p); else bars.push([p]); });
   bars.forEach((h, i) => { bars[i] = {...h[0], tanie: h.some((q) => q.tanie), stan: (h.find((q) => q.stan === "charge") || h.find((q) => q.stan === "export") || h[0]).stan}; });
+  return bars;
+}
+// Dokąd bateria dojdzie jutro na słońcu: najwyższy słupek od końca taniego okna do północy albo do następnego ładowania z sieci
+function sunPeak(d) {
+  const end = parseT(d.noc.do), day = hourBars(d.plan).filter((p) => { const t = parseT(p.t); return t >= end && t.toDateString() === end.toDateString(); });
+  const grid = day.findIndex((p) => p.stan === "charge");
+  return (grid < 0 ? day : day.slice(0, grid)).reduce((m, p) => !m || p.bateria > m.bateria ? p : m, null);
+}
+// Okno ładowania ustawione w falowniku; zmiana zrobiona później niż plan też się liczy
+function nightWindow(d) {
+  const lw = (S.status || {}).ostatni_zapis, lr = lw && (lw.zmiany || []).find((r) => r.rola === "okno"), mine = !!lr && lw.zrodlo === "zewnetrzna";
+  let iw = d.noc.falownik_okno;
+  if (iw && mine && parseT(lw.czas) > parseT(d.czas) && /^\d\d:\d\d–\d\d:\d\d$/.test(lr.ustaw)) iw = lr.ustaw.split("–");
+  const cheap = `${hm(parseT(d.noc.od))}–${hm(parseT(d.noc.do))}`, txt = !iw ? null : d.noc.falownik_laduje === false ? tr("n_c_inv_off") : iw.join("–");
+  return {iw, mine, cheap, txt, usual: txt === cheap && d.noc.rodzaj !== "none" && !!(d.noc.zdazy && d.noc.pelna_o)};
+}
+function hoursCard(d) {
+  const day = (d.plan || []).slice(0, 48), bars = hourBars(day); if (!day.length) return "";
   const hrs = bars.map((p) => { const t = parseT(p.t);
     return `<div class="c ${p.tanie ? "cheap" : ""}" title="${hm(t)} · ${num(p.bateria)}% · ${esc(tr("st_" + p.stan))}"><span class="p">${num(p.bateria)}%</span>
       <div class="w"><i style="height:${Math.max(3, p.bateria)}%;background:${st(p.stan).c}"></i></div><div class="l"></div><span class="t${t.getHours() === 0 ? " tom" : ""}">${hm(t)}</span></div>`; }).join("");
@@ -2294,18 +2317,17 @@ function viewNow() {
   const autoDoes = (c) => (c.klucz === "chg.window" && (c.powinno === cwTxt || earlyEnd(c.powinno)))
     || c.klucz === "chg.tou_zero" || c.klucz === "chg.tou_current";
   const autoFix = modeNow() === "sterowanie" && apList.length && apList.every(autoDoes);
-  const row = (c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted" style="white-space:nowrap">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`;
+  const row = (c) => `<div class="row near"><span>${esc(L(c.co))}</span><span class="muted" style="white-space:nowrap">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`;
   // doradca: teraz nic, ale PRZED nocą trzeba coś ustawić w falowniku (eManager tego nie zrobi sam)
   const before = !ch.length && pz && (pz.zmiany || []).length
     ? `<div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange);display:grid;place-items:center">${icon("warn", 22)}</div>
        <div><h2 style="margin:0">${esc(pz.czas <= d.czas ? tr("inv_now_t") : tr("inv_before", {t: hm(parseT(pz.czas))}))}</h2><div class="muted small">${esc(tr(autoFix ? "inv_auto_lead" : "inv_before_lead"))}</div></div></div>`
       + `<div style="margin-top:10px">${pz.zmiany.map(row).join("")}</div>`
-      + (save && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("inv_before_worth"))}</span><b>${money(save)}</b></div>` : "")
+      + (save && save > 0.5 ? `<div class="row near"><span class="muted">${esc(tr("inv_before_worth"))}</span><b>${money(save)}</b></div>` : "")
     : "";
   const lw = (S.status || {}).ostatni_zapis, lwT = lw && parseT(lw.czas);
   const lastRow = lw && lwT && Date.now() - lwT.getTime() < 86400000
-    ? `<div class="row" style="margin-top:12px;border-top:1px solid var(--sep)"><span class="muted small">${esc(tr("ap_last", {t: `${dayWord(lwT, new Date())} ${hm(lwT)}`}))}</span>
-       <span class="small" style="text-align:right">${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))}${lw.wynik === "zewnetrzna" ? "" : ` · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span>`}</span></div>` : "";
+    ? `<span class="muted small">${esc(tr("ap_last", {t: `${dayWord(lwT, new Date())} ${hm(lwT)}`}))} · ${esc(L(lw.opis) || "")} · ${esc(tr("wr_src_" + (lw.reczne ? "reczne" : lw.zrodlo)))}${lw.wynik === "zewnetrzna" ? "" : ` · <span style="color:${AP_TONE[lw.sprawdzam ? "wyslane" : lw.wynik === "ok" ? "potwierdzone" : lw.wynik] || "var(--text2)"}">${esc(tr(lw.sprawdzam ? "ap_s_wyslane" : lw.wynik === "ok" ? "ap_s_potwierdzone" : "ap_s_" + lw.wynik))}</span>`}</span>` : "";
   const AP_KEYS = ["chg.window", "chg.tou_current", "chg.tou_zero", "chg.hold", "chg.discharge_restore"];
   const apBox = applyBox(d, apOn() && !asked.size && apList.length && apList.every((c) => AP_KEYS.includes(c.klucz)));
   const dw = (t) => `${dayWord(t, new Date())} ${hm(t)}`;
@@ -2318,9 +2340,8 @@ function viewNow() {
   const laterDiff = save >= 5 && !!d.nastepna_zmiana;
   const inv = (before ? before : !ch.length && (later || zc) ? later : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
-    : `<div style="display:flex;gap:10px;align-items:center"><span style="color:var(--green);flex:none;display:grid">${icon("check", 18)}</span>
-       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b> <span class="muted small">${esc(laterDiff ? tr("inv_ok_later", {n: L(d.nastepna_zmiana), p: money(save)}) : tr("inv_ok_lead"))}</span></span></div>`
-      + lastRow) + apBox;
+    : `<div style="display:flex;gap:10px"><span style="color:var(--green);flex:none;display:grid;align-self:start;margin-top:2px">${icon("check", 18)}</span>
+       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b><br>${lastRow || `<span class="muted small">${esc(tr("inv_ok_lead"))}</span>`}</span></div>`) + apBox;
   // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
   const invFirst = !!(before || ch.length), invBox = inv ? `<div class="bsub">${inv}</div>` : "";
   // tylko uwagi, z którymi da się coś zrobić; reszta („historia: 23 z 30 dni” itp.) jest w Diagnostyce
@@ -2915,26 +2936,27 @@ setInterval(pollFlow, 5000);
 
 // Karta „Dziś w nocy”: czy ładować baterię z sieci, skoro jutro może być słonecznie
 // „Dziś w nocy” – część jednej karty baterii na zakładce Teraz (bez osobnej karty)
+const chargeFrom = (d) => { const a = parseT(d.noc.od), b = parseT(d.noc.do), p = (d.plan || []).find((x) => { const t = parseT(x.t); return x.stan === "charge" && t >= a && t < b; }); return p && parseT(p.t); };
 function nightBody(d) {
   const n = d.noc; if (!n) return "";
   const ref = parseT(d.czas), a = parseT(n.od), b = parseT(n.do);
   const k = n.rodzaj, col = k === "full" ? "var(--blue)" : k === "none" ? "var(--yellow)" : "var(--teal)";
   const title = k === "full" ? tr("n_full") : k === "none" ? tr("n_none") : tr("n_partial", {v: num(n.cel_proc)});
-  // „Słońce naładuje baterię” tylko wtedy, gdy naprawdę wystarczy go do pełna (31.12.2026: karta tak pisała przy 49 % + 44 %)
-  const known = n.slonce_proc !== null && n.slonce_proc !== undefined, base = k === "partial" ? n.cel_proc : n.start_proc ?? null;
-  const desc = tr(k === "partial" && known && n.slonce_proc < 0.5 ? "n_partial_d0" : k !== "full" && known && base !== null && base + n.slonce_proc < 97 ? "n_" + k + "_d1" : "n_" + k + "_d", {v: num(n.cel_proc), pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
   // fakty o nocy jako równe pola (etykieta + wartość) – ta sama szerokość i wysokość, symetrycznie
-  const cheapTxt = `${hm(a)}–${hm(b)}`, chips = [];
-  const lw = (S.status || {}).ostatni_zapis, lr = lw && (lw.zmiany || []).find((r) => r.rola === "okno");
-  let iw = n.falownik_okno; const mine = lr && lw.zrodlo === "zewnetrzna";
-  if (iw && mine && parseT(lw.czas) > ref && /^\d\d:\d\d–\d\d:\d\d$/.test(lr.ustaw)) iw = lr.ustaw.split("–");     // zmiana nowsza niż plan
-  // godziny ustawione w falowniku i godziny taniego prądu z taryfy: te same → jedno pole, różne → oba
-  const invTxt = !iw ? null : n.falownik_laduje === false ? tr("n_c_inv_off") : iw.join("–");
-  if (invTxt) chips.push([tr("n_c_inv"), invTxt]);
-  if (invTxt !== cheapTxt) chips.push([tr("n_c_win"), cheapTxt]);
+  // zwykła noc: od kiedy do kiedy bateria NAPRAWDĘ się ładuje (okno 01:00–08:00 to tylko tani prąd – jest w Dlaczego);
+  // inne godziny w falowniku albo ładowanie wyłączone → godziny falownika i taniego prądu osobno
+  const {iw, mine, cheap: cheapTxt, txt: invTxt, usual} = nightWindow(d), chips = [];
+  if (usual) chips.push([tr("n_c_when"), `${hm(chargeFrom(d) || a)}–${n.pelna_o}`]);
+  else {
+    const same = k === "none" && invTxt === cheapTxt;               // „Bez ładowania” i obok „Falownik ładuje 01:00–08:00” by sobie przeczyły
+    if (invTxt && !same) chips.push([tr("n_c_inv"), invTxt]);
+    if (same || invTxt !== cheapTxt) chips.push([tr("n_c_win"), cheapTxt]);
+  }
   // Paweł (2026-12-30): kiedy bateria się ładuje, ile % będzie miała na początku i ile jutro będzie słońca – zawsze na Teraz
   chips.push([k === "none" ? tr("n_c_at", {t: hm(a)}) : tr("n_c_start"), `${num(n.start_proc)}%`]);
-  chips.push([tr("n_c_range"), `${num(n.pv_jutro_kwh, 1)} kWh${n.pv_zakres && n.pv_zakres[1] > n.pv_zakres[0] ? ` (${num(n.pv_zakres[0], 1)}–${num(n.pv_zakres[1], 1)})` : ""}`]);
+  if (n.z_sieci_kwh > 0.05) chips.push([tr("n_c_grid"), `${num(n.z_sieci_kwh, 1)} kWh`]);
+  if (!usual && n.zdazy && n.pelna_o) chips.push([tr(k === "partial" ? "n_c_ready" : "n_c_full"), n.pelna_o]);     // kiedy bateria będzie gotowa
+  chips.push([tr("n_c_range"), `${num(n.pv_jutro_kwh, 1)} kWh`]);
   const inW = (t) => { const x = hm(t); return iw[0] <= iw[1] ? x >= iw[0] && x < iw[1] : x >= iw[0] || x < iw[1]; };
   const kept = iw && mine && !outsideList().some((x) => x.klucz === "okno") && modeNow() === "sterowanie" && (d.plan || []).some((p) => { const t = parseT(p.t); return p.stan === "charge" && t >= a && t < b && !inW(t); })
     ? `<p class="sunline" style="color:var(--orange)">${icon("info", 15)}<span>${esc(tr("n_yours", {w: cheapTxt}))}</span></p>` : "";
@@ -2942,23 +2964,16 @@ function nightBody(d) {
   const sl = d.sprzedaz && d.sprzedaz.aktywna ? (d.sprzedaz.bloki || []) : [];
   if (sl.length) { let e = sl[0].do; for (const x of sl) if (x.od === e) e = x.do;
     chips.push([tr(sl[0].od.slice(0, 10) !== String(d.czas).slice(0, 10) ? "n_c_sell_tm" : "n_c_sell"), `${hm(parseT(sl[0].od))}–${hm(parseT(e))}`]); }
-  if (n.z_sieci_kwh > 0.05) chips.push([tr("n_c_grid"), `${num(n.z_sieci_kwh, 1)} kWh`]);
-  if (n.zdazy && n.pelna_o) chips.push([tr(k === "partial" ? "n_c_ready" : "n_c_full"), n.pelna_o]);               // kiedy bateria będzie pełna
-  // ile % baterii jutro naładuje samo słońce (nadwyżka ponad zużycie domu)
-  const sun = n.slonce_proc !== undefined && n.slonce_proc !== null
-    // jedno zdanie z liczbą w środku (wartość nie „ucieka” na drugi koniec karty); 0% → wprost: dom zużyje całe słońce
-    ? `<p class="sunline">${icon("sun", 15)}<span>${n.slonce_proc < 0.5 ? esc(tr("n_sun_zero"))
-        : tr("n_sun_v", {v: `<b>${num(n.slonce_proc)}%</b>`})}${n.slonce_zakres_proc && n.slonce_zakres_proc[1] > n.slonce_zakres_proc[0] && n.slonce_proc >= 0.5
-      ? ` <span class="small muted">(${esc(tr("n_sun_rng", {lo: num(n.slonce_zakres_proc[0]), hi: num(n.slonce_zakres_proc[1])}))})</span>` : ""}</span></p>` : "";
-  const save = n.oszczednosc_p, dull = n.pochmurno_roznica_p;
+  const top = sunPeak(d), base = k === "partial" ? n.cel_proc : n.start_proc, sunny = k !== "full" && n.slonce_proc >= 0.5 && top && top.bateria > base + 1;
+  if (sunny) chips.push([tr("n_c_top"), tr("n_c_top_v", {v: num(top.bateria), t: hm(parseT(top.t))})]);
+  const why = tr(k === "full" ? "n_w_full" : sunny && top.bateria >= 90 ? "n_w_" + k + "_sun" : "n_w_" + k, {v: num(n.cel_proc)});   // jedno zdanie: dlaczego tyle
   // nie zdąży w tanim oknie przy rzeczywistej mocy ładowania – powiedz wprost
   const fill = n.zdazy === false ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("n_nofill", {p: num(n.koniec_proc), kw: num(n.moc_kw, 1), t: hm(b)}))}
     ${esc(tr(n.moc_zmierzona ? "n_kw_meas" : "n_kw_set"))}</span></p>` : "";
-  const facts = kept + fill + sun + (k !== "full" && save !== null && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("saving"))} <span class="small">(${esc(tr("n_vs_full"))})</span></span><b style="white-space:nowrap">${money(save)}</b></div>` : "")
-    + (k !== "full" && dull !== null && !(dull <= 0.5 && n.falownik_laduje === false) ? `<div class="row"><span class="muted small" style="flex:1">${esc(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}))}</span></div>` : "");
+  const facts = kept + fill;                                        // uzasadnienie (pogoda, ryzyko, porównanie) jest w Dlaczego
   return `<div class="bsub"><div class="label" style="color:${col}">${icon(k === "none" ? "sun" : "moon", 15)} ${esc(tr("n_tonight"))}</div>
     <div class="bsub-t">${esc(title)}</div>
-    <p class="muted small" style="margin:2px 0 0">${esc(desc)}</p>
+    <p class="muted small" style="margin:2px 0 0">${esc(why)}</p>
     <div class="nfacts" style="--n:${chips.length > 5 ? 3 : chips.length}">${chips.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>
     ${facts ? `<div style="margin-top:8px">${facts}</div>` : ""}</div>`;
 }
@@ -4018,6 +4033,11 @@ function viewPlan() {
     ${tile(tr("dt_grid"), num(sum(plan, "import"), 1) + " kWh", anyOut ? tr("p_out", {v: num(sum(plan, "eksport"), 1)}) : tr("p_noout"))}
     ${tile(tr("dt_pv"), num(sum(plan, "pv"), 1) + " kWh", rng("pv_lo", "pv_hi"))}
     ${tile(tr("dt_use"), num(sum(plan, "zu"), 1) + " kWh", rng("zu_lo", "zu_hi"))}</div>`;
+  // czym plan różni się od obecnych ustawień: poziom na koniec nocy (nie po pierwszej półgodzinie ładowania)
+  const nc = d.noc, cu = ((d.decyzja || {}).opcje || []).find((x) => x.klucz === "current_settings"), curTo = nc && cu && !cu.wybrana && cu.noc_proc >= nc.cel_proc + 2 ? cu.noc_proc : null;
+  const diffIn = curTo ? tr(nc.rodzaj === "none" ? "p_cur_none" : "p_cur_to", {v: `<b>${num(curTo)}%</b>`, p: `<b>${num(nc.cel_proc)}%</b>`})
+    : d.oszczednosc_p >= 5 && d.nastepna_zmiana ? esc(tr("p_diff", {n: L(d.nastepna_zmiana)})) : cu ? esc(tr("p_cur_same")) : "";   // wiersz jest zawsze: strona pod nim nie skacze
+  const diffTxt = diffIn ? `<p class="sunline" data-hold="plandiff">${icon("info", 15)}<span>${diffIn}</span></p>` : "";
   let day = null;
   const steps = gs.map((g) => {
     const sl = plan.slice(g.start, g.end + 1), a = parseT(plan[g.start].t), b = new Date(parseT(plan[g.end].t).getTime() + 30 * 6e4);
@@ -4038,7 +4058,7 @@ function viewPlan() {
   const rows = plan.map((p) => { const t = parseT(p.t); return `<tr><td>${esc(dayWord(t, ref))} ${hm(t)}</td><td><span style="color:${st(p.stan).c}">●</span> ${esc(tr("st_" + p.stan))}</td>
     <td>${num(p.bateria)}%</td><td>${num(p.pv, 2)}</td>${hasBand ? `<td>${num(p.pv_lo, 2)}–${num(p.pv_hi, 2)}</td>` : ""}<td>${num(p.zu, 2)}</td><td>${num(p.zu_lo, 2)}–${num(p.zu_hi, 2)}</td><td>${z(p.import)}</td><td>${z(p.eksport)}</td><td>${cenaPr(p) ? "~" : ""}${num(p.cena, 2)}</td></tr>`; }).join("");
   const th = [tr("dt_time"), tr("c_batt"), "%", "PV kWh", ...(hasBand ? [tr("p_pvrng")] : []), tr("dt_use") + " kWh", tr("lg_band"), tr("dt_grid"), tr("dt_exp"), tr("pkwh")];
-  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}
+  return `<div class="grid"><section class="card s12"><h2>${esc(tr("plan_title"))}</h2><p class="lead">${esc(tr("plan_lead"))}</p>${tiles}${diffTxt}
       <div style="--n:${anyOut ? 3 : 2}">${heads}${steps}</div></section>
     <section class="card s12"><h2>${esc(tr("steps"))}</h2><p class="lead">${esc(tr("steps_lead"))}</p>
       <div class="legend" style="margin:0 0 14px">${lg}</div><div class="chart-wrap"><div id="chart"></div><div class="htip" id="ptip" hidden></div></div><div data-hold="cpnote">${d.ceny_prognoza && d.ceny_prognoza.stan === "prognoza" ? `<p class="small muted" style="margin:10px 0 0;min-height:3em">${esc(tr("cp_plan", {t: dayWord(parseT(d.ceny_prognoza.od), ref).toLowerCase() + " " + hm(parseT(d.ceny_prognoza.od))}))}</p>` : d.ceny_prognoza && d.ceny_prognoza.stan === "znane" ? `<p class="small muted" style="margin:10px 0 0;min-height:3em">${esc(tr("cp_known"))}</p>` : ""}</div>
@@ -5087,21 +5107,32 @@ function riskText(d) {
 function howTo(x) {
   const line = (t) => `<div class="row"><span class="muted">${esc(t)}</span></div>`;
   if (x.klucz === "current_settings") return "";                 // opis obok już mówi: nic nie zmieniamy
-  const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
+  const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row near"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
     : [line(tr("how_same"))];
-  if (x.zapisy_p > 0.05) items.push(`<div class="row"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
+  if (x.zapisy_p > 0.05) items.push(`<div class="row near"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
   return `<details class="how" data-id="how-${x.klucz}"><summary>${esc(tr(x.wybrana ? "how_t_chosen" : "how_t"))}</summary><div style="margin-top:4px">${items.join("")}</div></details>`;
+}
+// Uzasadnienie nocy: widełki pogody, ile doda słońce, dokąd dojdzie bateria i co znaczy okno w falowniku
+function nightWhy(d) {
+  const n = d.noc, b = (v) => `<b>${v}</b>`, out = [], z = n.pv_zakres, s = n.slonce_zakres_proc;
+  if (z && z[1] > z[0]) out.push(tr("y_range", {lo: b(num(z[0], 1)), hi: b(num(z[1], 1) + " kWh")}));
+  if (n.slonce_proc !== null && n.slonce_proc !== undefined) out.push(n.slonce_proc < 0.5 ? esc(tr("n_sun_zero"))
+    : tr("n_sun_v", {v: b(num(n.slonce_proc) + "%")}) + (s && s[1] > s[0] ? ` (${esc(tr("n_sun_rng", {lo: num(s[0]), hi: num(s[1])}))})` : ""));
+  const w = nightWindow(d);                              // ten wiersz jest zawsze, żeby karta nie zmieniała wysokości przy odświeżaniu
+  out.push(w.usual ? tr("y_win", {w: b(w.txt), t: n.pelna_o}) : tr("y_win0", {w: b(w.cheap)}));
+  return out;
 }
 function viewWhy() {
   const d = S.data, dc = d.decyzja, opts = dc.opcje.slice().sort((a, b) => (b.wybrana - a.wybrana) || (a.oczekiwany_p - b.oczekiwany_p));
   const ch = opts.find((x) => x.wybrana) || opts[0], nc = d.noc, sv = d.oszczednosc_p, tariff0 = !nc;
   // trzy równe karty: co w nocy i dlaczego · co to daje · co, gdy prognoza się pomyli
-  const card = (ic, col, l, t, txt) => `<section class="card s4"><div class="label" style="display:flex;align-items:center;gap:6px;color:${col}">${icon(ic, 16)}${esc(l)}</div><div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(t)}</div><div class="muted small">${esc(txt)}</div></section>`;
+  const card = (ic, col, l, t, txt, more = []) => `<section class="card s4"><div class="label" style="display:flex;align-items:center;gap:6px;color:${col}">${icon(ic, 16)}${esc(l)}</div><div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(t)}</div><div class="muted small">${esc(txt)}</div>${more.some(Boolean) ? `<div data-hold="why_${ic === "sun" ? "moon" : ic}">${more.filter(Boolean).map((x) => `<p class="ywhy">${x}</p>`).join("")}</div>` : ""}</section>`;
   const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, Math.round(ch.najgorszy_p) - Math.round(ch.oczekiwany_p));
+  const dull = nc && nc.rodzaj !== "full" && nc.pochmurno_roznica_p !== undefined && !(nc.pochmurno_roznica_p <= 0.5 && nc.falownik_laduje === false) ? nc.pochmurno_roznica_p : null;
   const top = (tariff0 ? card("moon", "var(--blue)", tr("y_night"), tr("y_nonight"), tr("y_nonight_d"))
-      : card(nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", tr("y_night"), tr("y_" + nc.rodzaj, nv), tr("y_" + nc.rodzaj + "_d", nv)))
+      : card(nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", tr("y_night"), tr("y_" + nc.rodzaj, nv), tr("y_use_d", nv), nightWhy(d)))
     + (sv && sv > 0.5 ? card("pound", "var(--green)", tr("y_gain"), tr("y_cheaper", {v: money(sv)}), tr("y_cheaper_d")) : card("check", "var(--green)", tr("y_gain"), tr("y_same"), tr("y_same_d")))
-    + card("cloud", "var(--orange)", tr("y_bad"), tr("y_worse", {v: money(risk)}), tr("y_worse_d"));
+    + card("cloud", "var(--orange)", tr("y_bad"), tr("y_worse", {v: money(risk)}), tr("y_worse_d"), [dull === null ? "" : dull <= 0.5 ? esc(tr("n_safe")) : tr("y_dull", {v: `<b>${money(dull)}</b>`})]);
   // porównanie: jeden wiersz na sposób, liczby w równych kolumnach; różnica względem wybranego
   const chip = (c, t) => `<span class="chip" style="background:color-mix(in srgb,${c} 16%,transparent);color:${c}">${t}</span>`;
   const diff = (x) => { if (x.wybrana) return chip("var(--green)", icon("check", 13) + esc(tr("chosen")));

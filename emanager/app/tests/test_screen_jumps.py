@@ -55,3 +55,10 @@ def test_next_24_hours_match_the_plan_tab(server):
     r = subprocess.run([NODE, str(HERE / "next24.js"), server], capture_output=True, text=True, timeout=280,
                        env={**os.environ, "PLAYWRIGHT": MODULE})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not READY, reason="brak node z Playwright (ustaw PLAYWRIGHT) – karta „Dziś w nocy” NIE została sprawdzona")
+def test_tonight_card_in_real_situations(server):
+    r = subprocess.run([NODE, str(HERE / "tonight_card.js"), server], capture_output=True, text=True, timeout=280,
+                       env={**os.environ, "PLAYWRIGHT": MODULE})
+    assert r.returncode == 0, r.stdout + r.stderr
