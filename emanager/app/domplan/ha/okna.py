@@ -97,8 +97,8 @@ def koniec(cfg, snap: dict | None, states: dict, now: datetime) -> datetime:
 def wstrzymane(cfg, store, snap: dict | None, now: datetime) -> bool:
     """Plan chce przestawiać okno, ale pamięć falownika już na to nie pozwala (limit na dziś albo zmieniony wybór)."""
     from . import pamiec as PA
-    s = snap or {}
-    return bool(s.get("okna_toczone") and not s.get("okna_zyczenie") and not PA.wiecej(cfg, store.control_copy(), PA.zapisane(store, now)))
+    s, c = snap or {}, store.control_copy()
+    return bool(s.get("okna_toczone") and (PA.pauza(c, now) or not s.get("okna_zyczenie") and not PA.wiecej(cfg, c, PA.zapisane(store, now))))
 
 
 def do_zwrotu(cfg, store, snap: dict | None, states: dict, now: datetime) -> bool:
@@ -158,11 +158,12 @@ def zapisy(cfg, states: dict, reg: dict, store, snap: dict, now: datetime, soc: 
     cov = pokrycie(o)
     m = now.hour * 60 + now.minute
     if powrot:
+        from . import pamiec as PA
         a, b = _tanie(cfg)
         od = now.replace(hour=a // 60, minute=a % 60, second=0, microsecond=0)
         want, cel = {"od": od, "do": od + timedelta(minutes=(b - a) % 1440), "cel": 100}, False
-        if cov(m) and not pokrycie((a, b))(m) or (snap or {}).get("okna_toczone") and _przed_koncem(store, o, now):
-            # trwające ładowanie niech się skończy, a wpisane przed wyczerpaniem limitu – niech się jeszcze odbędzie
+        if cov(m) and not pokrycie((a, b))(m) or (snap or {}).get("okna_toczone") and not PA.pauza(store.control_copy(), now) and _przed_koncem(store, o, now):
+            # trwające ładowanie niech się skończy, a wpisane przed wyczerpaniem limitu – niech się jeszcze odbędzie. Po pętli nie czekamy
             return {"profil": NAZWA, "zapisy": [], "problem": None, "decyzja": want, "pokrycie": cov, "pilne": False, "przycisk": None}
     else:
         want, cel = nastepne(store, (snap or {}).get("plan") or [], now, soc)

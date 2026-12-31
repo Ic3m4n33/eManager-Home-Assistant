@@ -73,7 +73,7 @@ def zyj(tariff, cw, godzin=24, toczy=True, **kw):
     """Plan co godzinę, sterownik co minutę. → (dom, store, kosztu pensy razem z wyceną baterii)."""
     h, store = Zycie(**kw), Store(None)
     cfg = config(tariff=tariff, cheap_window=cw, inverter_brand="solis_modbus")
-    ctl = {"tryb": "sterowanie" if toczy else "doradca", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}}
+    ctl = {"tryb": "sterowanie" if toczy else "doradca", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "automat", "limit": 20}}
     store.set_control({**store.control_copy(), **ctl})
     snap, key, h.snaps, h.soc = None, None, [], []
     for i in range(godzin * 60):
@@ -146,7 +146,7 @@ CFG = config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand="solis
 
 def dom(tryb="sterowanie", **kw):
     h, s = Zycie(**kw), Store(None)
-    s.set_control({**s.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}})
+    s.set_control({**s.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "automat", "limit": 20}})
     return h, s
 
 
@@ -265,7 +265,7 @@ def test_selling_works_when_the_window_moves():
     """Drogi eksport o godzinie, którą obejmuje okno wpisane w falowniku: sprzedaż i tak trafia do planu."""
     tariff = Tariff(COSY.import_rates, 12.0, half_hourly_export=tuple(((T0.replace(hour=16) + i * H).strftime("%Y-%m-%dT%H:%M"), 60.0) for i in range(4)))
     h, store = Zycie(soc=95.0, window=(16, 0, 18, 0)), Store(None)
-    ctl = {**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "wiecej", "limit": 20}}
+    ctl = {**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": "automat", "limit": 20}}
     r = run_once(config(tariff=tariff, cheap_window=(time(4), time(7)), inverter_brand="solis_modbus"), _now(h), h.now, publish=False, archive={}, car={"ev": {}, "control": ctl},
                  sell={"tryb": "sterowanie", "aktywna": True, "min_soc": 30, "trwa": False})
     assert r.okna_toczone and r.sale["zysk_p"] > 50 and any(p.state.value == "export" for p in r.decision.chosen.plan[:12])
@@ -278,7 +278,7 @@ def _now(h):
 
 def _plan(brand, wybor, tryb="sterowanie"):
     h, store = Zycie(soc=30.0, window=(4, 0, 7, 0)), Store(None)
-    ctl = {**store.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": 20}}
+    ctl = {**store.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": 0}}
     return run_once(config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand=brand), _now(h), h.now, publish=False, archive={},
                     car={"ev": {}, "control": ctl})
 
@@ -290,10 +290,10 @@ def _ladowania(r):
 
 def test_brands_with_their_own_driver_plan_every_cheap_period():
     """Deye i podobne: plan ma te same zasady co przy przestawianym oknie, bo taki falownik też ładuje tylko w godzinach z planu."""
-    deye, solis = _plan("deye_solarman", "chron"), _plan("solis_modbus", "wiecej")
+    deye, solis = _plan("deye_solarman", "automat"), _plan("solis_modbus", "automat")
     assert deye.za_planem and not deye.okna_toczone and solis.za_planem and solis.okna_toczone
-    assert _plan("givenergy_givtcp", "chron").stanie and deye.czesto and deye.decision.chosen.key == "plan_robust" and not solis.stanie
+    assert _plan("givenergy_givtcp", "automat").stanie and deye.czesto and deye.decision.chosen.key == "plan_robust" and not solis.stanie
     assert _ladowania(deye) >= 2 and _ladowania(solis) >= 2
     assert not any(p.state.value == "hold" for p in deye.decision.chosen.plan)      # tego sterownik nie wykona, więc plan na to nie liczy
     # bez sterowania i przy ochronie pamięci nic się nie zmienia
-    assert not _plan("deye_solarman", "chron", "wyl").za_planem and not _plan("solis_modbus", "chron").za_planem
+    assert not _plan("deye_solarman", "automat", "wyl").za_planem and not _plan("deye_solarman", "chron").za_planem and not _plan("solis_modbus", "chron").za_planem

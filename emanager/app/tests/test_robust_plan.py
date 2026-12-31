@@ -86,10 +86,8 @@ def test_brain_uses_it_and_steps_aside_for_wishes_and_selling():
 
 
 def test_only_when_writes_need_no_saving():
-    cfg = lambda m: type("C", (), {"inverter_brand": m})()      # noqa: E731
     w = lambda x, n: {"pamiec": {"wybor": x, "limit": n}}      # noqa: E731
-    assert PA.czesto(cfg("deye_solarman"), None) and PA.czesto(cfg("solis_modbus"), w("wiecej", 20))
-    assert not PA.czesto(cfg("solis_modbus"), w("wiecej", 12)) and not PA.czesto(cfg("solis_modbus"), w("chron", 20)) and PA.czesto(cfg("nieznany"), None)      # domyślnie 20 zapisów
+    assert PA.czesto(None) and PA.czesto(w("automat", 20)) and not PA.czesto(w("chron", 20))      # domyślnie „automat”
 
 
 @pytest.mark.parametrize("lang", ["pl", "en"])

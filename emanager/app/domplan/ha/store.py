@@ -74,7 +74,7 @@ class Store:
                               "nadwyzka": sun_settings(None), "tryby": device_modes(None),   # Komfort / Inteligentny (ręczny = wyłączone wyżej)
                               "sprzedaz": sale_settings(None),   # sprzedaż z baterii do sieci: domyślnie wyłączona
                               "pompa": pump_settings(None),      # pompa ciepła: domyślnie „komfort”, eManager nic nie zmienia
-                              "pamiec": inverter_memory(None),   # pamięć falownika: domyślnie ją chronimy
+                              "pamiec": inverter_memory(None),   # pamięć falownika: domyślnie „automat”
                               "limit_dzienny": 4}    # Sterowanie: ile wartości dziennie wolno zapisać do falownika
         self.ev: dict = {}                        # stan sterowania ładowarką (ev.json): „ładuj teraz”, trzymanie baterii
         self.verify: dict = {}                     # potwierdzone czujniki (sprawdzenie.json): „rola|encja” → dowód
@@ -140,6 +140,7 @@ class Store:
                                     "interwal_min": c.get("interwal_min") if c.get("interwal_min") in INTERVALS else None,
                                     "przycisk": c.get("przycisk", True) is not False,
                                     "od_zapisu": c.get("od_zapisu"),
+                                    **({"pauza_petli": c["pauza_petli"]} if isinstance(c.get("pauza_petli"), dict) else {}),
                                     "sprzedaz": sale_settings(c.get("sprzedaz")),
                                     "nadwyzka": sun_settings(c.get("nadwyzka")), "tryby": device_modes(c.get("tryby")),
                                     "pompa": pump_settings(c.get("pompa")),
@@ -410,6 +411,10 @@ class Store:
             # ostatni zapis sprzed włączenia Sterowania – wykrywanie pętli (apply.loop_detected) liczy dopiero następne
             mark = prev.get("od_zapisu") if old == "sterowanie" else self.writes[-1].get("id") if self.writes else None
             self.control["od_zapisu"] = mark
+            if old != "sterowanie" or c["tryb"] != "sterowanie":      # włączone na nowo = przerwa po pętli skończona
+                self.control.pop("pauza_petli", None)
+            elif prev.get("pauza_petli") and "pauza_petli" not in c:
+                self.control["pauza_petli"] = prev["pauza_petli"]
             if c["tryb"] == "proba" and old != "proba":
                 self.trial.append({"czas": datetime.now().strftime("%Y-%m-%dT%H:%M"), "start": True, "zmiany": []})
             self._save_control()

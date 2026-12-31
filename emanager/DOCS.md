@@ -703,10 +703,10 @@ recalculates the plan. It refuses if the plan was recalculated since you looked 
 nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. The
 button is for Solis and SolaX in Monitor; in Trial it is hidden, and other inverters are set by Control mode.
 
-**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** This is the default; *Protect the memory* switches it off (section 8a, Inverter memory). Half-hourly prices (Agile), Cosy, or a cheap weekend have
+**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** This is the default; *Protect* limits it (section 8a, Inverter memory). Half-hourly prices (Agile), Cosy, or a cheap weekend have
 more than one good time to charge, but these inverters are given one charge window. So eManager writes the hours of the next worthwhile
 charge into it and, once that has passed or the battery has reached its target, the hours of the one after. When nothing more is
-planned the window is empty (00:00–00:00), because the inverter repeats it every day. Expect up to your daily limit of written values. A plain
+planned the window is empty (00:00–00:00), because the inverter repeats it every day. In simulation *Automatic* wrote about 9 to 32 values a day. A plain
 two-rate tariff works as before: the window stays on the whole cheap period. **If you switch Control off or remove eManager, set your
 usual charge hours on the inverter again**, because it is left with the last window written.
 
@@ -726,11 +726,14 @@ recalculates and sends your phones *eManager changed: Charge window 09:00–10:0
   moves by less than 3% isn't written, and the start of a window that is already running is left alone. Huawei,
   Sigenergy and SolarEdge have no window, so their start and stop are always written on time;
 - **many writes in a day** (more than 10, GivEnergy more than 100) bring one notification. It's only a warning, Control keeps
-  running. The Changes tab shows today's writes and the daily average for up to 30 days;
+  running. On a tariff with several cheap periods *Automatic* doesn't warn, and *Protect* warns only above the limit you chose. The Changes tab shows today's writes and the daily average for up to 30 days;
 - **loop protection** (every inverter, GivEnergy included): if eManager flips the same setting back and forth
   (A → B → A → B → A, three reversals within 6 hours), it switches Control off (Advisor mode), leaves the inverter on
   its last settings and tells your phones. Many changes in one direction are not a loop and are never stopped.
-  Switch Control back on in Settings once you've checked the Changes tab;
+  Switch Control back on in Settings once you've checked the Changes tab.
+  On a tariff with several cheap periods, where the hours move with the plan, 15 separate changes within 6 hours count as a loop too, and
+  Control stays on: eManager puts the usual cheap hours back, leaves them alone for 24 hours and tells your phones. The car, hot water and
+  the fuse limit work as usual. Only if the loop goes on during those 24 hours is Control switched off;
 - if the inverter twice doesn't confirm a change, Control pauses until the next day and tells you;
 - it never writes while a previous write is still being checked, and never writes a value that's already set.
 On a normal night with the window already right, Control writes **nothing**.
@@ -1066,27 +1069,34 @@ Leave it on **Automatic** unless you have a reason not to — a fixed choice ove
 reach a cold evening with a half-empty battery and buy at the day rate — usually dearer than Automatic.
 Automatic already turns bold by itself on the days when the sun is reliable, and stays cautious when it is not.
 
-### Inverter memory: protect it or save more / *Pamięć falownika*
+### Inverter memory: Automatic or Protect / *Pamięć falownika*
 
-Some inverters keep their charge hours in memory that wears out with every write. Solis owners report limits from 10,000 to 100,000 writes, and SolaX
+Some inverters keep their charge hours in memory that wears out with every write. The choice is there for every inverter eManager controls. Solis owners report limits from 10,000 to 100,000 writes, and SolaX
 confirms that the charge times wear the memory. Moving those hours several times a day saves money only on a tariff with several cheap periods (Cosy,
 Agile), so on such a tariff the battery card in **Settings → Mode** lets you choose:
 
-- **Protect the memory.** The battery charges from the grid only in the main cheap period. There are hardly any writes.
-- **Save more** (the default, with 20 values a day). The battery charges in every worthwhile period, and the inverter gets new hours several times a day. You set the daily limit: 8, 12 or
-  20 written values. When it is used up, eManager puts the usual cheap hours back and leaves them alone until midnight.
+- **Automatic** (the default). eManager always picks the cheapest setting, whatever the number of writes. The battery charges in every worthwhile period and the
+  inverter gets new hours several times a day. Loop protection watches over it (section on Control mode): when settings change too often or keep going back and
+  forth, the usual cheap hours go back in for 24 hours and your phones are told.
+- **Protect.** You choose how many values a day eManager may write: *as few as possible*, 8, 12 or 20. When the limit is used up, eManager puts the usual cheap hours
+  back and leaves them alone until midnight. With *as few as possible* the battery charges from the grid only in the main cheap period.
 
-After three full days the card shows what *Save more* would have saved on your own days, how many writes it would need and how long the memory would last
+In simulation *Automatic* wrote about 9 to 18 values a day on Cosy and 20 to 32 on Agile. With a memory that takes 10,000 to 100,000 writes, 30 values a day
+mean roughly 1 to 9 years, and 13 a day roughly 2 to 21 years.
+
+After three full days the card shows what moving the hours would have saved on your own days, how many writes it would need and how long the memory would last
 at that rate. If it saves nothing, the card says so. If the maker gives no limit, eManager treats the memory as limited. GivEnergy, Deye and Sunsynk are reported to
-take about a million writes, so there is nothing to choose and eManager doesn't hold back.
+take about a million writes, so *Automatic* is usually fine there; for single-phase Deye and Sunsynk the maker's service gave conflicting answers, so *Protect* is there too.
+Inverters with their own controls (every brand except Solis and SolaX) can go a few writes over the limit, because the start and end of charging must reach them on time.
 
-**How the plan is made when writes need no saving** (GivEnergy, Deye, Sunsynk, or *Save more* with 20 values a day). Every charging hour is tested against
-25 versions of the weather and your usage at once, and eManager picks what is cheapest on average. On the Why tab this is *Plan for every weather*. With 8 or
-12 values a day, with a wish for the battery level, a storm reserve or battery selling, the plan is made the earlier way, from a typical, a dull and a sunny day. GivEnergy and the Deye and
+**How the plan is made when writes need no saving** (*Automatic*). Every charging hour is tested against
+25 versions of the weather and your usage at once, and eManager picks what is cheapest on average. On the Why tab this is *Plan for every weather*. With
+*Protect*, with a wish for the battery level, a storm reserve or battery selling, the plan is made the earlier way, from a typical, a dull and a sunny day. GivEnergy and the Deye and
 Sunsynk time programs also let the battery wait at its target until the charge hours end, so it is still full when dear hours start; the plan uses that only there.
 
 Some changes are never blocked by this choice: a full battery at a time you asked for, the storm reserve, holding the battery while the car charges, and
-selling. The extra Intelligent Go hours are used with either choice, within the daily limit.
+selling. The extra Intelligent Go hours are used with either choice; with *Protect* within the daily limit (8 for *as few as possible*). During the 24 hours after a loop
+the usual cheap hours stay whatever you asked for.
 
 ## 8b. Your intentions / *Twoje zamiary*
 

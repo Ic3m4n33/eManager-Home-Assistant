@@ -53,16 +53,16 @@ class Dom(Zycie):
 
 
 def test_car_and_moving_window_within_the_limit(monkeypatch):
-    chron, wiecej = _doba(monkeypatch, "chron"), _doba(monkeypatch, "wiecej")
-    print("koszt z wyceną baterii: chron", round(chron), "wiecej", round(wiecej))
-    assert wiecej < chron                                                  # po to są te zapisy
+    chron, wiecej, automat = _doba(monkeypatch, "chron", 0), _doba(monkeypatch, "chron", 12), _doba(monkeypatch, "automat", 0)
+    print("koszt z wyceną baterii: chron", round(chron), "limit 12", round(wiecej), "automat", round(automat))
+    assert max(wiecej, automat) < chron                                                  # po to są te zapisy
 
 
-def _doba(monkeypatch, wybor):
+def _doba(monkeypatch, wybor, limit):
     h, store = Dom(window=(4, 0, 7, 0)), Store(None)
     cfg = config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand="solis_modbus")
     monkeypatch.setattr("domplan.ha.devices.all_devices", lambda *a: [CAR])
-    store.set_control({**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True, "ev": True}, "pamiec": {"wybor": wybor, "limit": 12}})
+    store.set_control({**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True, "ev": True}, "pamiec": {"wybor": wybor, "limit": limit}})
     snap, key, dni = None, None, {}
     for i in range(30 * 60):
         t = T0 + i * M
@@ -79,10 +79,11 @@ def _doba(monkeypatch, wybor):
     print(wybor, "zapisy", dni, "auto kWh", round(h.auto_kwh, 1), "z baterii", round(h.z_baterii, 2), "okno", OK.okno(INV, h.states(False)), "koszt", round(h.p))
     assert h.auto_kwh > 5 and h.z_baterii < 0.6                            # auto się ładuje, ale nie z baterii domu
     okna = [c for c in h.calls if c[1] in {INV[r] for r in OK.ROLE}]
-    if wybor == "chron":
+    assert store.control_copy()["tryb"] == "sterowanie" and not store.control_copy().get("pauza_petli")      # zwykły dzień to nie pętla
+    if not limit and wybor == "chron":
         assert not okna and OK.okno(INV, h.states(False)) == (240, 420)
     else:
         for d in dni:
-            assert sum(c[0].date() == d for c in okna) <= 12
+            assert wybor == "automat" or sum(c[0].date() == d for c in okna) <= limit
         assert okna
     return h.p - (h.pct - 40.0) * CAP / 100 * 13
