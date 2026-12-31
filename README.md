@@ -8,7 +8,7 @@
 ## What it does
 
 - **Plan:** what the battery will do over 48 hours, step by step, with the cost of each step
-- **Why:** the options it compared, and what a bad day would cost you
+- **Details:** the options it compared, and what a bad day would cost you
 - **Reports:** cost, solar, house use and grid by day, week, month and year
 - **Learning:** adjusts to your own usage and battery
 

@@ -116,7 +116,7 @@ You never need to edit `configuration.yaml`, and nothing has to be typed into th
 
 ## 3. The tabs
 
-The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything else is in
+The tab bar has five tabs: **Now, Plan, Reports, Details, Learning**. Everything else is in
 **Settings** (the gear icon at the top), in five tabs: **Mode · Devices · Notifications · Diagnostics · App**.
 
 | Tab | What you see |
@@ -129,7 +129,7 @@ The tab bar has five tabs: **Now, Plan, Reports, Why, Learning**. Everything els
 | **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
 | **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; in the year view the bars are whole months, with the cost written above each one; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
 | **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
-| **Why / Dlaczego** | three short answers: **tonight** (how far the battery charges and why), **what it gives you** (how much cheaper it is than leaving the inverter as it is) and **if the forecast is wrong** (how much more a bad day costs). Then **the ways compared** in one table: battery % by morning, average cost and the cost on a bad day; each row opens *How to set this*. Folded underneath: the weather variants checked and a glossary |
+| **Details / Szczegóły** | three short answers: **tonight** (how far the battery charges and why), **what it gives you** (how much cheaper it is than leaving the inverter as it is) and **if the forecast is wrong** (how much more a bad day costs). Then **the ways compared** in one table: battery % by morning, average cost and the cost on a bad day; each row opens *How to set this*. Folded underneath: the weather variants checked and a glossary |
 | **Learning / Nauka** | **How much eManager saves** against what really happened; **forecast vs reality** for solar and house use, day by day; **your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, workday vs day-off average, busiest hour; folded **technical details**: corrections, how accurate each solar forecast is, self-tuning |
 
 Change the language in **Settings → App**. The log follows the language too.
@@ -686,7 +686,7 @@ cloud changes nothing:
 - No flapping: once on it heats for at least **20 minutes** (unless it draws from the grid or the battery), once stopped it
   waits at least **10 minutes**, and it switches at most **4 times an hour**.
 - **At night** the *Surplus sun* card leaves the Now tab and comes back when the panels start; where the sun went during the
-  day is at the end of the Why tab. The *Hot water* card stays only while the water is heating or something isn't working.
+  day is at the end of the Details tab. The *Hot water* card stays only while the water is heating or something isn't working.
 - While eManager **sells from the battery**, the Eddi is stopped first and stays off until the sale ends. An Eddi left in
   *Normal* outside eManager's control sees the exported battery power on its own meter and takes it for hot water, so
   stop it yourself before you use battery selling.
@@ -1103,9 +1103,9 @@ real. With the price entered it also gives the payback time. It is an estimate a
 | Now → **Saving / Oszczędność** | £ over 48 h | expected cost with your current inverter settings − expected cost with eManager's plan |
 | **Tonight / Dziś w nocy** | Charging to X % | how full the cheap-rate charge should be, given tomorrow's forecast |
 | | **Battery tomorrow with sun** | the highest battery level the plan reaches tomorrow before the next grid charge; the same figure as in the *Next 24 hours* chart |
-| Why → **Tonight** | **Tomorrow the sun alone will add X %** | solar left over after the house's own use, half-hour by half-hour, as a % of the battery (range = worse / better day) |
+| Details → **Tonight** | **Tomorrow the sun alone will add X %** | solar left over after the house's own use, half-hour by half-hour, as a % of the battery (range = worse / better day) |
 | Plan → **Electricity cost** | £ over 48 h | grid import × price − export × export price for the plan shown, with the most likely weather, without the standing charge |
-| Why → ways compared | **Average** and **Bad day** | the 48 h cost averaged over many likely versions of the weather and use, and over the 20% most expensive ones; that is why it differs from the amount in Plan |
+| Details → ways compared | **Average** and **Bad day** | the 48 h cost averaged over many likely versions of the weather and use, and over the 20% most expensive ones; that is why it differs from the amount in Plan |
 | | **Battery by morning** | battery % when the cheap window ends, with the most likely weather |
 | **Oil lasts / Olej wystarczy na** | days | from 3 days of data: average daily use; from 10 days: a model using the temperature forecast |
 
@@ -1199,7 +1199,7 @@ take about a million writes, so *Automatic* is usually fine there; for single-ph
 Inverters with their own controls (every brand except Solis and SolaX) can go a few writes over the limit, because the start and end of charging must reach them on time.
 
 **How the plan is made when writes need no saving** (*Automatic*). Every charging hour is tested against
-25 versions of the weather and your usage at once, and eManager picks what is cheapest on average. On the Why tab this is *Plan for every weather*. With
+25 versions of the weather and your usage at once, and eManager picks what is cheapest on average. On the Details tab this is *Plan for every weather*. With
 *Protect*, with a wish for the battery level, a storm reserve or battery selling, the plan is made the earlier way, from a typical, a dull and a sunny day. GivEnergy and the Deye and
 Sunsynk time programs also let the battery wait at its target until the charge hours end, so it is still full when dear hours start; the plan uses that only there.
 

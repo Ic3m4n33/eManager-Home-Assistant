@@ -733,7 +733,7 @@ const T = {
  pl: {
   sub:"Doradca energii · plan baterii, wody i oleju", mode:"Monitor · tylko odczyt", refresh:"Przelicz teraz", running:"Liczę…",
   theme:"Motyw: automatyczny / jasny / ciemny", t_auto:"Motyw: automatyczny", t_light:"Motyw: jasny", t_dark:"Motyw: ciemny",
-  tab_raporty:"Raporty", tab_teraz:"Teraz", tab_plan:"Plan", tab_dlaczego:"Dlaczego", tab_prognozy:"Prognozy", tab_historia:"Historia", tab_zmiany:"Zmiany",
+  tab_raporty:"Raporty", tab_teraz:"Teraz", tab_plan:"Plan", tab_dlaczego:"Szczegóły", tab_prognozy:"Prognozy", tab_historia:"Historia", tab_zmiany:"Zmiany",
   updated:"Zaktualizowano", next:"następne", ago_now:"przed chwilą", ago_min:"{n} min temu", ago_h:"{n} h temu",
   today:"dziś", tomorrow:"jutro", after:"pojutrze",
   st_charge:"Ładowanie z sieci", st_normal:"Normalnie", st_hold:"Wstrzymanie", st_export:"Sprzedaż do sieci", st_off:"Wyłączona",
@@ -744,7 +744,7 @@ const T = {
   d_hold:"Energia w baterii czeka na droższe godziny – teraz dom bierze prąd z sieci.",
   d_export:"Bateria oddaje energię do sieci, bo opłaca się ją teraz sprzedać.",
   d_off:"Bateria nie pracuje.",
-  target:"do {v}%", until:"do {t}", why:"Dlaczego?",
+  target:"do {v}%", until:"do {t}", why:"Szczegóły",
   inv_same:"Falownik: {s} – zgodnie z planem", inv_diff:"Falownik: {s} – plan: {p}",
   inv_chip_h:"Stan falownika odczytany z jego ustawień i porównany z planem eManager.", inv_status_h:"Status pracy z integracji falownika (na żywo).",
   battery:"Bateria", saving:"Oszczędność",
@@ -919,7 +919,7 @@ const T = {
   y_use_d:"Jutro dom zużyje ok. {use} kWh, a słońce da ok. {pv} kWh.", y_range:"Zależnie od pogody słońce da od {lo} do {hi}.", y_win0:"Tani prąd jest w godzinach {w}. Godziny ładowania ustawione w falowniku są na zakładce Teraz.", y_win:"Falownik może ładować {w}, bo wtedy prąd jest tani. Tej nocy wystarczy do ok. {t}.", p_cur_same:"Obecne ustawienia dają prawie to samo co ten plan.", p_cur_none:"Ten plan nie ładuje baterii w nocy z sieci. Obecne ustawienia naładowałyby ją do {v}.", p_diff:"Pierwsza różnica wobec obecnych ustawień: {n}.", p_cur_to:"Ten plan ładuje baterię w nocy do {p}. Obecne ustawienia naładowałyby ją do {v}.", y_dull:"W pochmurny dzień ten plan wyjdzie o {v} drożej niż obecne ustawienia.",
   y_gain:"Co to daje", y_cheaper:"{v} taniej", y_cheaper_d:"Tyle mniej zapłacisz przez 48 godzin niż przy obecnych ustawieniach falownika.", y_same:"Nic nie zmieniamy", y_same_d:"Obecne ustawienia falownika są już najlepsze.",
   y_bad:"Gdy pogoda się pomyli", y_worse:"{v} drożej", y_worse_d:"O tyle wzrośnie koszt 48 godzin w zły dzień: pochmurno i większe zużycie.",
-  why_title:"Dlaczego taki plan", 
+  why_title:"Skąd taki plan", 
   opt_lead:"Koszt 48 godzin w wielu możliwych wersjach pogody, po odjęciu wartości prądu, który zostaje w baterii. Dlatego różni się od kwoty w Planie. eManager bierze pod uwagę obie kwoty: średnią i zły dzień.", opt_way:"Sposób", opt_night:"Rano w baterii", opt_exp:"Średnio", opt_base:"Na czym to policzono",
   options:"Porównane sposoby", 
   worst:"zły dzień", chosen:"Wybrano", writes:"zapisy do falownika",
@@ -1082,7 +1082,7 @@ const T = {
   sn_proba:"Próba", sn_sterowanie:"Decyduje", sn_proba_d:"Na karcie „Nadwyżka słońca” widzisz, komu eManager dałby słońce i dlaczego. Auto i grzałka jeszcze tego nie słuchają: kto pierwszy, ten bierze.", sn_ster_d:"eManager co minutę rozdziela słońce między auto i grzałkę, tam gdzie więcej oszczędza. Ładowania baterii to nie zmienia.", sn_need:"Decyzje zaczną działać, gdy cały eManager będzie w trybie Sterowanie.",
   sn_ord:"Kto pierwszy dostaje słońce", sn_o_oplacalnosc:"Najniższy koszt", sn_o_auto:"Najpierw auto", sn_o_woda:"Najpierw woda",
   sn_od_oplacalnosc:"Co minutę liczy, gdzie kWh słońca oszczędza najwięcej pensów, i tam ją kieruje. Kolejność sama się zmienia razem z cenami.", sn_od_auto:"Po baterii słońce zawsze idzie najpierw do auta, potem na wodę, a do sieci trafia reszta. Także wtedy, gdy sieć płaci więcej.", sn_od_woda:"Po baterii słońce zawsze idzie najpierw na ciepłą wodę, potem do auta, a do sieci trafia reszta. Także wtedy, gdy sieć płaci więcej.", sn_prog:"Bateria czy auto", sn_prog_0:"eManager sam ocenia", sn_prog_n:"Auto pierwsze od {n}% baterii", sn_prog_d0:"Porównuje, ile ten prąd jest wart wieczorem w baterii, a ile teraz w aucie.", sn_prog_dn:"Dopóki bateria domu ma mniej niż {n}%, słońce ładuje najpierw ją. Od {n}% pierwsze jest auto, a bateria dostaje resztę.",
-  sn_val:"Ile warta jest teraz kWh słońca", sn_val0:"Ile byłaby teraz warta kWh słońca", sn_hist:"Ostatnie decyzje", sn_past:"Dokąd szło słońce w ciągu dnia", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_nie_swieci:"panele nie dają prądu", sn_s_brak_pv:"brak odczytu z paneli", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_more:"Dlaczego tak i co było wcześniej", sn_trial:"To próba, nic nie zostało zmienione.",
+  sn_val:"Ile warta jest teraz kWh słońca", sn_val0:"Ile byłaby teraz warta kWh słońca", sn_hist:"Ostatnie decyzje", sn_past:"Dokąd szło słońce w ciągu dnia", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_nie_swieci:"panele nie dają prądu", sn_s_brak_pv:"brak odczytu z paneli", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_more:"Ile warte jest słońce i co było wcześniej", sn_trial:"To próba, nic nie zostało zmienione.",
   sp_t:"Sprzedaż z baterii do sieci", sp_lead:"Gdy sieć dobrze płaci, bateria może oddać do niej część prądu. eManager robi to tylko wtedy, gdy plan na tym zarabia, a w czasie sprzedaży sam nie włącza auta ani grzałki.",
   sp_wyl:"Wyłączona", sp_proba:"Próba", sp_sterowanie:"Sprzedaje", sp_lvl:"Nie sprzedawaj poniżej", sp_lvl_d:"Tyle baterii zawsze zostaje dla domu. Dom może ją potem zużyć niżej, sprzedaż nie.",
   sp_q:"Pozwolić eManagerowi sprzedawać prąd z baterii?", sp_q_d:"Sam zmieni ustawienia falownika na czas sprzedaży i potem je przywróci. Sprawdź najpierw, czy Twoja umowa pozwala oddawać do sieci prąd z baterii.", sp_yes:"Tak, włącz sprzedaż",
@@ -1215,7 +1215,7 @@ const T = {
  en: {
   sub:"Energy advisor · battery, hot water and oil plan", mode:"Monitor · read only", refresh:"Recalculate", running:"Working…",
   theme:"Theme: automatic / light / dark", t_auto:"Theme: automatic", t_light:"Theme: light", t_dark:"Theme: dark",
-  tab_raporty:"Reports", tab_teraz:"Now", tab_plan:"Plan", tab_dlaczego:"Why", tab_prognozy:"Forecasts", tab_historia:"History", tab_zmiany:"Changes",
+  tab_raporty:"Reports", tab_teraz:"Now", tab_plan:"Plan", tab_dlaczego:"Details", tab_prognozy:"Forecasts", tab_historia:"History", tab_zmiany:"Changes",
   updated:"Updated", next:"next", ago_now:"just now", ago_min:"{n} min ago", ago_h:"{n} h ago",
   today:"today", tomorrow:"tomorrow", after:"in 2 days",
   st_charge:"Grid charging", st_normal:"Normal", st_hold:"Hold", st_export:"Export", st_off:"Off",
@@ -1226,7 +1226,7 @@ const T = {
   d_hold:"Battery energy is saved for pricier hours – the house uses the grid for now.",
   d_export:"The battery sends energy to the grid because selling pays now.",
   d_off:"The battery is not working.",
-  target:"to {v}%", until:"until {t}", why:"Why?",
+  target:"to {v}%", until:"until {t}", why:"Details",
   inv_same:"Inverter: {s} – as planned", inv_diff:"Inverter: {s} – plan: {p}",
   inv_chip_h:"The inverter's state, read from its settings and compared with eManager's plan.", inv_status_h:"Working status from the inverter integration (live).",
   battery:"Battery", saving:"Saving",
@@ -1401,7 +1401,7 @@ const T = {
   y_use_d:"Tomorrow the house uses about {use} kWh and the sun gives about {pv} kWh.", y_range:"Depending on the weather, the sun gives from {lo} to {hi}.", y_win0:"Power is cheap {w}. The charging hours set in the inverter are on the Now tab.", y_win:"The inverter may charge {w}, because power is cheap then. Tonight it only needs until about {t}.", p_cur_same:"The current settings give almost the same result as this plan.", p_cur_none:"This plan does not charge the battery from the grid tonight. The current settings would charge it to {v}.", p_diff:"First difference from the current settings: {n}.", p_cur_to:"This plan charges the battery to {p} tonight. The current settings would charge it to {v}.", y_dull:"On a dull day this plan costs {v} more than the current settings.",
   y_gain:"What it gives you", y_cheaper:"{v} cheaper", y_cheaper_d:"What you save over 48 hours compared with your current inverter settings.", y_same:"No changes needed", y_same_d:"Your current inverter settings are already the best.",
   y_bad:"If the forecast is wrong", y_worse:"{v} more", y_worse_d:"How much the 48-hour cost rises on a bad day: dull weather and higher use.",
-  why_title:"Why this plan", 
+  why_title:"How this plan was chosen", 
   opt_lead:"The 48-hour cost across many possible versions of the weather, minus the value of the energy left in the battery. That is why it differs from the amount in Plan. eManager weighs both amounts: the average and the bad day.", opt_way:"Way", opt_night:"Battery by morning", opt_exp:"Average", opt_base:"What this is based on",
   options:"Ways compared", 
   worst:"bad day", chosen:"Chosen", writes:"inverter writes",
@@ -1564,7 +1564,7 @@ const T = {
   sn_proba:"Trial", sn_sterowanie:"Decides", sn_proba_d:"The Surplus sun card shows who eManager would give the sun to and why. The car and the immersion don't follow it yet: first come, first served.", sn_ster_d:"Every minute eManager shares the sun between the car and the immersion, wherever it saves more. It doesn't change battery charging.", sn_need:"Decisions take effect once the whole of eManager is in Control mode.",
   sn_ord:"Who gets the sun first", sn_o_oplacalnosc:"Lowest cost", sn_o_auto:"Car first", sn_o_woda:"Water first",
   sn_od_oplacalnosc:"Every minute it works out where a kWh of sun saves the most pence and sends it there. The order changes with prices.", sn_od_auto:"After the battery, the sun always goes to the car first, then to hot water, and the rest to the grid, even when the grid pays more.", sn_od_woda:"After the battery, the sun always goes to hot water first, then to the car, and the rest to the grid, even when the grid pays more.", sn_prog:"Battery or car", sn_prog_0:"eManager decides", sn_prog_n:"Car first from {n}% battery", sn_prog_d0:"It compares what this power is worth in the battery in the evening and in the car now.", sn_prog_dn:"While the home battery is below {n}%, the sun charges it first. From {n}% the car goes first and the battery gets the rest.",
-  sn_val:"What a kWh of sun is worth now", sn_val0:"What a kWh of sun would be worth now", sn_hist:"Recent decisions", sn_past:"Where the sun went during the day", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_nie_swieci:"no power from the panels", sn_s_brak_pv:"no reading from the panels", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_more:"Why, and what came before", sn_trial:"This is a trial, nothing was changed.",
+  sn_val:"What a kWh of sun is worth now", sn_val0:"What a kWh of sun would be worth now", sn_hist:"Recent decisions", sn_past:"Where the sun went during the day", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_nie_swieci:"no power from the panels", sn_s_brak_pv:"no reading from the panels", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_more:"What the sun is worth, and what came before", sn_trial:"This is a trial, nothing was changed.",
   sp_t:"Selling from the battery to the grid", sp_lead:"When the grid pays well, the battery can give it some of its power. eManager does this only when the plan earns from it, and doesn't switch on the car or immersion by itself meanwhile.",
   sp_wyl:"Off", sp_proba:"Trial", sp_sterowanie:"Sells", sp_lvl:"Don't sell below", sp_lvl_d:"This much battery always stays for the house. The house may use it further down, selling won't.",
   sp_q:"Let eManager sell from the battery?", sp_q_d:"It changes the inverter settings for the time of the sale and then puts them back. First check that your export contract allows power from a battery.", sp_yes:"Yes, switch selling on",
@@ -1817,7 +1817,7 @@ const S = { status: null, data: null, hist: null, log: null, offline: false, tab
 // Pasek zakładek: 5 najważniejszych widoków. Reszta jest w Ustawieniach (koło zębate), po jednym temacie na zakładkę:
 //   Tryb pracy – co eManager może robić · Urządzenia – sprzęt, dom i taryfa · Powiadomienia · Diagnostyka (stan, dziennik zmian,
 //   historia) · Aplikacja – język, wygląd, kopia i dane. Stare adresy (#ustawienia, #urzadzenia, #zmiany, #historia) działają dalej.
-const TABS = [["teraz", "home"], ["plan", "chart"], ["raporty", "gauge"], ["dlaczego", "q"], ["nauka", "brain"]];
+const TABS = [["teraz", "home"], ["plan", "chart"], ["raporty", "gauge"], ["dlaczego", "info"], ["nauka", "brain"]];
 // zakładka „Ogrzewanie" dochodzi tylko, gdy skonfigurowano urządzenie ogrzewania (Wiser)
 function tabsList() { const t = TABS.slice(); if (S.data && S.data.ogrzewanie) t.push(["ogrzewanie", "heat"]); return t; }
 const SETS = [["ustawienia", "shield"], ["urzadzenia", "grid"], ["powiadomienia", "bell"], ["diagnostyka", "gauge"], ["aplikacja", "gear"]];
@@ -2358,7 +2358,7 @@ function viewNow() {
     <section class="card s12" id="invCard"><div class="hero"><div class="badge" style="background:${st(k).c}">${icon(st(k).i, 34)}</div>
       <div style="min-width:0"><h2>${esc(tr("h_" + k))}</h2><p>${esc(tr("d_" + k + (k === "normal" && S.flow && (S.flow.pv || 0) < 5 && !noPv(S.flow) ? "0" : "")))}</p>
       <div class="meta">${meta.length ? `<span class="chip" style="background:color-mix(in srgb,${st(k).c} 16%,transparent);color:${st(k).c}">${esc(meta.join(" · "))}</span>` : ""}${invChip}
-      <button class="chip link" data-go="dlaczego" style="background:var(--fill2)">${icon("q", 15)}${esc(tr("why"))}</button></div></div></div>
+      <button class="chip link" data-go="dlaczego" style="background:var(--fill2)">${icon("info", 15)}${esc(tr("why"))}</button></div></div></div>
       ${zc}${invFirst ? invBox : ""}${nightBody(d)}${invFirst ? "" : invBox}</section>
     <section class="card s12" id="flowCard"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
