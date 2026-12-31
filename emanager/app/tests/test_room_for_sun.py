@@ -41,7 +41,7 @@ def test_charges_to_full_when_a_dull_day_needs_it():
 def test_only_one_level_is_shown_and_never_below_what_the_battery_has():
     for soc in (.3, .66, .93):
         rooms = [c for c in decide(6, 13, soc).candidates if c.key == "plan_room"]
-        assert len(rooms) == 1 and rooms[0].level > soc
+        assert len(rooms) == 1 and rooms[0].level >= soc - 1e-9      # równy: „tyle już jest, więcej nie ładuj” w trakcie nocy
     assert not [c for c in decide(6, 13, .97).candidates if c.key == "plan_room"]
 
 
