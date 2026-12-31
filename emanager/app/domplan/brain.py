@@ -495,8 +495,9 @@ class Brain:
                 worst = max(costs.values())
             # stickiness: changing strategy hour to hour must be clearly worth it (leaving the inverter alone never costs extra)
             if dawn:                                   # poziom z planu już jest: „ten sam” znaczy, że więcej nie ładuje
+                # (dobicie z 79 do 80 % też nie: to dwa zapisy w falowniku dla 1 %, a przy rzadkim przeliczaniu bateria dojdzie do 90 %)
                 now_ = soc / self.site.battery.capacity_kwh
-                same = rano <= now_ + .02 if now_ >= self.last_level - .02 else abs(rano - self.last_level) <= .03
+                same = rano <= now_ + .005 if now_ >= self.last_level - .02 else abs(rano - self.last_level) <= .03
             else:
                 same = self.last_key is None or c.key == self.last_key
             kept.append(same)
