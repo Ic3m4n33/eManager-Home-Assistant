@@ -141,3 +141,13 @@ def test_home_without_a_battery_power_sensor_plans_as_before():
     inv = {k: v for k, v in cfg.entities.inverter.items() if k != "moc_baterii"}
     r, s, _ = h.run(NOW, replace(cfg, entities=replace(cfg.entities, inverter=inv)))
     assert r.own_w is None and s["falownik_teraz"]["plan"]["wlasne_w"] is None and r.played
+
+
+def test_end_value_counts_the_inverter_as_a_bit_more_house_use():
+    """Bez zużycia falownika wycena baterii ma być dokładnie taka jak przedtem, a z nim taka, jakby dom brał o tyle więcej."""
+    def sl(extra):
+        return [Slot(datetime(2026, 12, 14, 9) + i * timedelta(minutes=30), .6 if 6 <= i < 12 else 0.0, .2 + extra, 17.8 if 32 <= i % 48 < 46 else 37.3, 10.3) for i in range(48)]
+    a, b, c = planner.end_worth(site(140), sl(0)), planner.end_worth(site(), sl(.07)), planner.end_worth(site(), sl(0))
+    for kwh in (1, 2, 4, 6, 8, 10):
+        assert a(kwh) == pytest.approx(b(kwh))
+    assert a(6) > c(6)

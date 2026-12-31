@@ -3259,7 +3259,7 @@ function invNowCard(d) {
     amps ? "" : row(tr("fn_ac"), esc(`${num(P.wyjscie_ac_w)} W`), srcl(P.wyjscie_zrodlo)),
     row(tr("fn_exp"), esc(`${num(P.eksport_w)} W`), srcl(P.eksport_zrodlo)),
     ((d.raporty || {}).bateria || {}).sprawnosc ? "" : row(tr("fn_eff"), esc(`${num(P.sprawnosc_proc)}%`), tr("fn_eff_sub")),
-    row(tr("fn_own"), P.wlasne_w === null || P.wlasne_w === undefined ? `<span class="muted">${esc(tr("fn_own_no"))}</span>` : esc(`${num(P.wlasne_w)} W`), tr(P.wlasne_w === null || P.wlasne_w === undefined ? "fn_own_wait" : "fn_own_s")),
+    row(tr("fn_own"), P.wlasne_w === null || P.wlasne_w === undefined ? `<span class="muted">${esc(tr("fn_own_no"))}</span>` : esc(`${num(P.wlasne_w)}\u00a0W`), tr(P.wlasne_w === null || P.wlasne_w === undefined ? "fn_own_wait" : "fn_own_s")),
     row(tr("fn_wear"), P.zuzycie_p_kwh ? esc(`${num(P.zuzycie_p_kwh, 2)} ${cur().minor}/kWh${P.zuzycie_szacunek ? " " + tr("fn_est") : ""}`) : `<span class="muted">${esc(tr("fn_off"))}</span>`, ""),
   ].join("");
   const wr = (F.zapis || []).map((z) => `<code class="small">${esc(z.encja)}</code>`).join(" ");
