@@ -227,6 +227,8 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "auto_plany": {i: {k: v for k, v in a.items() if k != "sloty"} for i, a in inne.items()},
         "pompa_plan": getattr(res, "pump_plan", None),
         "okna_zyczenie": bool(getattr(res, "okna_zyczenie", False)),
+        "za_planem": bool(getattr(res, "za_planem", False)),
+        "zwykle_okno": cfg.cheap_window[0] != cfg.cheap_window[1],      # jest do czego wrócić po pętli
         "kilka_por": bool(getattr(res, "kilka_por", False)),
         "okna_toczone": bool(getattr(res, "okna_toczone", False)),
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),

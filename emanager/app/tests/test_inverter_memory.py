@@ -1,4 +1,4 @@
-"""Pamięć falownika (EEPROM): więcej oszczędności domyślnie, ochrona na życzenie, dzienny limit i powrót do zwykłego okna."""
+"""Pamięć falownika (EEPROM): „automat” domyślnie, ochrona z wybranym limitem i powrót do zwykłego okna."""
 from datetime import datetime, time, timedelta, timezone
 from types import SimpleNamespace as NS
 
@@ -15,7 +15,7 @@ from domplan.ha.store import Store
 TANIE = [4, 0, 7, 0]
 
 
-def dom(wybor="wiecej", limit=8, tryb="sterowanie", **kw):
+def dom(wybor="chron", limit=8, tryb="sterowanie", **kw):
     h, s = Zycie(**kw), Store(None)
     s.set_control({**s.control_copy(), "tryb": tryb, "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": limit}})
     return h, s
@@ -30,10 +30,10 @@ def okno(h):
     return [h.v[INV[r]] for r in OK.ROLE]
 
 
-def plan_dnia(wybor, soc=40.0, uzyte=0, brand="solis_modbus", cw=(time(4), time(7)), **kw):
+def plan_dnia(wybor, soc=40.0, uzyte=0, limit=0, brand="solis_modbus", cw=(time(4), time(7)), **kw):
     h = Zycie(soc=soc)
     h.now = T0.replace(tzinfo=timezone.utc)
-    ctl = {"tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": 12}}
+    ctl = {"tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": limit}}
     return run_once(config(tariff=COSY, cheap_window=cw, inverter_brand=brand), h, h.now, publish=False, archive={},
                     car={"ev": {}, "control": ctl, "zapisy_dzis": uzyte}, **kw)
 
@@ -43,13 +43,15 @@ def poza(r):
 
 
 def test_saving_money_is_the_default_and_protection_reaches_the_plan():
-    assert Store(None).control_copy()["pamiec"] == {"wybor": "wiecej", "limit": 20}
-    assert PA.czesto(CFG, Store(None).control_copy())                      # także Solis planuje „na każdą pogodę”
+    assert Store(None).control_copy()["pamiec"] == {"wybor": "automat", "limit": 8}
+    assert PA.czesto(Store(None).control_copy())                      # także Solis planuje „na każdą pogodę”
     r = plan_dnia("chron")
     assert r.kilka_por and not r.okna_toczone and not poza(r)              # plan nie liczy na ładowanie, którego nie będzie
-    r = plan_dnia("wiecej")
-    assert r.okna_toczone and poza(r)
-    r = plan_dnia("wiecej", uzyte=6)                                       # limit wyczerpany: jak przy ochronie
+    r = plan_dnia("automat", uzyte=99)                                     # automat nie liczy zapisów
+    assert r.okna_toczone and poza(r) and r.czesto
+    r = plan_dnia("chron", limit=12)
+    assert r.okna_toczone and poza(r) and not r.czesto                     # w limicie przestawia, ale oszczędnie
+    r = plan_dnia("chron", limit=12, uzyte=6)                              # limit wyczerpany: jak najmniej
     assert not r.okna_toczone and not poza(r)
 
 
@@ -64,16 +66,20 @@ def test_which_inverters_have_the_choice():
         return PA.widok(config(tariff=COSY, cheap_window=(time(4), time(7)), inverter_brand=brand), c, 0, dotyczy, None)
     assert w("solis_modbus")["wybierz"] and w("solax_modbus")["skad"] == "producent"
     assert w("huawei_solar")["wybierz"] and w("huawei_solar")["rodzaj"] == "nieznana"         # nie wiemy = jak ograniczona
-    assert not w("givenergy_givtcp")["wybierz"] and PA.wiecej(NS(inverter_brand="deye_solarman", cheap_window=(time(4), time(7))), c, 99)
+    deye = w("deye_solarman")                                             # duża pamięć, ale dane są sprzeczne: właściciel też może ją chronić
+    assert deye["wybierz"] and deye["rodzaj"] == "duza" and deye["sprzeczne"] and deye["wlasny"] and w("givenergy_givtcp")["wybierz"] and not w("solis_modbus")["wlasny"]
+    assert not PA.wiecej(NS(inverter_brand="deye_solarman", cheap_window=(time(4), time(7))), c, 99)
+    for brand in ("deye_solarman", "givenergy_givtcp"):
+        assert poza(plan_dnia("automat", uzyte=99, brand=brand)) and not poza(plan_dnia("chron", limit=12, uzyte=6, brand=brand)) and not poza(plan_dnia("chron", brand=brand))
     assert not w("solis_modbus", False)["wybierz"] and w("tesla_powerwall") is None
-    m = PA.widok(CFG, {"pamiec": {"wybor": "wiecej", "limit": 12}}, 5, True, {"dni": 7, "zysk_p": 5.4, "zapisy": 10.0, "zapisy_chron": 0})
+    m = PA.widok(CFG, {"pamiec": {"wybor": "chron", "limit": 12}}, 5, True, {"dni": 7, "zysk_p": 5.4, "zapisy": 10.0, "zapisy_chron": 0})
     assert m["limit_lata_od"] == 2.3 and w("huawei_solar")["limit_lata_od"] is None
     assert m["wyczerpany"] and m["pomiar"]["lata_od"] == 2.7 and m["pomiar"]["lata_do"] == 27.4
 
 
-@pytest.mark.parametrize("x", [None, 5, {"wybor": "zle", "limit": 999}, {"limit": "12"}])
+@pytest.mark.parametrize("x", [None, 5, {"wybor": "zle", "limit": 999}, {"limit": "12"}, {"wybor": "wiecej"}, {"limit": True}])
 def test_bad_settings_mean_the_default(x):
-    assert PA.normal(x) == {"wybor": "wiecej", "limit": 20}
+    assert PA.normal(x) == {"wybor": "automat", "limit": 8}
 
 
 def test_daily_limit_gives_the_usual_window_back():
@@ -93,7 +99,7 @@ def test_choosing_protection_or_a_new_tariff_puts_the_window_back():
     h, s = dom(limit=20)
     krok(h, s, blok(T0 + 2 * H, T0 + 6 * H, 90), T0)
     assert okno(h) == [13, 0, 15, 0]
-    s.set_control({**s.control_copy(), "pamiec": {"wybor": "chron", "limit": 20}})
+    s.set_control({**s.control_copy(), "pamiec": {"wybor": "chron", "limit": 0}})
     krok(h, s, {**blok(T0, T0, 90), "okna_toczone": False}, T0 + 70 * M)
     assert okno(h) == [13, 0, 15, 0]                                       # trwające ładowanie kończy się spokojnie
     for k in range(180, 190):

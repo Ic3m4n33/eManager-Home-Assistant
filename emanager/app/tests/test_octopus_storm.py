@@ -133,7 +133,7 @@ def test_plan_charges_the_battery_in_the_extra_hours_and_costs_less():
     assert sum(p.cost_p for p in r.played) < sum(p.cost_p for p in base.played) - 20
     assert s["octopus"]["tanie"] == [{"od": "2026-12-20T13:00", "do": "2026-12-20T16:00", "p": at(r, N + 3 * H).slot.import_p}] and not sb["octopus"]["tanie"]
     assert r.okna_zyczenie and not r.kilka_por      # także przy ochronie pamięci falownika, bez pytania o wybór
-    pelno, _, _ = run(dod, [octo()], use=30.0, car={**CTRL, "zapisy_dzis": 12})
+    pelno, _, _ = run(dod, [octo()], use=30.0, car={"control": {**CTRL["control"], "pamiec": {"wybor": "chron", "limit": 12}}, "ev": {}, "zapisy_dzis": 12})
     assert not pelno.okna_toczone                  # dzienny limit zapisów obowiązuje i tutaj
     assert not check_screens(r, s, out)
     off, _, _ = run(dod, [octo(okna=False)], use=30.0)

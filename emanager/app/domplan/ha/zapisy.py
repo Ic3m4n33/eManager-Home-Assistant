@@ -115,6 +115,7 @@ def settle(store, writes: list[dict], want: dict | None, snap: dict | None, now:
 def stats(store, now: datetime, brand: str | None = None) -> dict:
     """Zapisy do falownika: dziś, średnio na dobę z ostatnich 30 dni i próg ostrzeżenia. Ładowarka, grzałka i pompa ciepła się nie liczą.
     Dziennik ma 500 wpisów, więc przy wielu zapisach średnia obejmuje mniej dni („dni”)."""
+    from .pamiec import prog
     days: dict[str, int] = {}
     first = None
     for w in store.writes_copy():
@@ -128,13 +129,13 @@ def stats(store, now: datetime, brand: str | None = None) -> dict:
         days[t.date().isoformat()] = days.get(t.date().isoformat(), 0) + n
     span = 1 if first is None else (now.date() - first.date()).days + 1
     return {"dzis": days.get(now.date().isoformat(), 0), "srednio": round(sum(days.values()) / span, 1), "dni": span,
-            "prog": WARN_DAY_BRAND.get(brand, WARN_DAY)}
+            "prog": prog(store.control_copy(), bool((getattr(store, "latest", None) or {}).get("kilka_por")), WARN_DAY_BRAND.get(brand, WARN_DAY))}
 
 
 def warn(store, now: datetime, brand: str | None, notice) -> bool:
     """Dużo zapisów dziś → jedno powiadomienie na dobę. Sterowanie działa dalej."""
     s = stats(store, now, brand)
-    if s["dzis"] <= s["prog"]:
+    if s["prog"] is None or s["dzis"] <= s["prog"]:
         return False
     notice("auto_duzo:" + now.strftime("%Y-%m-%d"),
            f"Dużo zapisów do falownika dziś: {s['dzis']} (średnio {s['srednio']} na dobę). Pamięć falownika ma ograniczoną "

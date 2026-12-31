@@ -440,7 +440,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     from . import pamiec as PA
                     if runner:
                         pam = PA.widok(runner.cfg_factory(), store.control_copy(), PA.zapisane(store, runner.local_now()),
-                                       bool((store.snapshot() or {}).get("kilka_por")), (store.replay_copy() or {}).get("pamiec"))
+                                       bool((store.snapshot() or {}).get("kilka_por")), (store.replay_copy() or {}).get("pamiec"), runner.local_now())
                 except Exception:  # noqa: BLE001 – bez tego reszta ustawień i tak działa
                     pass
                 return self._json({"ustawienia": store.control_copy(), "licznik": licznik, "pamiec": pam, "proba": list(reversed(tr_))[:100],

@@ -499,20 +499,20 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         storm["zapas"] = 100 if jedno else storm["zapas"]
     from . import pamiec as PA                             # pamięć falownika: czy wolno teraz pisać kilka razy na dobę
     ctl, ceny_48 = (car or {}).get("control"), [(s.start, s.import_p) for s in fc[:HORIZON_SLOTS]]
-    kilka, wolno = OK.wiele(ceny_48, cfg.cheap_window), PA.wiecej(cfg, ctl, (car or {}).get("zapisy_dzis", 0))
+    kilka, wolno = OK.wiele(ceny_48, cfg.cheap_window), PA.wiecej(cfg, ctl, (car or {}).get("zapisy_dzis", 0), now)
+    pauza = PA.pauza(ctl, now)                              # po wykrytej pętli nic nie rusza zwykłych godzin, także życzenia
     # dodatkowe tanie godziny Octopusa użytkownik włączył sam i zdarzają się rzadko: wolno je wykorzystać także przy ochronie pamięci
-    dodatkowe = bool(octo and octo.get("tanie")) and PA.miesci((car or {}).get("zapisy_dzis", 0), PA.normal((ctl or {}).get("pamiec"))["limit"])
-    zyczy = ZM.poza_oknem(wymogi, cfg.cheap_window) or dodatkowe
+    dodatkowe = bool(octo and octo.get("tanie")) and PA.dodatkowe(ctl, (car or {}).get("zapisy_dzis", 0))
+    zyczy = not pauza and (ZM.poza_oknem(wymogi, cfg.cheap_window) or dodatkowe)
     toczone = OK.toczy(cfg, ctl, ceny_48, zyczy, wolno)
     steruje = (ctl or {}).get("tryb") in ("sterowanie", "proba") and ((ctl or {}).get("urzadzenia") or {}).get("falownik")
     kara = adapter.extra_entry_penalty
     if steruje and kilka and not wolno and not zyczy:      # chronimy pamięć: ładowanie zostaje w taniej porze taryfy
-        poza = PA.KARA_CHRON_P if own else 1000.0
-        kara = lambda s, st: poza if st is BatteryState.CHARGE and not in_window(s.start.time(), *cfg.cheap_window) else 0.0      # noqa: E731
+        kara = lambda s, st: 1000.0 if st is BatteryState.CHARGE and not in_window(s.start.time(), *cfg.cheap_window) else 0.0      # noqa: E731
     # Falowniki z własnym sterownikiem też ładują tylko w godzinach z planu, a potem bateria zasila dom, także w taniej porze.
     # Przy kilku tanich porach plan ma więc te same zasady co przy przestawianym oknie, a nie zasady okna, które stoi w miejscu.
     za_planem = toczone or bool(own and steruje and kilka and wolno)
-    czesto = za_planem and PA.czesto(cfg, ctl)              # zapisów nie trzeba oszczędzać → plan odporny na pomyłki prognozy (odporny.py)
+    czesto = za_planem and not wymogi and PA.czesto(ctl)    # zapisów nie trzeba oszczędzać → plan odporny na pomyłki prognozy (odporny.py); przy życzeniu działa zwykły plan, a z małą karą dobijałby pełną baterię co chwilę
     pcfg = OK.plan_cfg(czesto, requirements=wymogi) if za_planem else \
         PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
                       export_allowed=lambda s: False,         # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
@@ -1743,7 +1743,7 @@ class Runner:
         """Czy plan trzyma teraz ładowanie w taniej porze, żeby chronić pamięć falownika (pamiec.py)."""
         from . import pamiec as PA
         c = self.store.control_copy()
-        return bool(getattr(r, "kilka_por", False) and c.get("tryb") in ("sterowanie", "proba") and not PA.wiecej(self.cfg, c))
+        return bool(getattr(r, "kilka_por", False) and c.get("tryb") in ("sterowanie", "proba") and not PA.wiecej(self.cfg, c, now=r.now))
 
     def maybe_replay(self, r, force: bool = False) -> None:
         """Raz na dobę (i po zmianie urządzeń): powtórka minionych dni na prawdziwych danych
@@ -1766,8 +1766,8 @@ class Runner:
             t0 = _time.monotonic()
             try:
                 out = Replayer(*args, toczone=toczone, chron=chron, czesto=czesto, stanie=bool(r.stanie)).run(now)
-                if getattr(r, "kilka_por", False) and PA.ograniczona(getattr(cfg, "inverter_brand", None)) and controller(getattr(cfg, "inverter_brand", None)) is None:
-                    out["pamiec"] = pamiec(args, toczone, out, now, PA.normal(self.store.control_copy().get("pamiec"))["limit"] == max(PA.LIMITY))      # ile dałoby więcej zapisów, na danych tego domu
+                if getattr(r, "kilka_por", False) and controller(getattr(cfg, "inverter_brand", None)) is None:
+                    out["pamiec"] = pamiec(args, toczone, out, now, PA.czesto(self.store.control_copy()))      # ile dałoby więcej zapisów, na danych tego domu
                 self.store.set_replay(out)
                 sec = _time.monotonic() - t0
                 self.log({"pl": f"[eManager] powtórka {len(out['dni'])} dni i autostrojenie: {sec:.0f} s",

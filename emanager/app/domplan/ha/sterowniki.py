@@ -818,8 +818,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return r                                              # Sterowanie wyłączone w trakcie ładowania: oddaj ustawienia falownika
     if mode not in ("sterowanie", "proba") or not on or not snap:
         return None
-    if powrot and notice and mode == "sterowanie":
-        from . import pamiec as PA
+    from . import pamiec as PA
+    if not okna and snap.get("za_planem") and PA.pauza(c, now):     # po pętli: czekamy na plan ze zwykłymi godzinami
+        return {"stan": "petla"}
+    if powrot and notice and mode == "sterowanie" and not PA.pauza(c, now):
         if PA.wiecej(cfg, c) and not PA.wiecej(cfg, c, PA.zapisane(store, now)):
             notice("auto_limit:" + now.strftime("%Y-%m-%d"),
                    "Dzienny limit zapisów do falownika wyczerpany. eManager wpisuje zwykłe tanie godziny i do północy już ich nie przestawia. Limit zmienisz w Ustawieniach → Tryb.",
@@ -875,9 +877,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "pauza"}
     if slow and fails and timedelta(0) <= now - datetime.fromisoformat(fails[-1]["czas"]) < timedelta(minutes=CLOUD_RETRY_MIN * 2 ** (len(fails) - 1)):
         return {"stan": "czeka"}
-    loop = None if oddanie else AP.loop_detected(store, now)
+    loop = None if oddanie else AP.loop_detected(store, now, snap)
     if loop:
-        AP.trip(store, now, loop, notice)
+        AP.petla(store, now, loop, notice, snap)
         return {"stan": "petla"}
     from .ev import _entry
     recs = []

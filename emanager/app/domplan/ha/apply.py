@@ -549,24 +549,30 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
 
 LOOP_H = 6               # okno obserwacji pętli (godziny)
 LOOP_REVERSALS = 3       # tyle cofnięć tej samej nastawy (A→B→A→B→A) w LOOP_H = pętla
+LOOP_CHANGES = 15        # tyle osobnych zmian ustawień w LOOP_H też jest pętlą, choćby każda była inna (najwięcej w symulacjach: 7)
+PAUZA_H = 24             # po pętli przy przestawianiu za planem: tyle godzin stoją zwykłe tanie godziny
 
 
-def loop_detected(store, now: datetime) -> dict | None:
+def loop_detected(store, now: datetime, snap: dict | None = None) -> dict | None:
     """Wykrywanie pętli (zamiast limitów liczby zapisów, 18 gru). Pętla to nie „dużo zmian”, tylko ta sama
     nastawa przestawiana TAM I Z POWROTEM: zapis, który przywraca wartość sprzed poprzedniego zapisu (A→B→A).
     ≥ LOOP_REVERSALS takich cofnięć jednej nastawy w ostatnich LOOP_H godzinach → {rola, zapisy}, inaczej None.
     Zmiany w jedną stronę (np. kolejne skrócenia okna, ładowanie → przerwa) pętlą nie są. Dotyczy falownika
     (każdego: model Solis i GivEnergy); ładowarka samochodu i grzałka mają własne zasady.
+    Przy przestawianiu za planem (snap „za_planem”) nie ma dziennego limitu, więc pętlą jest też samo LOOP_CHANGES zmian.
     Liczą się tylko zapisy po ostatnim włączeniu Sterowania – inaczej włączone ponownie po pętli zaraz by zgasło."""
     since, seq, writes = now - timedelta(hours=LOOP_H), {}, store.writes_copy()
     mark = store.control_copy().get("od_zapisu")
-    start = next((i + 1 for i, w in enumerate(writes) if mark and w.get("id") == mark), 0)
+    marks = {mark, (store.control_copy().get("pauza_petli") or {}).get("po")} - {None}      # to, co było przed przerwą, już się nie liczy
+    start = max((i + 1 for i, w in enumerate(writes) if w.get("id") in marks), default=0)
+    ile = 0
     for w in writes[start:]:
         if w.get("zrodlo") != "auto" or w.get("urzadzenie") in OTHER_DEVICES or w.get("dla_auta"):      # bateria staje na czas ładowania auta i wraca: ma własny limit
             continue
         t = _when(w.get("czas"))
         if not t or not since <= t <= now + timedelta(minutes=1):
             continue
+        ile += w.get("wynik") != "blad"
         if w.get("okno"):                                 # okno przestawiane kilka razy na dobę: 0 i 30 minut na zmianę to nie pętla
             if w.get("wynik") != "blad":
                 seq.setdefault("okno", []).append((t, w["okno"]))
@@ -581,7 +587,30 @@ def loop_detected(store, now: datetime) -> dict | None:
         back = sum(1 for i in range(2, len(v)) if v[i] == v[i - 2] and v[i] != v[i - 1])
         if back >= LOOP_REVERSALS:
             return {"rola": role, "zapisy": len(v)}
-    return None
+    return {"rola": "wiele", "zapisy": ile} if ile >= LOOP_CHANGES and (snap or {}).get("za_planem") else None
+
+
+def petla(store, now: datetime, info: dict, notice=None, snap: dict | None = None) -> None:
+    """Pętla wykryta → bezpieczne ustawienie i powiadomienie.
+    Gdy falownik jest przestawiany za planem (kilka tanich pór), wracają zwykłe tanie godziny i stoją przez PAUZA_H: bateria co noc
+    się ładuje, a auto, woda i bezpiecznik są dalej pilnowane. Gdy zwykłych godzin nie ma albo pętla trwa także w przerwie –
+    nie pomaga nic, co wpisuje eManager, więc wyłącza się całe Sterowanie (trip)."""
+    from .pamiec import pauza
+    c, s = store.control_copy(), snap or {}
+    if c.get("tryb") != "sterowanie":
+        return
+    if pauza(c, now) or not (s.get("za_planem") and s.get("zwykle_okno")):
+        trip(store, now, info, notice)
+        return
+    writes, f = store.writes_copy(), "%Y-%m-%dT%H:%M"
+    store.set_control({**c, "pauza_petli": {"od": now.strftime(f), "do": (now + timedelta(hours=PAUZA_H)).strftime(f), "po": writes[-1].get("id") if writes else None, **info}})
+    store.wake.set()                                      # plan od razu na nowo, już bez przestawiania
+    if notice:
+        notice("auto_petla:" + now.strftime("%Y-%m-%d"),
+               f"Zabezpieczenie przed pętlą: ustawienia falownika zmieniały się za często ({info.get('zapisy')} razy w {LOOP_H} h). "
+               f"eManager wpisuje zwykłe tanie godziny i nie przestawia ich przez {PAUZA_H} h. Reszta działa normalnie. Zmiany zobaczysz w zakładce Zmiany.",
+               f"Loop protection: the inverter's settings were changing too often ({info.get('zapisy')} times in {LOOP_H} h). "
+               f"eManager puts the usual cheap hours back and leaves them alone for {PAUZA_H} h. Everything else works as usual. The Changes tab lists them.")
 
 
 def trip(store, now: datetime, info: dict, notice=None) -> None:
@@ -593,10 +622,10 @@ def trip(store, now: datetime, info: dict, notice=None) -> None:
     store.set_control({**c, "tryb": "doradca", "petla": {"czas": now.strftime("%Y-%m-%dT%H:%M"), **info}})
     if notice:
         notice("auto_petla:" + now.strftime("%Y-%m-%d"),
-               f"eManager WYŁĄCZYŁ Sterowanie: ta sama nastawa ({info.get('rola')}) była przestawiana tam i z powrotem "
+               f"eManager WYŁĄCZYŁ Sterowanie: {'ustawienia zmieniały się za często' if info.get('rola') == 'wiele' else 'ta sama nastawa (' + str(info.get('rola')) + ') była przestawiana tam i z powrotem'} "
                f"({info.get('zapisy')} zapisów w {LOOP_H} h) – to wygląda na pętlę. Falownik zostaje z ostatnimi ustawieniami. "
                "Sprawdź zakładkę Zmiany i włącz Sterowanie ponownie w Ustawieniach.",
-               f"eManager SWITCHED Control OFF: the same setting ({info.get('rola')}) was flipped back and forth "
+               f"eManager SWITCHED Control OFF: {'the settings were changing too often' if info.get('rola') == 'wiele' else 'the same setting (' + str(info.get('rola')) + ') was flipped back and forth'} "
                f"({info.get('zapisy')} writes in {LOOP_H} h) – that looks like a loop. The inverter keeps its last settings. "
                "Check the Changes tab and switch Control back on in Settings.")
 
@@ -707,9 +736,9 @@ def auto(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime,
     notice(klucz, pl, en) – powiadomienie na telefony. Zwraca wpis zapisu albo None (nic do zrobienia / nie wolno)."""
     if store.control_copy().get("tryb") != "sterowanie":
         return None
-    loop = loop_detected(store, now)
+    loop = loop_detected(store, now, snap)
     if loop:                                              # pętla → Sterowanie wyłączone, nic nie zapisujemy
-        trip(store, now, loop, notice)
+        petla(store, now, loop, notice, snap)
         return None
     d = decide(client, store, inv, snap, cheap, now, cap=cap)
     if not d:

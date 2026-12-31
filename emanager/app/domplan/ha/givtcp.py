@@ -134,6 +134,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     d = inverter_device(cfg, devices)
     if mode not in ("sterowanie", "proba") or not on or not d or not snap:
         return None
+    from . import pamiec as PA
+    if snap.get("za_planem") and PA.pauza(c, now):            # po pętli: czekamy na plan ze zwykłymi godzinami
+        return {"stan": "petla", "zmiany": 0}
     e = d.get("encje") or {}
     from . import sterowniki as SW
     dry = mode == "proba"
@@ -178,9 +181,9 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "pauza", "zmiany": 0}
 
     # bez limitu liczby zapisów (18 gru) – zamiast niego wykrywanie pętli (ta sama nastawa tam i z powrotem)
-    loop = AP.loop_detected(store, now)
+    loop = AP.loop_detected(store, now, snap)
     if loop:
-        AP.trip(store, now, loop, notice)
+        AP.petla(store, now, loop, notice, snap)
         return {"stan": "petla", "zmiany": 0}
 
     recs = []
