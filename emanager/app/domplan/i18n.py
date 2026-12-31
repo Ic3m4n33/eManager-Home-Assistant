@@ -138,18 +138,18 @@ TEXT: dict[str, dict[str, str]] = {
         "pl": "To ok. {saving} taniej niż obecne ustawienia."},
     "r.not_worth": {
         "en": "{name} would be about {saving} cheaper with the expected weather, but it needs inverter changes "
-              "(memory wear worth ≈{writes}) and loses more if the forecast is wrong – not worth it.",
+              "(wear on its memory and on the battery worth ≈{writes}) and loses more if the forecast is wrong – not worth it.",
         "pl": "{name} byłby ok. {saving} tańszy przy przewidywanej pogodzie, ale wymaga zmian w falowniku "
-              "(zużycie pamięci warte ≈{writes}) i traci więcej przy błędnej prognozie – nie warto."},
+              "(zużycie jego pamięci i baterii warte ≈{writes}) i traci więcej przy błędnej prognozie – nie warto."},
     "r.not_worth_writes": {
         "en": "{name} would be about {saving} cheaper, but the inverter changes it needs "
-              "(memory wear worth ≈{writes}) eat the whole saving – not worth it.",
+              "(wear on its memory and on the battery worth ≈{writes}) eat the whole saving – not worth it.",
         "pl": "{name} byłby ok. {saving} tańszy, ale potrzebne zmiany w falowniku "
-              "(zużycie pamięci warte ≈{writes}) zjadają całą oszczędność – nie warto."},
+              "(zużycie jego pamięci i baterii warte ≈{writes}) zjadają całą oszczędność – nie warto."},
     "r.not_worth_switch": {
-        "en": "{name} would be about {saving} cheaper. After the wear on the inverter's memory (worth ≈{writes}) about {left} would be left. "
+        "en": "{name} would be about {saving} cheaper. After the wear on the inverter's memory and on the battery (worth ≈{writes}) about {left} would be left. "
               "I change the plan only when it clearly pays, from about {need}, because the forecast shifts a little every half hour.",
-        "pl": "{name} byłby ok. {saving} tańszy. Po odjęciu zużycia pamięci falownika (warte ≈{writes}) zostałoby ok. {left}. "
+        "pl": "{name} byłby ok. {saving} tańszy. Po odjęciu zużycia pamięci falownika i baterii (warte ≈{writes}) zostałoby ok. {left}. "
               "Plan zmieniam dopiero wtedy, gdy to się wyraźnie opłaca, od ok. {need}, bo prognoza co pół godziny trochę się zmienia."},
     "r.robust": {
         "en": "{name} would be about {saving} cheaper if the day goes exactly as forecast. I chose the plan that is cheapest on average, "

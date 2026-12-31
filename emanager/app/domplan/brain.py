@@ -137,6 +137,7 @@ class Brain:
     # oszczędności Sterowanie i tak nie zapisuje). Przy 3 p prawie równe warianty zamieniały się co godzinę, a z nimi
     # oszczędność i koszt jutra na ekranie.
     SWITCH_COST_P = 10.0
+    TIE_P = 2.0           # tyle pensów różnicy w ocenie to remis
 
     # ---- 1. scenarios ---------------------------------------------------------
     # Per-slot P10/P90 added up over a whole day would be far too extreme (slots are
@@ -232,7 +233,7 @@ class Brain:
         early = self._early(exp, soc, state)
         if early is not None:
             out.append(early)
-        out += self._room(out[3], soc)
+        out += self._room(out[3], soc, exp)
         # drop duplicates (same states for the next 24 h); the current settings always stay:
         # without them there is no saving to show and "nothing to change" looks like a different plan
         seen, unique = set(), []
@@ -253,23 +254,44 @@ class Brain:
 
     ROOM = (.95, .9, .85, .8, .7, .6, .5)
 
-    def _room(self, now: Candidate, soc: float) -> list[Candidate]:
+    def _room(self, now: Candidate, soc: float, exp: list[Slot]) -> list[Candidate]:
         """Opcja „miejsce na słońce”: obecne okno, ale najbliższej nocy ładowanie tylko do 50–95 %.
 
         Plany na typowy, pochmurny i słoneczny dzień dają tylko trzy poziomy, każdy dobry dla jednej pogody. Pośredni
         często jest lepszy od każdego z nich: zostawia miejsce na słońce, a w gorszy dzień i tak wystarcza do taniej taryfy.
-        Kolejne noce jak dotąd, bo wtedy eManager zdecyduje od nowa z nowszą prognozą."""
-        on = [p.state is BatteryState.CHARGE for p in now.plan[:48]]
-        if self.moving or True not in on:
+        Kolejne noce jak dotąd (przy 0 A: plan na typowy dzień liczony od rana po tej nocy), bo wtedy eManager zdecyduje od nowa z nowszą prognozą."""
+        cap, plan0, levels = self.site.battery.capacity_kwh, now.plan, self.ROOM
+        zero = False
+        if self.moving:
             return []
-        a = on.index(True)
-        z = next((i for i in range(a, len(on)) if not on[i]), len(on))
-        cap, out = self.site.battery.capacity_kwh, []
-        for q in self.ROOM:
+        if not any(p.state is BatteryState.CHARGE for p in plan0) and (w := self.tou_window) and w[0] != w[1]:
+            # W falowniku jest 0 A: to przerwa zrobiona na jedną noc, a nie wybór na zawsze. Następna noc ma te same poziomy
+            # do wyboru co przy zwykłym prądzie; bez nich zostawało „pełna albo wcale” i ładowanie, które się opłaca, odpadało.
+            lo_p, hi_p = min(p.slot.import_p for p in plan0), max(p.slot.import_p for p in plan0)
+            if hi_p - lo_p < 0.01:
+                return []
+            tanio = lambda p: _in_win(p.slot.start.time(), *w) and p.slot.import_p <= lo_p + 0.25 * (hi_p - lo_p)      # noqa: E731
+            plan0 = [replace(p, state=BatteryState.CHARGE, soc_end_kwh=cap) if tanio(p) else p for p in plan0]
+            levels, zero = (1.0, *self.ROOM), True
+        on = [p.state is BatteryState.CHARGE for p in plan0]
+
+        def noc(i: int) -> tuple[int, int] | None:
+            """Najbliższe ładowanie od i-tej półgodziny, zaczynające się w ciągu doby: (początek, koniec)."""
+            a = next((k for k in range(i, min(48, len(on))) if on[k]), None)
+            return None if a is None else (a, next((k for k in range(a, len(on)) if not on[k]), len(on)))
+
+        blok = noc(0)
+        if blok and blok[0] == 0 and self.ROOM[0] * cap <= soc:      # końcówka tej nocy, bateria już pełna: wybiera się poziom na następną
+            blok = noc(blok[1])
+        if not blok:
+            return []
+        (a, z), out = blok, []
+        rest = plan0[:z] + plan(self.site, exp[z:], .8 * cap, self.cfg) if zero and z < len(plan0) else plan0
+        for q in levels:
             if a == 0 and q * cap <= soc:              # już tyle ma: niżej się nie da, bo w oknie bateria stoi
                 break
-            out.append(Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else p
-                                               for i, p in enumerate(now.plan)], level=q))
+            out.append(Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else rest[i]
+                                               for i, p in enumerate(plan0)], level=q))
         return out
 
     def _early(self, exp: list[Slot], soc: float, state: BatteryState) -> Candidate | None:
@@ -442,6 +464,13 @@ class Brain:
         # plan odporny już sam porównał wszystkie ruchy we wszystkich przyszłościach i w ciągu dnia dopasowuje się do tego, co się
         # dzieje; tu jest widać tylko jego pierwszy przebieg, więc ta ocena byłaby dla niego zaniżona
         evals.sort(key=lambda e: (e.key != "plan_robust", round(e.score), order.index(e.key)))
+        # Prawie remis między planami, które i tak coś zmieniają: wygrywa ten, który mniej traci w zły dzień. Różnica 1–2 p na 48 h
+        # jest mniejsza niż błąd prognozy, a w zły dzień bywa to pół funta. Obecne ustawienia i plan odporny zostają, jak były.
+        if evals[0].key not in ("current_settings", "plan_robust"):
+            near = [e for e in evals if e.score <= evals[0].score + self.TIE_P and e.key not in ("current_settings", "plan_robust")]
+            safe = min(near, key=lambda e: round(e.worst))
+            evals.remove(safe)
+            evals.insert(0, safe)
         chosen = next(c for c in cands if c.key == evals[0].key)
         self.last_key = chosen.key
 
@@ -463,10 +492,11 @@ class Brain:
                 reasons.append(("robust", {"name": runner.key, "saving": best.expected - runner.expected}))
             elif runner.expected < best.expected - 0.5:
                 # tańszy w typowym dniu, a jednak przegrał: wyjaśnij dlaczego (zapisy / ryzyko)
-                left = best.expected - runner.expected - (runner.writes_p - best.writes_p)      # co zostaje po odjęciu zapisów
+                wear = runner.writes_p + max(0.0, runner.wear_p - best.wear_p)      # zapisy i bateria: jedno i drugie jest w ocenie, więc oba są w wyjaśnieniu
+                left = best.expected - runner.expected - (runner.writes_p - best.writes_p) - (runner.wear_p - best.wear_p)
                 key = "not_ready" if runner.short_p > best.short_p + 1 else "not_worth" if runner.worst > best.worst + 0.5 else "not_worth_switch" if left > 0.5 else "not_worth_writes"
                 reasons.append((key, {"name": runner.key, "saving": best.expected - runner.expected,
-                                              "writes": runner.writes_p, "left": max(left, 0.0), "need": self.SWITCH_COST_P}))
+                                              "writes": wear, "left": max(left, 0.0), "need": self.SWITCH_COST_P}))
         cur = by.get("current_settings")
         if cur and cur.key != best.key and cur.short_p > best.short_p + 1:
             reasons.append(("wish", {"more": max(0.0, best.expected - cur.expected)}))

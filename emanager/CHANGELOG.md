@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.1
+**Night charging is back in the plan**
+
+- **0 A no longer cancels the next nights.** When eManager had set the grid charge current to 0 A, the plan took it for your own setting for the whole 48 hours: the chart stayed flat and no charging was shown. 0 A is now only a pause for that night, and the plan weighs the next nights as usual, including charging to 50, 60, 70, 80, 85, 90, 95 or 100%.
+- **A full battery in the cheap hours is left alone.** It rests by itself, so eManager no longer writes 0 A then. 0 A still stops charging below full, because the Solis has no target level of its own.
+- **When two plans cost practically the same** (within 2p over 48 hours), eManager picks the one that loses less on a bad day.
+- **Why** now counts battery wear when it says that a cheaper plan isn't worth changing to. Before, it could say that 17p would be left, above the 10p limit, and still not change.
+
 ## 0.39.0
 **Plan and inverter writes**
 

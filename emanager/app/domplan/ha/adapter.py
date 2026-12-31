@@ -231,7 +231,12 @@ class ReadOnlyHAAdapter:
                                          v.back_charge_a))
                 when.append(a)
         elif (v.charge_a or 0) > 0:
-            first = next((p for p in day if in_tou(p) and p.slot.start > now), None)
+            rest = day
+            if cap and day[0].soc_start_kwh >= .99 * cap and in_tou(day[0]):
+                # Pełna bateria w trwającym oknie i tak stoi: 0 A nic by nie dało, a zostałoby w falowniku na następną noc
+                # (31.12.2026, 04:06). Liczy się dopiero następne okno; na zmianę przed nim jest czas do wieczora.
+                rest = day[next((k for k, p in enumerate(day) if not in_tou(p)), len(day)):]
+            first = next((p for p in rest if in_tou(p) and p.slot.start > now), None)
             if first is not None:                      # plan nie ładuje z sieci, a TOU by ładowało
                 out.append(PlannedChange("chg.tou_zero", e.get("prad_ladowania_tou"), _r(v.charge_a), 0.0))
                 when.append(first.slot.start)
