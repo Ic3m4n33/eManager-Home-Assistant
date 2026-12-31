@@ -15,7 +15,7 @@ from domplan.ha.store import Store
 HA = Path(NT.__file__).parent
 TEL = "notify.mobile_app_tel"
 AWARIE = ("auto_licznik", "auto_panele", "ev_lacznosc", "ev_glucha", "auto_blad", "auto_pauza", "auto_petla", "auto_limit", "auto_oddanie", "eddi_glucha", "sprzedaz_blad",
-          "sprzedaz_pauza", "sprzedaz_problem", "axle_problem", "octopus_zapis", "zegar", "ceny_brak", "zewn_spor", "nowy_klucz")
+          "sprzedaz_pauza", "sprzedaz_problem", "axle_problem", "octopus_zapis", "zegar", "ceny_brak", "nauka_plik", "zewn_spor", "nowy_klucz")
 
 
 class Dom:
@@ -170,3 +170,30 @@ def test_givenergy_refusing_is_a_failure_not_a_change(monkeypatch):
         now = a + timedelta(minutes=i)
         G.step(C(), s, NS(cheap_window=(a.time(), (a + timedelta(hours=7)).time())), [], st, plan(now, a, a + timedelta(hours=7)), now, lambda k, pl, en: m.append(k.partition(":")[0]))
     assert m and set(m) == {"auto_pauza"}, m
+
+
+@pytest.mark.parametrize("plik", ["nauka.json", "prognozy.json"])
+def test_damaged_learning_file_is_reported_once_even_if_it_takes_a_restart(tmp_path, plik):
+    (tmp_path / plik).write_text("{uci")
+    d = Dom({"uslugi": [TEL], "zmiany": False}, zepsute=(TEL, NT.DZWONEK), folder=tmp_path)
+    d.r._nauka_plik()
+    assert not d.poszlo and not d.store.learn_told                                        # nic nie doszło
+    d.store = d.r.store = Store(tmp_path)                                                  # restart: plik już odłożony, awaria nadal niezgłoszona
+    assert d.store.learn_lost
+    d.store.set_notify({"uslugi": [TEL], "zmiany": False})
+    d.zepsute = ()
+    for _ in range(3):
+        d.r._nauka_plik()
+    assert len(d.poszlo) == 1 and d.poszlo[0][0] == TEL and "uszkodzony" in d.poszlo[0][2] and d.poszlo[0][3]["channel"] == "eManager alarm"
+    d.store = d.r.store = Store(tmp_path)
+    d.r._nauka_plik()
+    assert len(d.poszlo) == 1 and not d.store.learn_lost
+    assert (tmp_path / f"{plik}.uszkodzony-zgloszony").exists()                            # kopia zostaje
+
+
+def test_damaged_learning_file_without_a_phone_goes_to_the_bell_and_a_good_one_is_silent(tmp_path):
+    Dom({}, folder=tmp_path).r._nauka_plik()
+    (tmp_path / "nauka.json").write_text("[]")
+    d = Dom({}, folder=tmp_path)
+    d.r._nauka_plik()
+    assert [x[0] for x in d.poszlo] == [NT.DZWONEK]

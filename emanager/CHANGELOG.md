@@ -5,11 +5,11 @@
 
 - **The sun:** a forecast is corrected only after 7 sunny days to compare (before: 5 days of any kind). Cloudy and sunny days are learned separately, so a dark week no longer changes a sunny tomorrow. The forecast is still never raised.
 - **House use:** the hourly correction starts after 7 days instead of 3 and looks at 28 days instead of 7.
-- **The battery:** charging power and the slowdown near full need 5 nights instead of 3, efficiency 4 charges and 4 discharges instead of 2.
+- **The battery:** charging power and the slowdown near full need 5 nights instead of 3, efficiency 4 charges and 4 discharges instead of 2, and the inverter's own use 5 evenings instead of 3.
 - **A correction counts only if it made the error smaller** on past days it did not learn from. Otherwise the plan uses the plain forecast, however many days there are.
 - **Forecasts and measurements are kept for 400 days** (before: 3 weeks), so this winter's sunny days will help next winter. They are part of the backup.
 - **Learning** says how many days there are, how many are needed and whether the correction is used.
-- A damaged learning file no longer stops other saved data from loading. You are told, and learning starts again from the days Home Assistant still has.
+- A damaged learning file no longer stops other saved data from loading. You get a failure notification, and learning starts again from the days Home Assistant still has.
 
 ## 0.39.3
 **Failures always reach you**

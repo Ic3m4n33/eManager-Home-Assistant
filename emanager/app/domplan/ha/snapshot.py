@@ -40,8 +40,9 @@ def _reports(res, cfg, store) -> dict | None:
         extra = {res.now.strftime("%Y-%m-%d"): {"pojemnosc_kwh": cap["kwh"], **({"sprawnosc": cap["sprawnosc"], "sprawnosc_n": min(cap["zdarzenia_lad"], cap["zdarzenia_rozl"])}
                                                                                              if cap.get("sprawnosc") else {})}} \
             if cap and cap.get("zrodlo") == "pomiary" else {}
+        from .capacity import OWN_DAYS
         if (own := getattr(res, "own_w", None)) is not None:
-            extra.setdefault(res.now.strftime("%Y-%m-%d"), {})["wlasne_w"] = own
+            extra.setdefault(res.now.strftime("%Y-%m-%d"), {}).update(wlasne_w=own, wlasne_n=OWN_DAYS)
         store.record_days(days, extra)
         all_days = store.days_copy()
     else:

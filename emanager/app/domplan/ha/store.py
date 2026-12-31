@@ -63,6 +63,7 @@ class Store:
         self.forecasts: dict[str, dict] = {}      # „2026-12-07T13:30” → {pv, zu, zrobiona}
         self.learn_days: dict[str, dict] = {}     # „2026-12-07” → prognoza i pomiar tego dnia co pół godziny (learning.day_records), ponad rok
         self.learn_lost = False                    # plik z tymi dniami był uszkodzony
+        self.learn_told = False                    # i użytkownik dostał o tym powiadomienie
         self.logs: deque = deque(maxlen=LOG_KEEP)
         self.devices: dict = {"rdzen": {}, "dodatkowe": []}   # zmiany urządzeń z interfejsu
         self.cfg_dirty = False                                 # rdzeń zmieniony → przed przebiegiem odśwież konfigurację
@@ -212,6 +213,16 @@ class Store:
                     os.replace(p, self._p(name + ".uszkodzony"))
                 except OSError:
                     pass
+            self.learn_lost |= self._p(name + ".uszkodzony").exists()      # odłożony wcześniej, a powiadomienie jeszcze nie doszło
+
+    def learn_reported(self) -> None:
+        """Powiadomienie o uszkodzonym pliku doszło: po ponownym uruchomieniu nie przyjdzie drugi raz."""
+        self.learn_told = True
+        for name in ("prognozy.json", "nauka.json") if self.dir else ():
+            try:
+                os.replace(self._p(name + ".uszkodzony"), self._p(name + ".uszkodzony-zgloszony"))
+            except OSError:
+                pass
 
     def remember_days(self, days: dict | None) -> None:
         """Zapisy dni do nauki. Plik zmienia się raz na dobę (nowy dzień), a nie przy każdym przeliczeniu – mniej zapisów na kartę SD."""
@@ -271,7 +282,7 @@ class Store:
             # wyczyść pamięć i wczytaj od nowa z właśnie zapisanych plików (historia to deque – inaczej by się podwoiła)
             self.history.clear()
             self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
-            self.learn_days, self.learn_lost = {}, False
+            self.learn_days, self.learn_lost, self.learn_told = {}, False, False
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "pamiec": inverter_memory(None), "limit_dzienny": 4}

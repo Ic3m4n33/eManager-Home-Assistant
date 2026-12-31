@@ -1269,9 +1269,9 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
     potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod innym programem)."""
     E = cfg.entities
     from .capacity import BATTERY_DAYS
-    long = starts[-BATTERY_DAYS * D.SLOTS_PER_DAY:]        # tempo ładowania i sprawność: noce z kilku tygodni
-    tail = starts[-8 * D.SLOTS_PER_DAY:]                   # porównania, liczniki i zużycie falownika: ostatnie dni
-    soc_hist, changes, capacity, meter, taper, moc_w, own_w = [], {}, None, {}, (), None, None
+    long = starts[-BATTERY_DAYS * D.SLOTS_PER_DAY:]        # tempo ładowania, sprawność i zużycie falownika: kilka tygodni
+    tail = starts[-8 * D.SLOTS_PER_DAY:]                   # porównania: ostatnie dni
+    soc_hist, changes, capacity, meter, meter_long, taper, moc_w, own_w = [], {}, None, {}, {}, (), None, None
     try:
         cache = SlotCache(cache_path)
         key = E.soc + "@start"
@@ -1323,7 +1323,6 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
                 cache.put(bkey, sub, D.slot_energy_kwh(pts, sub), set(todo))
                 cache.save()
             ev_long, soc_long = cache.get(bkey, long), cache.get(key, long)
-            ev = ev_long[-len(tail):]
             from .capacity import from_history
             since = getattr(cfg, "battery_since", None)          # nowa bateria → tylko pomiary od dnia wymiany
             keep = [not since or t.strftime("%Y-%m-%d") >= since for t in long]
@@ -1333,12 +1332,13 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
         mi, me = (E.inverter or {}).get("energia_import_dzis"), (E.inverter or {}).get("energia_eksport_dzis")
         if mi and me:
             units = _units(client)
-            vi = _counter_slots(client, cache, mi, "energia_import_dzis", tail, now, tz, units.get(mi))
-            ve = _counter_slots(client, cache, me, "energia_eksport_dzis", tail, now, tz, units.get(me))
-            meter = {t: (float(a), float(b)) for t, a, b in zip(tail, vi, ve) if not (np.isnan(a) or np.isnan(b))}
+            vi = _counter_slots(client, cache, mi, "energia_import_dzis", long, now, tz, units.get(mi))
+            ve = _counter_slots(client, cache, me, "energia_eksport_dzis", long, now, tz, units.get(me))
+            meter_long = {t: (float(a), float(b)) for t, a, b in zip(long, vi, ve) if not (np.isnan(a) or np.isnan(b))}
+            meter = {t: v for t, v in meter_long.items() if t >= tail[0]}
         if bp and load is not None:                           # ile zużywa sam falownik: ciemne, drogie godziny z pełnych dni
-            n = len(tail)
-            own_w = CP.own_use([(t.date(), ev[i], load[-n:][i], soc_hist[i][1], soc_hist[i + 1][1], meter.get(t)) for i, t in enumerate(tail[:-1])
+            dom = load[-len(long):]
+            own_w = CP.own_use([(t.date(), ev_long[i], dom[i], soc_long[i], soc_long[i + 1], meter_long.get(t)) for i, t in enumerate(long[:-1])
                                 if dark.get(t) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since0
                                 and not in_window(t.time(), *cfg.cheap_window)],
                                getattr(cfg, "battery_min_pct", 20.0), getattr(cfg, "inverter_ac_w", None))
@@ -1716,6 +1716,7 @@ class Runner:
             self.maybe_replay(r)
             self.maybe_tariffs(r)
             self._ceny_brak(snap, r.now)
+            self._nauka_plik()
         except Exception as e:  # noqa: BLE001 – pętla ma działać dalej
             dt = _time.monotonic() - t0
             transient = getattr(e, "transient", False)
@@ -2243,6 +2244,11 @@ class Runner:
             t = snap["ostrzezenia"]
             self.notice(f"ceny_brak:{now:%Y-%m-%d}", t["pl"][k], t["en"][k])
 
+    def _nauka_plik(self) -> None:
+        """Uszkodzony plik z nauką to awaria: jedno powiadomienie, ponawiane przy każdym przeliczeniu, dopóki gdzieś nie dojdzie."""
+        if self.store.learn_lost and not self.store.learn_told and self.notice("nauka_plik:1", tx("w.learn_lost", "pl"), tx("w.learn_lost", "en")):
+            self.store.learn_reported()
+
     def _wyslij(self, title: str, msg: str, awaria: bool) -> int:
         """Na każdy wybrany telefon; błąd jednego nie blokuje reszty. Awaria, która nie doszła nigdzie, trafia do powiadomień Home Assistant."""
         from . import notify as NT
@@ -2531,6 +2537,6 @@ def _with_measured_rt(cfg, store):
     # sprawność z dawnych wersji bywała liczona z 2 ładowań (bez „sprawnosc_n”) – za mało, żeby zmieniała plan
     rt = next((r["sprawnosc"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("sprawnosc") and r.get("sprawnosc_n")), None)
     # ostatni dobry pomiar zostaje, gdy czujnik zamilknie: falownik zużywa wtedy tyle samo co przedtem
-    own = next((r["wlasne_w"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("wlasne_w") is not None), None)
+    own = next((r["wlasne_w"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("wlasne_w") is not None and r.get("wlasne_n")), None)      # bez „wlasne_n”: 0.39.3, tylko 3 wieczory
     same = rt == getattr(cfg, "battery_rt", None) and own == getattr(cfg, "battery_own_w", None)
     return cfg if same else replace(cfg, battery_rt=rt, battery_own_w=own)

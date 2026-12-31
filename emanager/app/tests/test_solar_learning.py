@@ -146,6 +146,7 @@ def test_file_is_written_once_a_day_survives_damage_and_is_in_the_backup(tmp_pat
         x = Store(tmp_path)
         assert x.learn_days == {} and x.forecasts == {} and x.learn_lost and x.latest == {"x": 1}      # reszta danych cała
         assert (tmp_path / "nauka.json.uszkodzony").exists()
+    x.learn_reported()
     fresh = Store(tmp_path)
     assert not fresh.learn_lost
 

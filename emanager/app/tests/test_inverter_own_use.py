@@ -2,6 +2,7 @@
 import random
 from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace as NS
 
 import numpy as np
 import pytest
@@ -38,7 +39,7 @@ def test_measures_what_this_inverter_uses(own):
 
 
 def test_too_little_data_means_not_known_and_not_zero():
-    assert CP.own_use(evenings(days=2)) is None
+    assert CP.own_use(evenings(days=4)) is None and CP.own_use(evenings(days=5)) is not None
     assert CP.own_use(evenings(n=5)) is None
     assert CP.own_use([]) is None
 
@@ -151,3 +152,11 @@ def test_end_value_counts_the_inverter_as_a_bit_more_house_use():
     for kwh in (1, 2, 4, 6, 8, 10):
         assert a(kwh) == pytest.approx(b(kwh))
     assert a(6) > c(6)
+
+
+def test_a_value_from_three_evenings_in_0_39_3_waits_for_five():
+    days = {"2026-12-30": {"wlasne_w": 140.0}}
+    own = lambda: LV._with_measured_rt(config(), NS(days_copy=lambda: days)).battery_own_w      # noqa: E731
+    assert own() is None
+    days["2026-12-31"] = {"wlasne_w": 0.0, "wlasne_n": 5}
+    assert own() == 0.0                                                    # zmierzone zero to też wynik

@@ -129,7 +129,7 @@ def plan_efficiency(rt: float | None) -> float | None:
 # ---- ile prądu zużywa sam falownik ------------------------------------------------------------------------------
 # Gdy bateria zasila dom, wychodzi z niej więcej, niż dom zużywa, także przy małym poborze: falownik sam potrzebuje stałej mocy.
 # Każdy model innej, więc mierzymy ją w tym domu, a nie wpisujemy jednej dla wszystkich.
-OWN_SLOTS, OWN_DAYS = 6, 3             # tyle półgodzin w dniu i tyle dni musi to pokazać
+OWN_SLOTS, OWN_DAYS = 6, 5             # tyle półgodzin w dniu i tyle dni musi to pokazać
 OWN_MAX_W = 300.0                      # więcej (albo > 3 % mocy dużego falownika) to nie falownik, tylko niezgodne czujniki
 OWN_ODD_W = (-100.0, 600.0)            # taka pojedyncza półgodzina to sprzedaż, auto poza czujnikiem domu albo zły odczyt
 

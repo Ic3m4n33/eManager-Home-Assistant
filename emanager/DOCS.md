@@ -1016,6 +1016,7 @@ enough days to compare, and on past days the correction really made the error sm
 | **Sun** | 7 sunny days with a saved forecast (full effect from 14). Cloudy days are learned separately, also from 7 | the forecast as it is, with the range from its source |
 | **House use, hour by hour** | 7 days, best from 28 | the plain average of your days |
 | **Charging power and slowing down near full** | 5 nights out of the last 3 weeks | the values from settings |
+| **The inverter's own use** | 5 evenings out of the last 3 weeks when only the battery powers the house | not counted |
 | **Battery efficiency** | 4 charges and 4 discharges of at least 25 % points | a typical 95 % each way |
 
 - A day is *sunny* when the forecast promised at least 40 % of what your panels give on the best days at that time of year.
@@ -1024,7 +1025,7 @@ enough days to compare, and on past days the correction really made the error sm
   would run short in the expensive hours.
 - Days with the panels off, gaps in the meter readings, a different panel size or a different forecast entity teach nothing.
 - Forecasts and measurements are kept for 400 days in one small file, saved once a day and included in the backup. If the file is damaged,
-  eManager tells you, plans without corrections and starts again from the days Home Assistant still has.
+  eManager sends you a failure notification, plans without corrections and starts again from the days Home Assistant still has.
 
 ---
 
