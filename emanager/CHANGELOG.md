@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.39.3
+**Failures always reach you**
+
+- **Switching off or grouping messages about automatic changes no longer silences failures.** A lost meter, panels or charger, a device that refuses commands, Control paused by a safeguard and an export cut short by a failure are sent straight away. If you had *Automatic inverter changes* switched off, you will start getting failures after this update.
+- **Without a phone, or when sending fails,** the failure goes to Home Assistant's own notifications (the bell).
+- **Settings, Notifications** has a separate *Failures* block. Two alarms keep their own switches: the battery does something other than the plan, and eManager can't work out the plan. Your saved choices stay.
+- On Android, failures use their own channel, *eManager alarm*, so they can have their own sound.
+
+**Fixed along the way**
+
+- Failures of selling from the battery could wait for the summary or not be sent at all.
+- A second, different failure of the same kind on the same day was skipped.
+- When the inverter or Eddi refused a command, the message could say that the change was made.
+- You are now told when the inverter doesn't accept the end of grid charging, or doesn't release the battery after the car has charged.
+- Checked in simulation, not yet with a real phone.
+
 ## 0.39.2
 **The plan weighs charging on both nights**
 
