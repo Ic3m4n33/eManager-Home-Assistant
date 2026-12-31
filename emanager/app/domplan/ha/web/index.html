@@ -475,6 +475,10 @@ th{color:var(--text2);font-weight:500;position:sticky;top:0;background:var(--car
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 14px center}
 .field select:focus,.field input:focus{border-color:var(--blue)}
+/* godzina i data: Safari na iPadzie i iPhonie liczy polu z własnym wyglądem szerokość bez marginesów (content-box) i własną wysokość,
+   więc pole nachodziło na sąsiednie. appearance:none to wyłącza; wybór godziny po dotknięciu zostaje. Test: tests/test_time_fields.py */
+input:is([type=time],[type=date],[type=datetime-local]){-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.2em}.zform input{height:50px}
 /* lista rozwinięta: pełne (nieprzezroczyste) tło – inaczej biały tekst na białym w ciemnym motywie */
 .field select option,.field select optgroup,.dlform select option{background:var(--card);color:var(--text)}
 .field select optgroup{color:var(--text2);font-weight:600}
@@ -485,6 +489,7 @@ th{color:var(--text2);font-weight:500;position:sticky;top:0;background:var(--car
 .tused{padding:10px 12px;border-radius:12px;background:var(--fill2);margin:0 0 14px}
 .trow{display:grid;grid-template-columns:1fr 1fr 1fr 40px;gap:8px;margin-bottom:8px;align-items:center}
 .trow input{padding:9px 10px}
+@media (max-width:640px){.trow input{padding:9px 5px}.trow input::-webkit-calendar-picker-indicator{display:none}}   /* wąski telefon: ikona zegara zasłaniała minuty */
 .field label.twhenon{display:flex;justify-content:flex-start;gap:10px;align-items:center;margin:4px 0 6px;font-weight:400;font-size:14px;cursor:pointer}
 .field label.twhenon input{width:22px;height:22px;min-height:0;padding:0;margin:0;border-radius:6px;accent-color:var(--blue);flex:none}
 .trow .twhen{grid-column:1 / -1;margin-top:-2px;padding:7px 10px}
