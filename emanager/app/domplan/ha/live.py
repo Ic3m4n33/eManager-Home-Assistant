@@ -1377,12 +1377,15 @@ def _first_difference(brain, d, soc_kwh, state_now, window_open, now, cap, lang=
     exp = next(s for s in d.scenarios if s.key == "expected")
     a, _ = brain.follow(d.chosen, exp.slots, soc_kwh, state_now)
     b, _ = brain.follow(cands["current_settings"], exp.slots, soc_kwh, state_now)
-    for x, y in zip(a, b):
+    for i, (x, y) in enumerate(zip(a, b)):
         if abs(x.import_kwh - y.import_kwh) > 0.05 or abs(x.export_kwh - y.export_kwh) > 0.05:
             t = x.slot.start
+            # poziom na koniec tego ładowania, a nie po jego pierwszej półgodzinie: 70 % zamiast 100 %, nie „zamiast 73 %”
+            while i + 1 < min(len(a), len(b)) and BatteryState.CHARGE in (a[i].state, b[i].state) and BatteryState.CHARGE in (a[i + 1].state, b[i + 1].state):
+                i += 1
             return {"dni": (t.date() - now.date()).days, "godz": t.strftime("%H:%M"),
                     "plan": x.state.value, "obecne": y.state.value,
-                    "px": round(100 * x.soc_end_kwh / cap), "py": round(100 * y.soc_end_kwh / cap)}
+                    "px": round(100 * a[i].soc_end_kwh / cap), "py": round(100 * b[i].soc_end_kwh / cap)}
     return None
 
 

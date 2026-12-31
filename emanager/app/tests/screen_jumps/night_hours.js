@@ -1,10 +1,10 @@
-// „Dziś w nocy”: te same godziny falownika i taniego prądu → jedno pole, różne → oba.
+// „Dziś w nocy”: te same godziny falownika i taniego prądu → tylko prawdziwe godziny ładowania, różne → oba zakresy.
 // Użycie: node night_hours.js http://127.0.0.1:PORT [katalog na zrzuty]     Kod 1, gdy coś się nie zgadza.
 const {chromium} = require(process.env.PLAYWRIGHT || "playwright");
 const [, , URL_, OUT] = process.argv, bad = [];
 const INV = "Inverter charges", CHEAP = "Cheap rate", W = "01:00–08:00";
 const CASES = {
-  te_same: [{falownik_okno: ["01:00", "08:00"], falownik_laduje: true}, [[INV, W]]],
+  te_same: [{falownik_okno: ["01:00", "08:00"], falownik_laduje: true, rodzaj: "full", zdazy: true, pelna_o: "05:00"}, []],
   rozne: [{falownik_okno: ["02:00", "06:00"], falownik_laduje: true}, [[INV, "02:00–06:00"], [CHEAP, W]]],
   wylaczone: [{falownik_okno: ["01:00", "08:00"], falownik_laduje: false}, [[INV, "off (0 A)"], [CHEAP, W]]],
   brak_odczytu: [{falownik_okno: null, falownik_laduje: null}, [[CHEAP, W]]]};
