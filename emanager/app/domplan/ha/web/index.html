@@ -744,7 +744,8 @@ const T = {
   inv_same:"Falownik: {s} – zgodnie z planem", inv_diff:"Falownik: {s} – plan: {p}",
   inv_chip_h:"Stan falownika odczytany z jego ustawień i porównany z planem eManager.", inv_status_h:"Status pracy z integracji falownika (na żywo).",
   battery:"Bateria", saving:"Oszczędność",
-  sun:"Słońce", 
+  sun:"Słońce", use:"Zużycie domu",
+  hours:"Najbliższe 24 godziny", hours_lead:"Poziom baterii godzina po godzinie. Koszt bez opłaty stałej.", h24_cost:"Koszt prądu", h24_grid:"Z sieci",
   
   inv_now_t:"Zmień teraz", inv_before:"Zmień przed {t}", inv_before_lead:"Ustawienia falownika nie wykonają planu na noc. Naciśnij „Zastosuj” albo ustaw to w falowniku sam.",
   ap_go:"Zastosuj w falowniku", ap_hint:"Najpierw odczyta każdą wartość – co już jest ustawione, pominie.", ap_q:"Zapisać to w falowniku teraz?",
@@ -790,7 +791,7 @@ const T = {
 
   plan_title:"Plan na 48 godzin", plan_lead:"Co będzie robić bateria i skąd dom weźmie prąd.", 
   c_batt:"Bateria", c_price:"Cena prądu",
-  lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", 
+  lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_off:"bateria wyłączona", lg_cheap:"tani prąd",
   
   src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa tylko wtedy, gdy jest wyraźnie dokładniejsza.",
   src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"ocena za {n}/{m} dni", src_best:"najdokładniejsza",
@@ -1220,7 +1221,8 @@ const T = {
   inv_same:"Inverter: {s} – as planned", inv_diff:"Inverter: {s} – plan: {p}",
   inv_chip_h:"The inverter's state, read from its settings and compared with eManager's plan.", inv_status_h:"Working status from the inverter integration (live).",
   battery:"Battery", saving:"Saving",
-  sun:"Solar", 
+  sun:"Solar", use:"House use",
+  hours:"Next 24 hours", hours_lead:"Battery level hour by hour. Cost is without the standing charge.", h24_cost:"Electricity cost", h24_grid:"From the grid",
   
   inv_now_t:"Change now", inv_before:"Change before {t}", inv_before_lead:"The inverter's settings won't carry out tonight's plan. Press Apply, or set it on the inverter yourself.",
   ap_go:"Apply on the inverter", ap_hint:"It reads each value first and skips anything already set.", ap_q:"Write this to the inverter now?",
@@ -1266,7 +1268,7 @@ const T = {
 
   plan_title:"Plan for 48 hours", plan_lead:"What the battery will do and where the house gets its power.", 
   c_batt:"Battery", c_price:"Electricity price",
-  lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", 
+  lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_off:"battery off", lg_cheap:"cheap rate",
   
   src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one only when it is clearly more accurate.",
   src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"rating after {n}/{m} days", src_best:"most accurate",
@@ -2227,6 +2229,26 @@ function invLogCard() {
 }
 // status falownika pokazujemy tylko, gdy to usterka / alarm / ochrona (nie „Normalna Praca”, „Generating”, „Standby”)
 function isFault(st) { return !!st && /fault|error|alarm|fail|protect|błąd|blad|awari|usterk|ochron|zabezp/i.test(String(st)); }
+// Najbliższe 24 godziny na Teraz: te same półgodziny planu, które pokazuje zakładka Plan, po jednym słupku na godzinę.
+// Kolor bierze obie połowy godziny, żeby półgodzinne ładowanie albo sprzedaż nie znikły między słupkami.
+function hoursCard(d) {
+  const day = (d.plan || []).slice(0, 48); if (!day.length) return "";
+  const bars = day.filter((p, i) => i % 2 === 0).map((p, i) => { const both = [p, day[2 * i + 1] || p]; return {...p, stan: (both.find((q) => q.stan === "charge") || both.find((q) => q.stan === "export") || p).stan}; });
+  const hrs = bars.map((p) => { const t = parseT(p.t);
+    return `<div class="c ${p.tanie ? "cheap" : ""}" title="${hm(t)} · ${num(p.bateria)}% · ${esc(tr("st_" + p.stan))}"><span class="p">${num(p.bateria)}%</span>
+      <div class="w"><i style="height:${Math.max(3, p.bateria)}%;background:${st(p.stan).c}"></i></div><div class="l"></div><span class="t${t.getHours() === 0 ? " tom" : ""}">${hm(t)}</span></div>`; }).join("");
+  // sumy tej samej doby; auto wchodzi do kosztu tak samo jak na zakładce Plan
+  const end = parseT(day[day.length - 1].t).getTime() + 30 * 6e4, tot = (k) => num(day.reduce((a, p) => a + (p[k] || 0), 0), 1) + ` <span class="small muted">kWh</span>`;
+  const car = [d.auto_plan, ...Object.values(d.auto_plany || {})].flatMap((a) => a && a.wykonuje ? a.godziny || [] : []).reduce((a, g) => a + (parseT(g.od).getTime() < end ? g.koszt_p || 0 : 0), 0);
+  const sums = [[tr("sun"), tot("pv")], [tr("use"), tot("zu")], [tr("h24_grid"), tot("import")], [tr("h24_cost"), esc(money(planCost(day) + car))]];
+  if (d.oszczednosc_p > 0.5) sums.push([`${tr("saving")} (48 h)`, esc(money(d.oszczednosc_p))]);
+  return `<section class="card s12" id="h24card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+      <div><h2>${esc(tr("hours"))}</h2><p class="lead" style="margin:0">${esc(tr("hours_lead"))}</p></div>
+      <div class="h24sum">${sums.map(([l, v]) => `<div><div class="label">${esc(l)}</div><div class="big" style="font-size:24px">${v}</div></div>`).join("")}</div></div>
+      <div class="h24">${hrs}</div>
+      <div class="legend">${[...new Set(bars.map((p) => p.stan))].map((k) => `<span><i style="background:${st(k).c}"></i>${esc(tr("lg_" + k))}</span>`).join("")}<span><i style="background:var(--green);height:3px;border-radius:2px;vertical-align:3px"></i>${esc(tr("lg_cheap"))}</span></div></section>`;
+}
+
 function viewNow() {
   const d = S.data, n = d.teraz, k = n.stan, ref = parseT(d.czas);
   const meta = [];
@@ -2308,6 +2330,7 @@ function viewNow() {
       <h2>${esc(tr("fl_t"))}</h2><span class="muted small" id="flowTime">${esc(tr("fl_lead"))}</span></div>
       <div id="flowBox" style="min-height:240px;display:grid;place-items:center">${S.flow ? "" : `<div class="spin" style="width:26px;height:26px;color:var(--blue)"></div>`}</div></section>
     ${ctl.join("")}
+    ${hoursCard(d)}
     ${costCard(d)}</div>`;
 }
 

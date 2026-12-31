@@ -7,6 +7,10 @@
 - **A cloudy day counts more.** When two plans cost about the same, the one that costs clearly less if the sun doesn't come wins, even if the other was already chosen. The *Bold* risk setting, which *Automatic* can choose, no longer ignores the bad day completely.
 - Tariffs with several cheap periods, where eManager moves the charging hours, plan as before, except that *Bold* also counts the bad day a little.
 
+**Next 24 hours is back on Now**
+
+- The chart that 0.38.0 removed is back in its old place: the battery level for every hour, the cheap hours underneath, and totals for solar, house use, grid and cost. It uses the same plan as the Plan tab, and an hour is marked as charging or selling even when that takes only half of it.
+
 **Time and date fields**
 
 - **On iPad and iPhone** time and date fields no longer run over the field beside them: Plan, tariff rates, tariff comparison, car and notifications.
