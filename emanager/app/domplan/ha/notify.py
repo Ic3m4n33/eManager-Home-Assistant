@@ -12,15 +12,40 @@ Każde powiadomienie ma klucz „wysłane” (np. data), więc nie powtarza się
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
             "tydzien": True, "obwody": True, "nadmiar": True, "bledy": True, "zamiary": True, "sesje": True, "burza": True, "jezyk": "", "zmiany_czest": "kazda"}
 
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
-# wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
+# wieczornej) / tylko ważniejsze („problemy” – nazwa z zapisanych ustawień).
 CZEST = ("kazda", "godzina", "dzien", "problemy")
-PROBLEM_KEYS = ("axle_problem", "octopus_zapis", "zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "auto_panele", "ev_lacznosc", "ev_glucha", "ceny_brak", "zewn")
+# Zwykłe zmiany: podlegają wyłącznikowi „zmiany” i wybranej częstotliwości.
+ZWYKLE_KEYS = ("auto", "sprzedaz", "sprzedaz_koniec", "sprzedaz_test")
+# Ważniejsze, ale nie awarie: ten sam wyłącznik, za to zawsze od razu.
+WAZNE_KEYS = ("zewn", "auto_duzo", "auto_limit_dnia")
+# KAŻDY inny klucz to awaria (także nowy, o którym ktoś zapomni tu napisać): idzie zawsze i od razu, żaden wyłącznik jej nie wycisza.
+RAZ_DZIENNIE = ("auto_limit", "auto_limit_dnia", "auto_pauza", "auto_petla", "auto_duzo", "auto_oddanie", "ceny_brak")
+DZWONEK = "notify.persistent_notification"      # powiadomienia w samym Home Assistant: awaria trafia tu, gdy nie doszła na żaden telefon
+
+
+def awaria(key: str) -> bool:
+    return key.partition(":")[0] not in ZWYKLE_KEYS + WAZNE_KEYS
+
+
+def ten_sam(txt: str) -> str:
+    """Treść bez liczb: dwie różne awarie jednego rodzaju tego samego dnia to dwie wiadomości, a ta sama z inną liczbą – jedna."""
+    return re.sub(r"\d+", "", txt)[:80]
+
+
+def dane(service: str) -> dict | None:
+    """Awaria na telefonie: osobny kanał (własny dźwięk w Androidzie) i dostarczenie od razu, także do uśpionego telefonu."""
+    if not service.startswith("notify.mobile_app_"):
+        return None
+    return {"channel": "eManager alarm", "importance": "high", "ttl": 0, "priority": "high", "push": {"interruption-level": "time-sensitive"}}
+
+
 SUM_MAX = 8              # tyle zmian wypisujemy w podsumowaniu, reszta jako „+N”
 
 
@@ -56,8 +81,8 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
         error: dict | None, lang: str, zywo: dict | None = None) -> list[tuple[str, str, str, str]]:
     """→ [(klucz, tytuł, treść, znacznik)] – co wysłać teraz. Znacznik zapisujemy jako „wysłane”."""
     s = {**DEFAULTS, **(settings or {})}
-    if not targets(settings):
-        return []
+    if not targets(settings):                              # bez telefonu zostają alarm i błąd planu: pokaże je Home Assistant
+        s = {k: v if k in ("alarm", "bledy") or not isinstance(v, bool) else False for k, v in s.items()}
     pl = (s["jezyk"] or lang) == "pl"
     out = []
     today = now.strftime("%Y-%m-%d")

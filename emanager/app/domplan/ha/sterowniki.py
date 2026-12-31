@@ -823,7 +823,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "petla"}
     if powrot and notice and mode == "sterowanie" and not PA.pauza(c, now):
         if PA.wiecej(cfg, c) and not PA.wiecej(cfg, c, PA.zapisane(store, now)):
-            notice("auto_limit:" + now.strftime("%Y-%m-%d"),
+            notice("auto_limit_dnia:" + now.strftime("%Y-%m-%d"),
                    "Dzienny limit zapisów do falownika wyczerpany. eManager wpisuje zwykłe tanie godziny i do północy już ich nie przestawia. Limit zmienisz w Ustawieniach → Tryb.",
                    "Today's inverter write limit is used up. eManager puts the usual cheap hours back and won't move them again until midnight. You can change the limit in Settings → Mode.")
     if okna and not powrot and OK.wstrzymane(cfg, store, snap, now):      # zwykłe godziny już wpisane: do północy nic nie przestawiamy
@@ -910,7 +910,11 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     else:
         PI.written(store, recs, now)
     store.add_write(entry)
-    if notice:
+    zle = [w for w in fails if any(r.get("etap") == "wroc" for r in w.get("zmiany") or [])] if oddanie else []
+    if notice and zle:                                        # to już ponowienie: falownik odmówił albo zmiany nie widać w odczycie
+        notice("auto_oddanie:" + day, "UWAGA: falownik nie przyjmuje końca ładowania z sieci, więc bateria może ładować się dalej. Sprawdź ją w aplikacji falownika; próbuję dalej.",
+               "WARNING: the inverter isn't accepting the end of grid charging, so the battery may keep charging. Check it in the inverter's app; I keep trying.")
+    elif notice and entry["wynik"] != "blad":                 # odmowa to nie zmiana; dwie z rzędu ogłosi „wstrzymane do jutra”
         notice("auto:" + entry["id"], "eManager zmienił w falowniku: " + entry["opis"]["pl"],
                "eManager changed the inverter: " + entry["opis"]["en"])
     return {"stan": "zapis", "zmiany": len(recs)}

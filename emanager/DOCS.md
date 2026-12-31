@@ -1258,7 +1258,14 @@ app), tick what you want, and press **Send test**.
 | Circuits | the fridge stopped, something always-on uses clearly more, or the oven was left on; once per event (needs *Home circuits*) |
 | Weekly summary | Mondays at 8:00: cost and self-sufficiency of the last 7 days |
 | Calculation error | at most once a day |
-| Automatic inverter changes | depends on **How often about automatic changes**: *every change straight away* (default), *grouped, at most hourly* (one message listing the last hour's changes), *daily summary* (at the evening time) or *problems only*. Problems – a loop, an unconfirmed write, Control paused – always come straight away |
+| Changes eManager makes by itself | depends on **How often about automatic changes**: *every change straight away* (default), *grouped, at most hourly*, *daily summary* (at the evening time) or *only the important ones* (changes made outside eManager, many writes) |
+
+**Failures are separate and always on.** When a meter, the panels or a charger stops giving readings, a device doesn't
+accept commands, Control is paused by a safeguard, or export is cut short by a failure, the message goes out straight
+away, whatever you switch off or group above. On Android it uses its own channel, *eManager alarm*, so you can give it
+its own sound. If no phone is ticked, or none can be reached, the failure goes to Home Assistant's own notifications
+(the bell). Only two alarms have their own switches: *the battery does something other than the plan* and *eManager
+can't work out the plan*.
 
 Notifications are the only thing eManager sends to Home Assistant apart from its own sensors. It can only call
 `notify.*` services, never anything that controls a device.

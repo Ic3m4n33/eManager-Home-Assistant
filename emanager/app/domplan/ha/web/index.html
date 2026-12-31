@@ -768,9 +768,9 @@ const T = {
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
   cd_on_ctrl:"Co noc ustawia w falowniku, od której do której i jak mocno bateria ładuje się z sieci. Przed słonecznym dniem ładuje mniej albo wcale.", cd_on_ctrl_p:"Ustawia w falowniku ładowanie baterii z sieci według planu: tyle, ile potrzeba, i w najtańszych godzinach.", mode_ctrl:"Sterowanie · okno i prąd TOU automatycznie", 
   md_saved_sterowanie:"Tryb: Sterowanie – okno ładowania automatycznie.", inv_auto_lead:"Tryb Sterowanie: eManager ustawi to sam (zaraz po przeliczeniu).",
-  wr_src_auto:"automatycznie", nt_zmiany:"Zmiany automatyczne w falowniku (i błędy)",
-  nt_freq:"Jak często o zmianach automatycznych", nt_freq_h:"Problemy (pętla, niepotwierdzony zapis, wstrzymanie Sterowania) zawsze od razu.",
-  nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko problemy",
+  wr_src_auto:"automatycznie", nt_zmiany:"Zmiany, które eManager robi sam",
+  nt_freq:"Jak często o zmianach automatycznych", nt_freq_h:"Dotyczy tylko zwykłych zmian. Awarie przychodzą zawsze od razu.",
+  nt_f_kazda:"Każda zmiana od razu", nt_f_godzina:"Zbiorczo, najwyżej co godzinę", nt_f_dzien:"Podsumowanie raz dziennie (o godzinie wieczornej)", nt_f_problemy:"Tylko ważniejsze: zmiany zrobione poza eManagerem i dużo zapisów",
   mode_ap:"Monitor · zmiany tylko po „Zastosuj”", mode_trial_ap:"Tryb próby · zmiany tylko po „Zastosuj”",
   inv_before_worth:"Oszczędzi (najbliższe 48 h)",
   zc_t:"Zmiana w falowniku poza eManagerem", zc_seen:"Zauważona {t}", zc_q:"eManager wróci do planu około {t}", zc_plan:"Plan chce {v}. eManager zmieni to sam, gdy drugie przeliczenie da ten sam wynik.", zc_q2:"eManager wróci do planu po drugim przeliczeniu",
@@ -1026,6 +1026,9 @@ const T = {
   r_heat:"Ciepło: olej kontra prąd", r_heat_lead:"Ile kosztuje 1 kWh ciepła – im krótszy pasek, tym taniej.",
   r_h_oil:"Olej (kocioł)", r_h_imm_c:"Grzałka – tani prąd", r_h_imm_p:"Grzałka – drogi prąd", r_h_hp_c:"Pompa ciepła (COP {c}) – tani prąd", r_h_hp_p:"Pompa ciepła (COP {c}) – drogi prąd",
   r_heat_note:"Olej {p} p/L, sprawność kotła {e}%. Nadwyżka słońca do grzałki (Eddi) kosztuje tyle, ile utracony eksport: {x} p/kWh.",
+  nt_aw:"Awarie", nt_aw_l:"Zawsze włączone, wysyłane od razu. Nic, co wyłączysz niżej, ich nie wycisza.", nt_aw_more:"O czym wtedy piszemy",
+  nt_aw_items:"Licznik sieci, panele albo ładowarka auta przestały podawać odczyty|Falownik, pompa ciepła, Eddi albo ładowarka nie przyjmuje poleceń|Sterowanie wstrzymane albo wyłączone przez zabezpieczenie|Sprzedaż z baterii lub wezwanie Axle przerwane przez awarię|Brak cen prądu, zły zegar falownika, nieudany zapis na sesję Octopus",
+  nt_aw_phone:"Nie zaznaczono telefonu. Awarie zobaczysz tylko w Home Assistant, pod dzwonkiem.", nt_aw_opt:"Te dwa alarmy możesz wyłączyć osobno:", nt_zw:"Zwykłe wiadomości",
   nt_t:"Powiadomienia na telefon", nt_lead:"Przez aplikację Home Assistant na telefonie. eManager wysyła tylko to, co warto wiedzieć – każdy rodzaj raz.",
   nt_svc:"Telefony", nt_svc_h:"Zaznacz wszystkie, które mają dostawać powiadomienia (aplikacja Home Assistant na każdym telefonie).", nt_off:"— wyłączone —",
   t_fuse:"Główny bezpiecznik (A)", t_fuse_h:"Wartość bezpiecznika przy liczniku (zwykle 60, 80 lub 100 A). Na „Teraz” widać, ile z niego używasz – pasek robi się pomarańczowy od 80% i czerwony od 95%.",
@@ -1046,7 +1049,7 @@ const T = {
   st_edit:"Zmień", st_devices:"Urządzenia i encje",
   st_devices_l:"Z jakich encji Home Assistant korzysta eManager i co teraz pokazują.", st_missing:"brak – wymagane",
   st_notif:"Powiadomienia", st_safe:"Co eManager może zrobić w Home Assistant",
-  st_s1:"Czytać stany i historię encji", st_s2:"Publikować własne czujniki (sensor.emanager_…)", st_s3:"Wysyłać powiadomienia na wybrane telefony",
+  st_s1:"Czytać stany i historię encji", st_s2:"Publikować własne czujniki (sensor.emanager_…)", st_s3:"Wysyłać powiadomienia na wybrane telefony, a awarie bez telefonu do powiadomień Home Assistant",
   st_s4:"Czytać prognozę pogody i słońca", st_s5:"Zmieniać ustawienia falownika, Eddi lub ładowarki – zablokowane w trybach Monitor i Próba",
   mode_trial:"Tryb próby · nic nie zmienia", 
   md_title:"Tryb pracy", md_lead:"Najpierw wybierz, ile eManagerowi wolno. Zmiana działa od razu.",
@@ -1123,7 +1126,7 @@ const T = {
   nd_now:"Bateria jest pełna i około {kw} kW słońca idzie teraz do sieci. To dobra chwila na zmywarkę, pralkę albo suszarkę.",
   nd_plan:"{d} około {kwh} kWh słońca może pójść do sieci, mniej więcej między {od} a {do}. Zmywarkę, pralkę albo suszarkę najlepiej włączyć w tych godzinach.", nd_today:"Dziś", nd_tom:"Jutro",
   nt_obwody:"Obwody: lodówka stanęła, coś bierze wyraźnie więcej albo zostało włączone",
-  nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Alarm baterii (rozbieżność z planem)", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"Błąd liczenia planu",
+  nt_rano:"Rano: czy bateria się naładowała (i ładowania wymuszone)", nt_alarm:"Bateria robi coś innego niż plan", nt_noc:"Wieczorem: plan na noc, koszt jutra i co zmienić w falowniku", nt_olej:"Olej poniżej progu", nt_tydzien:"W poniedziałek: podsumowanie tygodnia", nt_bledy:"eManager nie może policzyć planu",
   nt_time:"Godzina wieczornej wiadomości", nt_oil:"Próg oleju (L)", nt_test:"Wyślij test", nt_saved:"Zapisano.", nt_sent:"Wysłano – sprawdź telefon.", nt_err:"Nie udało się",
   n_tonight:"Dziś w nocy", n_full:"Ładowanie baterii do pełna", n_partial:"Ładowanie tylko do {v}%", n_none:"Bez ładowania z sieci",
   n_full_d:"Jutro mało słońca, a dom zużyje ok. {use} kWh. Bateria naładuje się tanim prądem.",
@@ -1244,9 +1247,9 @@ const T = {
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
   cd_on_ctrl:"Every night it sets when and how hard the battery charges from the grid. Before a sunny day it charges less or not at all.", cd_on_ctrl_p:"Sets grid charging of the battery to the plan: as much as needed, in the cheapest hours.", mode_ctrl:"Control · window and TOU current automatic", 
   md_saved_sterowanie:"Mode: Control – charge window automatic.", inv_auto_lead:"Control mode: eManager sets this itself (right after the calculation).",
-  wr_src_auto:"automatic", nt_zmiany:"Automatic inverter changes (and failures)",
-  nt_freq:"How often about automatic changes", nt_freq_h:"Problems (a loop, an unconfirmed write, Control paused) always straight away.",
-  nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Problems only",
+  wr_src_auto:"automatic", nt_zmiany:"Changes eManager makes by itself",
+  nt_freq:"How often about automatic changes", nt_freq_h:"Only for ordinary changes. Failures always come straight away.",
+  nt_f_kazda:"Every change straight away", nt_f_godzina:"Grouped, at most hourly", nt_f_dzien:"Daily summary (at the evening time)", nt_f_problemy:"Only the important ones: changes made outside eManager and many writes",
   mode_ap:"Monitor · changes only on Apply", mode_trial_ap:"Trial mode · changes only on Apply",
   inv_before_worth:"Saves (next 48 h)",
   zc_t:"Inverter changed outside eManager", zc_seen:"Noticed {t}", zc_q:"eManager goes back to the plan at about {t}", zc_plan:"The plan wants {v}. eManager changes it itself once a second calculation gives the same result.", zc_q2:"eManager goes back to the plan after a second calculation",
@@ -1502,6 +1505,9 @@ const T = {
   r_heat:"Heat: oil vs electricity", r_heat_lead:"What 1 kWh of heat costs – the shorter the bar, the cheaper.",
   r_h_oil:"Oil (boiler)", r_h_imm_c:"Immersion – cheap rate", r_h_imm_p:"Immersion – peak rate", r_h_hp_c:"Heat pump (COP {c}) – cheap rate", r_h_hp_p:"Heat pump (COP {c}) – peak rate",
   r_heat_note:"Oil {p} p/L, boiler efficiency {e}%. Spare solar to the immersion (Eddi) costs what you'd lose in export: {x} p/kWh.",
+  nt_aw:"Failures", nt_aw_l:"Always on, sent straight away. Nothing you switch off below silences them.", nt_aw_more:"What these messages cover",
+  nt_aw_items:"The grid meter, panels or car charger stopped giving readings|The inverter, heat pump, Eddi or charger isn't accepting commands|Control paused or switched off by a safeguard|Battery export or an Axle event cut short by a failure|No electricity prices, a wrong inverter clock, joining an Octopus session failed",
+  nt_aw_phone:"No phone is ticked. You will see failures only in Home Assistant, under the bell.", nt_aw_opt:"You can switch these two alarms off separately:", nt_zw:"Ordinary messages",
   nt_t:"Phone notifications", nt_lead:"Through the Home Assistant app on your phone. eManager only sends what's worth knowing – each kind once.",
   nt_svc:"Phones", nt_svc_h:"Tick every phone that should get notifications (the Home Assistant app on each phone).", nt_off:"— off —",
   t_fuse:"Main fuse (A)", t_fuse_h:"The rating of the main fuse at your meter (usually 60, 80 or 100 A). The Now tab shows how much of it you are using – the bar turns orange from 80% and red from 95%.",
@@ -1520,7 +1526,7 @@ const T = {
   st_edit:"Edit", st_devices:"Devices and entities",
   st_devices_l:"Which Home Assistant entities eManager uses, and what they show right now.", st_missing:"missing – required",
   st_notif:"Notifications", st_safe:"What eManager may do in Home Assistant",
-  st_s1:"Read entity states and history", st_s2:"Publish its own sensors (sensor.emanager_…)", st_s3:"Send notifications to the phones you chose",
+  st_s1:"Read entity states and history", st_s2:"Publish its own sensors (sensor.emanager_…)", st_s3:"Send notifications to the phones you chose, and failures without a phone to Home Assistant's own notifications",
   st_s4:"Read the weather and solar forecast", st_s5:"Change inverter, Eddi or charger settings – blocked in Monitor and Trial modes",
   st_s5c:"Change inverter settings – in Control by itself (charge window and TOU current), with safeguards", st_s5c_p:"Change inverter settings – in Control by itself (grid charging to the plan), with safeguards",
   st_s5a:"Change inverter settings – only when you press Apply and confirm",
@@ -1599,7 +1605,7 @@ const T = {
   nd_now:"The battery is full and about {kw} kW of sun is going to the grid now. A good moment for the dishwasher, washing machine or dryer.",
   nd_plan:"{d} about {kwh} kWh of sun may go to the grid, roughly between {od} and {do}. That is the best time for the dishwasher, washing machine or dryer.", nd_today:"Today", nd_tom:"Tomorrow",
   nt_obwody:"Circuits: the fridge stopped, something uses clearly more or was left on",
-  nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"Battery alarm (doesn't match the plan)", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"Plan calculation error",
+  nt_rano:"Morning: did the battery charge (and any forced charging)", nt_alarm:"The battery does something other than the plan", nt_noc:"Evening: tonight's plan, tomorrow's cost and what to change on the inverter", nt_olej:"Oil below threshold", nt_tydzien:"Monday: weekly summary", nt_bledy:"eManager can't work out the plan",
   nt_time:"Evening message time", nt_oil:"Oil threshold (L)", nt_test:"Send test", nt_saved:"Saved.", nt_sent:"Sent – check your phone.", nt_err:"Failed",
   n_tonight:"Tonight", n_full:"Charging the battery to full", n_partial:"Charging only to {v}%", n_none:"No grid charging",
   n_full_d:"Little sun tomorrow, and the house will use about {use} kWh. The battery fills on the cheap rate.",
@@ -4291,8 +4297,14 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("nadmiar")}${tg("zamiary")}${hasCat("dostawca") || hasCat("wezwania") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
-    <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
+    <div class="field"><label>${esc(tr("nt_aw"))}</label><div class="h">${esc(tr("nt_aw_l"))}</div>
+      <p id="nawphone" class="small" style="color:var(--orange);margin:4px 0" ${chosen.size ? "hidden" : ""}>${esc(tr("nt_aw_phone"))}</p>
+      <details class="how"><summary>${esc(tr("nt_aw_more"))}</summary><ul class="slist">${tr("nt_aw_items").split("|").map((x) => `<li>${icon("check", 15)}<span>${esc(x)}</span></li>`).join("")}</ul></details>
+      <div class="h" style="margin-top:8px">${esc(tr("nt_aw_opt"))}</div></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("alarm")}${tg("bledy")}</div>
+    <div class="field" style="margin-top:8px"><label>${esc(tr("nt_zw"))}</label></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("nadmiar")}${tg("zamiary")}${hasCat("dostawca") || hasCat("wezwania") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("zmiany")}</div>
+    <div class="field" id="nfreqBox" style="border-top:0;margin-top:6px" ${u.zmiany ? "" : "hidden"}><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
       <div class="field" style="border-top:0"><label for="ntime">${esc(tr("nt_time"))}</label><input id="ntime" type="time" value="${esc(u.noc_godz || "21:00")}"></div>
@@ -4306,7 +4318,8 @@ async function loadNotify() {
   // zapis od razu (jak w reszcie Ustawień): odświeżenie strony co 20 s nie może skasować niezapisanego wyboru
   box.onchange = async () => { const b = collect(); let ok = false; try { ok = (await post("api/powiadomienia", b)).ok; } catch (e) {}
     const m = $("#nmsg"); if (m) { m.textContent = ok ? tr("nt_saved") : tr("nt_err"); m.style.color = ok ? "var(--green)" : "var(--red)"; }
-    if (ok) S.notif.ustawienia = b; };
+    if (ok) S.notif.ustawienia = b;
+    const w = $("#nawphone"), q = $("#nfreqBox"); if (w) w.hidden = b.uslugi.length > 0; if (q) q.hidden = !b.zmiany; };
   $("#ntest").onclick = async () => { const p = phones(); if (!p.length) { $("#nmsg").textContent = tr("nt_pick"); return; }
     const r = await post("api/powiadomienia/test", {uslugi: p, jezyk: LANG});
     $("#nmsg").textContent = r.ok ? tr("nt_sent_n", {n: r.wyslano}) : tr("nt_err") + (r.blad ? " (" + r.blad + ")" : ""); };

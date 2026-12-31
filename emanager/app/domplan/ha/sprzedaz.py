@@ -767,7 +767,7 @@ def _close(client, store, cfg, states, now, notice, T: dict, waiting: bool) -> d
         w = T.get("sprzedal_w")
         if T["test"]:
             good = (w or 0) >= 200
-            _notice(notice, "sprzedaz_test:" + T["id"], f"Krótka próba sprzedaży skończona. Do sieci szło najwyżej {w or 0} W. " + ("Działa." if good else "Prąd nie popłynął do sieci.") + " Ustawienia przywrócone.",
+            _notice(notice, ("sprzedaz_test:" if good else "sprzedaz_problem:") + T["id"], f"Krótka próba sprzedaży skończona. Do sieci szło najwyżej {w or 0} W. " + ("Działa." if good else "Prąd nie popłynął do sieci.") + " Ustawienia przywrócone.",
                     f"The short export test is over. At most {w or 0} W went to the grid. " + ("It works." if good else "No power went to the grid.") + " Settings restored.")
         elif T.get("wezwanie"):
             from . import wezwania as WZ
@@ -776,7 +776,7 @@ def _close(client, store, cfg, states, now, notice, T: dict, waiting: bool) -> d
                     f"eManager skończył oddawać prąd na wezwanie Axle ({why['pl']}).{pl} Ustawienia przywrócone.",
                     f"eManager stopped exporting for the Axle event ({why['en']}).{en} Settings restored.")
         else:
-            _notice(notice, "sprzedaz_koniec:" + T["id"], f"eManager skończył sprzedaż z baterii ({why['pl']}). Ustawienia przywrócone.",
+            _notice(notice, ("sprzedaz_problem:" if T.get("powod") in ("licznik", "odczyt", "odmowa", "brak_pradu") else "sprzedaz_koniec:") + T["id"], f"eManager skończył sprzedaż z baterii ({why['pl']}). Ustawienia przywrócone.",
                     f"eManager stopped selling from the battery ({why['en']}). Settings restored.")
         return {"stan": "konczy"}
     last = _dt(T.get("ostatnia"))
