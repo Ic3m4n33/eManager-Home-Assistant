@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version (not released)
+## 0.39.0
 **Plan and inverter writes**
 
 - **Inverter memory, Automatic or Protect:** for every inverter eManager controls, on a tariff with several cheap periods. **Automatic is the default**: eManager always picks the cheapest setting, with no limit on writes. *Protect* lets you choose how many writes a day are allowed: as few as possible, 8, 12 or 20. Automatic wears the inverter's memory faster, so the card shows how long it would last by the reported limits and what moving the hours brings on your own days. Tariffs with one cheap period are unchanged.

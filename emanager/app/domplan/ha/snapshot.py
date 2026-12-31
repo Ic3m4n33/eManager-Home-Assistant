@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text, shown_state
 
-VERSION = "0.38.2"
+VERSION = "0.39.0"
 LANGS = ("pl", "en")
 
 
