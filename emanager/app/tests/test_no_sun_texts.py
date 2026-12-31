@@ -21,6 +21,7 @@ def rows(now, n=48):
 @pytest.mark.parametrize("pv, sun, want", [
     ("0", NOC, "zero"), ("0", DZIEN, "zero"), ("3", DZIEN, "zero"), ("60", DZIEN, None),
     ("unavailable", DZIEN, "brak_pv"), (None, DZIEN, "brak_pv"), ("unknown", None, "brak_pv"),
+    ("unavailable", {"state": "above_horizon", "attributes": {"elevation": 1}}, "zero"), ("unavailable", {"state": "unavailable", "attributes": {}}, "brak_pv"),
     ("unavailable", NOC, "zero")])                                   # falownik śpi w nocy: to nie awaria
 def test_no_sun_is_not_the_same_as_no_reading(pv, sun, want):
     st = {"sensor.load": {"state": "271", "attributes": {}}, "sensor.soc": {"state": "100"}}

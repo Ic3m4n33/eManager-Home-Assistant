@@ -674,6 +674,7 @@ class Store:
                     "blad": self.last_error, "ma_wynik": self.latest is not None,
                     "alarm": getattr(self, "alarm", None),
                     "licznik": getattr(self, "licznik", None),               # główny CT nie podaje odczytów (bezpiecznik.py)
+                    "panele": getattr(self, "panele", None),                 # w dzień brak odczytu mocy paneli (panele.py)
                     "nadmiar": getattr(self, "nadmiar", None),               # słońce idzie do sieci przy pełnej baterii (nadmiar.py)
                     "nadwyzka": getattr(self, "rozdzial", None),             # rozdzielacz nadwyżki słońca (rozdzielacz.py)
                     "falownik_sterownik": getattr(self, "inverter_ctl", None)}

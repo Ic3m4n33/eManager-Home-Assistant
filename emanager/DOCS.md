@@ -799,6 +799,8 @@ You get one warning on screen and one phone message, then a note when readings a
 
 It can't limit the house itself, or the battery if the whole inverter stops answering: a Solis then keeps charging in the hours stored inside it, at the current set earlier. Inverters without a charge power setting in Home Assistant can't be lowered either. Your fuse is always the real protection, so set battery power and car current so that they normally fit together.
 
+**When the panels' power stops being read by day**, the Now tab shows a dash instead of 0 W and eManager starts nothing on surplus sun. After 15 minutes you get one phone message (once a day at most), then a note when the reading is back. At night, with the sun below about 3°, a missing reading is normal for many inverters, so nothing is sent.
+
 #### Inverter and battery on the Now tab
 
 Under the connection load, the **Now** tab shows what your inverter and battery are doing, live and read-only:
