@@ -33,7 +33,8 @@ def _przeplywy(site: SiteSpec, pv, load, delta):
     ac, lim = site.inverter_ac_w / 1000 * SLOT_HOURS, site.export_limit_w / 1000 * SLOT_HOURS
     need, out = np.maximum(delta, 0.0) / b.charge_eff, np.maximum(-delta, 0.0) * b.discharge_eff
     sun = np.minimum(pv, need)
-    net = load - np.minimum(pv - sun + out, ac) + need - sun
+    own, left = np.minimum(b.own_kwh(SLOT_HOURS), pv + need + out), pv - sun + out      # zużycie samego falownika, gdy pracuje
+    net = load - np.minimum(np.maximum(left - own, 0.0), ac) + need - sun + np.maximum(own - left, 0.0)
     return np.maximum(net, 0.0), np.minimum(np.maximum(-net, 0.0), lim), need - sun
 
 
@@ -61,8 +62,9 @@ def plan_odporny(site: SiteSpec, slots: list[Slot], przyszlosci: list[list[Slot]
     for t in range(T - 1, -1, -1):
         s0 = slots[t]
         P, L = pv[t][:, None], ld[t][:, None]
-        nad = np.maximum(P - L, 0.0) * b.charge_eff
-        oddaje = np.minimum(np.minimum(np.maximum(L - P, 0.0), np.maximum(site.inverter_ac_w / 1000 * hours - P, 0.0)) / b.discharge_eff,
+        W = b.own_kwh(hours)
+        nad = np.maximum(P - W - L, 0.0) * b.charge_eff
+        oddaje = np.minimum(np.minimum(np.maximum(L + W - P, 0.0), np.maximum(site.inverter_ac_w / 1000 * hours + W - P, 0.0)) / b.discharge_eff,
                             b.max_discharge_w / 1000 * hours)
         nat = np.minimum(nad, slonce) - np.minimum(oddaje, S - b.min_kwh)
         laduj = np.maximum(czesci[:, None, None] * zmiesci, np.maximum(nat, 0.0))

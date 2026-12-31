@@ -45,7 +45,7 @@ KEYS_EN = {
  "pv_proc_mozliwej": "solar_pct_of_possible", "pv_zakres": "solar_range", "raporty": "reports", "rdzen": "core", "reszta_p": "rest_of_day_p",
  "rodzaj": "kind", "ryzyko": "risk", "samowystarczalnosc": "self_sufficiency_pct", "siec_kwh": "grid_kwh", "skala": "scale",
  "slonce_proc": "sun_pct", "slonce_zakres_proc": "sun_range_pct", "solcast_dzis": "solcast_today", "solcast_jutro": "solcast_tomorrow",
- "sprawnosc_kotla": "boiler_efficiency", "srednia_cena_p": "average_price_p", "stan": "state", "start_proc": "start_pct",
+ "sprawnosc_kotla": "boiler_efficiency", "wlasne_w": "inverter_own_use_w", "srednia_cena_p": "average_price_p", "stan": "state", "start_proc": "start_pct",
  "status_falownika": "inverter_status", "szacunek_miesiac_p": "month_estimate_p", "tanie": "cheap", "tanie_okno": "cheap_window",
  "taryfa": "tariff", "temperatura": "temperature", "teraz": "now", "trwa": "running", "tryb": "mode", "tryby": "working_modes",
  "tydzien": "week", "udzial": "share", "urzadzenia": "devices", "uslugi": "phones", "ustawienia": "settings", "ustawienie": "setting",

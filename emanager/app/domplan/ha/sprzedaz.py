@@ -62,6 +62,7 @@ def blocks(plans: list, site, floor_pct: float, hours: int = 24) -> list[dict]:
     """Sprzedaż z planu (najbliższa doba) → [{od, do, z %, cel %, kwh}]: osobno dla każdej ceny, pełną mocą od początku.
     „cel” to poziom baterii po sprzedaniu zaplanowanej ilości – na nim sprzedaż się kończy, a dom bierze z baterii dalej."""
     from ..brain import _same_price
+    from ..model import SLOT_HOURS
     from ..planner import sell_delta
     cap, out, i, soc = site.battery.capacity_kwh, [], 0, None
     plans = list(plans[:hours * 2])
@@ -77,7 +78,7 @@ def blocks(plans: list, site, floor_pct: float, hours: int = 24) -> list[dict]:
             delta, part = sell_delta(site, p.slot, soc, left, floor)
             if part > 0 and left > 0.01:
                 cel, end = soc + delta * part, p.slot.end
-                left -= -delta * site.battery.discharge_eff - (p.slot.load_kwh - p.slot.pv_kwh)
+                left -= -delta * site.battery.discharge_eff - (p.slot.load_kwh + site.battery.own_kwh(SLOT_HOURS) - p.slot.pv_kwh)
             soc += delta
         if end is not None:
             out.append({"od": run[0].slot.start.strftime("%Y-%m-%dT%H:%M"), "do": end.strftime("%Y-%m-%dT%H:%M"), "z": round(100 * start / cap),

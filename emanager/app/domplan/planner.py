@@ -34,25 +34,31 @@ def slot_flows(site: SiteSpec, slot: Slot, delta_kwh: float,
 
     Hybrid (DC-coupled) model: PV can charge the battery on the DC side, but
     everything leaving the inverter on the AC side is limited to inverter_ac_w.
+    A working inverter also uses a constant power itself (battery.own_w); an idle one (no sun, battery resting) does not.
     """
     b = site.battery
     ac_cap = site.inverter_ac_w / 1000 * hours
     export_cap = site.export_limit_w / 1000 * hours
     pv, load = slot.pv_kwh, slot.load_kwh
-    grid_to_bat = 0.0
+    grid_to_bat = rest = 0.0
+    own = b.own_kwh(hours)
 
     if delta_kwh > 0:
         need = delta_kwh / b.charge_eff
         pv_to_bat = min(pv, need)
         grid_to_bat = need - pv_to_bat
-        ac_out = min(pv - pv_to_bat, ac_cap)
-        curtailed = (pv - pv_to_bat) - ac_out
+        own = min(own, pv + need)                # gdy energii przepływa mniej, falownik pracował tylko chwilę
+        left = max(pv - pv_to_bat - own, 0.0)
+        rest = max(own - (pv - pv_to_bat), 0.0)  # czego nie dało słońce, falownik bierze z sieci
+        ac_out = min(left, ac_cap)
+        curtailed = left - ac_out
     else:
         out = -delta_kwh * b.discharge_eff
-        ac_out = min(pv + out, ac_cap)
-        curtailed = max(pv + out - ac_cap, 0.0)  # (only PV is ever really curtailed)
+        left = pv + out - min(own, pv + out)
+        ac_out = min(left, ac_cap)
+        curtailed = max(left - ac_cap, 0.0)  # (only PV is ever really curtailed)
 
-    net = load - ac_out + grid_to_bat
+    net = load - ac_out + grid_to_bat + rest
     imp = max(net, 0.0)
     exp = max(-net, 0.0)
     if exp > export_cap:
@@ -66,12 +72,13 @@ def natural_delta(site: SiteSpec, slot: Slot, soc_kwh: float,
     """What plain self-use would do to the battery this slot."""
     b = site.battery
     max_dis = (b.max_discharge_w if max_discharge_w is None else max_discharge_w) / 1000 * hours
-    surplus = slot.pv_kwh - slot.load_kwh
+    own = b.own_kwh(hours)                                     # pracujący falownik sam też zużywa prąd
+    surplus = slot.pv_kwh - own - slot.load_kwh
     if surplus >= 0:
         stored = min(surplus * b.charge_eff, b.charge_gain(soc_kwh, b.max_charge_w, hours))
         return min(stored, b.capacity_kwh - soc_kwh)
     # falownik odda na dom najwyżej swoją moc AC, a słońce zajmuje jej część – więcej bateria nie oddaje
-    out = min(-surplus, max(site.inverter_ac_w / 1000 * hours - slot.pv_kwh, 0.0))
+    out = min(-surplus, max(site.inverter_ac_w / 1000 * hours + own - slot.pv_kwh, 0.0))
     stored_out = min(out / b.discharge_eff, max_dis)
     return -min(stored_out, max(soc_kwh - b.min_kwh, 0.0))     # poniżej rezerwy bateria stoi (nie ładuje się sama)
 
@@ -80,8 +87,9 @@ def sell_delta(site: SiteSpec, slot: Slot, soc_kwh: float, left_kwh: float, floo
     """Sprzedaż z baterii pełną mocą w tej półgodzinie → (zmiana energii w baterii, jaka część półgodziny wystarczy).
     left_kwh – ile jeszcze ma pójść do sieci; bateria zasila przy tym dom i nie schodzi sprzedażą poniżej floor_kwh."""
     b, hours = site.battery, SLOT_HOURS
-    need = slot.load_kwh - slot.pv_kwh
-    out = min(b.max_discharge_w / 1000 * hours * b.discharge_eff, max(site.inverter_ac_w / 1000 * hours - slot.pv_kwh, 0.0),
+    own = b.own_kwh(hours)
+    need = slot.load_kwh + own - slot.pv_kwh
+    out = min(b.max_discharge_w / 1000 * hours * b.discharge_eff, max(site.inverter_ac_w / 1000 * hours + own - slot.pv_kwh, 0.0),
               max(soc_kwh - max(b.min_kwh, floor_kwh), 0.0) * b.discharge_eff)
     top = min(out - need, site.export_limit_w / 1000 * hours)
     if top <= 1e-6 or left_kwh <= 1e-6:
@@ -110,14 +118,15 @@ def end_worth(site: SiteSpec, slots: list[Slot]):
     day = slots[-48:] if len(slots) >= 48 else []
     limit = cheap + 0.25 * (top - cheap)
     sun = left_sun = after = 0.0
+    own = b.own_kwh(SLOT_HOURS)                      # w drogich godzinach falownik pracuje: jego zużycie też pokrywa bateria
     for s in day:
         if s.import_p <= limit:
             break                                    # znów tani prąd
-        if s.pv_kwh > s.load_kwh:                    # słońce ładuje baterię: ta energia pokryje najpierw to, co po nim
-            sun += (s.pv_kwh - s.load_kwh) * b.charge_eff
-            left_sun += (s.pv_kwh - s.load_kwh) * b.charge_eff
+        if s.pv_kwh > s.load_kwh + own:              # słońce ładuje baterię: ta energia pokryje najpierw to, co po nim
+            sun += (s.pv_kwh - own - s.load_kwh) * b.charge_eff
+            left_sun += (s.pv_kwh - own - s.load_kwh) * b.charge_eff
             continue
-        kwh = min((s.load_kwh - s.pv_kwh) / b.discharge_eff, max_dis)
+        kwh = min((s.load_kwh + own - s.pv_kwh) / b.discharge_eff, max_dis)
         own = min(left_sun, kwh)
         left_sun, kwh = left_sun - own, kwh - own
         if sun:                                      # przez słońce przetrwa tylko tyle, ile zmieści się obok niego
@@ -127,8 +136,8 @@ def end_worth(site: SiteSpec, slots: list[Slot]):
             steps.append((kwh, max(0.0, (s.import_p - cheap) * b.discharge_eff - wear)))
     dear = [s for s in day if s.import_p > limit]     # drogie godziny następnej doby: na nie ładuje się bateria w nocy
     if dear:
-        surplus = sum(max(0.0, s.pv_kwh - s.load_kwh) for s in dear) * b.charge_eff    # tyle miejsca zajmie słońce
-        need = sum(max(0.0, s.load_kwh - s.pv_kwh) for s in dear) / b.discharge_eff - surplus
+        surplus = sum(max(0.0, s.pv_kwh - own - s.load_kwh) for s in dear) * b.charge_eff    # tyle miejsca zajmie słońce
+        need = sum(max(0.0, s.load_kwh + own - s.pv_kwh) for s in dear) / b.discharge_eff - surplus
         short = need > 0
         room = b.capacity_kwh - b.min_kwh - surplus if short else 0.0
         use = sum(s.import_p for s in dear) / len(dear) * b.discharge_eff - wear      # ile da w drogich godzinach
@@ -248,7 +257,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         blocked = bool(cfg.normal_blocks_discharge and cfg.normal_blocks_discharge(slot))
         entry_cost = [cfg.entry_penalty_p[st] + (cfg.extra_entry_penalty(slot, st)
                       if cfg.extra_entry_penalty else 0.0) for st in states]
-        ac_room = max(ac_cap - slot.pv_kwh, 0.0)
+        ac_room = max(ac_cap + b.own_kwh(SLOT_HOURS) - slot.pv_kwh, 0.0)
         can_charge = not cfg.charge_allowed or cfg.charge_allowed(slot)
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
         lo_exp = max(lo, math.ceil(cfg.floor_kwh(slot) / STEP_KWH - 1e-6))

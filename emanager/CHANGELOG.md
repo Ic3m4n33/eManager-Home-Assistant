@@ -8,6 +8,12 @@
 - **Settings, Notifications** has a separate *Failures* block. Two alarms keep their own switches: the battery does something other than the plan, and eManager can't work out the plan. Your saved choices stay.
 - On Android, failures use their own channel, *eManager alarm*, so they can have their own sound.
 
+**The plan counts what the inverter uses itself**
+
+- **A working inverter needs power of its own,** on top of the percentage losses. In one home this was about 140 W all evening, 1.5 to 2 kWh a day that the plan didn't see: the cost came out too low and the battery ran down sooner than planned. The plan now adds it whenever the inverter is working, and not when the battery rests at night.
+- **It is measured in each home,** from evenings when only the battery powers the house, so it fits any inverter. It takes a battery power sensor and at least 3 evenings. Until then the plan counts as before, and *Settings, Inverter now* says so. If a sensor fails or the readings don't agree, the last good measurement stays.
+- After the first measurement the expected cost goes up once, because it is closer to what you really pay.
+
 **Fixed along the way**
 
 - Failures of selling from the battery could wait for the summary or not be sent at all.

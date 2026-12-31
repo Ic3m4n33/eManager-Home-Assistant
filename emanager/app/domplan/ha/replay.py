@@ -245,5 +245,5 @@ def pamiec(args: tuple, toczone: bool, wynik: dict, today: datetime, czesto: boo
 def _eff(cfg) -> dict:
     """Sprawność baterii w planie: zmierzona (Raporty → Bateria), a do czasu pomiarów – domyślna 95% × 95%."""
     from .capacity import plan_efficiency
-    e, w = plan_efficiency(getattr(cfg, "battery_rt", None)), getattr(cfg, "battery_taper", None)
-    return ({"charge_eff": e, "discharge_eff": e} if e else {}) | ({"taper": tuple(w)} if w else {})
+    e, w, o = plan_efficiency(getattr(cfg, "battery_rt", None)), getattr(cfg, "battery_taper", None), getattr(cfg, "battery_own_w", None)
+    return ({"charge_eff": e, "discharge_eff": e} if e else {}) | ({"taper": tuple(w)} if w else {}) | ({"own_w": o} if o else {})

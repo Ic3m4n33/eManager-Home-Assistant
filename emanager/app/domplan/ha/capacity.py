@@ -125,6 +125,36 @@ def plan_efficiency(rt: float | None) -> float | None:
     return round(min(0.98, max(0.85, (rt * INV_RT) ** 0.5)), 3)
 
 
+# ---- ile prądu zużywa sam falownik ------------------------------------------------------------------------------
+# Gdy bateria zasila dom, wychodzi z niej więcej, niż dom zużywa, także przy małym poborze: falownik sam potrzebuje stałej mocy.
+# Każdy model innej, więc mierzymy ją w tym domu, a nie wpisujemy jednej dla wszystkich.
+OWN_SLOTS, OWN_DAYS = 6, 3             # tyle półgodzin w dniu i tyle dni musi to pokazać
+OWN_MAX_W = 300.0                      # więcej (albo > 3 % mocy dużego falownika) to nie falownik, tylko niezgodne czujniki
+OWN_ODD_W = (-100.0, 600.0)            # taka pojedyncza półgodzina to sprzedaż, auto poza czujnikiem domu albo zły odczyt
+
+
+def own_use(rows: list, min_pct: float = 20.0, inverter_w: float | None = None) -> float | None:
+    """rows: ciemne półgodziny poza tanią taryfą (dzień, kWh z baterii, kWh domu, % na początku, % na końcu, licznik (pobór, oddanie) albo None)
+    → stała moc w W, której nie tłumaczą straty procentowe; 0 = nic ponad nie; None = za mało danych albo czujniki się nie zgadzają.
+    Liczy się tylko czas, gdy dom zasilała sama bateria. Mediana dni: jeden dziwny wieczór niczego nie zmienia."""
+    by: dict = {}
+    for day, bat, load, s0, s1, m in rows:
+        if any(x is None or x != x for x in (bat, load, s0, s1)) or load <= 0.01 or bat < load:
+            continue
+        if s1 > s0 or s1 <= min_pct + 2 or (m and max(m) > 0.05):
+            continue
+        w = (bat - load / INV_RT ** 0.5) * 2000
+        if OWN_ODD_W[0] <= w <= OWN_ODD_W[1]:
+            by.setdefault(day, []).append(w)
+    days = [statistics.mean(v) for v in by.values() if len(v) >= OWN_SLOTS]
+    if len(days) < OWN_DAYS:
+        return None
+    w = statistics.median(days)
+    if w > max(OWN_MAX_W, 0.03 * (inverter_w or 0)):
+        return None
+    return max(0.0, round(w / 5) * 5.0) if w >= 10 else 0.0
+
+
 def from_history(energy_kwh: list, soc_start: list) -> dict | None:
     """energy_kwh[i]: |energia| baterii w półgodzinie i (kWh); soc_start[i]: % na początku półgodziny i
     (o jeden element dłuższa lista – ostatni to % na końcu)."""

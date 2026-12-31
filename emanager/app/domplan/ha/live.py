@@ -113,6 +113,7 @@ class LiveResult:
     oil_now: float | None = None                        # litry w zbiorniku teraz
     oil_days_n: int = 0                                 # ile dni historii zużycia oleju jest
     inverter_status: str | None = None                  # tekst stanu falownika (z integracji), jeśli wskazany
+    own_w: float | None = None                          # zmierzone zużycie własne falownika (capacity.own_use)
     capacity_found: dict | None = None                  # wykryta pojemność baterii (z encji albo z pomiarów)
     min_inverter: float | None = None                   # minimalny poziom baterii odczytany z falownika (%)
     inverter_view: dict | None = None                   # „Falownik teraz”: ustawienia z falownika + z czym liczy plan
@@ -458,7 +459,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
 
     # ---- 6. mózg: kandydaci × scenariusze → decyzja
     # limity BMS (0.12.1): gdy bateria pozwala TERAZ na mniej niż falownik (zimno), plan liczy z mniejszym
-    soc_hist, inv_changes, capacity, meter, taper, moc_w = _history_extras(client, cfg, tz, starts, now, cache_path, pv)
+    soc_hist, inv_changes, capacity, meter, taper, moc_w, own_w = _history_extras(client, cfg, tz, starts, now, cache_path, pv, load)
     cfg = replace(cfg, battery_taper=taper, battery_moc_w=moc_w)              # prawie pełna bateria ładuje się wolniej – tak, jak naprawdę było ostatnimi nocami
     lim_bat, lim_site = power_limits(cfg)                  # limity mocy z ustawień (puste = Solis RHI-3K)
     volts = D._num((states.get((E.inverter or {}).get("napiecie_baterii") or "") or {}).get("state"))
@@ -738,7 +739,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      risk_used=risk, solar_err=float(solar_err), pv_band=band,
                      pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost, meter=meter or {},
                      oil_now=oil_now, oil_days_n=len(oil_days),
-                     capacity_found=capacity, options_how=options_how, charge_report=report, min_inverter=min_inv,
+                     capacity_found=capacity, own_w=own_w, options_how=options_how, charge_report=report, min_inverter=min_inv,
                      inverter_view=inverter_view(cfg, E.inverter or {}, states, site, min_inv, bms, m_bat),
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
@@ -1246,12 +1247,12 @@ def _debug_lines(snap: dict) -> dict:
     return out
 
 
-def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
+def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None):
     """% baterii na początku każdego slotu (8 dni) i liczba zmian ustawień falownika dzień po dniu –
     potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod innym programem)."""
     E = cfg.entities
     tail = starts[-8 * D.SLOTS_PER_DAY:]
-    soc_hist, changes, capacity, meter, taper, moc_w = [], {}, None, {}, (), None
+    soc_hist, changes, capacity, meter, taper, moc_w, own_w = [], {}, None, {}, (), None, None
     try:
         cache = SlotCache(cache_path)
         key = E.soc + "@start"
@@ -1275,7 +1276,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
         vals = cache.get(key, tail)
         soc_hist = [(t, None if np.isnan(v) else float(v)) for t, v in zip(tail, vals)]
         dark = {t: p < 0.05 for t, p in zip(starts, pv)} if pv is not None else {}
-        since = getattr(cfg, "battery_since", None) or ""
+        since = since0 = getattr(cfg, "battery_since", None) or ""
         nights = [i for i, t in enumerate(tail) if dark.get(t, True) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since
                   and in_window(t.time(), *cfg.cheap_window)]
         tempo = {b: [(tail[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, tail)]}
@@ -1315,6 +1316,12 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
             vi = _counter_slots(client, cache, mi, "energia_import_dzis", tail, now, tz, units.get(mi))
             ve = _counter_slots(client, cache, me, "energia_eksport_dzis", tail, now, tz, units.get(me))
             meter = {t: (float(a), float(b)) for t, a, b in zip(tail, vi, ve) if not (np.isnan(a) or np.isnan(b))}
+        if bp and load is not None:                           # ile zużywa sam falownik: ciemne, drogie godziny z pełnych dni
+            n = len(tail)
+            own_w = CP.own_use([(t.date(), ev[i], load[-n:][i], soc_hist[i][1], soc_hist[i + 1][1], meter.get(t)) for i, t in enumerate(tail[:-1])
+                                if dark.get(t) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since0
+                                and not in_window(t.time(), *cfg.cheap_window)],
+                               getattr(cfg, "battery_min_pct", 20.0), getattr(cfg, "inverter_ac_w", None))
         inv_ids = [e for e in (E.inverter or {}).values() if e and e.split(".")[0] in ("number", "select", "time")]
         if inv_ids:
             h = client.history(inv_ids, tail[0].replace(tzinfo=tz), now.replace(tzinfo=tz))
@@ -1330,7 +1337,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None):
                     prev = v
     except Exception:  # noqa: BLE001 – dodatki do porównań nie mogą zatrzymać planu
         pass
-    return soc_hist, changes, capacity, meter, taper, moc_w
+    return soc_hist, changes, capacity, meter, taper, moc_w, own_w
 
 
 MAX_SLOT_KWH = 15.0      # więcej w pół godziny to błąd odczytu licznika (np. chwilowe zero), nie zużycie
@@ -2416,8 +2423,8 @@ if __name__ == "__main__":
 def _eff(cfg) -> dict:
     """Sprawność baterii w planie: zmierzona (Raporty → Bateria), a do czasu pomiarów – domyślna 95% × 95%."""
     from .capacity import plan_efficiency
-    e, w = plan_efficiency(getattr(cfg, "battery_rt", None)), getattr(cfg, "battery_taper", None)
-    return ({"charge_eff": e, "discharge_eff": e} if e else {}) | ({"taper": tuple(w)} if w else {})
+    e, w, o = plan_efficiency(getattr(cfg, "battery_rt", None)), getattr(cfg, "battery_taper", None), getattr(cfg, "battery_own_w", None)
+    return ({"charge_eff": e, "discharge_eff": e} if e else {}) | ({"taper": tuple(w)} if w else {}) | ({"own_w": o} if o else {})
 
 
 # Widok „Falownik teraz” (Ustawienia): co jest ustawione w falowniku i z czym liczy plan eManager.
@@ -2459,7 +2466,7 @@ def inverter_view(cfg, inv: dict, states: dict, site, min_inv, bms, from_inv=())
             "wyjscie_ac_w": round(site.inverter_ac_w), "wyjscie_zrodlo": "ustawienie" if getattr(cfg, "inverter_ac_w", None) else "domyslne",
             "eksport_w": round(site.export_limit_w), "eksport_zrodlo": "ustawienie" if getattr(cfg, "export_limit_w", None) else "domyslne",
             "wolniej": [[round(p), round(w)] for p, w in b.taper if w < b.max_charge_w],
-            "sprawnosc_proc": round(100 * b.charge_eff * b.discharge_eff), "zuzycie_p_kwh": b.wear_p_per_kwh, "zuzycie_szacunek": zuzycie_szacowane(cfg)}
+            "sprawnosc_proc": round(100 * b.charge_eff * b.discharge_eff), "wlasne_w": round(b.own_w) if getattr(cfg, "battery_own_w", None) is not None else None, "zuzycie_p_kwh": b.wear_p_per_kwh, "zuzycie_szacunek": zuzycie_szacowane(cfg)}
     return {"odczyty": rows, "plan": plan, "zapis": [{"rola": r, "encja": inv.get(r)} for r in WRITABLE if inv.get(r)]}
 
 
@@ -2502,4 +2509,7 @@ def _with_measured_rt(cfg, store):
     except Exception:  # noqa: BLE001
         return cfg
     rt = next((r.get("sprawnosc") for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("sprawnosc")), None)
-    return replace(cfg, battery_rt=rt) if rt != getattr(cfg, "battery_rt", None) else cfg
+    # ostatni dobry pomiar zostaje, gdy czujnik zamilknie: falownik zużywa wtedy tyle samo co przedtem
+    own = next((r["wlasne_w"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("wlasne_w") is not None), None)
+    same = rt == getattr(cfg, "battery_rt", None) and own == getattr(cfg, "battery_own_w", None)
+    return cfg if same else replace(cfg, battery_rt=rt, battery_own_w=own)

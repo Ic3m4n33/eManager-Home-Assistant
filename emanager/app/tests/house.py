@@ -37,7 +37,8 @@ def config(lang="en", **kw):
 class House:
     """Historia co 5 minut z półgodzin {czas: (zużycie kWh, słońce kWh)}; bateria i liczniki liczone jak w prawdziwym falowniku."""
 
-    def __init__(self, halves, solcast, soc=60.0, socs=None, window=(1, 8)):
+    def __init__(self, halves, solcast, soc=60.0, socs=None, window=(1, 8), own=0.0):
+        # own: ile watów zużywa sam falownik, gdy pracuje
         self.rows, self.solcast, self.window, self.now, self.out, self.key = [], solcast, window, None, {}, None
         imp = exp = 0.0
         lim, h = 200, 1 / 12
@@ -54,12 +55,12 @@ class House:
                 if window[0] <= t.hour < window[1]:
                     bat = min(62.5, lim or 0) * 52 if soc < 100 else 0.0
                     grid = ld - pv + bat / 0.93
-                elif ld > pv:
-                    bat = -min((ld - pv) / 0.9, 3200) if soc > 10 else 0.0
-                    grid = ld - pv + bat * 0.9
+                elif ld + own > pv:
+                    bat = -min((ld - pv) / 0.9 + own, 3200) if soc > 10 else 0.0
+                    grid = ld - pv + (bat + own) * 0.9 if bat else ld - max(0.0, pv - own)
                 else:
-                    bat = min(pv - ld, lim * 52) if soc < 100 else 0.0
-                    grid = ld - pv + bat
+                    bat = min(pv - own - ld, lim * 52) if soc < 100 else 0.0
+                    grid = ld + own - pv + bat
                 soc = min(100.0, max(10.0, soc + bat * h / 10 / CAP))
                 imp, exp = imp + max(0, grid) * h / 1000, exp + max(0, -grid) * h / 1000
                 self.rows.append((t.replace(tzinfo=timezone.utc), {

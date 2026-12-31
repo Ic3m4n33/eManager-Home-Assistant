@@ -38,7 +38,9 @@ def _reports(res, cfg, store) -> dict | None:
         store.record_halves(RP.halves(getattr(res, "actual", None), getattr(res, "soc_hist", None), getattr(res, "meter", None), getattr(res, "osobno", None)))
         cap = getattr(res, "capacity_found", None)
         extra = {res.now.strftime("%Y-%m-%d"): {"pojemnosc_kwh": cap["kwh"], **({"sprawnosc": cap["sprawnosc"]} if cap.get("sprawnosc") else {})}} \
-            if cap and cap.get("zrodlo") == "pomiary" else None
+            if cap and cap.get("zrodlo") == "pomiary" else {}
+        if (own := getattr(res, "own_w", None)) is not None:
+            extra.setdefault(res.now.strftime("%Y-%m-%d"), {})["wlasne_w"] = own
         store.record_days(days, extra)
         all_days = store.days_copy()
     else:

@@ -40,12 +40,20 @@ class BatterySpec:
     discharge_eff: float = 0.95
     wear_p_per_kwh: float = 0.0     # zużycie baterii: pensy za każdą kWh włożoną LUB wyjętą (0 = nie liczymy)
 
+    # Prąd, który zużywa sam falownik, dopóki pracuje (dom na baterii, słońce albo ładowanie): stała moc obok strat
+    # procentowych. Zmierzony w tym domu (ha/capacity.own_use); 0 = jeszcze nie wiadomo, plan liczy bez niego.
+    own_w: float = 0.0
+
     # prawie pełna bateria przyjmuje mniej: ((od ilu %, najwyżej tyle W), …) rosnąco; puste = zawsze pełna moc
     taper: tuple = ()
 
     @property
     def min_kwh(self) -> float:
         return self.capacity_kwh * self.reserve_pct / 100
+
+    def own_kwh(self, hours: float) -> float:
+        """Ile zużyje sam falownik przez ten czas, gdy pracuje."""
+        return self.own_w / 1000 * hours
 
     def _bands(self, soc_kwh: float, power_w: float):
         """Kolejne odcinki ładowania od danego poziomu: (dokąd w kWh, ile kWh na godzinę przybywa)."""
