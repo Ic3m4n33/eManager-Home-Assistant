@@ -62,3 +62,10 @@ def test_tonight_card_in_real_situations(server):
     r = subprocess.run([NODE, str(HERE / "tonight_card.js"), server], capture_output=True, text=True, timeout=280,
                        env={**os.environ, "PLAYWRIGHT": MODULE})
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not READY, reason="brak node z Playwright (ustaw PLAYWRIGHT) – karty słońca i wody w nocy NIE zostały sprawdzone")
+def test_sun_and_water_cards_at_night(server):
+    r = subprocess.run([NODE, str(HERE / "night_cards.js"), server], capture_output=True, text=True, timeout=280,
+                       env={**os.environ, "PLAYWRIGHT": MODULE})
+    assert r.returncode == 0, r.stdout + r.stderr

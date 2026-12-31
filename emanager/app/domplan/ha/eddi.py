@@ -26,7 +26,7 @@ from . import tryby as TR
 from .adapter import in_window
 from .data import _num, pct
 from .ev import _entry          # ten sam format wpisu do śladu „Zmiany”
-from .flow import bez_slonca, solar_surplus_w, temperature
+from .flow import bez_slonca, noc, solar_surplus_w, temperature
 
 # Nazwy opcji trybu Eddi w różnych wersjach integracji (bierzemy pierwszą, która pasuje do odczytanych opcji)
 ON_OPTIONS = ("Normal", "On", "Boost", "Auto")
@@ -49,6 +49,7 @@ BACK_MIN, BACK_W, BACK_H = 5, 800, 6   # po przelotnej chmurze wraca już po tyl
                            # co najmniej tyle W; w taki dzień wolno do 6 przełączeń na godzinę
 MIN_ON_MIN = 20            # raz włączona grzeje co najmniej tyle (chyba że pobór z sieci, z baterii albo bateria <90%)
 MIN_OFF_MIN = 10           # raz zatrzymana stoi co najmniej tyle, zanim znów się włączy
+BRAK_S = 300                # po tylu sekundach bez odpowiedzi Eddi karta mówi o braku połączenia
 MAX_SWITCH_H = 4           # najwyżej tyle przełączeń na godzinę – potem trzymamy stan (zabezpieczenie przed „pętlą”)
 KEEP_MIN = 30              # ile minut próbek trzymamy w pamięci
 TEMP_MIN, TEMP_HIST = 50.0, 3.0   # Komfort: cel nocnego dogrzewania (°C) i o ile woda musi być chłodniejsza, żeby zacząć
@@ -162,6 +163,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     options = (st.get("attributes") or {}).get("options") or []
     cur = st.get("state")
     if cur in (None, "", "unavailable", "unknown"):       # integracja grzałki chwilowo bez danych – nic nie zapisujemy
+        T = _mem(store)
+        T.setdefault("brak_od", now)
+        if (now - T["brak_od"]).total_seconds() >= BRAK_S:      # dłużej niż mignięcie: karta mówi o tym także w nocy, zamiast pokazywać stary stan
+            store.eddi_update(stan="niedostepna", bez_slonca=None, teraz_w=None, siec_w=None, dom_w=None, grzalka_w=None, blad=False)
         return {"stan": "niedostepna"}                    # (inaczej „unavailable” wyglądało jak „wyłączona” i szedł zapis)
     on_opt, off_opt = _pick(options, ON_OPTIONS), _pick(options, OFF_OPTIONS)
     if not on_opt or not off_opt:                         # nieznane opcje trybu – nie ryzykujemy zapisu
@@ -172,6 +177,8 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     wc = (snap or {}).get("ciepla_woda_ster") or {}
     soc = pct((states.get(cfg.entities.soc) or {}).get("state"))
     T = _mem(store)
+    T.pop("brak_od", None)
+    T["noc"] = noc(flow, now, T.get("noc", False))
     optimistic = bool(wc.get("gate"))
     is_on = cur is not None and str(cur).lower() == str(on_opt).lower()
     lv = live_view(flow, devices, d)
@@ -256,7 +263,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     from . import woda as WO                                  # ile kWh mieści zbiornik i przy ilu °C grzałka sama kończy
     WO.ucz(store, T, WO.temperatura(d, states), lv["grzalka"], is_on, exp_avg)
     r1 = lambda v: None if v is None else round(v)   # noqa: E731
-    store.eddi_update(stan=why, tryb=want, bez_slonca=lv["bez"], nadwyzka=wc.get("solar_kwh"),
+    store.eddi_update(stan=why, tryb=want, bez_slonca=lv["bez"], noc=T["noc"], blad=T.get("bledy", 0) >= 3 and str(cur).lower() != str(want).lower(), nadwyzka=wc.get("solar_kwh"),
                       teraz_w=r1(_win(T, "nadw", now, ON_WIN) if lv["nadwyzka_w"] is not None else None),
                       siec_w=r1(_win(T, "siec", now, OFF_WIN) if lv["siec"] is not None else None),
                       dom_w=r1(lv["dom"]), grzalka_w=r1(lv["grzalka"]))

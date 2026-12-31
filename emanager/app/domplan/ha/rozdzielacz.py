@@ -19,7 +19,7 @@ from . import bilans as BL
 from . import tryby as TR
 from .capacity import wear_p_per_kwh
 from .data import _num, pct
-from .flow import bez_slonca
+from .flow import bez_slonca, noc
 
 MODES = ("proba", "sterowanie")
 ORDERS = ("oplacalnosc", "auto", "woda")
@@ -129,6 +129,7 @@ class Pamiec:
     """Pamięć między minutami (po restarcie liczymy od nowa: auto czeka START_MIN)."""
 
     def __init__(self):
+        self.noc = False
         self.pula, self.krotko, self.jedzie, self.zimna, self.pelna_do, self.kolej, self.historia, self.ost = [], 0, False, 0, None, [], [], None
         self.goraca = self.przed = False
         self.fazy = 1
@@ -190,6 +191,7 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     car = next((x for x in cars if EV.wants_solar(EV.widok(store, devices, x), cfg, x, states, now)), cars[0] if cars else None)
     out = {**ust, "bilans": b.widok(), "auto": bool(car), "woda": bool(heater), "czas": now.strftime("%Y-%m-%dT%H:%M"),
            "steruje": ust["tryb"] == glob == "sterowanie", "przydzial": None, "historia": M.historia}
+    out["noc"] = M.noc = noc(flow, now, M.noc)            # w nocy karta znika z Teraz, a przebieg dnia jest w Dlaczego
     temp = next((x.get("temp") for x in flow.get("urzadzenia") or [] if heater and x.get("id") == heater.get("id")), None)
     tryb_grz = str((states.get(((heater or {}).get("encje") or {}).get("tryb_pracy")) or {}).get("state") or "")
     # grzałka „Normal”, słońce idzie do sieci, a ona nic nie bierze → woda osiągnęła temperaturę termostatu

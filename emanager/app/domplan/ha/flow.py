@@ -362,6 +362,14 @@ def bez_slonca(flow: dict | None) -> str | None:
     return "zero" if (_num(f.get("pv")) or 0.0) < PV_ZERO_W else None
 
 
+def noc(flow: dict | None, now: datetime, byla: bool = False) -> bool:
+    """Noc: jest ciemno i panele nie dają prądu, więc o nadwyżce słońca nie ma co mówić. 0 W albo brak odczytu w dzień to nie noc.
+    Rano noc kończy się dopiero przy 50 W, żeby karty nie migały o świcie. Bez encji sun.sun: tylko 21:00–5:00."""
+    f = flow or {}
+    ciemno = f.get("ciemno") if f.get("slonce_znane") else now.hour >= 21 or now.hour < 5
+    return bool(ciemno) and (_num(f.get("pv")) or 0.0) < (50 if byla else PV_ZERO_W)
+
+
 def solar_surplus_w(flow: dict | None, own_w: float = 0.0) -> float | None:
     """Nadwyżka ze SŁOŃCA (W): to, co bez tego odbiornika (own_w – ile sam teraz bierze) szłoby do sieci, minus to, co oddaje
     bateria, i nigdy więcej, niż dają panele. Prąd z baterii (np. sprzedaż do sieci) to nie nadwyżka. Ujemna = pobór z sieci.

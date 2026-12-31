@@ -99,6 +99,7 @@ a.btn{text-decoration:none}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
 .row:first-of-type{border-top:0}
 .row.near{justify-content:flex-start;flex-wrap:wrap;gap:2px 10px}      /* wartość tuż za opisem, nie na drugim końcu karty */
+#sunPast .tl{grid-template-columns:auto 1fr;gap:12px} #sunPast .tt{width:auto;min-width:0;flex:none}
 .nfacts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-top:10px}
 .nfacts>div{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--fill2);min-width:0}
 .nfacts span{font-size:11.5px;color:var(--text3)} .nfacts>div{justify-content:space-between}
@@ -771,7 +772,7 @@ const T = {
   pv_brak:"Panele nie podają odczytu mocy od {t}, więc nie widać, ile daje słońce. Dopóki odczyt nie wróci, eManager nie włącza niczego na nadwyżce słońca. Sprawdź falownik i jego połączenie z Home Assistant.",
   wd_zero:"wstrzymana – panele nie dają teraz prądu", wd_brak_pv:"wstrzymana – nie ma odczytu mocy paneli", wd_on_zero:"włączona, ale panele nie dają teraz prądu", wd_on_brak_pv:"włączona, ale nie ma odczytu mocy paneli",
   wd_live0:"dom {d} · słońce {s} · sieć {g} · grzałka {h}",
-  wd_title:"Ciepła woda", wd_tani_prad:"dogrzewa się tanim prądem (tryb Komfort)",
+  wd_title:"Ciepła woda", wd_niedostepna:"brak połączenia z Eddi, więc eManager nie może nią teraz sterować. Sprawdź Eddi i jej integrację w Home Assistant.", wd_sama:"grzeje się teraz, ale nie włączył jej eManager. Jeśli to nie Ty, sprawdź harmonogram w aplikacji myenergi.", wd_blad:"Eddi nie przyjmuje zmiany trybu. Sprawdź ją w aplikacji myenergi; eManager próbuje dalej.", wd_tani_prad:"dogrzewa się tanim prądem (tryb Komfort)",
   wd_slonce:"bierze nadwyżkę słońca na wodę · ok. {k} kWh", wd_bateria:"wstrzymana – najpierw ładuje się bateria", wd_czeka:"wstrzymana – za mało słońca ponad zużycie domu", ct_brak:"Główny czujnik prądu (CT) nie podaje odczytów od {t}, więc nie widać, ile dom bierze z sieci. {co} Sprawdź falownik albo licznik i jego połączenie z Home Assistant.", wd_odczyty:"wstrzymana – główny czujnik prądu (CT) nie podaje odczytów", wd_pobor:"wstrzymana – szedł prąd z sieci, wróci przy nadwyżce słońca", wd_z_baterii:"wstrzymana – grzała z baterii, nie ze słońca", wd_sprzedaz:"wstrzymana na czas sprzedaży z baterii", wd_kolej:"wstrzymana – to słońce bardziej opłaca się gdzie indziej", 
   ct_yes:"Włącz Sterowanie",
   ct_lim:"Limit zapisów dziennie", ct_used:"dziś: {n} z {l}", ct_lim_d:"Każdy zapis zużywa pamięć falownika (EEPROM). Pełna zmiana okna to najwyżej 4 wartości; zwykle 2. Po limicie – tylko rada i powiadomienie.",
@@ -1081,7 +1082,7 @@ const T = {
   sn_proba:"Próba", sn_sterowanie:"Decyduje", sn_proba_d:"Na karcie „Nadwyżka słońca” widzisz, komu eManager dałby słońce i dlaczego. Auto i grzałka jeszcze tego nie słuchają: kto pierwszy, ten bierze.", sn_ster_d:"eManager co minutę rozdziela słońce między auto i grzałkę, tam gdzie więcej oszczędza. Ładowania baterii to nie zmienia.", sn_need:"Decyzje zaczną działać, gdy cały eManager będzie w trybie Sterowanie.",
   sn_ord:"Kto pierwszy dostaje słońce", sn_o_oplacalnosc:"Najniższy koszt", sn_o_auto:"Najpierw auto", sn_o_woda:"Najpierw woda",
   sn_od_oplacalnosc:"Co minutę liczy, gdzie kWh słońca oszczędza najwięcej pensów, i tam ją kieruje. Kolejność sama się zmienia razem z cenami.", sn_od_auto:"Po baterii słońce zawsze idzie najpierw do auta, potem na wodę, a do sieci trafia reszta. Także wtedy, gdy sieć płaci więcej.", sn_od_woda:"Po baterii słońce zawsze idzie najpierw na ciepłą wodę, potem do auta, a do sieci trafia reszta. Także wtedy, gdy sieć płaci więcej.", sn_prog:"Bateria czy auto", sn_prog_0:"eManager sam ocenia", sn_prog_n:"Auto pierwsze od {n}% baterii", sn_prog_d0:"Porównuje, ile ten prąd jest wart wieczorem w baterii, a ile teraz w aucie.", sn_prog_dn:"Dopóki bateria domu ma mniej niż {n}%, słońce ładuje najpierw ją. Od {n}% pierwsze jest auto, a bateria dostaje resztę.",
-  sn_val:"Ile warta jest teraz kWh słońca", sn_val0:"Ile byłaby teraz warta kWh słońca", sn_hist:"Ostatnie decyzje", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_nie_swieci:"panele nie dają prądu", sn_s_brak_pv:"brak odczytu z paneli", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_more:"Dlaczego tak i co było wcześniej", sn_trial:"To próba, nic nie zostało zmienione.",
+  sn_val:"Ile warta jest teraz kWh słońca", sn_val0:"Ile byłaby teraz warta kWh słońca", sn_hist:"Ostatnie decyzje", sn_past:"Dokąd szło słońce w ciągu dnia", sn_s_auto:"auto", sn_s_woda:"ciepła woda", sn_s_siec:"sieć", sn_s_bateria:"bateria", sn_s_brak_slonca:"brak nadwyżki", sn_s_nie_swieci:"panele nie dają prądu", sn_s_brak_pv:"brak odczytu z paneli", sn_s_sprzedaz:"sprzedaż z baterii", sn_s_brak_odczytu:"brak odczytu", sn_s_brak_planu:"brak planu", sn_more:"Dlaczego tak i co było wcześniej", sn_trial:"To próba, nic nie zostało zmienione.",
   sp_t:"Sprzedaż z baterii do sieci", sp_lead:"Gdy sieć dobrze płaci, bateria może oddać do niej część prądu. eManager robi to tylko wtedy, gdy plan na tym zarabia, a w czasie sprzedaży sam nie włącza auta ani grzałki.",
   sp_wyl:"Wyłączona", sp_proba:"Próba", sp_sterowanie:"Sprzedaje", sp_lvl:"Nie sprzedawaj poniżej", sp_lvl_d:"Tyle baterii zawsze zostaje dla domu. Dom może ją potem zużyć niżej, sprzedaż nie.",
   sp_q:"Pozwolić eManagerowi sprzedawać prąd z baterii?", sp_q_d:"Sam zmieni ustawienia falownika na czas sprzedaży i potem je przywróci. Sprawdź najpierw, czy Twoja umowa pozwala oddawać do sieci prąd z baterii.", sp_yes:"Tak, włącz sprzedaż",
@@ -1253,7 +1254,7 @@ const T = {
   pv_brak:"There has been no reading of the panels' power since {t}, so I can't see how much the sun is giving. Until it is back, eManager won't switch anything on from surplus sun. Check the inverter and its connection to Home Assistant.",
   wd_zero:"paused – the panels are giving no power now", wd_brak_pv:"paused – no reading of the panels' power", wd_on_zero:"on, but the panels are giving no power now", wd_on_brak_pv:"on, but there is no reading of the panels' power",
   wd_live0:"house {d} · solar {s} · grid {g} · heater {h}",
-  wd_title:"Hot water", wd_tani_prad:"heating with cheap power (Comfort)",
+  wd_title:"Hot water", wd_niedostepna:"no connection to the Eddi, so eManager can't control it now. Check the Eddi and its integration in Home Assistant.", wd_sama:"heating now, but eManager didn't turn it on. If it wasn't you, check the schedule in the myenergi app.", wd_blad:"the Eddi isn't accepting the mode change. Check it in the myenergi app; eManager keeps trying.", wd_tani_prad:"heating with cheap power (Comfort)",
   wd_slonce:"taking surplus solar for water · about {k} kWh", wd_bateria:"paused – the battery charges first", wd_czeka:"paused – not enough solar above the house load", ct_brak:"The main current sensor (CT) hasn't been reading since {t}, so I can't see how much the house takes from the grid. {co} Check the inverter or meter and its connection to Home Assistant.", wd_odczyty:"paused – the main current sensor (CT) isn't reading", wd_pobor:"paused – it was drawing from the grid; resumes when there's surplus solar", wd_z_baterii:"paused – it was heating from the battery, not the sun", wd_sprzedaz:"paused while the battery sells to the grid", wd_kolej:"paused – this sun is worth more elsewhere", 
   ct_yes:"Switch Control on",
   ct_lim:"Daily write limit", ct_used:"today: {n} of {l}", ct_lim_d:"Every write wears the inverter's memory (EEPROM). A full window change is at most 4 values, usually 2. Over the limit – advice and a notification only.",
@@ -1563,7 +1564,7 @@ const T = {
   sn_proba:"Trial", sn_sterowanie:"Decides", sn_proba_d:"The Surplus sun card shows who eManager would give the sun to and why. The car and the immersion don't follow it yet: first come, first served.", sn_ster_d:"Every minute eManager shares the sun between the car and the immersion, wherever it saves more. It doesn't change battery charging.", sn_need:"Decisions take effect once the whole of eManager is in Control mode.",
   sn_ord:"Who gets the sun first", sn_o_oplacalnosc:"Lowest cost", sn_o_auto:"Car first", sn_o_woda:"Water first",
   sn_od_oplacalnosc:"Every minute it works out where a kWh of sun saves the most pence and sends it there. The order changes with prices.", sn_od_auto:"After the battery, the sun always goes to the car first, then to hot water, and the rest to the grid, even when the grid pays more.", sn_od_woda:"After the battery, the sun always goes to hot water first, then to the car, and the rest to the grid, even when the grid pays more.", sn_prog:"Battery or car", sn_prog_0:"eManager decides", sn_prog_n:"Car first from {n}% battery", sn_prog_d0:"It compares what this power is worth in the battery in the evening and in the car now.", sn_prog_dn:"While the home battery is below {n}%, the sun charges it first. From {n}% the car goes first and the battery gets the rest.",
-  sn_val:"What a kWh of sun is worth now", sn_val0:"What a kWh of sun would be worth now", sn_hist:"Recent decisions", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_nie_swieci:"no power from the panels", sn_s_brak_pv:"no reading from the panels", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_more:"Why, and what came before", sn_trial:"This is a trial, nothing was changed.",
+  sn_val:"What a kWh of sun is worth now", sn_val0:"What a kWh of sun would be worth now", sn_hist:"Recent decisions", sn_past:"Where the sun went during the day", sn_s_auto:"car", sn_s_woda:"hot water", sn_s_siec:"grid", sn_s_bateria:"battery", sn_s_brak_slonca:"no surplus", sn_s_nie_swieci:"no power from the panels", sn_s_brak_pv:"no reading from the panels", sn_s_sprzedaz:"battery selling", sn_s_brak_odczytu:"no reading", sn_s_brak_planu:"no plan", sn_more:"Why, and what came before", sn_trial:"This is a trial, nothing was changed.",
   sp_t:"Selling from the battery to the grid", sp_lead:"When the grid pays well, the battery can give it some of its power. eManager does this only when the plan earns from it, and doesn't switch on the car or immersion by itself meanwhile.",
   sp_wyl:"Off", sp_proba:"Trial", sp_sterowanie:"Sells", sp_lvl:"Don't sell below", sp_lvl_d:"This much battery always stays for the house. The house may use it further down, selling won't.",
   sp_q:"Let eManager sell from the battery?", sp_q_d:"It changes the inverter settings for the time of the sale and then puts them back. First check that your export contract allows power from a battery.", sp_yes:"Yes, switch selling on",
@@ -3003,13 +3004,15 @@ function hasEddi() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kateg
 function eddiCard() {
   const e = (S.status || {}).eddi || {}, md = modeNow();
   if (!e.stan || e.stan === "nieznany_tryb" || md === "doradca") return "";
+  // w nocy tylko wtedy, gdy jest co powiedzieć: woda się grzeje albo coś nie działa
+  if (e.noc && !e.blad && !["tani_prad", "odczyty", "niedostepna"].includes(e.stan) && !((e.grzalka_w || 0) >= 50)) return "";
   const w = (v) => v == null ? "—" : (Math.abs(v) >= 1000 ? num(v / 1000, 2) + " kW" : Math.round(v) + " W");
   const g = e.siec_w == null ? "—" : tr(e.siec_w > 0 ? "wd_imp" : "wd_exp", {v: w(Math.abs(e.siec_w))});
   // bez słońca „za mało słońca”, „najpierw bateria” albo „bierze nadwyżkę” byłoby nieprawdą
-  const bez = e.bez_slonca, key = !bez ? e.stan : e.stan === "slonce" ? "on_" + bez : ["czeka", "kolej", "bateria"].includes(e.stan) ? bez : e.stan;
+  const bez = e.bez_slonca, key = e.blad ? "blad" : e.noc && e.grzalka_w >= 50 && ["czeka", "kolej", "bateria", "slonce"].includes(e.stan) ? "sama" : !bez ? e.stan : e.stan === "slonce" ? "on_" + bez : ["czeka", "kolej", "bateria"].includes(e.stan) ? bez : e.stan;
   const txt = tr("wd_" + key, {k: num(e.nadwyzka || 0, 1)}) +
     (e.teraz_w != null || e.siec_w != null ? " · " + tr(bez ? "wd_live0" : "wd_live", {d: w(e.dom_w), s: bez === "zero" ? w(0) : bez ? "—" : w(e.teraz_w), g, h: w(e.grzalka_w)}) : "");
-  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start">${icon("water", 22)}<div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
+  return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none">${icon("water", 22)}</span><div><b>${esc(tr("wd_title"))}</b><div class="muted small" data-hold="eddi">${esc(txt)}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div></section>`;
 }
 // Teraz: przegląd ogrzewania (Wiser) – tylko odczyt: pokoje + temperatury, ciepła woda, zapotrzebowanie
 function heatCard() {
@@ -3059,11 +3062,19 @@ function evOne(e, id) {
     <div style="display:flex;gap:12px;align-items:flex-start">${icon("car", 22)}<div><b>${esc(evName(id))}</b><div class="muted small" data-hold="ev${esc(id)}">${esc(txt)}${e.trzyma ? " · " + esc(tr("ev_held")) : e.stan === "teraz" && e.z_baterii ? " · " + esc(tr("ev_from_batt")) : ""}${md === "proba" ? " · " + esc(tr("ev_trial")) : ""}</div></div></div>${btn}</div></section>`;
 }
 // Nadwyżka słońca: decyzja rozdzielacza pełnym zdaniem (Teraz) i jej ustawienia (Ustawienia → Tryb)
+const sunHist = (l) => `<div class="tls">${l.map((x) => `<div class="tl"><span class="tt">${esc(hm(parseT(x.czas)))}</span><span class="small">${esc(tr("sn_s_" + x.stan))}${x.pula_w >= 150 ? ` · ${num(x.pula_w / 1000, 1)} kW` : ""}</span></div>`).join("")}</div>`;
+// Dlaczego, tylko w nocy: komu dostało się słońce w ciągu dnia. W dzień to samo jest na Teraz.
+function sunPast() {
+  const n = (S.status || {}).nadwyzka;
+  if (!n || !n.noc || !(n.auto || n.woda) || modeNow() === "doradca") return "";
+  const l = (n.historia || []).filter((x) => x.stan !== "nie_swieci" && parseT(n.czas) - parseT(x.czas) < 864e5);      // „panele nie dają prądu” w nocy nic nie mówi
+  return l.length ? `<section class="card s12" id="sunPast"><h2 class="sh">${icon("sun", 18)}${esc(tr("sn_past"))}</h2>${sunHist(l)}</section>` : "";
+}
 function sunCard() {
   const n = (S.status || {}).nadwyzka;
-  if (!n || !n.zdanie || !(n.auto || n.woda) || modeNow() === "doradca") return "";
+  if (!n || !n.zdanie || n.noc || !(n.auto || n.woda) || modeNow() === "doradca") return "";      // w nocy nie ma czego dzielić
   const rank = n && n.kolej ? `<h4 class="rsec">${esc(tr(["nie_swieci", "brak_pv", "brak_slonca"].includes(n.stan) ? "sn_val0" : "sn_val"))}</h4><div class="tls">${n.kolej.map((x) => `<div class="tl"><span class="tt">${num(x.p, 0)} p</span><span class="small"><b>${esc(L(x.nazwa))}</b> <span class="muted">${esc(L(x.powod))}</span></span></div>`).join("")}</div>` : "";
-  const hist = n && (n.historia || []).length ? `<h4 class="rsec">${esc(tr("sn_hist"))}</h4><div class="tls">${n.historia.slice(0, 8).map((x) => `<div class="tl"><span class="tt">${esc(hm(parseT(x.czas)))}</span><span class="small">${esc(tr("sn_s_" + x.stan))}${x.pula_w >= 150 ? ` · ${num(x.pula_w / 1000, 1)} kW` : ""}</span></div>`).join("")}</div>` : "";
+  const hist = (n.historia || []).length ? `<h4 class="rsec">${esc(tr("sn_hist"))}</h4>${sunHist(n.historia.slice(0, 8))}` : "";
   return `<section class="card s12"><div style="display:flex;gap:12px;align-items:flex-start"><span style="flex:none;display:flex">${icon("sun", 22)}</span><div><b>${esc(tr("sn_t"))}</b><div class="muted small" data-hold="sun">${esc(L(n.zdanie))}${n.steruje ? "" : " " + esc(tr("sn_trial"))}</div></div></div>
     <details class="how" style="margin-top:10px"><summary>${esc(tr("sn_more"))}</summary><div data-hold="sun_more">${rank}${hist}</div></details></section>`;
 }
@@ -5152,7 +5163,7 @@ function viewWhy() {
       <div class="cmpr head"><span>${esc(tr("opt_way"))}</span><span class="r">${esc(tr("opt_night"))}</span><span class="r">${esc(tr("opt_exp"))}</span><span class="r">${esc(cap1(tr("worst")))}</span></div>${rows}
       ${notes.map((t) => `<p class="sunline">${icon("info", 15)}<span>${esc(t)}</span></p>`).join("")}
       <details><summary>${esc(tr("opt_base"))}</summary><p class="muted small" style="margin:10px 0 0">${esc(tr("scen_lead", {n: Math.max(0, ((dc.opcje || [])[0] || {}).przyszlosci - 3 || 0)}))}</p><div class="htiles w3">${sc}</div></details>
-      <details><summary>${esc(tr("gloss"))}</summary><dl class="gloss" style="margin:0">${g}</dl></details></section></div>`;
+      <details><summary>${esc(tr("gloss"))}</summary><dl class="gloss" style="margin:0">${g}</dl></details></section>${sunPast()}</div>`;
 }
 
 

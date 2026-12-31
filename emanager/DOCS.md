@@ -685,6 +685,8 @@ cloud changes nothing:
   below **90 %**, or the sun stays below the house load for **10 minutes**.
 - No flapping: once on it heats for at least **20 minutes** (unless it draws from the grid or the battery), once stopped it
   waits at least **10 minutes**, and it switches at most **4 times an hour**.
+- **At night** the *Surplus sun* card leaves the Now tab and comes back when the panels start; where the sun went during the
+  day is at the end of the Why tab. The *Hot water* card stays only while the water is heating or something isn't working.
 - While eManager **sells from the battery**, the Eddi is stopped first and stays off until the sale ends. An Eddi left in
   *Normal* outside eManager's control sees the exported battery power on its own meter and takes it for hot water, so
   stop it yourself before you use battery selling.
