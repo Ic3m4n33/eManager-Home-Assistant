@@ -79,3 +79,11 @@ def test_no_false_zero_kilowatts_when_the_panels_are_not_read():
     r.run({**flow(0, 2800, 0, heater=2500), "pv_znane": False}, 5)
     assert r.cur == "Stopped" and "słońce dawało" not in r.notes[-1] and "brała prąd z sieci" in r.notes[-1]
     assert ED.live_view({**flow(0, 271, 0), "pv_znane": False}, DEV, DEV[0])["bez"] == "brak_pv"
+
+
+@pytest.mark.parametrize("pv, sun, sprawdza", [("0", DZIEN, True), ("unavailable", DZIEN, False), ("unavailable", NOC, True)])
+def test_readings_are_not_called_consistent_without_the_panels(pv, sun, sprawdza):
+    st = {"sensor.load": "271", "sensor.soc": "100", "sensor.pv": pv, "sensor.bat": "10", "sensor.grid": "288"}
+    st = {k: {"state": v, "attributes": {}} for k, v in st.items()} | {"sun.sun": sun}
+    E = NS(soc="sensor.soc", pv_power="sensor.pv", load_power="sensor.load", weather=None, inverter={"moc_baterii": "sensor.bat", "moc_sieci_falownik": "sensor.grid"})
+    assert (FL.compute(st, NS(entities=E), [])["bilans"] is not None) == sprawdza
