@@ -73,7 +73,8 @@ def _doba(monkeypatch, wybor, limit):
             key, snap = r.decision.chosen.key, SN.build(r, cfg, store, 1.0)
             store.latest = snap
         SW.step(h, store, cfg, [CAR], h.states(), snap, t)
-        EV.step(h, store, cfg, [CAR], h.states(), {"siec": 500 + h.auto_w(), "pv": 0, "dom": 500, "bateria": 0, "siec_znana": True}, t)
+        EV.step(h, store, cfg, [CAR], h.states(), {"siec": 500 + h.auto_w(), "pv": 0, "dom": 500, "bateria": 0, "siec_znana": True,
+                                                       "urzadzenia": [{"id": "auto", "w": h.auto_w()}]}, t)      # bez mocy auta eManager po 10 min uznaje je za pełne i puszcza baterię
         h.fizyka(COSY, t)
         dni[t.date()] = PA.zapisane(store, t)
     print(wybor, "zapisy", dni, "auto kWh", round(h.auto_kwh, 1), "z baterii", round(h.z_baterii, 2), "okno", OK.okno(INV, h.states(False)), "koszt", round(h.p))
