@@ -513,6 +513,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     zyczy = not pauza and (ZM.poza_oknem(wymogi, cfg.cheap_window) or dodatkowe)
     toczone = OK.toczy(cfg, ctl, ceny_48, zyczy, wolno)
     steruje = (ctl or {}).get("tryb") in ("sterowanie", "proba") and ((ctl or {}).get("urzadzenia") or {}).get("falownik")
+    odczyt = adapter.view
+    if (nasze or {}).get("zwrot") and steruje and not toczone:      # okno po przestawianiu za planem: sterownik w ciągu minuty wpisze zwykłe tanie godziny, więc plan już z nimi liczy
+        adapter.view = replace(odczyt, charge_start=cfg.cheap_window[0], charge_end=cfg.cheap_window[1])
     kara = adapter.extra_entry_penalty
     if steruje and kilka and not wolno and not zyczy:      # chronimy pamięć: ładowanie zostaje w taniej porze taryfy
         kara = lambda s, st: 1000.0 if st is BatteryState.CHARGE and not in_window(s.start.time(), *cfg.cheap_window) else 0.0      # noqa: E731
@@ -536,8 +539,6 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
-    if (nasze or {}).get("zwrot") and steruje and not za_planem:      # okno po przestawianiu za planem: zaraz wróci zwykłe, więc z nim liczymy
-        brain.cfg = pcfg = replace(pcfg, normal_blocks_discharge=lambda s: in_window(s.start.time(), *cfg.cheap_window))
     if za_planem:                                          # ładowanie i tak się przestawia, a drobnych zmian pilnuje zapisy.settle
         brain.SWITCH_COST_P, brain.moving, brain.odporny = OK.ZMIANA_P, True, czesto
         from . import sterowniki as SW
@@ -691,6 +692,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     }
     exp = next(sc for sc in d.scenarios if sc.key == "expected")
     played, _ = brain.follow(d.chosen, exp.slots, soc_kwh, state_now)
+    adapter.view = odczyt
     night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
     top_kw = float(lim_bat.get("max_charge_w") or 3200) / 1000        # z falownika albo z ustawień tego domu; puste = 3,2 kW
