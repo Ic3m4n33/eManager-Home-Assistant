@@ -570,8 +570,9 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str], roles=None
 
 # bez tych odczytów urządzenie nie działa w pełni: formularz mówi wprost, czego nie rozpoznano, i prowadzi do pola
 TRZEBA = {"zappi": ["tryb", "stan"], "ohme": ["tryb", "stan"], "wallbox": ["limit_pradu", "sterowanie", "stan"], "hypervolt": ["limit_pradu", "sterowanie", "stan"],
+          "zaptec_go": ["limit_pradu", "sterowanie", "stan", "moc"], "zaptec_go2": ["limit_pradu", "sterowanie", "stan", "moc"],
           "ocpp": ["moc", "limit_pradu"], "meteoalarm": ["ostrzezenie"], "axle": ["wezwanie_od", "wezwanie_do", "wezwanie_rodzaj"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
-CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger"}
+CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger", "zaptec_go": "zaptec", "zaptec_go2": "zaptec"}
 
 
 # usługi z integracji HA: rozpoznajemy je po platformie i stałym numerze encji (uid), nie po nazwie; bez rejestru – po końcówce nazwy encji
@@ -867,10 +868,15 @@ def core_devices(cfg: LiveConfig, overrides: dict | None = None) -> list[dict]:
     return devs
 
 
-def all_devices(cfg: LiveConfig, overrides: dict | None) -> list[dict]:
+def all_devices(cfg: LiveConfig, overrides: dict | None, podwojne: bool = False) -> list[dict]:
+    """Urządzenia domu. Ta sama ładowarka dodana przez OCPP i przez chmurę liczy się i jest sterowana raz (OCPP).
+    podwojne=True (ekran Urządzenia): pokazujemy obie, a ta z chmury ma „dubel” = id tej z OCPP."""
+    from .ladowarki import podwojne as dwa_razy
     core = core_devices(cfg, overrides)
-    return core + [dict(d, rdzen=False, **({"jak_glowny": d.get("marka") == core[0]["marka"]} if d.get("kategoria") == "falownik2" else {}))
+    out = core + [dict(d, rdzen=False, **({"jak_glowny": d.get("marka") == core[0]["marka"]} if d.get("kategoria") == "falownik2" else {}))
                    for d in (overrides or {}).get("dodatkowe", [])]
+    dub = dwa_razy(out)
+    return [{**d, "dubel": dub[d["id"]]} if d["id"] in dub else d for d in out if podwojne or d["id"] not in dub] if dub else out
 
 
 def _t(s: str) -> time:

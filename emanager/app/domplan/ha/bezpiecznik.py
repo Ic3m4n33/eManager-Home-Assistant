@@ -6,6 +6,7 @@ Podział miejsca, w tej kolejności: dom (największe zużycie z jego historii) 
   • bateria (po 5 min bez odczytu albo 10 min tych samych liczb) – tylko gdy dom i pełna moc ładowania razem się nie mieszczą: prąd ładowania spada do tego, co zostaje obok domu.
     Godziny zapisane w falowniku zostają, zmienia się tylko prąd. Krótka przerwa nic nie zapisuje,
   • pompa ciepła (po 5 min) – w trybie Inteligentnym pracuje oszczędniej, gdy się nie mieści; nigdy nie jest wyłączana.
+To samo robimy, gdy zamilknie ładowarka auta (chmura, internet, OCPP), a CT działa: auta nie da się wtedy ograniczyć, więc miejsce robi bateria i pompa.
 Po powrocie: auto i Eddi od razu, bateria i pompa po 5 min pewnych odczytów (po drugiej utracie tego dnia po godzinie).
 """
 from __future__ import annotations
@@ -24,6 +25,10 @@ PONOW_S, PROBY = 600, 3
 
 def _b(pl: str, en: str) -> dict:
     return {"pl": pl, "en": en}
+
+
+POWOD = {("ct", False): _b("główny CT bez odczytu", "main CT not reading"), ("ct", True): _b("odczyty CT wróciły", "main CT readings are back"),
+         ("auto", False): _b("ładowarka auta nie odpowiada", "the car charger isn't answering"), ("auto", True): _b("ładowarka auta znów odpowiada", "the car charger is answering again")}
 
 
 def jest_ct(cfg, devices: list[dict]) -> bool:
@@ -88,14 +93,14 @@ def _zapisz(client, store, f: dict, x: float, now: datetime) -> dict:
     except Exception as ex:  # noqa: BLE001
         rec.update(stan="blad", blad=str(ex)[:200])
     e = {"dla_auta": True} | _entry("auto", [rec], now, "falownik")
-    e["opis"] = {lg: f"{f['co'][lg]}: {f['teraz']:g} → {x:g} {f['jedn']} ({t})" for lg, t in (("pl", "główny CT bez odczytu" if not f.get("wraca") else "odczyty CT wróciły"), ("en", "main CT not reading" if not f.get("wraca") else "main CT readings are back"))}
+    e["opis"] = {lg: f"{f['co'][lg]}: {f['teraz']:g} → {x:g} {f['jedn']} ({t})" for lg, t in POWOD[f.get("powod") or "ct", bool(f.get("wraca"))].items()}
     if rec["stan"] == "blad":
         e["wynik"] = "blad"
     store.add_write(e)
     return rec
 
 
-def _bateria(client, store, cfg, devices, states, now, flow, wolne_w: float, bat_w: float, ster: bool, pilne: bool, wroc: bool) -> dict | None:
+def _bateria(client, store, cfg, devices, states, now, flow, wolne_w: float, bat_w: float, ster: bool, pilne: bool, wroc: bool, powod: str = "ct") -> dict | None:
     """Zmniejsza ładowanie z sieci albo przywraca poprzednią wartość. → stan ograniczenia (ev.json „ogranicz”) albo None."""
     T = store.ev_copy().get("ogranicz")
     if T:
@@ -124,10 +129,11 @@ def _bateria(client, store, cfg, devices, states, now, flow, wolne_w: float, bat
     for f in _pola(cfg, client, devices, states):
         if f["teraz"] is None:
             continue
+        f["powod"] = powod
         x = _ile(f, max(0.0, wolne_w), bat_w, volt)
         if x >= f["teraz"]:
             return {"mieści": True}
-        T = {k: f.get(k) for k in ("rola", "co", "encja", "jedn", "tol", "apply")} | {"bylo": f["teraz"], "ustaw": x, "od": now.isoformat(timespec="seconds"),
+        T = {k: f.get(k) for k in ("rola", "co", "encja", "jedn", "tol", "apply", "powod")} | {"bylo": f["teraz"], "ustaw": x, "od": now.isoformat(timespec="seconds"),
                                                                                        "czas": now.isoformat(timespec="seconds"), "proby": 1}
         store.ev_update(ogranicz=T)                           # najpierw na dysk: po restarcie wiadomo, co przywrócić
         if _zapisz(client, store, f, x, now)["stan"] == "blad":
@@ -165,16 +171,18 @@ def krok(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     fuse = float(getattr(cfg, "main_fuse_a", 0) or 0)
     flow["bez_licznika"], flow["bez_licznika_s"] = stracony, ile_s if stracony else 0
     bat_w, dom_w = EV._ladowanie_w(cfg, flow), max(EV._szczyt_domu(flow), 0.0)
-    wolne = fuse * EV.V * EV.FUSE_MARGIN - dom_w
+    auto_w = EV.bez_lacznosci_w(store, devices, now) if ster and (c.get("urzadzenia") or {}).get("ev") else 0.0      # ładowarka milczy: auta nie da się zmniejszyć
+    wolne = fuse * EV.V * EV.FUSE_MARGIN - dom_w - auto_w
     za_chwile = (now + timedelta(minutes=10)).time()
     laduje = bool(flow.get("laduje_plan")) or in_window(now.time(), *cfg.cheap_window) or in_window(za_chwile, *cfg.cheap_window)
     ciasno = bool(fuse) and bat_w > wolne
     from . import wezwania as WZ
     sprzedaz = bool(store.sale_copy().get("trwa")) or WZ.zajety(store, now)
-    T = _bateria(client, store, cfg, devices, states, now, flow, wolne, bat_w, bat_ster and not sprzedaz, stracony and ile_s >= zapis_s and laduje and ciasno, wrocil or not bat_ster)
+    T = _bateria(client, store, cfg, devices, states, now, flow, wolne, bat_w, bat_ster and not sprzedaz, (stracony and ile_s >= zapis_s or auto_w > 0) and laduje and ciasno,
+                 (wrocil and not auto_w) or not bat_ster, "ct" if stracony or not auto_w else "auto")
     if T and T.get("ustaw") is not None and not T.get("wraca"):
         flow["ladowanie_max_w"] = max(0.0, wolne)
-    pompa = stracony and ile_s >= zapis_s and ciasno
+    pompa = stracony and ile_s >= zapis_s and ciasno or bool(fuse) and auto_w > 0 and wolne < 0
     if stracony and ile_s >= zapis_s:
         co = ogranicza(c, devices, T, ciasno, laduje, pompa, fuse)
         if getattr(store, "licznik", None) is None:
@@ -194,7 +202,7 @@ def krok(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         M.od, M.powiadomione, store.licznik = None, False, None
         if not store.ev_copy().get("ogranicz"):
             M.dobrze = None
-    return {"stracony": stracony, "pompa": pompa}
+    return {"stracony": stracony, "pompa": pompa, "auto": auto_w > 0}
 
 
 def ogranicza(c: dict, devices: list[dict], T: dict | None, ciasno: bool, laduje: bool, pompa: bool, fuse: float) -> dict:
@@ -233,6 +241,8 @@ def tekst(x: dict) -> dict:
 
 def pompa_zamiar(wynik: dict, chce: dict) -> dict:
     """Pompa: bez odczytu z CT nie robi zapasu ciepła, a gdy miejsca jest za mało, pracuje oszczędniej."""
+    if wynik.get("pompa") and not wynik.get("stracony"):
+        return {"zamiar": "oszczedzaj", "do": None, "powod": _b("ładowarka auta nie odpowiada, więc nie da się jej ograniczyć", "the car charger isn't answering, so it can't be limited")}
     if wynik.get("pompa"):
         return {"zamiar": "oszczedzaj", "do": None, "powod": _b("główny czujnik prądu nie podaje odczytów", "the main current sensor isn't reading")}
     if wynik.get("stracony") and chce.get("zamiar") == "magazynuj":

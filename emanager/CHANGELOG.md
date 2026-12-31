@@ -28,6 +28,14 @@
 - On inverters that can't sell to the grid you get the reason, and nothing is written to them.
 - Checked in simulation, not with a real Axle event.
 
+**Zaptec**
+
+- **Zaptec Go / Go 2 through the Zaptec cloud** can now be controlled, not only read: pause, resume and current, in Comfort and Smart mode. The current goes up at most every 15 minutes, as Zaptec recommends, and down at once when the main fuse needs it.
+- **The same Zaptec over OCPP and the cloud:** eManager recognises it, and only OCPP controls and counts it.
+- **When a car charger stops answering**, over the cloud or OCPP, the home battery doesn't feed the car, battery charging makes room on the main fuse, and you get a notification.
+- **OCPP:** when the charger refuses a current change, you are told, and eManager retries every 5 minutes instead of every minute.
+- Checked in simulation, not on a real Zaptec.
+
 ## 0.38.2
 **A removed device is gone everywhere, at once**
 
@@ -54,6 +62,7 @@
 - **Why:** what the plan gains and what a bad day would cost.
 - **Learning:** today's use in kWh next to a typical day, solar and use on today's chart, and the approach picked by auto-tuning.
 - **Reports and Settings:** the cost of today, and the current reading next to each entity.
+
 
 ## 0.38.0
 **One decision about surplus sun, safer car charging**

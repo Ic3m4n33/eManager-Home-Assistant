@@ -246,7 +246,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             except Exception:  # noqa: BLE001 – brak panelu Energia to nie błąd
                 energia["v"] = []
             energia["t"] = time.monotonic()
-        ents, devs = DV.entity_list(st, reg), DV.all_devices(runner.cfg_factory(), store.devices_copy())
+        ents, devs = DV.entity_list(st, reg), DV.all_devices(runner.cfg_factory(), store.devices_copy(), True)
         hit = OB.find(ents, devs, energia["v"]) if st else []
         return (hit, OB.others(ents, devs, hit)) if every else hit
 
@@ -289,7 +289,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
 
     def devices_view():
         cfg = runner.cfg_factory()
-        devs = DV.all_devices(cfg, store.devices_copy())
+        devs = DV.all_devices(cfg, store.devices_copy(), True)
         states = ha_states() or {}
         ctl = store.control_copy()
         for d in devs:
@@ -592,14 +592,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     body = self._body()
                     st = ha_states(max_age=5)
                     if path == "/api/wykryj":
-                        taken = {e for d in DV.all_devices(runner.cfg_factory(), store.devices_copy())
+                        taken = {e for d in DV.all_devices(runner.cfg_factory(), store.devices_copy(), True)
                                  for e in d["encje"].values() if e and d.get("id") != body.get("id")}
                         kat = body.get("kategoria")
                         if kat not in DV.CATALOG:
                             return self._json({"encje": {}, "kandydaci": {}})
                         if kat == "falownik":
                             plat["t"] = -1e9                     # świeżo dodana integracja ma być widoczna od razu
-                        own = next((d["encje"] for d in DV.all_devices(runner.cfg_factory(), store.devices_copy())
+                        own = next((d["encje"] for d in DV.all_devices(runner.cfg_factory(), store.devices_copy(), True)
                                     if d.get("id") == body.get("id") and d.get("marka") == body.get("marka")), {})
                         res = DV.detect(kat, body.get("marka"), DV.entity_list(st or {}, ha_platforms()), taken,
                                         unit=body.get("jednostka"), used=[e for e in own.values() if e])

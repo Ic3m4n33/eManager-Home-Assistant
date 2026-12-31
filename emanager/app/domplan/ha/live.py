@@ -1886,6 +1886,14 @@ class Runner:
             trend = 0 if len(rows) < 2 or abs(rows[-1] - rows[0]) < 0.5 else (1 if rows[-1] > rows[0] else -1)
         except Exception:  # noqa: BLE001
             pass
+        try:                                                  # numery ładowarek OCPP: po nich poznajemy, że ta sama jest dodana też przez chmurę
+            from . import ladowarki as LA
+            from . import sterowniki as SW
+            if any(d.get("kategoria") == "ev" for d in (self.store.devices_copy() or {}).get("dodatkowe", [])):
+                SW.registry(self.client)
+                LA.numery(states)
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] numer ładowarki – błąd: {e}", "en": f"[eManager] charger serial – error: {e}"})
         f = FL.compute(states, cfg, DV.all_devices(cfg, self.store.devices_copy()), trend, now=now)
         plan_state = FL.plan_state_now(self.store.snapshot(), now)
         # cztery odczyty co do wata takie same przez kilka minut: licznik się zaciął (chmura odświeża co 5 minut, więc krócej to nic złego)

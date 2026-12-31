@@ -752,6 +752,7 @@ const T = {
   cd_on_ev:"tanie okno · bezpiecznik · bateria nie ładuje auta", cd_no_ev:"dodaj ładowarkę (z limitem prądu) w Urządzeniach",
   ev_title:"Samochód", ev_czeka:"czeka na tanie okno (od {w})", ev_okno:"ładuje w tanim oknie · {a} A", ev_teraz:"ładuje teraz (do {t}) · {a} A",
   ev_octopus:"ładowaniem steruje Octopus; eManager pilnuje tylko, żeby auto nie brało prądu z baterii domu", ev_bezpiecznik:"wstrzymane – brak zapasu na bezpieczniku", ev_pelne:"naładowane do celu ({c}%)", ev_slonce:"ładuje z nadwyżki słońca · {a} A", ev_sprzedaz:"wstrzymane na czas sprzedaży z baterii", ev_po_wyjezdzie:"po godzinie wyjazdu – wstrzymane", ev_now:"Ładuj teraz", ev_back:"Zakończ „Ładuj teraz”",
+  ev_brak_lacznosci:"ładowarka nie odpowiada, więc eManager nie może jej teraz zatrzymać ani zmienić prądu", ev_dubel:"To ta sama ładowarka co {n}. Steruje nią i liczy ją tylko OCPP, żeby nie dostawała sprzecznych poleceń. Jeśli wrócisz do chmury Zaptec, usuń tu wersję OCPP.",
   ev_plan:"podłączone, czeka na najtańsze godziny wybrane w zakładce Plan", ev_dostalo:"dostało z sieci tyle, ile miało dostać; dalej tylko ze słońca", ev_komfort:"ładuje od razu (tryb Komfort) · {a} A", ev_bez_trzymania:"czeka na tanie godziny, bo teraz ładowałoby się z baterii domu",
   ev_held:"bateria domu trzymana", ev_from_batt:"tego falownika nie da się teraz zatrzymać, więc część prądu może iść z baterii domu", ev_trial:"Próba – bez zmian",
   cd_on_woda:"grzeje nadwyżką słońca, gdy bateria jest prawie pełna; zatrzymuje, gdy dom zaczyna brać z sieci", cd_ro:"tego falownika eManager nie ustawia – tylko doradza, co zmienić", ct_flat:"Masz jedną cenę przez całą dobę, więc nie ma taniego okna do ustawienia. eManager nic tu nie zmienia.", mode_ro:"Sterowanie · bez falownika", all_day:"Cała doba", no_cheap:"brak – jedna cena całą dobę", cd_no_woda:"dodaj grzałkę Eddi (z trybem pracy) w Urządzeniach",
@@ -1227,6 +1228,7 @@ const T = {
   cd_on_ev:"cheap window · main fuse · battery doesn't charge the car", cd_no_ev:"add the charger (with a current limit) in Devices",
   ev_title:"Car", ev_czeka:"waiting for the cheap window (from {w})", ev_okno:"charging in the cheap window · {a} A", ev_teraz:"charging now (until {t}) · {a} A",
   ev_octopus:"Octopus controls the charging; eManager only makes sure the car doesn't draw from the home battery", ev_bezpiecznik:"paused – no headroom on the main fuse", ev_pelne:"charged to target ({c}%)", ev_slonce:"charging from surplus solar · {a} A", ev_sprzedaz:"paused while the battery sells to the grid", ev_po_wyjezdzie:"past departure time – paused", ev_now:"Charge now", ev_back:"End Charge now",
+  ev_brak_lacznosci:"the charger isn't answering, so eManager can't stop it or change its current right now", ev_dubel:"This is the same charger as {n}. Only OCPP controls and counts it, so it never gets conflicting commands. If you go back to the Zaptec cloud, remove the OCPP one here.",
   ev_plan:"plugged in, waiting for the cheapest hours chosen on the Plan tab", ev_dostalo:"got the grid charge you set; from now on only sun", ev_komfort:"charging right away (Comfort) · {a} A", ev_bez_trzymania:"waiting for the cheap hours, because now it would draw from the home battery",
   ev_held:"house battery held", ev_from_batt:"this inverter can't be held now, so some power may come from the home battery", ev_trial:"Trial – no changes",
   cd_on_woda:"heats with spare solar when the battery is nearly full; stops when the home starts drawing from the grid", cd_ro:"eManager doesn't set this inverter – it only advises what to change", ct_flat:"You pay one price all day, so there is no cheap window to set. eManager changes nothing here.", mode_ro:"Control · not the inverter", all_day:"All day", no_cheap:"none – one price all day", cd_no_woda:"add the Eddi heater (with an operating mode) in Devices",
@@ -2934,6 +2936,8 @@ function modeNow() { return ((S.status || {}).sterowanie || {}).tryb || "doradca
 // ładowarka, którą eManager umie sterować (jak ladowarki.rodzaj)
 function evCan(d) { const E = d.encje || {}, m = d.marka, lim = E.limit_pradu || "";
   if (lim.endsWith("_maximum_current")) return true; if (["zappi", "ohme"].includes(m)) return (E.tryb || "").startsWith("select.");
+  if (d.dubel) return false;
+  if (["zaptec_go", "zaptec_go2"].includes(m)) return !!lim && !!E.stan && (E.sterowanie || "").startsWith("switch.");
   if (["wallbox", "hypervolt"].includes(m)) return !!lim && (E.sterowanie || "").startsWith("switch."); return !!lim; }
 const hasCat = (k) => ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === k);
 function hasEv() { return ((S.dev || {}).urzadzenia || []).some((d) => d.kategoria === "ev" && evCan(d)); }
@@ -4138,6 +4142,8 @@ function viewDevices() {
     const U = d.udzial || "podglad", uc = {steruje: "--green", proba: "--orange", moze: "--blue"}[U] || "--gray";
     const chip = U === "brak" ? "" : U === "plan" ? `<span class="chip" style="background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green)">${icon("check", 13)}${esc(tr("in_plan"))}</span>`
       : `<span class="chip" style="background:color-mix(in srgb,var(${uc}) 16%,transparent);color:color-mix(in srgb,var(${uc}) 75%,var(--text))">${esc(tr("ud_" + U))}</span>`;
+    const dub = d.dubel && S.dev.urzadzenia.find((x) => x.id === d.dubel);
+    if (dub) vals += `<div class="full small muted" style="white-space:normal">${esc(tr("ev_dubel", {n: devLabel(dub)}))}</div>`;
     return `<button class="card dev ${d.rdzen ? "core " : ""}${span(i, all.length)}" data-dev="${esc(d.id)}"><div class="top"><div class="ic" style="background:${bg};color:${fg}">${icon(c.icon, 24)}</div>
       <div style="min-width:0;flex:1"><div class="nm">${esc(devLabel(d))}</div><div class="muted small">${esc(L(K.kategorie[d.kategoria].marki[d.marka]) || "")}</div></div>
       <span class="muted">${icon("chev", 18)}</span></div><div class="vals">${vals}</div><div class="foot">${chip}${vfBadge(d.id)}</div></button>`; };
