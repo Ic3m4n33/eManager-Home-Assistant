@@ -135,7 +135,7 @@ def end_worth(site: SiteSpec, slots: list[Slot]):
         refill = min(cheap / b.charge_eff, use) - base                                # ile kosztuje włożenie jej w nocy
         if day[0].import_p <= limit:                  # horyzont kończy się w taniej taryfie: ile jeszcze zdąży się doładować do jej końca?
             left_cheap = next(i for i, s in enumerate(day) if s.import_p > limit)
-            late = need - left_cheap * site.planned_charge_w / 1000 * SLOT_HOURS * b.charge_eff
+            late = need - sum(site.charge_w(s.start) for s in day[:left_cheap]) / 1000 * SLOT_HOURS * b.charge_eff
             if late > 0 and use > base:               # tego już nie zdąży, więc brak trzeba by kupić drogo
                 steps.append((min(late, room), use - base))
                 room -= min(late, room)
@@ -216,8 +216,8 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     CHARGE, index = BatteryState.CHARGE, {st: i for i, st in enumerate(states)}
     CH, EX = index[CHARGE], index[BatteryState.EXPORT]
     # ile zdąży się naładować w pół godziny z danego poziomu (prawie pełna bateria przyjmuje mniej, ale zawsze rusza dalej)
-    max_ch = {s: max(1, _grid(b.charge_gain(s * STEP_KWH, site.planned_charge_w, SLOT_HOURS))) if site.planned_charge_w > 0 else 0
-              for s in range(lo, hi + 1)}
+    gains = {w: {s: max(1, _grid(b.charge_gain(s * STEP_KWH, w, SLOT_HOURS))) if w > 0 else 0 for s in range(lo, hi + 1)}
+             for w in {site.charge_w(x.start) for x in slots} | {site.planned_charge_w}}
     max_dis = _grid(b.max_discharge_w / 1000 * SLOT_HOURS)
     end_value = cfg.end_value_p_per_kwh
     worth = end_worth(site, slots) if end_value is None else lambda kwh: kwh * end_value
@@ -280,7 +280,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
                     best_state[index[st]] = m[0] + V_next[s][index[st]]
                     arg_state[index[st]] = (0, st)
             if can_charge:
-                top = min(max_ch[s], hi - s)
+                top = min(gains[site.charge_w(slot.start)][s], hi - s)
                 for d in range(max(math.floor(nat), 0) + 1, top + 1):
                     cost, grid = move.get(d) or cost_of(d)
                     if grid:                           # samo słońce to po prostu NORMAL
@@ -329,7 +329,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         out.append(SlotPlan(slot, st, soc, soc + delta,
                             f.import_kwh, f.export_kwh, f.curtailed_kwh, f.cost(slot)))
         soc += delta
-        part = cfg.full_power and st is BatteryState.CHARGE and d < min(max_ch[s], hi - s) and not any(r.holds(slot.start) for r in cfg.requirements)
+        part = cfg.full_power and st is BatteryState.CHARGE and d < min(gains[site.charge_w(slot.start)][s], hi - s) and not any(r.holds(slot.start) for r in cfg.requirements)
         prev = NORMAL if part else states.index(st)
     return out
 

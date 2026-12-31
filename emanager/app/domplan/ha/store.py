@@ -54,6 +54,7 @@ class Store:
     def __init__(self, folder: str | Path | None = None):
         self.dir = Path(folder) if folder else None
         self.lock = threading.Lock()
+        self.prady: dict = {}                     # prąd ustawiony przez użytkownika, z wpisów starszych niż dziennik (adapter.sledz_prad)
         self.wake = threading.Event()             # „Przelicz teraz” budzi pętlę
         self.latest: dict | None = None
         self.running = False
@@ -179,6 +180,7 @@ class Store:
                     self.writes = list(json.loads(zp.read_text()) or [])[-WRITES_KEEP:]
             except (ValueError, OSError):
                 pass
+            self._load_prady()
             try:                                       # licznik zapisów od początku (dzień → liczba) – nie znika z dziennikiem
                 lp = self._p("zapisy_licznik.json")
                 self.wcount = dict(json.loads(lp.read_text())) if lp.exists() else {}
@@ -194,6 +196,25 @@ class Store:
         except (ValueError, OSError):
             pass                                   # uszkodzony plik → zaczynamy od nowa
 
+    def _load_prady(self) -> None:
+        """Prąd użytkownika z wpisów, których nie ma już w dzienniku. Pierwszy raz po aktualizacji: z całego archiwum."""
+        try:
+            pp, ap = self._p("prady.json"), self._p("zapisy_archiwum.jsonl")
+            if pp.exists():
+                self.prady = dict(json.loads(pp.read_text()) or {})
+            elif ap.exists():
+                from .adapter import sledz_prad
+                stare = []
+                for ln in ap.read_text(encoding="utf-8").splitlines():
+                    try:
+                        stare.append(json.loads(ln))
+                    except ValueError:
+                        continue                               # urwana linia (zanik prądu) nie psuje reszty
+                self.prady = sledz_prad(stare)
+                self._save("prady.json", self.prady)
+        except (ValueError, OSError, AttributeError):
+            self.prady = {}
+
     def _save(self, name, obj):
         if not self.dir:
             return
@@ -207,7 +228,7 @@ class Store:
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
     BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
-                    "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "obwody.json", "taryfy.json", "ceny.json")
+                    "zapisy.json", "prady.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "obwody.json", "taryfy.json", "ceny.json")
 
     def export_bundle(self) -> dict:
         """Spakuj cały stan eManagera do jednego obiektu (do pobrania jako plik)."""
@@ -438,6 +459,9 @@ class Store:
         if len(self.writes) <= WRITES_KEEP:
             return
         old, self.writes = self.writes[:-WRITES_KEEP], self.writes[-WRITES_KEEP:]
+        from .adapter import sledz_prad
+        self.prady = sledz_prad(old, self.prady)              # prąd ustawiony przez użytkownika nie może zniknąć razem ze starymi wpisami
+        self._save("prady.json", self.prady)
         if self.dir:
             try:
                 with open(self._p("zapisy_archiwum.jsonl"), "a", encoding="utf-8") as f:

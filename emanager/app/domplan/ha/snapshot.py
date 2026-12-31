@@ -152,7 +152,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
               "noc_proc": (getattr(res, "options_how", {}).get(e.key) or {}).get("noc_proc"),
               "jak": [{"co": bi(lambda lg, w=w: tx(w, lg)), "teraz": cur, "powinno": want}
                       for w, cur, want in (getattr(res, "options_how", {}).get(e.key) or {}).get("zmiany", [])]}
-             for e in d.evaluations]
+             for e in d.shown()]
     warianty = [{"klucz": sc.key, "nazwa": bi(lambda lg, k=sc.key: name(k, lg)), "waga": round(sc.weight, 2),
                  "pv_kwh": round(sc.pv_kwh, 1), "zu_kwh": round(sc.load_kwh, 1)} for sc in d.scenarios]
 
@@ -217,7 +217,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "powody": bi(lambda lg: [reason_text(k, v, lg) for k, v in d.reasons]),
                     "powody_klucze": [k for k, _ in d.reasons],
                     "opcje": opcje, "warianty": warianty,
-                    "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
+                    "obecne_p": round(d.baseline().expected, 1) if d.baseline() else None},
         "sprzedaz": getattr(res, "sale", None),
         "zamiary": getattr(res, "intents", None),
         "octopus": getattr(res, "octopus", None), "axle": getattr(res, "axle", None), "burza": getattr(res, "storm", None),
@@ -232,6 +232,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "kilka_por": bool(getattr(res, "kilka_por", False)),
         "okna_toczone": bool(getattr(res, "okna_toczone", False)),
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
+        "zysk_zmiany_p": None if res.gain_p is None else round(res.gain_p, 1),
         "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                    for c in res.changes if c.needed],
         "nastepna_zmiana": bi(lambda lg: next_change_text(res.next_change_data, lg)) if res.next_change_data else None,

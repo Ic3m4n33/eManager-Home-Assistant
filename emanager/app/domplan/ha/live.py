@@ -86,6 +86,7 @@ class LiveResult:
     load_today_kwh: float
     oil_days_left: float | None
     savings_p: float | None
+    gain_p: float | None = field(default=None, kw_only=True)      # ile da zmiana tego, co stoi w falowniku TERAZ (o zapisie decyduje ta liczba)
     heat_plan: dict = field(default_factory=dict)
     next_change: str | None = None
     # ---- dane dla interfejsu (GUI) ----
@@ -160,7 +161,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
              outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, axle: dict | None = None, devices: list[dict] | None = None,
-             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None) -> LiveResult:
+             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None, chwilowe: dict | None = None, nasze: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
@@ -168,6 +169,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     car: stan ładowarki (ev.json) i ustawienia sterowania – z nich plan wie, ile auto ma dostać; None = bez auta;
     intents: zamiary domowników (zamiary.json); measured(rodzaj): zmierzony przebieg zmywarki, pralki albo suszarki;
     prices: zapisane ceny półgodzinne (ceny.json) – podstawa prognozy cen;
+    chwilowe: ustawienia, które eManager zmienił na chwilę (chwilowe.zmiany) – plan liczy z tymi, które wrócą;
+    nasze: czy 0 A albo okno w falowniku to nasz zapis (chwilowe.nasze) – oszczędność liczymy wtedy od zwykłych ustawień domu;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     axle: płatne wezwanie sieci (wezwania.dla_planu); None = nie ma takiego urządzenia;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
@@ -354,7 +357,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         octo["zapisze"] = OD.sam_zapisze(devices, (car or {}).get("control"))
     storm = BZ.ostrzezenie(devices, states, tz, now)
     # minimalny poziom baterii prosto z falownika (gdy podłączony) – plan i falownik nigdy się nie rozjadą
-    min_inv = inverter_min_pct(E.inverter or {}, states)
+    from . import chwilowe as CW
+    usual = CW.zwykle(states, chwilowe)                    # to, do czego falownik wróci po sprzedaży, trzymaniu baterii albo awarii licznika
+    min_inv = inverter_min_pct(E.inverter or {}, usual)
     if min_inv is not None and abs(min_inv - getattr(cfg, "battery_min_pct", 20.0)) >= 0.5:
         cfg = replace(cfg, battery_min_pct=min_inv)
     k_sky = k
@@ -468,7 +473,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     lim_site.update(m_site)
     bms = bms_limits_w(E.inverter or {}, states, D._num(states.get(E.soc, {}).get("state")), BatterySpec(**lim_bat))
     # prądy ustawione w falowniku (karta „Prąd baterii” albo sam falownik): plan liczy z mocą, jaką naprawdę dadzą
-    a_bat, a_site = ({}, {}) if own else amp_limits(adapter.view, volts)
+    a_bat, a_site = ({}, {}) if own else amp_limits(_usual_amps(adapter.view, E.inverter or {}, states, usual), volts)
     lim_site.update(a_site)
     if a_bat.get("max_discharge_w", 1e9) < {**BatterySpec().__dict__, **lim_bat, **bms}["max_discharge_w"]:
         lim_bat["max_discharge_w"] = a_bat["max_discharge_w"]
@@ -487,6 +492,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         for k in d_bat:
             bms.pop(k, None)
         lim_site.update({k: (lim_site.get(k) or getattr(SiteSpec, k)) + v for k, v in d_site.items()})
+    if slabiej := CW.slabsze_ladowanie((car or {}).get("ev"), states, volts, min(lim_site.get("tou_charge_w") or 1e9, {**BatterySpec().__dict__, **lim_bat}["max_charge_w"]), cfg.cheap_window, now):
+        lim_site["reduced"] = slabiej
     site = SiteSpec(battery=BatterySpec(capacity_kwh=cfg.battery_kwh, reserve_pct=getattr(cfg, "battery_min_pct", 20.0),
                                         wear_p_per_kwh=wear_p_per_kwh(cfg), **_eff(cfg), **{**lim_bat, **bms}),
                     **lim_site)
@@ -529,6 +536,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
+    if (nasze or {}).get("zwrot") and steruje and not za_planem:      # okno po przestawianiu za planem: zaraz wróci zwykłe, więc z nim liczymy
+        brain.cfg = pcfg = replace(pcfg, normal_blocks_discharge=lambda s: in_window(s.start.time(), *cfg.cheap_window))
     if za_planem:                                          # ładowanie i tak się przestawia, a drobnych zmian pilnuje zapisy.settle
         brain.SWITCH_COST_P, brain.moving, brain.odporny = OK.ZMIANA_P, True, czesto
         from . import sterowniki as SW
@@ -551,6 +560,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # „obecne ustawienia” ładują z sieci tylko w oknie TOU I przy prądzie TOU > 0 (0 A = brak ładowania z sieci)
     inv_charges = adapter.view.charge_a is None or adapter.view.charge_a > 0
     inv_open = lambda s: inv_charges and in_window(s.start.time(), *inv_win)
+    if not own and (toczone or any((nasze or {}).values())):
+        zw_okno = cfg.cheap_window if toczone or (nasze or {}).get("okno") or (nasze or {}).get("zwrot") else inv_win
+        zw_laduje = inv_charges or bool((nasze or {}).get("prad0"))
+        if (zw_okno, zw_laduje) != (inv_win, inv_charges):
+            brain.usual_open = lambda s: zw_laduje and in_window(s.start.time(), *zw_okno)
     soc_kwh = cfg.battery_kwh * soc_pct / 100
     if axle and axle.get("liczy"):                         # wezwanie: w jego godzinach bateria oddaje prąd do sieci, do własnej granicy
         dno, zwykle = cfg.battery_kwh * axle["dno"] / 100, brain.cfg.export_allowed
@@ -660,9 +674,11 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             heat[p.heat_source.value] = heat.get(p.heat_source.value, 0.0) + p.heat_kwh
 
     by = {e.key: e for e in d.evaluations}
-    savings = None
-    if "current_settings" in by:
-        savings = by["current_settings"].expected - by[d.chosen.key].expected
+    savings = d.baseline().expected - by[d.chosen.key].expected if d.baseline() else None      # pokazywana: od zwykłych ustawień domu
+    if d.usual and d.chosen.key != "current_settings":
+        c0 = replace(next(c for c in d.candidates if c.key == "current_settings"), blocked=brain.usual_open)
+        c0 = replace(c0, plan=[replace(p, state=BatteryState.CHARGE if brain.usual_open(p.slot) else BatteryState.NORMAL, soc_end_kwh=cfg.battery_kwh) for p in c0.plan])
+        options_how["current_settings"]["noc_proc"] = _morning_pct(brain, c0, typical, soc_kwh, state_now, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win))
 
     # metody prognoz jako klucze i18n (tekst w obu językach: i18n „m.*”)
     acc = fm.accuracy
@@ -681,7 +697,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     cap_kw = min(top_kw, (site.tou_charge_w or 1e9) / 1000)        # realny sufit ładowania (prąd TOU / ustawiona moc)
     report = _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw)
     if night is not None:
-        night.update(_fill_check(night, cfg.battery_kwh, report.get("typowa_moc_kw"), cap_kw, taper))
+        tej_nocy = min(cap_kw, site.reduced[1] / 1000) if site.reduced else None      # ładowanie zmniejszone bez licznika: „pełna o” liczy się z tą mocą
+        night.update(_fill_check(night, cfg.battery_kwh, tej_nocy if tej_nocy is not None else report.get("typowa_moc_kw"), tej_nocy if tej_nocy is not None else cap_kw, taper))
         if night.get("zdazy"):                         # ta sama godzina co w zakładce Plan
             night["pelna_o"] = _full_at(played, night, cfg.battery_kwh) or night["pelna_o"]
         if adapter.view.charge_start is not None and adapter.view.charge_end is not None:     # co NAPRAWDĘ ustawione w falowniku
@@ -721,7 +738,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                   "export_p": cfg.tariff.export_pence, "oil_p": round(HotWaterSpec(oil_price_per_litre=cfg.oil_price_per_litre).oil_pence_per_kwh_heat, 1)}
     res = LiveResult(now, soc_pct, state_now, d, intent, changes, methods,
                      float(sum(s.pv_kwh for s in fc[:48])), float(sum(s.load_kwh for s in fc[:48])),
-                     oil_left, savings, heat_plan=heat, warnings=[tx(k, cfg.lang, **v) for k, v in warn],
+                     oil_left, savings, gain_p=worth, heat_plan=heat, warnings=[tx(k, cfg.lang, **v) for k, v in warn],
                      next_change=next_change_text(upcoming, cfg.lang), next_change_data=upcoming, warning_keys=warn, avoided_writes=avoided,
                      ahead_at=ahead_at, ahead_changes=ahead, later=later if not (changes or ahead) else None,
                      inv_settings={"okno": _w(adapter.view.charge_start, adapter.view.charge_end),
@@ -1167,7 +1184,7 @@ def _night_decision(played, d, cap, window_open, learned, band=None) -> dict | N
         return min(100, round(100 * sum(max(0.0, p.slot.pv_kwh * f - p.slot.load_kwh) for p in day) / cap))
     sun_rng = [sun_pct(rng[0] / pv_next), sun_pct(rng[1] / pv_next)] if rng and pv_next > 0.1 else None
     by = {e.key: e for e in d.evaluations}
-    ch, cur = by.get(d.chosen.key), by.get("current_settings")
+    ch, cur = by.get(d.chosen.key), d.baseline()
     kind = "full" if target >= 0.97 * cap or grid >= 0.9 * (cap - start_soc) and grid > 0.2 else ("none" if grid < 0.2 else "partial")
     return {
         "od": played[i].slot.start.strftime("%Y-%m-%dT%H:%M"), "do": (played[j].slot.start + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M"),
@@ -1411,7 +1428,7 @@ def _publish(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | None 
     client.publish("sensor.emanager_decyzja", name(d.chosen.key, L)[:250], {
         **common, "friendly_name": "eManager – decyzja", "icon": "mdi:brain",
         "powody": [reason_text(k, v, L) for k, v in d.reasons],
-        "porownanie_p": {name(e.key, L): round(e.expected) for e in d.evaluations},
+        "porownanie_p": {name(e.key, L): round(e.expected) for e in d.shown()},
         "plan_24h": plan24,
         "zmiany_do_wykonania": [{"co": tx(c.what, L), "teraz": c.current, "powinno": c.wanted}
                                 for c in r.changes if c.needed],
@@ -1471,7 +1488,7 @@ def _publish_en(client: HAClient, cfg: LiveConfig, r: LiveResult, mode: str | No
     client.publish("sensor.emanager_decision", d.chosen.key, {
         **common, "friendly_name": fname("decision", L), "icon": "mdi:brain", "label": name(d.chosen.key, L)[:250],
         "reasons": [reason_text(k, v, L) for k, v in d.reasons],
-        "expected_cost_p": {e.key: round(e.expected) for e in d.evaluations},
+        "expected_cost_p": {e.key: round(e.expected) for e in d.shown()},
         "plan_24h": [{"time": p.slot.start.strftime("%H:%M"), "state": shown_state(p),
                       "battery_pct": round(100 * p.soc_end_kwh / cfg.battery_kwh)} for p in (r.played or d.chosen.plan)[:48]],
         "pending_changes": [{"what": tx(c.what, "en"), "now": c.current, "wanted": c.wanted} for c in r.changes if c.needed],
@@ -1639,7 +1656,7 @@ class Runner:
             from . import pamiec as PA
             from .adapter import user_amps
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
-            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
+            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy(), self.store.prady), moc=self._moc(), chwilowe=self._chwilowe(), nasze=self._nasze(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(), axle=self._axle(),
@@ -1848,13 +1865,31 @@ class Runner:
         self._sim("rok", work)
         return True
 
+    def _chwilowe(self) -> dict:
+        """Ustawienia falownika, które eManager zmienił tylko na chwilę (chwilowe.py). Błąd = plan bierze to, co widzi w falowniku."""
+        try:
+            from . import chwilowe as CW
+            return CW.zmiany(self.store, self.cfg, self.local_now())
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] chwilowe ustawienia – błąd: {e}", "en": f"[eManager] temporary settings – error: {e}"})
+            return {}
+
+    def _nasze(self) -> dict:
+        try:
+            from . import chwilowe as CW
+            return CW.nasze(self.store, self.cfg, self.client.states(), self.local_now())
+        except Exception as e:  # noqa: BLE001 – wtedy oszczędność liczy się od tego, co stoi w falowniku
+            self.log({"pl": f"[eManager] chwilowe ustawienia – błąd: {e}", "en": f"[eManager] temporary settings – error: {e}"})
+            return {}
+
     def _moc(self) -> list:
         """Moc ładowania i rozładowania ustawiona w falowniku z własnym sterownikiem (GivEnergy, Deye, Huawei…) – dla planu."""
         try:
             from . import devices as DV
+            from . import chwilowe as CW
             from . import moc as MC
             br = getattr(self.cfg, "inverter_brand", None)
-            return MC.read(self.client, br, DV.all_devices(self.cfg, self.store.devices_copy()), self.client.states()) if br in MC.POLA else []
+            return MC.read(self.client, br, DV.all_devices(self.cfg, self.store.devices_copy()), CW.zwykle(self.client.states(), self._chwilowe())) if br in MC.POLA else []
         except Exception as e:  # noqa: BLE001 – bez tego plan liczy z mocy z ustawień
             self.log({"pl": f"[eManager] moc falownika – błąd: {e}", "en": f"[eManager] inverter power – error: {e}"})
             return []
@@ -2453,6 +2488,17 @@ def bms_limits_w(inv: dict, states: dict, soc: float | None, base: BatterySpec |
         if ok and a is not None and a >= 5 and a * v < getattr(base, key):
             out[key] = round(a * v)
     return out
+
+
+def _usual_amps(view, inv: dict, states: dict, usual: dict):
+    """Prądy bez chwilowych zmian eManagera (chwilowe.py); reszta odczytów zostaje prawdziwa."""
+    from dataclasses import replace
+    out = {}
+    for role, key in (("prad_ladowania_tou", "charge_a"), ("max_prad_rozladowania", "max_discharge_a")):
+        e = inv.get(role)
+        if e and usual.get(e) is not states.get(e):
+            out[key] = D._num(usual[e].get("state"))
+    return replace(view, **out) if out else view
 
 
 def inverter_min_pct(inv: dict, states: dict) -> float | None:

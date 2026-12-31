@@ -95,6 +95,9 @@ class Candidate:
     level: float = 0.0              # do ilu (0..1) ładować najbliższej nocy (plan_room)
 
 
+USUAL = "usual_settings"              # zwykłe ustawienia domu (tylko wewnątrz decide)
+
+
 @dataclass
 class Evaluation:
     key: str
@@ -116,6 +119,15 @@ class Decision:
     scenarios: list[Scenario]
     reasons: list[tuple[str, dict]] = field(default_factory=list)   # (message key, values) for i18n
     candidates: list = field(default_factory=list)                  # every option compared (for "how to set it")
+    usual: Evaluation | None = None                                 # zwykłe ustawienia domu, gdy w falowniku stoją chwilowe wartości eManagera
+
+    def baseline(self) -> Evaluation | None:
+        """Z czym porównujemy oszczędność: z tym, co falownik robiłby bez eManagera, a nie z tym, co eManager sam zostawił w nim na chwilę."""
+        return self.usual or next((e for e in self.evaluations if e.key == "current_settings"), None)
+
+    def shown(self) -> list[Evaluation]:
+        """Opcje do pokazania: „obecne ustawienia” znaczą zwykłe ustawienia domu."""
+        return [self.usual if self.usual and e.key == "current_settings" and self.chosen.key != e.key else e for e in self.evaluations]
 
 
 class Brain:
@@ -125,6 +137,8 @@ class Brain:
         self.risk = risk
         self.oil_order_days = oil_order_days
         self.last_key: str | None = None
+        # kiedy falownik ładowałby z sieci bez chwilowych zmian eManagera (półgodzina → bool); None = to samo, co stoi w nim teraz
+        self.usual_open = None
         # okno ładowania ustawione teraz w falowniku (start, koniec) – podaje je live; None = opcji
         # „wcześniej z baterii” nie liczymy (np. falownik bez okna TOU)
         self.tou_window: tuple | None = None
@@ -369,7 +383,7 @@ class Brain:
             blk = cand.blocked or self.cfg.normal_blocks_discharge   # opcja z własnym oknem (plan_early)
             blocked = blk and blk(s)
             if st is BatteryState.CHARGE:
-                delta = min(max(target - soc, 0.0), b.charge_gain(soc, self.site.planned_charge_w, SLOT_HOURS), b.capacity_kwh - soc)
+                delta = min(max(target - soc, 0.0), b.charge_gain(soc, self.site.charge_w(s.start), SLOT_HOURS), b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
                 delta, _ = sell_delta(self.site, s, soc, left, self.cfg.floor_kwh(s))
@@ -412,6 +426,10 @@ class Brain:
         if (robust := self._robust(expected, ens, soc, state)) is not None:
             cands.append(robust)
         evals = []
+        if self.usual_open:
+            b = next(c for c in cands if c.key == "current_settings").plan
+            cands.append(Candidate(USUAL, [replace(p, state=BatteryState.CHARGE if self.usual_open(p.slot) else BatteryState.NORMAL,
+                                                   soc_end_kwh=self.site.battery.capacity_kwh) for p in b], blocked=self.usual_open))
         for c in cands:
             costs, writes, wear, short = {}, 0.0, 0.0, 0.0
             for sc in scen:
@@ -421,7 +439,7 @@ class Brain:
                     writes = w
                     wear, short = self.wear(played), self.short(played)
                     grid = sum(p.import_kwh for p in played[:48] if p.state is BatteryState.CHARGE)
-            if c.key == "current_settings" and not self.moving:
+            if c.key == USUAL or c.key == "current_settings" and not self.moving:
                 writes = 0.0          # already set on the inverter: nothing to write
             if c.key == "plan_early":
                 writes += EARLY_WRITE_P   # zmiana końca okna ładowania (i powrót)
@@ -452,6 +470,10 @@ class Brain:
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear + short, grid,
                                     wear_p=round(wear, 2), short_p=round(short, 1), futures=len(scen) + len(ens)))
+        usual = None
+        if self.usual_open:                            # tylko punkt odniesienia: nie bierze udziału w wyborze
+            i = next(i for i, e in enumerate(evals) if e.key == USUAL)
+            usual, _ = replace(evals.pop(i), key="current_settings"), cands.pop(i)
         # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
         room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
         if room:
@@ -482,7 +504,7 @@ class Brain:
         reasons.append(("chosen", {"name": best.key, "expected": best.expected, "worst": best.worst,
                                    "grid": best.grid_charge_kwh}))
         distinct = [e for e in evals[1:]
-                    if abs(e.expected - best.expected) > 0.5 or abs(e.worst - best.worst) > 0.5]
+                    if not (usual and e.key == "current_settings") and abs(e.expected - best.expected) > 0.5 or abs(e.worst - best.worst) > 0.5]
         if distinct:
             runner = min(distinct, key=lambda e: e.score) if best.key == "plan_robust" else distinct[0]
             reasons.append(("vs", {"name": runner.key, "diff": runner.score - best.score,
@@ -504,7 +526,7 @@ class Brain:
             reasons.append(("vs_current", {"saving": cur.expected - best.expected}))
         elif cur:
             reasons.append(("current_is_best", {}))
-        return Decision(chosen, evals, scen, reasons, cands)
+        return Decision(chosen, evals, scen, reasons, cands, usual)
 
 
 def _same_price(plans: list[SlotPlan], i: int) -> list[SlotPlan]:

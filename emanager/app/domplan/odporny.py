@@ -50,7 +50,7 @@ def plan_odporny(site: SiteSpec, slots: list[Slot], przyszlosci: list[list[Slot]
     M, S = len(swiat), np.linspace(b.min_kwh, b.capacity_kwh, POZIOMY)
     krok, m = S[1] - S[0], np.arange(M)[None, :, None]
     hours, wear = SLOT_HOURS, getattr(b, "wear_p_per_kwh", 0.0) or 0.0
-    zmiesci = np.array([min(b.charge_gain(s, site.planned_charge_w, hours), b.capacity_kwh - s) for s in S])      # z sieci
+    z_sieci = {w: np.array([min(b.charge_gain(s, w, hours), b.capacity_kwh - s) for s in S]) for w in {site.charge_w(x.start) for x in slots}}
     slonce = np.array([min(b.charge_gain(s, b.max_charge_w, hours), b.capacity_kwh - s) for s in S])              # samo słońce
     czesci = np.arange(1, CZESCI + 1) / CZESCI
     worth = end_worth(site, slots)
@@ -65,7 +65,7 @@ def plan_odporny(site: SiteSpec, slots: list[Slot], przyszlosci: list[list[Slot]
         oddaje = np.minimum(np.minimum(np.maximum(L - P, 0.0), np.maximum(site.inverter_ac_w / 1000 * hours - P, 0.0)) / b.discharge_eff,
                             b.max_discharge_w / 1000 * hours)
         nat = np.minimum(nad, slonce) - np.minimum(oddaje, S - b.min_kwh)
-        laduj = np.maximum(czesci[:, None, None] * zmiesci, np.maximum(nat, 0.0))
+        laduj = np.maximum(czesci[:, None, None] * z_sieci[site.charge_w(s0.start)], np.maximum(nat, 0.0))
         delta = np.concatenate([nat[None], np.maximum(nat, 0.0)[None], np.broadcast_to(laduj, (CZESCI, M, POZIOMY))])      # dom z baterii, stoi, ładuje
         imp, exp, _ = _przeplywy(site, P, L, delta)
         koszt = imp * (s0.import_p + s0.bonus_p) - exp * (s0.export_p + s0.bonus_p + s0.bonus_eks_p) + wear * np.abs(delta) + 1e-4 * t * (delta > nat + 1e-9)
@@ -107,7 +107,7 @@ def plan_odporny(site: SiteSpec, slots: list[Slot], przyszlosci: list[list[Slot]
         if a == 1:
             d, st = max(d, 0.0), BatteryState.CHARGE
         elif a:
-            c = max((a - 1) / CZESCI * min(b.charge_gain(soc, site.planned_charge_w, hours), b.capacity_kwh - soc), d, 0.0)
+            c = max((a - 1) / CZESCI * min(b.charge_gain(soc, site.charge_w(s.start), hours), b.capacity_kwh - soc), d, 0.0)
             if slot_flows(site, s, c).grid_to_battery_kwh > 1e-6:           # samo słońce to zwykła praca
                 d, st = c, BatteryState.CHARGE
         f = slot_flows(site, s, d)

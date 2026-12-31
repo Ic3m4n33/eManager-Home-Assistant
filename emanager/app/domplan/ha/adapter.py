@@ -245,16 +245,23 @@ class ReadOnlyHAAdapter:
         return min(when), out
 
 
-def user_amps(writes: list[dict]) -> dict:
+def user_amps(writes: list[dict], baza: dict | None = None) -> dict:
+    return sledz_prad(writes, baza)["user"]
+
+
+def sledz_prad(writes: list[dict], baza: dict | None = None) -> dict:
     """Z dziennika zmian: prąd, jaki miał ustawiony UŻYTKOWNIK (rola → A). Wartości wpisane przez eManagera się nie
-    liczą (starsze wersje wyliczały np. 61 A) – wtedy wracamy do maksimum falownika."""
+    liczą (starsze wersje wyliczały np. 61 A) – wtedy wracamy do maksimum falownika. baza: to samo z wpisów, które wypadły już
+    z dziennika (store.prady), inaczej po 500 zmianach prąd użytkownika byłby zapomniany."""
     same = {"prad_tou": "prad_ladowania_tou", "max_rozl": "max_prad_rozladowania"}
-    user: dict[str, float] = {}
-    mine: dict[str, float] = {}
+    user: dict[str, float] = dict((baza or {}).get("user") or {})
+    mine: dict[str, float] = dict((baza or {}).get("mine") or {})
     for w in writes or []:
         for r in w.get("zmiany") or []:
             role = same.get(r.get("rola"), r.get("rola"))
             if role not in same.values() or r.get("stan") not in ("wyslane", "potwierdzone", "niepotwierdzone", "zewnetrzna"):
+                continue
+            if w.get("dla_auta") and role == "prad_ladowania_tou":      # ładowanie zmniejszone bez licznika i przywrócone (bezpiecznik.py): prąd użytkownika się nie zmienił
                 continue
             try:
                 new, old = float(r.get("ustaw")), float(r.get("bylo") or 0)
@@ -268,7 +275,7 @@ def user_amps(writes: list[dict]) -> dict:
                 mine.pop(role, None)
             else:
                 mine[role] = new
-    return user
+    return {"user": user, "mine": mine}
 
 
 def _r(x):

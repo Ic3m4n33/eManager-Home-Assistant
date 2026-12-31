@@ -186,7 +186,7 @@ def zapisy(cfg, states: dict, reg: dict, store, snap: dict, now: datetime, soc: 
     a = inv.get("prad_ladowania_tou")
     amp = _num((states.get(a or "") or {}).get("state"))
     if want and amp is not None and amp <= 0:              # 0 A = falownik w ogóle nie ładuje z sieci
-        ad = ReadOnlyHAAdapter(inv, cfg.cheap_window, user_amps=user_amps(store.writes_copy()))
+        ad = ReadOnlyHAAdapter(inv, cfg.cheap_window, user_amps=user_amps(store.writes_copy(), getattr(store, "prady", None)))
         rows.append({"rola": "prad_ladowania_tou", "encja": a, "ustaw": ad.read(states).back_charge_a})
     rows = [r | {"bylo": (states.get(r["encja"]) or {}).get("state")} for r in rows]
     rows = [r for r in rows if _num(r["bylo"]) is None or abs(_num(r["bylo"]) - r["ustaw"]) >= 0.5]

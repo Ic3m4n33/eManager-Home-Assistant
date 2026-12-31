@@ -35,7 +35,7 @@ KEYS_EN = {
  "noc_proc": "night_pct", "obecne_p": "current_p", "ocena": "rating", "oczekiwany_p": "expected_p", "od": "from", "olej": "oil",
  "olej_cena_l": "oil_price_per_litre", "olej_dni": "oil_days", "olej_dni_danych": "oil_data_days", "olej_litry": "oil_litres", "olej_p": "oil_p",
  "olej_polaczony": "oil_connected", "olej_prog": "oil_threshold", "opcje": "options", "opis": "description", "oplata_p": "standing_p",
- "oplata_stala_p": "standing_charge_p", "ostrzezenia": "warnings", "oszczednosc_p": "saving_p", "panele": "panels", "parametry": "parameters",
+ "oplata_stala_p": "standing_charge_p", "ostrzezenia": "warnings", "oszczednosc_p": "saving_p", "zysk_zmiany_p": "change_gain_p", "panele": "panels", "parametry": "parameters",
  "pasmo": "band", "pensy": "pence", "plan": "plan", "pochmurno_roznica_p": "dull_day_difference_p", "pogoda": "weather",
  "pojemnosc_najwyzsza": "capacity_highest", "pojemnosc_teraz": "capacity_now", "pojemnosc_ustawiona": "capacity_set",
  "pojemnosc_wykryta": "capacity_detected", "polgodziny": "half_hours", "pomiary": "measurements", "pominiete": "skipped",

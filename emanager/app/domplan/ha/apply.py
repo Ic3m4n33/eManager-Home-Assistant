@@ -491,6 +491,13 @@ def last_auto_write(store, inv: dict, roles, dry: bool = False) -> datetime | No
     return max(times) if times else None
 
 
+def zysk(snap: dict | None) -> float | None:
+    """Ile da zmiana tego, co stoi w falowniku teraz. Pokazywana oszczędność liczy się od zwykłych ustawień domu, więc po naszej
+    przerwie (0 A) bywa zerem, a powrót do ładowania i tak jest konieczny."""
+    s = snap or {}
+    return s["zysk_zmiany_p"] if s.get("zysk_zmiany_p") is not None else s.get("oszczednosc_p")
+
+
 def _soon(cheap: str | None, now: datetime) -> bool:
     """Tanie okno zaczyna się w ciągu SOON_MIN minut."""
     try:
@@ -513,7 +520,7 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
     now_ = [w for w in out if w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0]
     if force:
         from .pilnuj import KEY_OF
-        g = (snap or {}).get("oszczednosc_p")
+        g = zysk(snap)
         for w in out:
             k = KEY_OF.get(w["rola"])
             if w not in now_ and k in force and (force[k] or k == "max_rozl" or g is None or g >= FLAP_MIN_P):
@@ -529,7 +536,7 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
         twice = False
     else:
         twice = now - prev[1] >= timedelta(minutes=STABLE_MIN_MIN)
-    gain = (snap or {}).get("oszczednosc_p")
+    gain = zysk(snap)
     if gain is not None and gain < FLAP_MIN_P:
         return now_
     back = False                                                # powrót całego okna do taniego okna, które zaraz się zacznie
@@ -647,7 +654,7 @@ def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: 
             wants[k] = x.get("powinno")
             if flat or not (does_alone(x, cheap) or x.get("klucz") == "chg.discharge_restore"):
                 manual.add(k)
-    PI.note_plan(store, wants, now, snap.get("oszczednosc_p"), calculated, only=only, manual=manual)
+    PI.note_plan(store, wants, now, zysk(snap), calculated, only=only, manual=manual)
 
 
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:

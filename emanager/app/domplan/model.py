@@ -109,11 +109,16 @@ class SiteSpec:
     export_limit_w: float = 3200.0
     grid_charge_w: float = 3200.0      # max power drawn from grid to charge
     tou_charge_w: float | None = None  # prąd ładowania TOU × napięcie: sufit ładowania Z SIECI (słońce ładuje do max_charge_w)
+    reduced: tuple[datetime, float] | None = None      # (do kiedy, W): ładowanie z sieci chwilowo zmniejszone
 
     @property
     def planned_charge_w(self) -> float:
         """Moc baterii w stanie „ładuj z sieci”."""
         return min(self.battery.max_charge_w, self.tou_charge_w) if self.tou_charge_w else self.battery.max_charge_w
+
+    def charge_w(self, start: datetime) -> float:
+        """Moc „ładuj z sieci” w tej półgodzinie: eManager mógł ją zmniejszyć na jakiś czas (brak odczytu z głównego licznika)."""
+        return min(self.planned_charge_w, self.reduced[1]) if self.reduced and start < self.reduced[0] else self.planned_charge_w
 
 
 @dataclass(frozen=True)
