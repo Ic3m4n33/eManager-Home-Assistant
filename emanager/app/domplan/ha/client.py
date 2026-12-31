@@ -258,12 +258,12 @@ class HAClient:
         return sorted(f"notify.{s}" for d in res if d.get("domain") == "notify" for s in (d.get("services") or {})
                       if s not in ("notify", "send_message", "persistent_notification"))
 
-    def notify(self, service: str, title: str, message: str) -> None:
+    def notify(self, service: str, title: str, message: str, data: dict | None = None) -> None:
         """Wysłanie powiadomienia – WYŁĄCZNIE domena notify (to nie steruje żadnym urządzeniem)."""
         domain, _, name = service.partition(".")
         if domain != "notify" or not name or "/" in name:
             raise HAError(f"Dozwolone są tylko usługi powiadomień notify.*, nie {service}")
-        self._req("POST", f"/api/services/notify/{name}", body={"title": title, "message": message})
+        self._req("POST", f"/api/services/notify/{name}", body={"title": title, "message": message, **({"data": data} if data else {})})
 
     def config_entries(self, domain: str) -> list[str]:
         """Identyfikatory wpisów integracji (np. każda połać dachu w Forecast.Solar)."""

@@ -2216,34 +2216,50 @@ class Runner:
             t = snap["ostrzezenia"]
             self.notice(f"ceny_brak:{now:%Y-%m-%d}", t["pl"][k], t["en"][k])
 
+    def _wyslij(self, title: str, msg: str, awaria: bool) -> int:
+        """Na każdy wybrany telefon; błąd jednego nie blokuje reszty. Awaria, która nie doszła nigdzie, trafia do powiadomień Home Assistant."""
+        from . import notify as NT
+        sent, cele = 0, NT.targets(self.store.notify)
+        for svc in cele:
+            try:
+                self.client.notify(svc, title, msg, **({"data": d} if awaria and (d := NT.dane(svc)) else {}))
+                sent += 1
+            except Exception as e:  # noqa: BLE001
+                self.log({"pl": f"[eManager] nie wysłano na {svc}: {e}", "en": f"[eManager] could not send to {svc}: {e}"})
+        if awaria and not sent:
+            try:
+                self.client.notify(NT.DZWONEK, title, msg)
+                sent = 1
+            except Exception as e:  # noqa: BLE001
+                self.log({"pl": f"[eManager] awarii nie udało się nigdzie wysłać: {e}", "en": f"[eManager] the failure could not be sent anywhere: {e}"})
+        return sent
+
     def notice(self, key: str, pl_txt: str, en_txt: str) -> int:
-        """Powiadomienie o zmianie automatycznej (rodzaj „zmiany”). Klucze „auto_limit:dzień” i „auto_pauza:dzień”
-        wysyłamy najwyżej raz dziennie. Zwraca, na ile telefonów poszło."""
+        """Powiadomienie ze strażnika. Zwykłe zmiany podlegają wyłącznikowi „zmiany” i częstotliwości, awarie (notify.awaria) nigdy.
+        Klucze z RAZ_DZIENNIE: ta sama treść najwyżej raz dziennie. Zwraca, na ile urządzeń poszło."""
         from . import notify as NT
         s = {**NT.DEFAULTS, **(self.store.notify or {})}
         name, _, val = key.partition(":")
-        once = name in ("auto_limit", "auto_pauza", "auto_petla", "auto_duzo", "ceny_brak")
-        if not s.get("zmiany", True) or (once and self.store.notify_sent.get(name) == val):
+        awaria, once, tresc = NT.awaria(key), name in NT.RAZ_DZIENNIE, NT.ten_sam(pl_txt)
+        if not awaria and not s.get("zmiany", True):
+            return 0
+        byly = self.store.notify_sent.get(name) if once else None
+        byly = byly.get("co", []) if isinstance(byly, dict) and byly.get("dzien") == val else [tresc] if byly == val else []      # napis: zapis sprzed 0.39.1
+        if once and tresc in byly:
             return 0
         msg = pl_txt if (s.get("jezyk") or self.cfg.lang) == "pl" else en_txt
         f = NT.freq(s)
-        if name not in NT.PROBLEM_KEYS and f != "kazda":
-            # częstotliwość wybrana w Powiadomieniach: zbiorczo (co godzinę / raz dziennie) albo tylko problemy
+        if name in NT.ZWYKLE_KEYS and f != "kazda":
+            # częstotliwość wybrana w Powiadomieniach: zbiorczo (co godzinę / raz dziennie) albo tylko ważniejsze
             if f in ("godzina", "dzien"):
                 self.store.push_change({"czas": self.local_now().strftime("%Y-%m-%dT%H:%M"), "pl": pl_txt, "en": en_txt})
             self.log({"pl": f"[eManager] zmiana ({'do podsumowania' if f != 'problemy' else 'bez powiadomienia'}): {msg}",
                       "en": f"[eManager] change ({'for the summary' if f != 'problemy' else 'no notification'}): {msg}"})
             return 0
-        sent = 0
-        for svc in NT.targets(self.store.notify):
-            try:
-                self.client.notify(svc, "⚙ eManager", msg)
-                sent += 1
-            except Exception as e:  # noqa: BLE001
-                self.log({"pl": f"[eManager] nie wysłano na {svc}: {e}", "en": f"[eManager] could not send to {svc}: {e}"})
+        sent = self._wyslij("⚠ eManager" if awaria else "⚙ eManager", msg, awaria)
         if once and sent:
-            self.store.mark_sent(name, val)
-        self.log({"pl": f"[eManager] powiadomienie (zmiany): {msg}", "en": f"[eManager] notification (changes): {msg}"})
+            self.store.mark_sent(name, {"dzien": val, "co": byly + [tresc]})
+        self.log({"pl": f"[eManager] powiadomienie ({'awaria' if awaria else 'zmiany'}): {msg}", "en": f"[eManager] notification ({'failure' if awaria else 'changes'}): {msg}"})
         return sent
 
     def notify_tick(self, now: datetime | None = None) -> list:
@@ -2260,13 +2276,7 @@ class Runner:
                 else:
                     self.store.mark_sent(key, mark)
                 continue
-            sent = 0
-            for svc in NT.targets(self.store.notify):     # każdy wybrany telefon; błąd jednego nie blokuje reszty
-                try:
-                    self.client.notify(svc, title, msg)
-                    sent += 1
-                except Exception as e:  # noqa: BLE001
-                    self.log({"pl": f"[eManager] nie wysłano na {svc}: {e}", "en": f"[eManager] could not send to {svc}: {e}"})
+            sent = self._wyslij(title, msg, key in ("alarm", "bledy"))
             if sent:
                 self.store.mark_sent(key, mark)
             self.log({"pl": f"[eManager] powiadomienie ({key}): {msg}", "en": f"[eManager] notification ({key}): {msg}"})

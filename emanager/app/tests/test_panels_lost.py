@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace as NS
 
 from domplan.ha import panele as PN
-from domplan.ha.notify import PROBLEM_KEYS
+from domplan.ha.notify import awaria
 from domplan.ha.store import Store
 
 CFG = NS(entities=NS(pv_power="sensor.pv"))
@@ -31,7 +31,7 @@ def test_one_message_then_one_when_it_is_back():
     assert len(d.msg) == 2 and "znów" in d.msg[1][1] and d.s.status()["panele"] is None
     d.run(60)
     assert len(d.msg) == 2 and d.s.status()["panele"]           # druga awaria tego dnia: na ekranie, bez kolejnej wiadomości
-    assert d.msg[0][0].partition(":")[0] in PROBLEM_KEYS        # idzie od razu także przy „tylko problemy”
+    assert awaria(d.msg[0][0])       # idzie od razu także przy „tylko problemy”
 
 
 def test_night_short_gaps_and_a_silent_inverter_say_nothing_extra():

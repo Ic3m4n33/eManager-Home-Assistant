@@ -487,7 +487,7 @@ def messages(store, now: datetime) -> list[tuple[str, str, str]]:
                 "liczy": _b("Plan liczy już z nową wartością. Jeśli to pomyłka, przywróć poprzednią na zakładce Teraz.",
                             "The plan already uses the new value. If it was a mistake, restore the old one on the Now tab."),
                 "info": _b("eManager sam tego nie poprawia. Sprawdź, czy tak ma być.", "eManager doesn't correct this itself. Check that it's what you want.")}[x["typ"]]
-        out.append(("zewn:" + x["id"], f"Zmiana w falowniku poza eManager. {t['pl']} {tail['pl']}", f"Inverter changed outside eManager. {t['en']} {tail['en']}"))
+        out.append((("zewn_spor:" if x["typ"] == "spor" else "zewn:") + x["id"], f"Zmiana w falowniku poza eManager. {t['pl']} {tail['pl']}", f"Inverter changed outside eManager. {t['en']} {tail['en']}"))
     if out:
         store.guard_update(sprawy=cases)
     return out

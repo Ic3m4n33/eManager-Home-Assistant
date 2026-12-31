@@ -280,7 +280,12 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     if rec["stan"] == "blad":
         entry["wynik"] = "blad"
     store.add_write(entry)
-    if notice and why in ("pobor", "z_baterii"):
+    T["bledy"] = T.get("bledy", 0) + 1 if rec["stan"] == "blad" else 0
+    if rec["stan"] == "blad":
+        if notice and T["bledy"] == 3:
+            notice("eddi_glucha:" + now.strftime("%Y-%m-%d"), f"Eddi nie przyjmuje zmiany trybu na {want}, więc eManager nie może teraz sterować grzałką wody. Sprawdź Eddi w aplikacji myenergi; próbuję dalej.",
+                   f"The Eddi isn't accepting the change to {want}, so eManager can't control the immersion right now. Check it in the myenergi app; I keep trying.")
+    elif notice and why in ("pobor", "z_baterii"):
         notice("auto:" + entry["id"], *dlaczego_stop(T, now, devices, states, why == "z_baterii"))
     elif notice and why != "odczyty":                     # o CT powie jedno wspólne powiadomienie (bezpiecznik.py); powiadomienie tylko przy zmianie (włącz/wyłącz dywersję)
         notice("auto:" + entry["id"],

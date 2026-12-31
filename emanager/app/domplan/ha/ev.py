@@ -735,11 +735,15 @@ def _release_hold(client, store, cfg, ev, now, notice) -> None:
         return
     try:
         client.set_number(e, was, confirmed=True)
-        store.ev_update(trzyma=False, trzyma_bylo=None)
+        store.ev_update(trzyma=False, trzyma_bylo=None, trzyma_bledy=0)
         store.add_write({"dla_auta": True} | _entry("auto", [{"rola": "max_prad_rozladowania", "co": {"pl": "Maks. prąd rozładowania", "en": "Max discharge current"},
                                           "encja": e, "bylo": 0.0, "ustaw": was, "stan": "potwierdzone"}], now, "falownik"))
-    except Exception:  # noqa: BLE001
-        pass                                                         # spróbujemy w następnym kroku
+    except Exception:  # noqa: BLE001 – spróbujemy w następnym kroku
+        n = (ev.get("trzyma_bledy") or 0) + 1
+        store.ev_update(trzyma_bledy=n)
+        if n == LA.PROBY and notice:
+            notice("auto_oddanie:" + now.strftime("%Y-%m-%d"), f"UWAGA: falownik nie przyjmuje powrotu prądu rozładowania po ładowaniu auta, więc dom bierze prąd z sieci zamiast z baterii. Ustaw go w falowniku na {was:.0f} A; próbuję dalej.",
+                   f"WARNING: the inverter isn't taking back its discharge current after the car charged, so the house runs on the grid instead of the battery. Set it to {was:.0f} A on the inverter; I keep trying.")
 
 
 def charge_now(store, on: bool, now: datetime, kto: str | None = None) -> None:

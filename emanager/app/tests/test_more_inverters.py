@@ -334,6 +334,7 @@ def test_a_refused_end_is_repeated_until_it_works(monkeypatch, typ):
     n = len(d.sent)
     d.run(T.replace(hour=2, minute=30), 1.5)
     assert d.laduje() and 2 <= len(d.sent) - n <= 20
+    assert "auto_oddanie" in d.notes                                     # bateria nadal się ładuje: to awaria, nie „zmieniono”
     d.accept = True
     d.run(T.replace(hour=4), 1)
     assert not d.laduje() and not d.zmienione()

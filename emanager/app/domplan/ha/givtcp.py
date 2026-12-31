@@ -204,7 +204,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     else:
         PI.written(store, recs, now)
     store.add_write(entry)
-    if notice:
+    if notice and entry["wynik"] != "blad":                   # dwie odmowy ogłosi „wstrzymane do jutra”
         notice("auto:" + entry["id"],
                ("eManager ustawił GivEnergy: ładowanie z sieci do " + str(want[2]) + "% w oknie " + want[0][:5] + "–" + want[1][:5] + ".")
                if want else "eManager wyłączył ładowanie GivEnergy z sieci – dom na autokonsumpcji.",
