@@ -32,7 +32,8 @@ from .planner import (DEFAULT_ENTRY_PENALTY, PlannerConfig, end_worth, natural_d
                       plan, plan_hot_water, sell_delta, slot_flows)
 from .model import SLOT_HOURS
 
-RISK_LAMBDA = {"cautious": 0.5, "balanced": 0.2, "bold": 0.0}
+# „Odważne” też liczy się ze złym dniem, tylko słabiej: przy 0,0 plan bez ładowania wygrywał z równie tanim, który w pochmurny dzień był o 91 p lepszy (31.12.2026).
+RISK_LAMBDA = {"cautious": 0.5, "balanced": 0.2, "bold": 0.1}
 
 # Zespół możliwych przyszłości (Brain 2): tyle losowych, ale realistycznych wariantów pogody i zużycia
 # ocenia każdą strategię. Losowanie jest powtarzalne (ziarno z daty) – te same dane = ta sama decyzja.
@@ -138,6 +139,7 @@ class Brain:
     # oszczędność i koszt jutra na ekranie.
     SWITCH_COST_P = 10.0
     TIE_P = 2.0           # tyle pensów różnicy w ocenie to remis
+    BAD_DAY_P = 20.0      # o tyle tańszy zły dzień to już nie wahanie prognozy: poprzedni plan traci pierwszeństwo
 
     # ---- 1. scenarios ---------------------------------------------------------
     # Per-slot P10/P90 added up over a whole day would be far too extreme (slots are
@@ -233,7 +235,12 @@ class Brain:
         early = self._early(exp, soc, state)
         if early is not None:
             out.append(early)
-        out += self._room(out[3], soc, exp)
+        room, wspolna = self._room(out[3], soc, exp)
+        if wspolna is not None:
+            # Każda opcja na najbliższą noc ma te same kolejne noce. Inaczej porównanie mówiłoby o jutrze, a nie o dziś.
+            od, rest = wspolna
+            out = [c if c.key == "current_settings" else replace(c, plan=c.plan[:od] + rest[od:]) for c in out]
+        out += room
         # drop duplicates (same states for the next 24 h); the current settings always stay:
         # without them there is no saving to show and "nothing to change" looks like a different plan
         seen, unique = set(), []
@@ -254,22 +261,24 @@ class Brain:
 
     ROOM = (.95, .9, .85, .8, .7, .6, .5)
 
-    def _room(self, now: Candidate, soc: float, exp: list[Slot]) -> list[Candidate]:
+    def _room(self, now: Candidate, soc: float, exp: list[Slot]) -> tuple[list[Candidate], tuple[int, list[SlotPlan]] | None]:
         """Opcja „miejsce na słońce”: obecne okno, ale najbliższej nocy ładowanie tylko do 50–95 %.
 
         Plany na typowy, pochmurny i słoneczny dzień dają tylko trzy poziomy, każdy dobry dla jednej pogody. Pośredni
         często jest lepszy od każdego z nich: zostawia miejsce na słońce, a w gorszy dzień i tak wystarcza do taniej taryfy.
-        Kolejne noce jak dotąd (przy 0 A: plan na typowy dzień liczony od rana po tej nocy), bo wtedy eManager zdecyduje od nowa z nowszą prognozą."""
+        Następna noc ma własny poziom, dobrany w `_later`: wtedy eManager i tak zdecyduje od nowa, a sztywne „do pełna” z falownika
+        doliczało do tej opcji prąd, którego nikt by nie kupił, i przez to przegrywała z planem bez ładowania.
+        Zwraca opcje i (od którego slotu, plan kolejnych nocy) – wspólny dla wszystkich opcji – albo None."""
         cap, plan0, levels = self.site.battery.capacity_kwh, now.plan, self.ROOM
         zero = False
         if self.moving:
-            return []
+            return [], None
         if not any(p.state is BatteryState.CHARGE for p in plan0) and (w := self.tou_window) and w[0] != w[1]:
             # W falowniku jest 0 A: to przerwa zrobiona na jedną noc, a nie wybór na zawsze. Następna noc ma te same poziomy
             # do wyboru co przy zwykłym prądzie; bez nich zostawało „pełna albo wcale” i ładowanie, które się opłaca, odpadało.
             lo_p, hi_p = min(p.slot.import_p for p in plan0), max(p.slot.import_p for p in plan0)
             if hi_p - lo_p < 0.01:
-                return []
+                return [], None
             tanio = lambda p: _in_win(p.slot.start.time(), *w) and p.slot.import_p <= lo_p + 0.25 * (hi_p - lo_p)      # noqa: E731
             plan0 = [replace(p, state=BatteryState.CHARGE, soc_end_kwh=cap) if tanio(p) else p for p in plan0]
             levels, zero = (1.0, *self.ROOM), True
@@ -284,15 +293,46 @@ class Brain:
         if blok and blok[0] == 0 and self.ROOM[0] * cap <= soc:      # końcówka tej nocy, bateria już pełna: wybiera się poziom na następną
             blok = noc(blok[1])
         if not blok:
-            return []
+            return [], None
         (a, z), out = blok, []
-        rest = plan0[:z] + plan(self.site, exp[z:], .8 * cap, self.cfg) if zero and z < len(plan0) else plan0
+        rest, dobrana = self._later(plan0, (a, z), soc, exp, zero)
         for q in levels:
             if a == 0 and q * cap <= soc:              # już tyle ma: niżej się nie da, bo w oknie bateria stoi
                 break
             out.append(Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else rest[i]
                                                for i, p in enumerate(plan0)], level=q))
-        return out
+        return out, (next(i for i in range(z, len(on)) if on[i]), rest) if dobrana else None
+
+    def _later(self, plan0: list[SlotPlan], night: tuple[int, int], soc: float, exp: list[Slot], zero: bool) -> tuple[list[SlotPlan], bool]:
+        """Kolejne noce po najbliższej (a, z): jak w falowniku, plan na typowy dzień albo jeden z poziomów 50–100 %.
+        Wygrywa najtańszy średnio we wszystkich przyszłościach, z uwzględnieniem złego dnia i zużycia baterii.
+        Drugi wynik: czy wybrano poziom, który warto dać wszystkim opcjom (plan na typowy dzień każda ma własny)."""
+        (a, z), cap = night, self.site.battery.capacity_kwh
+        if z >= len(plan0):
+            return plan0, False
+        typical = plan0[:z] + plan(self.site, exp[z:], .8 * cap, self.cfg)
+        futures = getattr(self, "_futures", None)
+        on = [i for i in range(z, len(plan0)) if plan0[i].state is BatteryState.CHARGE]
+        if not futures or not on:
+            return (typical if zero else plan0), False
+        on = set(on)
+        options = [typical] + [[replace(p, soc_end_kwh=q * cap) if i in on else p for i, p in enumerate(plan0)]
+                               for q in (*reversed(self.ROOM), 1.0)]
+        if not zero:
+            options.append(plan0)
+        half = futures[::2]                                  # co druga: pary (z, −z) leżą o 12 od siebie, więc obie z pary zostają
+        lam = RISK_LAMBDA[self.risk]
+
+        def score(rest: list[SlotPlan]) -> float:
+            c = Candidate("plan_room", [replace(p, soc_end_kwh=max(.7 * cap, soc if a == 0 else 0.0)) if a <= i < z else rest[i] for i, p in enumerate(plan0)])
+            res = []
+            for sl in half:
+                played, _ = self.follow(c, sl, soc)
+                res.append(self.cost(played, self.hw) + self.wear(played))
+            mean, k = float(np.mean(res)), max(1, round(len(res) * CVAR_Q))
+            return round(mean + lam * (float(np.mean(sorted(res)[-k:])) - mean))
+        best = min(options, key=score)
+        return best, best is not typical
 
     def _early(self, exp: list[Slot], soc: float, state: BatteryState) -> Candidate | None:
         """Opcja „wcześniej z baterii”: koniec okna ładowania zaraz po ostatnim ładowaniu tej nocy.
@@ -406,9 +446,9 @@ class Brain:
 
         scen = self.scenarios(expected, load_lo, load_hi, solar_rel_err, getattr(self, "pv_spread", None),
                               getattr(self, "pv_band", None))
+        ens = self._futures = self.ensemble(expected, load_lo, load_hi, solar_rel_err)
         cands = self.candidates(scen, soc, state, window_open)
         lam = RISK_LAMBDA[self.risk]
-        ens = self.ensemble(expected, load_lo, load_hi, solar_rel_err)
         if (robust := self._robust(expected, ens, soc, state)) is not None:
             cands.append(robust)
         evals = []
@@ -452,6 +492,11 @@ class Brain:
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear + short, grid,
                                     wear_p=round(wear, 2), short_p=round(short, 1), futures=len(scen) + len(ens)))
+        if not self.moving and (last := next((e for e in evals if e.key == self.last_key), None)) is not None:
+            # Pierwszeństwo poprzedniego planu chroni przed skakaniem o kilka pensów, a nie przed wyraźnie lepszym złym dniem.
+            for e in evals:
+                if e.key not in (self.last_key, "current_settings") and e.worst <= last.worst - self.BAD_DAY_P:
+                    e.score -= self.SWITCH_COST_P
         # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
         room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
         if room:
