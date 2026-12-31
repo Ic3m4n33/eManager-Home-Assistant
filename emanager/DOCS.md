@@ -779,7 +779,7 @@ How eManager decides (so there are no pointless changes):
   eManager puts back the current you had before it was set to 0 A, or, if it doesn't know it, the maximum the
   inverter's entity accepts (e.g. 62.5 A on a Solis RHI-3K). The same goes for the max discharge current after a hold;
 - a change worth less than **5p** over the next 48 h is not suggested at all;
-- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it). Until then the Now tab says what is planned and when. A setting changed *outside* eManager doesn't wait: it is noticed within about 2 minutes.
+- a change for *tomorrow* night is shown from about 14 hours before (the evening notification covers it). In Control, a charge current of 0 A for the night is written only about 20 minutes before the cheap hours (earlier if the plan is recalculated less often than every 5 minutes), so the battery still charges if eManager stops in the meantime. Until then the Now tab says what is planned and when. A setting changed *outside* eManager doesn't wait: it is noticed within about 2 minutes.
 
 **Apply button.** The card has **Apply on the inverter**. Press it, then **Confirm**. eManager reads each value
 fresh from the inverter first and **writes only what is different** (e.g. for 09:00–10:00 → 01:00–08:00 it writes
@@ -1006,7 +1006,8 @@ giving data, eManager uses the earlier forecast it saved from it; after that it 
 Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
 eManager blends them if you added more than one, or uses a single one if it was at least 10 % better than the blend. Results are on
 **Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
-is consistently 10 % too high, eManager scales it down. When the error jumps from day to day
+is consistently 10 % too high, eManager scales it down. It never scales a forecast up: when there was more sun than
+forecast, Learning shows it, but the plan doesn't count on it. When the error jumps from day to day
 (typical in winter), it is mostly weather, so the correction is weaker.
 
 ---

@@ -4,7 +4,7 @@ Każdy przebieg zapisuje prognozę „na dzień przed” (SUROWĄ – przed kore
 dana półgodzina, mamy pomiar. Z par (prognoza, pomiar) liczymy:
 
   • SŁOŃCE – stosunek „naprawdę / prognoza” dla każdego minionego dnia. Średni błąd koryguje
-    prognozę (np. Met Éireann stale zawyża słońce o 15 % → mnożnik 0,85; gdy dni są bardzo
+    prognozę TYLKO W DÓŁ (np. Met Éireann stale zawyża słońce o 15 % → mnożnik 0,85; gdy dni są bardzo
     rozrzucone, korekta jest słabsza), a rozrzut (10. i 90.
     percentyl) wyznacza wariant „pochmurny” i „słoneczny” – na tej podstawie eManager
     decyduje, czy w nocy ładować baterię, czy zostawić miejsce na słońce.
@@ -54,22 +54,29 @@ class Learned:
     def load_active(self) -> bool:
         return self.load_days >= MIN_LOAD_DAYS
 
-    def pv_scale(self) -> float:
+    def pv_seen(self) -> float:
+        """Ile razy więcej (mniej) słońca niż w prognozie było ostatnio – do pokazania i do środka rozrzutu, nie do korekty."""
         k = self.pv_p50 if self.pv_k is None else self.pv_k
         return float(np.clip(k, 0.6, 1.5)) if self.pv_active else 1.0
+
+    def pv_scale(self) -> float:
+        """Mnożnik prognozy: tylko w dół. Kilka ciemnych dni, w których słońca było więcej, niż zapowiadano (31.12.2026: 0,5–4,7 kWh dziennie),
+        podniosło jutrzejsze 9,5 kWh do 13 i skasowało nocne ładowanie. Tydzień to za mało danych, żeby liczyć na słońce, którego prognoza nie widzi;
+        pomyłka w drugą stronę kosztuje tylko trochę taniego prądu."""
+        return min(1.0, self.pv_seen())
 
     def pv_spread(self) -> tuple[float, float] | None:
         """Mnożniki wariantu pochmurnego i słonecznego względem prognozy już skorygowanej."""
         if not self.pv_active:
             return None
-        k = self.pv_scale()
+        k = self.pv_seen()                       # sam rozrzut: dni lepsze od prognozy nie mogą jej podnosić tylnymi drzwiami
         lo = float(np.clip(self.pv_p10 / k, 0.3, 1.0))
         hi = float(np.clip(self.pv_p90 / k, 1.0, 2.0))
         return lo, hi
 
     def to_dict(self) -> dict:
         d = asdict(self)
-        d.update(pv_active=self.pv_active, load_active=self.load_active, pv_scale=self.pv_scale(),
+        d.update(pv_active=self.pv_active, load_active=self.load_active, pv_scale=self.pv_scale(), pv_seen=self.pv_seen(),
                  pv_spread=self.pv_spread())
         return d
 
@@ -127,7 +134,7 @@ def learn(archive: dict, actual: list, now: datetime, ids: list[str] | tuple = (
     L = parts[0][0]                                     # dane do pokazania (dni, trafność) – najnowsze
     on = [(p, w) for p, w in parts if p.pv_active]
     if on:
-        scales = sum(w * p.pv_scale() for p, w in parts)           # nauka jeszcze nieczynna = bez korekty (×1)
+        scales = sum(w * p.pv_seen() for p, w in parts)           # nauka jeszcze nieczynna = bez korekty (×1)
         n = sum(w for _, w in on)
         low, high = [sum(w * p.pv_spread()[i] for p, w in on) / n if n else on[0][0].pv_spread()[i] for i in (0, 1)]
         L.pv_days, L.pv_k = max(p.pv_days for p, _ in on), scales

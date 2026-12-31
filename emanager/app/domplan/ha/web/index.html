@@ -1134,6 +1134,7 @@ const T = {
   n_tonight:"Dziś w nocy", n_full:"Ładowanie baterii do pełna", n_partial:"Ładowanie tylko do {v}%", n_none:"Bez ładowania z sieci",
   n_full_d:"Jutro mało słońca, a dom zużyje ok. {use} kWh. Bateria naładuje się tanim prądem.",
   n_partial_d:"Jutro słonecznie, a dom zużyje ok. {use} kWh. Resztę baterii naładuje słońce za darmo.",
+  n_none_d1:"Dom zużyje jutro ok. {use} kWh. Słońce doładuje baterię tylko w części, ale według planu wystarczy to do następnego taniego prądu.", n_partial_d1:"Dom zużyje jutro ok. {use} kWh. Słońce doładuje baterię, ale nie do pełna. Według planu {v}% wystarczy do następnego taniego prądu.",
   n_none_d:"Jutro słonecznie, a dom zużyje ok. {use} kWh. Słońce naładuje baterię, prąd z sieci niepotrzebny.",
   n_range:"zakres prognozy: {lo}–{hi} kWh", n_c_win:"Tani prąd", n_c_sell:"Oddaje do sieci", n_c_sell_tm:"Oddaje do sieci jutro", n_c_inv:"Falownik ładuje", n_c_inv_off:"wyłączone (0 A)", n_c_ready:"Gotowa około", n_yours:"To godziny zmienione przez Ciebie. Plan chce ładować też poza nimi, więc w trybie Sterowanie eManager może przed nocą przywrócić {w}. Żeby zostały Twoje, przełącz na tryb Monitor.", n_partial_d0:"Dom zużyje jutro ok. {use} kWh. Według planu {v}% wystarczy do następnego taniego prądu.", n_c_start:"Bateria przed ładowaniem", n_c_at:"Bateria o {t}", n_c_grid:"Do baterii", n_c_range:"Słońce jutro", n_c_full:"Pełna około", n_sun_l:"Jutro słońce samo doładuje baterię o", n_sun_v:"Jutro słońce samo doładuje baterię o około {v}.", n_sun_zero:"Jutro słońce nie doładuje baterii – dom zużyje całą jego produkcję.", n_sun_rng:"zależnie od pogody {lo}–{hi}%", n_grid:"z sieci {v} kWh", n_vs_full:"w porównaniu z ładowaniem do pełna", n_safe:"Nawet w pochmurny dzień ten plan nie wyjdzie drożej.",
   n_risk:"W pochmurny dzień wyszłoby ok. {v} drożej niż ładowanie do pełna – świadome, małe ryzyko.",
@@ -1157,7 +1158,7 @@ const T = {
   cmp_note:"Koszt = prąd z sieci − eksport, ten sam model baterii dla wszystkich; różnica stanu baterii o północy wyceniona po tańszej stawce. Rzeczywistość odtworzona z prawdziwego % baterii co pół godziny.",
   learn_t:"Poprawka zużycia", learn_use:"O ile poprawiana jest każda godzina", 
   learn_pv_wait:"Uczę się: {n} z {m} dni z porównaniem prognozy i pomiaru.", learn_use_wait:"Uczę się: {n} z {m} dni.",
-  learn_pv_over:"Prognoza zawyża słońce o {v}% – koryguję ją w dół.", learn_pv_under:"Prognoza zaniża słońce o {v}% – koryguję ją w górę.", learn_pv_ok:"Prognoza raz zawyża, raz zaniża, a średnio wychodzi na zero – nie ma stałego błędu do poprawienia. Pojedynczy dzień może się mocno różnić.",
+  learn_pv_over:"Prognoza zawyża słońce o {v}% – koryguję ją w dół.", learn_pv_under:"W ostatnich dniach słońca było średnio o {v}% więcej niż w prognozie. Nie podnoszę jej: kilka dni to za mało, żeby liczyć na dodatkowe słońce.", learn_pv_ok:"Prognoza raz zawyża, raz zaniża, a średnio wychodzi na zero – nie ma stałego błędu do poprawienia. Pojedynczy dzień może się mocno różnić.",
   
   learn_use_err:"Średni błąd zużycia: {a} → {b} kWh na pół godziny po poprawce.", learn_days:"{n} dni danych",
   tune_t:"Autostrojenie", tune_lead:"Co noc eManager powtarza minione dni z każdym podejściem do ryzyka i wybiera to, które naprawdę wyszłoby najtaniej.",
@@ -1611,6 +1612,7 @@ const T = {
   n_tonight:"Tonight", n_full:"Charging the battery to full", n_partial:"Charging only to {v}%", n_none:"No grid charging",
   n_full_d:"Little sun tomorrow, and the house will use about {use} kWh. The battery fills on the cheap rate.",
   n_partial_d:"Sunny tomorrow, and the house will use about {use} kWh. The sun fills the rest of the battery for free.",
+  n_none_d1:"The house will use about {use} kWh tomorrow. The sun will only top the battery up part of the way, but according to the plan that is enough until the next cheap rate.", n_partial_d1:"The house will use about {use} kWh tomorrow. The sun will top the battery up, but not to full. According to the plan {v}% is enough until the next cheap rate.",
   n_none_d:"Sunny tomorrow, and the house will use about {use} kWh. The sun fills the battery, no grid power needed.",
   n_range:"forecast range: {lo}–{hi} kWh", n_c_win:"Cheap rate", n_c_sell:"Sells to grid", n_c_sell_tm:"Sells to grid tomorrow", n_c_inv:"Inverter charges", n_c_inv_off:"off (0 A)", n_c_ready:"Ready by about", n_yours:"You changed these hours. The plan also wants to charge outside them, so in Control mode eManager may put {w} back before tonight. To keep yours, switch to Monitor mode.", n_partial_d0:"The house will use about {use} kWh tomorrow. According to the plan {v}% is enough until the next cheap rate.", n_c_start:"Battery before charging", n_c_at:"Battery at {t}", n_c_grid:"Into the battery", n_c_range:"Sun tomorrow", n_c_full:"Full by about", n_sun_l:"Tomorrow the sun alone will add to the battery", n_sun_v:"Tomorrow the sun alone will add about {v} to the battery.", n_sun_zero:"Tomorrow the sun won't add to the battery – the house will use all of it.", n_sun_rng:"depending on weather {lo}–{hi}%", n_grid:"{v} kWh from the grid", n_vs_full:"compared with charging to full", n_safe:"Even on a dull day this plan won't cost more.",
   n_risk:"On a dull day it would cost about {v} more than charging to full – a deliberate, small risk.",
@@ -1634,7 +1636,7 @@ const T = {
   cmp_note:"Cost = grid import − export, the same battery model for all; the midnight battery difference is valued at the cheap rate. Reality is rebuilt from the real battery % every half-hour.",
   learn_t:"Usage correction", learn_use:"How much each hour is corrected", 
   learn_pv_wait:"Learning: {n} of {m} days with forecast vs measurement.", learn_use_wait:"Learning: {n} of {m} days.",
-  learn_pv_over:"The forecast overstates sun by {v}% – I correct it down.", learn_pv_under:"The forecast understates sun by {v}% – I correct it up.", learn_pv_ok:"Sometimes too high, sometimes too low, but right on average – there is no steady error to correct. A single day can be well off.",
+  learn_pv_over:"The forecast overstates sun by {v}% – I correct it down.", learn_pv_under:"In recent days there was on average {v}% more sun than forecast. I don't raise the forecast: a few days are too few to count on extra sun.", learn_pv_ok:"Sometimes too high, sometimes too low, but right on average – there is no steady error to correct. A single day can be well off.",
   
   learn_use_err:"Average usage error: {a} → {b} kWh per half-hour after correction.", learn_days:"{n} days of data",
   tune_t:"Self-tuning", tune_lead:"Every night eManager replays past days with each risk attitude and picks the one that would really have been cheapest.",
@@ -2910,7 +2912,9 @@ function nightBody(d) {
   const ref = parseT(d.czas), a = parseT(n.od), b = parseT(n.do);
   const k = n.rodzaj, col = k === "full" ? "var(--blue)" : k === "none" ? "var(--yellow)" : "var(--teal)";
   const title = k === "full" ? tr("n_full") : k === "none" ? tr("n_none") : tr("n_partial", {v: num(n.cel_proc)});
-  const desc = tr(k === "partial" && n.slonce_proc !== null && n.slonce_proc !== undefined && n.slonce_proc < 0.5 ? "n_partial_d0" : "n_" + k + "_d", {v: num(n.cel_proc), pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
+  // „Słońce naładuje baterię” tylko wtedy, gdy naprawdę wystarczy go do pełna (31.12.2026: karta tak pisała przy 49 % + 44 %)
+  const known = n.slonce_proc !== null && n.slonce_proc !== undefined, base = k === "partial" ? n.cel_proc : n.start_proc ?? null;
+  const desc = tr(k === "partial" && known && n.slonce_proc < 0.5 ? "n_partial_d0" : k !== "full" && known && base !== null && base + n.slonce_proc < 97 ? "n_" + k + "_d1" : "n_" + k + "_d", {v: num(n.cel_proc), pv: num(n.pv_jutro_kwh, 1), use: num(n.zuzycie_jutro_kwh, 1)});
   // fakty o nocy jako równe pola (etykieta + wartość) – ta sama szerokość i wysokość, symetrycznie
   const cheapTxt = `${hm(a)}–${hm(b)}`, chips = [];
   const lw = (S.status || {}).ostatni_zapis, lr = lw && (lw.zmiany || []).find((r) => r.rola === "okno");
@@ -2943,7 +2947,7 @@ function nightBody(d) {
   const fill = n.zdazy === false ? `<p class="sunline" style="color:var(--orange)">${icon("warn", 15)}<span>${esc(tr("n_nofill", {p: num(n.koniec_proc), kw: num(n.moc_kw, 1), t: hm(b)}))}
     ${esc(tr(n.moc_zmierzona ? "n_kw_meas" : "n_kw_set"))}</span></p>` : "";
   const facts = kept + fill + sun + (k !== "full" && save !== null && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("saving"))} <span class="small">(${esc(tr("n_vs_full"))})</span></span><b style="white-space:nowrap">${money(save)}</b></div>` : "")
-    + (k !== "full" && dull !== null ? `<div class="row"><span class="muted small" style="flex:1">${esc(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}))}</span></div>` : "");
+    + (k !== "full" && dull !== null && !(dull <= 0.5 && n.falownik_laduje === false) ? `<div class="row"><span class="muted small" style="flex:1">${esc(dull <= 0.5 ? tr("n_safe") : tr("n_risk", {v: money(dull)}))}</span></div>` : "");
   return `<div class="bsub"><div class="label" style="color:${col}">${icon(k === "none" ? "sun" : "moon", 15)} ${esc(tr("n_tonight"))}</div>
     <div class="bsub-t">${esc(title)}</div>
     <p class="muted small" style="margin:2px 0 0">${esc(desc)}</p>
@@ -5146,7 +5150,7 @@ function cmpCharts(d) {
       ${days.map((x) => `<div class="fday"><span>${esc(parseT(x.data + "T00:00").toLocaleDateString(loc(), {weekday: "short", day: "numeric"}))}</span><div>${bar(fc(x), .4)}${bar(real(x), 1)}</div><span>${num(fc(x), 1)} → <b>${num(real(x), 1)}</b></span></div>`).join("")}
       <p class="muted small" style="margin:10px 0 0">${esc(note)}</p></div>`; };
   const c = nk && nk.pv_active ? Math.round((nk.pv_scale - 1) * 100) : null;
-  const pvNote = !nk ? "" : c === null ? tr("learn_pv_wait", {n: nk.pv_days, m: 5}) : Math.abs(c) < 3 ? tr("learn_pv_ok") : c < 0 ? tr("learn_pv_over", {v: Math.round(100 / nk.pv_scale - 100)}) : tr("learn_pv_under", {v: c});
+  const pvNote = !nk ? "" : c === null ? tr("learn_pv_wait", {n: nk.pv_days, m: 5}) : nk.pv_seen > 1.03 && c > -3 ? tr("learn_pv_under", {v: Math.round((nk.pv_seen - 1) * 100)}) : Math.abs(c) < 3 ? tr("learn_pv_ok") : c < 0 ? tr("learn_pv_over", {v: Math.round(100 / nk.pv_scale - 100)}) : tr("learn_pv_ok");
   const zf = days.reduce((a, x) => a + x.zu_prog, 0), zr = days.reduce((a, x) => a + x.zu, 0), zd = zf > 0.5 && zr > 0.5 ? Math.round(100 * (zr > zf ? zr / zf - 1 : zf / zr - 1)) : 0;
   const useNote = !nk ? "" : !nk.load_active ? tr("learn_use_wait", {n: nk.load_days, m: 3}) : zd < 3 ? tr("nc_use_ok") : tr(zr > zf ? "nc_use_under" : "nc_use_over", {v: zd});
   return `<section class="card s12"><h2>${esc(tr("nc_t"))}</h2><p class="lead">${esc(tr("nc_l"))}</p><div class="fhalves">

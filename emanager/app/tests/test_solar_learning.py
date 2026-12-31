@@ -111,3 +111,24 @@ def test_source_that_was_not_added_is_not_learned_from():
     L = learn(arch, act, now, ["glowna"])
     assert L.pv_mode is None and list(L.sources) == ["glowna"] and L.pv_scale() == pytest.approx(0.6)
     assert learn(arch, act, now, ["nowe"]).pv_days == 0
+
+
+def test_more_sun_than_forecast_does_not_raise_tomorrow():
+    """31.12.2026: tydzień ciemnych dni ze słońcem ponad prognozę zrobił z 9,5 kWh na jutro 13 i skasował nocne ładowanie.
+    Decyzja Pawła: kilka dni to za mało. Mnożnik zostaje 1 przez cały dzień, a ekran nadal wie, że słońca było więcej."""
+    dni = {d: (f, {"glowna": f}, 1.5 * f) for d, f in {1: 2.0, 2: 1.4, 3: 4.7, 4: .9, 5: 3.1, 6: 2.2, 7: 1.8, 8: 2.0, 9: 2.4}.items()}
+    for h in range(0, 24):
+        now = datetime(2026, 12, 31, h, 25)
+        arch, act = _data(dni, now)
+        L = learn(arch, act, now, IDS[:1])
+        assert L.pv_scale() == 1.0 and L.pv_seen() > 1.2, h
+        lo, hi = L.pv_spread()
+        assert .3 <= lo <= 1.0 <= hi < 1.3                        # rozrzut też nie podnosi prognozy
+    assert L.to_dict()["pv_scale"] == 1.0 and L.to_dict()["pv_seen"] == pytest.approx(L.pv_seen())
+
+
+def test_a_forecast_that_always_promises_too_much_is_still_lowered():
+    now = datetime(2026, 12, 31, 12)
+    arch, act = _data({d: (6, {"glowna": 6}, 4.2) for d in range(1, 10)}, now)
+    L = learn(arch, act, now, IDS[:1])
+    assert L.pv_scale() == L.pv_seen() == pytest.approx(.7, abs=.03)

@@ -7,6 +7,16 @@
 - **A cloudy day counts more.** When two plans cost about the same, the one that costs clearly less if the sun doesn't come wins, even if the other was already chosen. The *Bold* risk setting, which *Automatic* can choose, no longer ignores the bad day completely.
 - Tariffs with several cheap periods, where eManager moves the charging hours, plan as before, except that *Bold* also counts the bad day a little.
 
+**0 A only just before the cheap hours**
+
+- **In Control, eManager now sets the grid charge current to 0 A about 20 minutes before the cheap hours**, on the newest forecast, and only when the plan needs no charging or enough is already in the battery. Before, it could do so 14 hours ahead: on 31 December it wrote 0 A at 11:06 for the night after. If eManager stops or the forecast changes in the meantime, the battery now simply charges as usual. In Monitor the advice still comes about 14 hours before.
+- **During the night the battery keeps to the planned level.** The plan is recalculated all night, and the level could creep up step by step, from 50 to 100%. It now changes only when a new forecast makes a clear difference.
+
+**The solar forecast is never raised**
+
+- **A forecast that promises too much is still lowered, but one that promised too little for a few days is no longer raised.** After a week of dark days eManager turned 9.5 kWh for tomorrow into 13 and dropped the night charge. Learning still shows how much more sun there was than forecast.
+- **Tonight** no longer says that the sun fills the battery when it will only top it up part of the way.
+
 **Next 24 hours is back on Now**
 
 - The chart that 0.38.0 removed is back in its old place: the battery level for every hour, the cheap hours underneath, and totals for solar, house use, grid and cost. It uses the same plan as the Plan tab, and an hour is marked as charging or selling even when that takes only half of it.

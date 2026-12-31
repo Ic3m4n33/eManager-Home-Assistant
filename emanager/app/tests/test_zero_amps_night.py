@@ -93,7 +93,7 @@ def przebieg(mp, dom, ryzyko, do, od=None, co=30, log=None):
     s, plany = Store(None), {}
     s.set_control({**s.control_copy(), "tryb": "sterowanie", "przycisk": True, "urzadzenia": {"falownik": True}})
     s.set_replay({"autostrojenie": {"ryzyko": ryzyko}, "policzono": "2099-01-01T00:00", "dni": []})
-    r = LV.Runner(config("pl", risk="auto"), dom, 30, publish=False, store=s, log=log or (lambda *_: None))
+    r = LV.Runner(config("pl", risk="auto"), dom, co, publish=False, store=s, log=log or (lambda *_: None))
     r.maybe_replay = r.maybe_tariffs = lambda *a, **k: None
     while dom.now < do:
         Zegar.AT = dom.now

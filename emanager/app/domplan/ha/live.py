@@ -159,8 +159,8 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, axle: dict | None = None, devices: list[dict] | None = None,
-             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None) -> LiveResult:
+             outside: frozenset = frozenset(), previous: str | None = None, previous_level: float | None = None, sell: dict | None = None, axle: dict | None = None, devices: list[dict] | None = None,
+             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None, every_min: int = 5) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
@@ -170,6 +170,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     prices: zapisane ceny półgodzinne (ceny.json) – podstawa prognozy cen;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
     axle: płatne wezwanie sieci (wezwania.dla_planu); None = nie ma takiego urządzenia;
+    previous_level: do ilu (0..1) w trwającym tanim oknie miała dojść bateria według poprzedniego planu;
+    every_min: co ile minut program przelicza plan – 0 A na noc musi zdążyć przed tanim prądem, a zapis czeka na dwa zgodne przeliczenia;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     client = FA.klient(client, cfg)
     ha_conf = client._req("GET", "/api/config") or {}
@@ -528,7 +530,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     hw = replace(hw, room_kwh=woda_kwh if heater else None)
     risk = cfg.risk if cfg.risk != "auto" else (risk_auto or "balanced")
     brain = Brain(site, pcfg, hw, risk=risk)
-    brain.last_key = previous
+    brain.last_key, brain.last_level = previous, previous_level
     if za_planem:                                          # ładowanie i tak się przestawia, a drobnych zmian pilnuje zapisy.settle
         brain.SWITCH_COST_P, brain.moving, brain.odporny = OK.ZMIANA_P, True, czesto
         from . import sterowniki as SW
@@ -595,9 +597,13 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             ahead_at = min(x for x in (ahead_at, more_at) if x is not None)
         # zmiana na następną noc (np. o 01:10 – „przed jutrzejszą 01:00”) jeszcze nie teraz: na kartę trafia,
         # gdy do terminu zostaje ≤ AHEAD_SHOW_H, a wieczorne powiadomienie i tak przypomni o niej przed nocą
-        if ahead_at is None or ahead_at > now + timedelta(hours=AHEAD_SHOW_H):
+        # 0 A eManager zapisuje sam dopiero tuż przed tanim prądem, na najświeższej prognozie. Do tego czasu w falowniku zostaje zwykły prąd,
+        # więc po awarii albo zmianie pogody bateria się naładuje. 31.12.2026 o 11:06 wpisał 0 A na 14 godzin naprzód.
+        need = [c for c in ahead if c.needed]
+        lead = max(ZERO_LEAD_H, (2 * every_min + 5) / 60) if steruje and need and all(c.what == "chg.tou_zero" for c in need) else AHEAD_SHOW_H
+        if ahead_at is None or ahead_at > now + timedelta(hours=lead):
             if ahead_at is not None and any(c.needed and not theirs(c) for c in ahead):
-                later = {"od": ahead_at - timedelta(hours=AHEAD_SHOW_H), "czas": ahead_at, "zmiany": [c for c in ahead if c.needed and not theirs(c)]}
+                later = {"od": ahead_at - timedelta(hours=lead), "czas": ahead_at, "zmiany": [c for c in ahead if c.needed and not theirs(c)]}
             ahead = [c for c in ahead if theirs(c)]           # zmienione poza eManager (też przez pomyłkę) – nie czekamy
         if any(c.what == "chg.window" and c.needed for c in changes):
             # okno potrzebne JUŻ TERAZ (ładowanie trwa poza oknem) – w tanim oknie to całe tanie okno,
@@ -827,8 +833,21 @@ def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> in
     return _night_target(brain.follow(cand, slots, soc_kwh, state_now)[0], cap, window_open)
 
 
+def _planned_morning(snap, now: datetime) -> float | None:
+    """Trwa tanie okno: do ilu (0..1) bateria miała dojść na jego koniec według poprzedniego planu. Poza oknem, bez planu albo ze starym planem None."""
+    rows = [(datetime.fromisoformat(p["t"]).replace(tzinfo=None), p) for p in (snap or {}).get("plan") or []]
+    i = next((k for k, (t, _) in enumerate(rows) if t <= now.replace(tzinfo=None) < t + timedelta(minutes=30)), None)
+    if i is None or not rows[i][1].get("tanie"):
+        return None
+    while i + 1 < len(rows) and rows[i + 1][1].get("tanie"):
+        i += 1
+    v = rows[i][1].get("bateria")
+    return None if v is None else v / 100
+
+
 MIN_WORTH_P = 5.0        # poniżej tej korzyści (48 h, w pensach) nie proponujemy żadnej zmiany w falowniku
 AHEAD_SHOW_H = 14        # zmianę „zawczasu” pokazujemy najwcześniej tyle godzin przed terminem
+ZERO_LEAD_H = 20 / 60    # a 0 A w trybie Sterowanie zapisujemy najwcześniej tyle przed tanim prądem; spóźnione zapisze describe() już w oknie
 FROZEN_S = 360                                         # tyle bez najmniejszej zmiany odczytów znaczy, że stoją
 FROZEN_ZGRUBNY_S = 1800
 FROZEN_MIN_S = 150                                     # a tyle, gdy licznik zwykle odświeża się co minutę
@@ -1639,10 +1658,10 @@ class Runner:
             from . import pamiec as PA
             from .adapter import user_amps
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
-            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
+            r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, every_min=self.store.control_copy().get("interwal_min") or self.every, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
-                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(), axle=self._axle(),
+                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), previous_level=_planned_morning(self.store.latest, self.local_now()), sell=self._sell(), axle=self._axle(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy(), "zapisy_dzis": PA.zapisane(self.store, self.local_now())},
                          intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy(), measured=lambda rodzaj: OBW.typowy(self.store.obwody_copy(), rodzaj))
             if r.intents_state is not None:

@@ -235,3 +235,103 @@ def test_a_restart_in_the_middle_of_the_night_goes_on_charging(monkeypatch, ekra
     przebieg(monkeypatch, dom, "balanced", T0 + timedelta(hours=25.5))      # nowy Runner i pusta pamięć programu
     print("restart: przed", round(przed), "rano", round(dom.level), dom.zapisy)
     assert przed > 52 and dom.level > 85 and len(dom.zapisy) - zapisy <= 1
+
+
+# ---- 31.12.2026, 11:06: 0.39.1 zapisała 0 A na 14 godzin naprzód; w poprawce bateria pięła się w nocy ponad poziom z planu ----
+SLONECZNE = {"d1": 30.0, "d2": 30.0}
+
+
+def sloneczny(monkeypatch, ekran, godzina, soc, **k):
+    for d, v in ((1, 30.0), (2, 30.0)):
+        monkeypatch.setitem(Z.SUN, d, v)
+    return ekran(godzina, soc, **SLONECZNE, **k)
+
+
+def prad(dom):
+    return [(t, v) for t, e, v in dom.zapisy if e == "number.a"]
+
+
+@pytest.mark.parametrize("ryzyko,jutro", [("bold", 5.0), ("bold", 12.9), ("balanced", 9.0), ("balanced", 5.0), ("cautious", 9.0)])      # cała noc co 5 minut: ok. 2 min każda
+def test_in_the_morning_the_battery_is_where_the_evening_plan_said(monkeypatch, ekran, ryzyko, jutro):
+    monkeypatch.setitem(Z.SUN, 1, jutro)
+    dom = ekran(17.5, 48.0, d1=jutro)                                 # 00:00, przeliczenie co 5 minut jak u Pawła
+    plany, _ = przebieg(monkeypatch, dom, ryzyko, T0 + timedelta(hours=25.5), co=5)
+    wieczor = Z.noc(next(iter(plany.values())), "01")[-1]["bateria"]
+    print("rano", ryzyko, jutro, "plan", wieczor, "bateria", round(dom.level), len(dom.zapisy))
+    assert abs(dom.level - wieczor) <= 6 and len(dom.zapisy) <= 3, (wieczor, dom.level, dom.zapisy)
+
+
+def test_a_much_worse_forecast_in_the_night_may_raise_the_level(monkeypatch, ekran):
+    dom = ekran(17.5, 48.0, d1=1.0)
+    krok = dom.krok
+
+    def z_prognoza():                                                 # o 02:30 przychodzi nowa prognoza: 1 kWh zamiast 12,9
+        if dom.now >= T0 + timedelta(hours=20):
+            monkeypatch.setitem(Z.SUN, 1, 1.0)
+        krok()
+    monkeypatch.setattr(dom, "krok", z_prognoza)
+    plany, _ = przebieg(monkeypatch, dom, "balanced", T0 + timedelta(hours=25.5), co=5)
+    wieczor = Z.noc(next(iter(plany.values())), "01")[-1]["bateria"]
+    assert wieczor < 75 and dom.level > 85, (wieczor, dom.level, dom.zapisy)
+
+
+@pytest.mark.parametrize("co", [5, 30])
+def test_zero_amps_waits_until_just_before_the_cheap_hours(monkeypatch, ekran, co):
+    dom = sloneczny(monkeypatch, ekran, 3.0, 97.0)                    # 09:30, jutro dużo słońca: bez ładowania
+    plany, _ = przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=25.5), co=co)
+    z = prad(dom)
+    zapas = {5: 20, 30: 65}[co]                                       # minut przed 01:00: dwa zgodne przeliczenia muszą zdążyć
+    assert [v for _, v in z] == [0] and T0 + timedelta(hours=18.5, minutes=-zapas) <= z[0][0] <= T0 + timedelta(hours=18.5), dom.zapisy
+    assert all(t >= T0 + timedelta(hours=18.5, minutes=-zapas) for t, *_ in dom.zapisy), dom.zapisy      # w dzień żadnych zapisów
+    x = plany[min(plany, key=lambda t: abs(t - (T0 + timedelta(hours=7))))]
+    assert x["pozniej"]["od"][11:16] == {5: "00:40", 30: "23:55"}[co] and not (x.get("zmiany_przed") or {}).get("zmiany")     # karta mówi, kiedy to zrobi
+
+
+def test_when_zero_is_refused_or_the_program_dies_the_battery_just_charges(monkeypatch, ekran):
+    dom = sloneczny(monkeypatch, ekran, 18.0, 48.0)
+    dom.odmowa = True                                                 # falownik nie przyjmuje zmian
+    przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=20), co=5)
+    assert dom.nast["number.a"] == 62.5 and dom.level > 50
+    dom = sloneczny(monkeypatch, ekran, 17.5, 48.0)
+    przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=18, minutes=5), co=5)       # do 00:35 nic; potem restart o 00:45
+    assert not dom.zapisy
+    while dom.now < T0 + timedelta(hours=18, minutes=15):
+        dom.krok()
+        dom.now += Z.M5
+    przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=25.5), co=5)
+    assert [v for _, v in prad(dom)] == [0] and prad(dom)[0][0] <= T0 + timedelta(hours=18, minutes=45), dom.zapisy
+
+
+def test_zero_amps_left_since_the_morning_goes_back_at_once(monkeypatch, ekran):
+    dom = ekran(4.75, 96.0)                                           # 11:15, w falowniku 0 A z 11:06
+    dom.nast["number.a"] = 0.0
+    dom.rows[-1] = (dom.now, {**dom.rows[-1][1]})
+    monkeypatch.setitem(Z.SUN, 1, 6.0)
+    dom.naprawde[1] = 6.0
+    przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=25.5), co=15)
+    assert prad(dom)[0][1] == 62.5 and prad(dom)[0][0] <= T0 + timedelta(hours=6), dom.zapisy
+    assert dom.level > 55, (dom.level, dom.zapisy)
+
+
+def test_the_advisor_still_tells_14_hours_before(monkeypatch, ekran):
+    dom = sloneczny(monkeypatch, ekran, 6.0, 96.0)                    # 12:30, zmiany robi człowiek
+    monkeypatch.setattr(Z.LV, "datetime", Z.Zegar)
+    s = Z.Store(None)
+    s.set_control({**s.control_copy(), "tryb": "doradca"})
+    s.set_replay({"autostrojenie": {"ryzyko": "bold"}, "policzono": "2099-01-01T00:00", "dni": []})
+    r = Z.LV.Runner(Z.config("pl", risk="auto"), dom, 30, publish=False, store=s, log=lambda *_: None)
+    r.maybe_replay = r.maybe_tariffs = lambda *a, **k: None
+    Z.Zegar.AT = dom.now
+    assert r.run_now(), s.last_error
+    assert [x["klucz"] for x in s.latest["zmiany_przed"]["zmiany"]] == ["chg.tou_zero"] and not dom.zapisy
+
+
+def test_the_night_of_31_december_with_the_forecast_as_solcast_gave_it(monkeypatch, ekran):
+    """9,5 kWh na jutro, a nie 12,9 podniesione przez eManagera. Rano bateria ma poziom z wieczornego planu i dom nie wraca do pustej."""
+    monkeypatch.setitem(Z.SUN, 1, 9.5)
+    dom = ekran(4.75, 96.0, d1=9.5)                                   # 11:15
+    plany, _ = przebieg(monkeypatch, dom, "bold", T0 + timedelta(hours=25.5), co=5)
+    wieczor = plany[min(plany, key=lambda t: abs(t - (T0 + timedelta(hours=18))))]
+    cel = Z.noc(wieczor, "01")[-1]["bateria"]
+    print("noc 31.12: o północy plan", cel, "rano", round(dom.level), dom.zapisy)
+    assert abs(dom.level - cel) <= 6 and dom.level >= 55 and len(dom.zapisy) <= 3, (cel, dom.level, dom.zapisy)

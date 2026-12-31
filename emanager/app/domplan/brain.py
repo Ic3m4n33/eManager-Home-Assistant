@@ -126,6 +126,7 @@ class Brain:
         self.risk = risk
         self.oil_order_days = oil_order_days
         self.last_key: str | None = None
+        self.last_level: float | None = None    # w trwającym tanim oknie: do ilu (0..1) miało być naładowane rano według poprzedniego planu
         # okno ładowania ustawione teraz w falowniku (start, koniec) – podaje je live; None = opcji
         # „wcześniej z baterii” nie liczymy (np. falownik bez okna TOU)
         self.tou_window: tuple | None = None
@@ -298,6 +299,9 @@ class Brain:
         rest, dobrana = self._later(plan0, (a, z), soc, exp, zero)
         for q in levels:
             if a == 0 and q * cap <= soc:              # już tyle ma: niżej się nie da, bo w oknie bateria stoi
+                # „Wystarczy”: bez tej opcji najniższym poziomem był następny (50 → 60 → 70…) i bateria pięła się co pół godziny do pełna
+                out.append(Candidate("plan_room", [replace(p, state=BatteryState.NORMAL, soc_end_kwh=soc) if i < z else rest[i]
+                                                   for i, p in enumerate(plan0)], level=soc / cap))
                 break
             out.append(Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else rest[i]
                                                for i, p in enumerate(plan0)], level=q))
@@ -451,7 +455,11 @@ class Brain:
         lam = RISK_LAMBDA[self.risk]
         if (robust := self._robust(expected, ens, soc, state)) is not None:
             cands.append(robust)
-        evals = []
+        # Trwa tania noc: pierwszeństwo ma poziom z poprzedniego planu, a nie jego nazwa. „Miejsce na słońce” do 60 % i do 90 % nazywa się tak samo.
+        dawn = 0
+        if self.last_level is not None and not self.moving and (w := self.tou_window) and w[0] != w[1]:
+            dawn = next((i for i, s in enumerate(expected) if not _in_win(s.start.time(), *w)), 0)
+        evals, kept = [], []
         for c in cands:
             costs, writes, wear, short = {}, 0.0, 0.0, 0.0
             for sc in scen:
@@ -461,6 +469,7 @@ class Brain:
                     writes = w
                     wear, short = self.wear(played), self.short(played)
                     grid = sum(p.import_kwh for p in played[:48] if p.state is BatteryState.CHARGE)
+                    rano = played[dawn - 1].soc_end_kwh / self.site.battery.capacity_kwh if dawn else 0.0
             if c.key == "current_settings" and not self.moving:
                 writes = 0.0          # already set on the inverter: nothing to write
             if c.key == "plan_early":
@@ -485,17 +494,26 @@ class Brain:
                 exp_cost = sum(sc.weight * costs[sc.key] for sc in scen)
                 worst = max(costs.values())
             # stickiness: changing strategy hour to hour must be clearly worth it (leaving the inverter alone never costs extra)
-            stick = 0.0 if self.last_key is None or c.key == self.last_key or c.key == "current_settings" and not self.moving else self.SWITCH_COST_P
+            if dawn:                                   # poziom z planu już jest: „ten sam” znaczy, że więcej nie ładuje
+                now_ = soc / self.site.battery.capacity_kwh
+                same = rano <= now_ + .02 if now_ >= self.last_level - .02 else abs(rano - self.last_level) <= .03
+            else:
+                same = self.last_key is None or c.key == self.last_key
+            kept.append(same)
+            stick = 0.0 if same or c.key == "current_settings" and not self.moving and not dawn else self.SWITCH_COST_P
             if c.key == "plan_room":                   # zmienia tylko najbliższą noc, kolejne zostają jak w falowniku
                 pen = self.cfg.entry_penalty_p
                 writes = min(writes, sum(pen.get(s, DEFAULT_ENTRY_PENALTY[s]) for s in (BatteryState.CHARGE, BatteryState.NORMAL)))
             evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
                                     exp_cost + lam * (worst - exp_cost) + writes + stick + wear + short, grid,
                                     wear_p=round(wear, 2), short_p=round(short, 1), futures=len(scen) + len(ens)))
-        if not self.moving and (last := next((e for e in evals if e.key == self.last_key), None)) is not None:
+        if not self.moving and not dawn and self.last_key is not None and (stay := [e for e, k in zip(evals, kept) if k]):
             # Pierwszeństwo poprzedniego planu chroni przed skakaniem o kilka pensów, a nie przed wyraźnie lepszym złym dniem.
-            for e in evals:
-                if e.key not in (self.last_key, "current_settings") and e.worst <= last.worst - self.BAD_DAY_P:
+            # W trakcie nocy nie: każde 10 % więcej to ok. 20 p mniej w zły dzień, więc poziom rósłby krok po kroku do pełna,
+            # choć wieczorny plan już ten zły dzień policzył. Nowa, gorsza prognoza i tak zmieni wynik o więcej niż SWITCH_COST_P.
+            last = stay[0]
+            for e, k in zip(evals, kept):
+                if not k and e.key != "current_settings" and e.worst <= last.worst - self.BAD_DAY_P:
                     e.score -= self.SWITCH_COST_P
         # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
         room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
