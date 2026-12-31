@@ -796,7 +796,7 @@ const T = {
   c_batt:"Bateria", c_price:"Cena prądu",
   lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_off:"bateria wyłączona", lg_cheap:"tani prąd",
   
-  src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa tylko wtedy, gdy jest wyraźnie dokładniejsza.",
+  src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa wtedy, gdy mieszanka nie była od niej dokładniejsza.",
   src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"{n} z {m} słonecznych dni do porównania źródeł", src_best:"najdokładniejsza",
   src_share:"{v}% planu", src_off:"tylko test", src_mode_one:"Plan korzysta tylko z tego źródła.", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi. eManager wybierze sam, gdy każde źródło będzie miało {m} słonecznych dni do porównania.",
   src_mode_best:"Plan korzysta z jednego źródła: na minionych dniach mieszanka nie była od niego dokładniejsza.", src_mode_mix:"Plan korzysta z mieszanki – żadne źródło nie było od niej wyraźnie dokładniejsze.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
@@ -1278,7 +1278,7 @@ const T = {
   c_batt:"Battery", c_price:"Electricity price",
   lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_off:"battery off", lg_cheap:"cheap rate",
   
-  src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one only when it is clearly more accurate.",
+  src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one when the blend was not more accurate.",
   src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"{n} of {m} sunny days to compare the sources", src_best:"most accurate",
   src_share:"{v}% of plan", src_off:"test only", src_mode_one:"The plan uses only this source.", src_mode_wait:"For now the plan uses the first source with data. eManager will choose by itself once every source has {m} sunny days to compare.",
   src_mode_best:"The plan uses one source: on past days a blend was not more accurate.", src_mode_mix:"The plan uses a blend – no single source was clearly more accurate.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version
+## 0.39.4
 **Learning waits for enough data and has to prove itself**
 
 - **The sun:** a forecast is corrected only after 7 sunny days to compare (before: 5 days of any kind). Cloudy and sunny days are learned separately, so a dark week no longer changes a sunny tomorrow. The forecast is still never raised.
@@ -10,6 +10,13 @@
 - **Forecasts and measurements are kept for 400 days** (before: 3 weeks), so this winter's sunny days will help next winter. They are part of the backup.
 - **Learning** says how many days there are, how many are needed and whether the correction is used.
 - A damaged learning file no longer stops other saved data from loading. You get a failure notification, and learning starts again from the days Home Assistant still has.
+
+**Tonight says why**
+
+- **The battery card on Now** gives the reason in one sentence, then the charging hours, the battery level before charging, the energy from the grid, tomorrow's sun and the level the battery should reach with it. Every value stands right after its label.
+- **Plan** compares the plan with your current settings in one line, with the level at the end of the charge. Before, it could say "70% instead of 73%", which was only the level after the first half-hour.
+- **Why** has the rest: the saving, what a dull day would cost, the range of the sun forecast and the cheap hours.
+- **Plan** no longer jumps when a new row appears under the exceptional hours.
 
 ## 0.39.3
 **Failures always reach you**
