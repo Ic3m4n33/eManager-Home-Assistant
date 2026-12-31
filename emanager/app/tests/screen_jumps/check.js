@@ -1,5 +1,5 @@
 // Czy ekran przeskakuje przy odświeżaniu? Telefon i tablet, wszystkie zakładki, arkusze urządzeń i kreator.
-// Użycie: node check.js http://127.0.0.1:PORT [rozmiar]     Wynik: lista skoków; kod 1, gdy jakiś jest.
+// Użycie: node check.js http://127.0.0.1:PORT [rozmiar] [zakładka]     Wynik: lista skoków; kod 1, gdy jakiś jest.
 // Kotwica przewijania przeglądarki jest wyłączona, bo Safari na iPadzie jej nie ma.
 const {chromium} = require(process.env.PLAYWRIGHT || "playwright");
 const SIZES = {telefon_maly: [360, 700], telefon: [412, 820], telefon_duzy: [448, 900], tablet_waski: [564, 1000], tablet: [820, 1100], tablet_duzy: [1024, 1290], tablet_poziomo: [1180, 740]};
@@ -9,7 +9,7 @@ const FLOW = [[0, 400, 3700, 3000, 66], [1200, 2345, 1145, 0, 42], [0, 350, 0, -
 const EDDI = [{stan: "bateria", nadwyzka: 0, dom_w: 90, teraz_w: 0, siec_w: 5, grzalka_w: 0}, {stan: "pobor", nadwyzka: 0, dom_w: 2345, teraz_w: 1234, siec_w: -1534, grzalka_w: 2750},
   {stan: "slonce", nadwyzka: 3.4, dom_w: 350, teraz_w: 80, siec_w: 20, grzalka_w: 0},
   {stan: "czeka", bez_slonca: "zero", nadwyzka: 0, dom_w: 271, teraz_w: -275, siec_w: 290, grzalka_w: 0}, {stan: "slonce", bez_slonca: "brak_pv", nadwyzka: 0, dom_w: 1350, teraz_w: null, siec_w: 1290, grzalka_w: 0}];
-const [, , URL_, ONLY] = process.argv, bad = [];
+const [, , URL_, ONLY, TAB] = process.argv, bad = [];
 
 async function open(b, size, lang, step) {
   const p = await b.newPage({viewport: {width: size[0], height: size[1]}, locale: "pl-PL"});
@@ -93,6 +93,7 @@ async function tabs(b, name, lang) {
   p.on("pageerror", (e) => bad.push(`${name} ${lang}: błąd strony: ${e.message}`));
   await p.goto(URL_); await p.waitForTimeout(2000);
   for (const t of TABS) {
+    if (TAB && t !== TAB) { step.i += t === "teraz" ? 18 : 9; continue; }        // te same dane co w pełnym sprawdzeniu
     await p.evaluate((t) => { location.hash = t; }, t); await p.waitForTimeout(800);
     const y = await p.evaluate(() => scrollY); if (y) bad.push(`${name} ${t}: nowa zakładka nie zaczyna się od góry (${y})`);
     for (const pos of [.45, .75, 1]) for (let k = 0; k < (t === "teraz" ? 6 : 3); k++) { step.i++;
@@ -147,7 +148,7 @@ async function sheets(b, name) {
 
 (async () => {
   const b = await chromium.launch({args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--no-proxy-server"]});
-  const names = Object.keys(SIZES).filter((n) => !ONLY || n === ONLY), jobs = names.flatMap((n, i) => [() => tabs(b, n, i % 2 ? "en" : "pl"), () => sheets(b, n)]);
+  const names = Object.keys(SIZES).filter((n) => !ONLY || n === ONLY), jobs = names.flatMap((n, i) => [() => tabs(b, n, i % 2 ? "en" : "pl"), ...(TAB ? [] : [() => sheets(b, n)])]);
   await Promise.all([1, 2, 3, 4].map(async () => { while (jobs.length) await jobs.shift()(); }));
   await b.close(); console.log(bad.length ? "SKOKI:\n" + bad.join("\n") : "Bez skoków."); process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

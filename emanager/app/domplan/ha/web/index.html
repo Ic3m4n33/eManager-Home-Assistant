@@ -1859,7 +1859,8 @@ function placeOf(root, top, height) {
       // linia wypadła w pustym dole karty: czytany jest ostatni wiersz nad nią, a nie następna karta
       if (k.length && (e.classList.contains("card") || e.classList.contains("tls") || e.dataset.hold === "spec") && k.at(-1).getBoundingClientRect().bottom > line - height * .1) { out.push(at(k, k.length - 1)); rows.push(k); break; }
       // pod linią jest już tylko dolny skraj pola (np. makiety 3D), a ono samo może urosnąć: trzymamy to, co zaczyna się tuż pod nim
-      if (e.childElementCount) for (let j = out.length - 1; j >= 0; j--) {
+      // (wiersz listy, np. w „Wyjątkowych godzinach”, trzymamy sam: gdy nad nim dojdzie nowy, tekst pod listą stoi, a wiersz by uciekł)
+      if (e.childElementCount && !e.closest(".tl")) for (let j = out.length - 1; j >= 0; j--) {
         const q = rows[j].findIndex((c, x) => x > out[j].i && c.getBoundingClientRect().top >= line); if (q < 0) continue;
         if (rows[j][q].getBoundingClientRect().top < line + height * .15) out.splice(j, out.length, at(rows[j], q)); break; }
       break;
