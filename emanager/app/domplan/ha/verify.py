@@ -316,6 +316,7 @@ WAIT = {
     "bateria_procent": _b("Odczyt działa. Potwierdzę go, gdy poziom się zmieni.", "Reading works. I'll confirm it when the level changes."),
     "moc": _b("Odczyt działa. Potwierdzę go, gdy urządzenie się włączy.", "Reading works. I'll confirm it when the device switches on."),
 }
+BEZ_WEZWANIA = ("wezwanie_od", "wezwanie_do", "wezwanie_rodzaj", "udzial")
 FINE = _b("Odczyt działa.", "Reading works.")
 
 
@@ -326,6 +327,8 @@ def verdict(dev: dict, states: dict, proofs: dict, bal: dict | None = None) -> d
         if not eid or role not in ROLES:
             continue
         bad = reading(role, eid, states, down)
+        if bad and role in BEZ_WEZWANIA and str((states.get(eid) or {}).get("state")).lower() == "unknown":
+            bad = None                                       # Axle nic teraz nie ogłosiło – to nie awaria
         pr = (proofs or {}).get(key(role, eid))
         if bad:
             stan, opis = "zle", bad

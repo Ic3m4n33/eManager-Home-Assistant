@@ -53,11 +53,11 @@ class Dom(House):
         return {**super().states(), **{e: {"entity_id": e, **s} for e, s in self.dod.items()}}
 
 
-def run(dod, devices, now=NOW, car=CTRL, sun=2.0, brand="solis", cfg=None, prev=None, use=16.0):
+def run(dod, devices, now=NOW, car=CTRL, sun=2.0, brand="solis", cfg=None, prev=None, use=16.0, axle=None):
     h = Dom(typical_days(now, sun=sun, use=use), lambda *_: [sun / 9 if 20 <= i < 29 else 0 for i in range(48)])
     h.now, h.out, h.dod = now, {}, dod
     cfg = cfg or config(**({"inverter_brand": brand} if brand else {}))
-    r = run_once(cfg, h, now, publish=True, car=car, devices=devices, previous=prev)
+    r = run_once(cfg, h, now, publish=True, car=car, devices=devices, previous=prev, axle=axle)
     return r, SN.build(r, cfg, Store(None), 1.0), h.out
 
 

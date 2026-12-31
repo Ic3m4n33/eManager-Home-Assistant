@@ -312,10 +312,13 @@ def zamiar(store, now: datetime) -> dict:
     from . import pompaplan as PP
     from . import sprzedaz as SP
     snap = store.snapshot()
+    from . import wezwania as WZ
     if SP.holding(store, now):
-        if ((snap or {}).get("pompa_plan") or {}).get("sprzedaz_oplaca") is False:
+        if not WZ.cisza(store, now) and ((snap or {}).get("pompa_plan") or {}).get("sprzedaz_oplaca") is False:
             return {"zamiar": "normalnie", "do": None, "powod": _b("nadrobienie ciepła kosztowałoby więcej, niż da sprzedaż", "making up the heat would cost more than the sale pays")}
         T = store.sale_copy().get("trwa") or {}
+        if WZ.cisza(store, now):
+            return {"zamiar": "oszczedzaj", "do": store.sale_copy()["axle"]["do"], "powod": _b("trwa płatne wezwanie sieci (Axle)", "a paid grid event is on (Axle)")}
         return {"zamiar": "oszczedzaj", "do": T.get("do"), "powod": _b("bateria sprzedaje teraz prąd", "the battery is selling power now")}
     T = store.pump_copy().get("trwa") or {}
     if T.get("plan_do") and T.get("zamiar") in INTENTS and (t := _t(T["plan_do"])) and now.replace(tzinfo=None) < t:

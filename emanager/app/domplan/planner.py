@@ -182,6 +182,7 @@ class PlannerConfig:
     # drogie półgodziny, żeby nie zaczynać od nowa, byłoby planem, którego nie da się wykonać – więc niepełna moc kończy ładowanie.
     full_power: bool = False
     export_floor_kwh: float = 0.0            # sprzedaż z baterii nigdy poniżej tej energii
+    export_floor: object = None              # callable(Slot) -> kWh | None: inna granica w tej półgodzinie (płatne wezwanie sieci)
     # Extra device-specific cost of entering a state in a given slot, e.g. Solis must
     # rewrite its charge window to grid-charge outside the cheap period.
     extra_entry_penalty: object = None       # callable(Slot, BatteryState) -> float
@@ -191,6 +192,10 @@ class PlannerConfig:
     def __post_init__(self):
         if self.entry_penalty_p is None:
             self.entry_penalty_p = dict(DEFAULT_ENTRY_PENALTY)
+
+    def floor_kwh(self, slot: Slot) -> float:
+        own = self.export_floor(slot) if self.export_floor else None
+        return self.export_floor_kwh if own is None else own
 
 
 def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
@@ -206,7 +211,6 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
     cfg = cfg or PlannerConfig()
     b = site.battery
     lo, hi = _grid(b.min_kwh), _grid(b.capacity_kwh)
-    lo_exp = max(lo, math.ceil(cfg.export_floor_kwh / STEP_KWH - 1e-6))
     states = list(BatteryState)
     NORMAL = states.index(BatteryState.NORMAL)
     CHARGE, index = BatteryState.CHARGE, {st: i for i, st in enumerate(states)}
@@ -247,13 +251,14 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
         ac_room = max(ac_cap - slot.pv_kwh, 0.0)
         can_charge = not cfg.charge_allowed or cfg.charge_allowed(slot)
         can_export = not cfg.export_allowed or cfg.export_allowed(slot)
+        lo_exp = max(lo, math.ceil(cfg.floor_kwh(slot) / STEP_KWH - 1e-6))
         reserve = any(r.holds(slot.start) for r in cfg.requirements)
         wanted = [r for r in cfg.requirements if r.od <= slot.start <= r.do]
 
         def cost_of(d: int) -> tuple:
             f = slot_flows(site, slot, d * STEP_KWH)
             tie = f.grid_to_battery_kwh * t * 1e-4   # equal prices: charge earlier
-            move[d] = m = (f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(d) * STEP_KWH + tie, f.grid_to_battery_kwh > 1e-9)
+            move[d] = m = (f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) - slot.bonus_eks_p * f.export_kwh + wear * abs(d) * STEP_KWH + tie, f.grid_to_battery_kwh > 1e-9)
             return m
 
         for s in range(lo, hi + 1):
@@ -263,7 +268,7 @@ def plan(site: SiteSpec, slots: list[Slot], soc_kwh: float,
             # NORMAL: exact self-use flow, interpolated value
             nd = normal_delta(slot, s * STEP_KWH, blocked)
             f = slot_flows(site, slot, nd)
-            best_state[NORMAL] = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
+            best_state[NORMAL] = f.cost(slot) + slot.bonus_p * (f.import_kwh - f.export_kwh) - slot.bonus_eks_p * f.export_kwh + wear * abs(nd) + interp(V_next, s + nd / STEP_KWH, NORMAL)
             arg_state[NORMAL] = (None, BatteryState.NORMAL)
             nat = nd / STEP_KWH
 

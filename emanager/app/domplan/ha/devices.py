@@ -241,6 +241,10 @@ ROLES = {
     "sesje_gora": R("Sesje Power Up", "Power Up sessions", ["event"], ["power_up_events", "free_electricity_session_events"], (),
                     help_pl="Encja kończąca się na „octoplus_power_up_events”. Integracja domyślnie ją wyłącza: włącz ją w Home Assistant na stronie urządzenia Octopus.",
                     help_en="The entity ending in “octoplus_power_up_events”. The integration disables it by default: enable it in Home Assistant on the Octopus device page."),
+    "wezwanie_od": R("Początek wezwania", "Event start", ["sensor"], ["axle"], (), help_pl="Encja „Event start” z integracji Axle Energy.", help_en="The “Event start” entity from the Axle Energy integration."),
+    "wezwanie_do": R("Koniec wezwania", "Event end", ["sensor"], ["axle"], (), help_pl="Encja „Event end”.", help_en="The “Event end” entity."),
+    "wezwanie_rodzaj": R("Rodzaj wezwania", "Event type", ["sensor"], ["axle"], (), help_pl="Encja „Event type”: oddawanie albo pobieranie prądu.", help_en="The “Event type” entity: export or import."),
+    "udzial": R("Udział", "Participation", ["binary_sensor"], ["axle"], (), help_pl="Encja „Participation”. Gdy się wypiszesz, eManager przestaje oddawać prąd.", help_en="The “Participation” entity. When you opt out, eManager stops exporting."),
     "ostrzezenie": R("Ostrzeżenie pogodowe", "Weather warning", ["binary_sensor"], ["meteoalarm"], (),
                      help_pl="Encja z integracji MeteoAlarm. Zwykle nazywa się tak, jak Twój region.", help_en="The entity from the MeteoAlarm integration. Usually named after your region."),
     "przelacznik": R("Włącznik lub skrypt doładowania", "Switch or boost script", ["switch", "script", "button"],
@@ -348,6 +352,10 @@ CATALOG = {
                   "Dodatkowe tanie godziny i sesje z nagrodami, które ogłasza Twój dostawca. eManager tylko je czyta i nigdzie Cię nie zapisuje.",
                   "Extra cheap hours and reward sessions your supplier announces. eManager only reads them and never signs you up for anything.",
                   ["dyspozycje", "dyspozycje_2", "sesje_dol", "sesje_gora"], {"octopus": ("Octopus Energy", ["octopus"])}, planned=True),
+    "wezwania": C("Płatne wezwania sieci (Axle)", "Paid grid events (Axle)", "bolt",
+                  "Axle płaci za prąd oddany z baterii w ogłoszonych godzinach. Tylko dla mieszkańców Wielkiej Brytanii, z kontem w Axle.",
+                  "Axle pays for power your battery exports in announced hours. Only for residents of Great Britain with an Axle account.",
+                  ["wezwanie_od", "wezwanie_do", "wezwanie_rodzaj", "udzial"], {"axle": ("Axle Energy", ["axle"])}, planned=True),
     "ostrzezenia": C("Ostrzeżenia pogodowe", "Weather warnings", "cloud",
                      "Zapas w baterii przed wichurą, śnieżycą i burzą, na wypadek przerwy w prądzie.",
                      "A battery reserve before gales, snow and thunderstorms, in case of a power cut.",
@@ -378,7 +386,7 @@ CATALOG = {
 
 CATALOG["falownik2"]["brands"] = CATALOG["falownik"]["brands"]
 
-OPTIONAL_PARAMS = {"cena_baterii_gbp", "cykle_baterii",       # mogą zostać puste
+OPTIONAL_PARAMS = {"wezwanie_min", "wezwanie_stawka", "cena_baterii_gbp", "cykle_baterii",       # mogą zostać puste
                    "moc_ladowania_w", "moc_rozladowania_w", "limit_falownika_w", "moc_z_sieci_w", "limit_eksportu_w", "cel_proc",
                    "cel_kwh", "pojemnosc_auta_kwh", "min_proc", "temp_min", "moc_paneli_kwp", "pojemnosc_baterii_kwh"}
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
@@ -388,7 +396,7 @@ CORE_PARAMS = {"falownik2": {"pojemnosc_baterii_kwh": (1, 200), "moc_paneli_kwp"
                             "cena_baterii_gbp": (0, 100000), "cykle_baterii": (100, 50000),
                             "moc_ladowania_w": (100, 30000), "moc_rozladowania_w": (100, 30000),
                             "limit_falownika_w": (500, 30000), "moc_z_sieci_w": (100, 30000), "limit_eksportu_w": (0, 30000)},
-               "olej": {"cena_oleju_za_litr": (0, 5)}, "ostrzezenia": {"zapas_proc": (20, 100)},
+               "olej": {"cena_oleju_za_litr": (0, 5)}, "ostrzezenia": {"zapas_proc": (20, 100)}, "wezwania": {"wezwanie_min": (10, 95), "wezwanie_stawka": (1, 1000)},
                "ciepla_woda": {"temp_min": (30, 65)},          # Komfort: poniżej tylu °C woda dogrzewa się tanim prądem w nocy
                "ev": {"min_proc": (0, 100), "cel_proc": (0, 100), "pojemnosc_auta_kwh": (0, 250), "cel_kwh": (0, 200)}}          # cel ładowania auta (%); 0/puste = ładuj zawsze w tanim oknie
 
@@ -562,7 +570,7 @@ def _detect_scoped(brand: str, entities: list[dict], taken: set[str], roles=None
 
 # bez tych odczytów urządzenie nie działa w pełni: formularz mówi wprost, czego nie rozpoznano, i prowadzi do pola
 TRZEBA = {"zappi": ["tryb", "stan"], "ohme": ["tryb", "stan"], "wallbox": ["limit_pradu", "sterowanie", "stan"], "hypervolt": ["limit_pradu", "sterowanie", "stan"],
-          "ocpp": ["moc", "limit_pradu"], "meteoalarm": ["ostrzezenie"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
+          "ocpp": ["moc", "limit_pradu"], "meteoalarm": ["ostrzezenie"], "axle": ["wezwanie_od", "wezwanie_do", "wezwanie_rodzaj"], "easee": ["moc"], "tesla": ["moc"], "eddi": ["moc", "tryb_pracy"]}
 CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "hypervolt": "hypervolt_charger"}
 
 
@@ -570,6 +578,9 @@ CHARGER_PLATFORM = {"zappi": "myenergi", "ohme": "ohme", "wallbox": "wallbox", "
 USLUGI = {"dostawca": ("octopus_energy", {"dyspozycje": ["_intelligent_dispatching"], "dyspozycje_2": ["_intelligent_dispatching"],
                                           "sesje_dol": ["_octoplus_power_down_events", "_octoplus_saving_session_events"],
                                           "sesje_gora": ["_octoplus_power_up_events", "_octoplus_free_electricity_session_events"]}),
+          # „:” = tylko po stałym numerze z integracji; samo „_start” w nazwie encji nic nie mówi
+          "wezwania": ("axle_energy", {"wezwanie_od": ["axle_energy_event_start", ":_start"], "wezwanie_do": ["axle_energy_event_end", ":_end"],
+                                       "wezwanie_rodzaj": ["axle_energy_event_type", ":_import_export"], "udzial": ["axle_energy_participation", ":_participation"]}),
           "ostrzezenia": ("meteoalarm", {"ostrzezenie": [""]})}
 
 
@@ -614,7 +625,7 @@ def _detect_service(category: str, entities: list[dict], taken: set) -> dict:
     for role, konce in wzory.items():
         pasuje = [e for e in entities if e["domena"] in ROLES[role]["domains"]]
         z_rejestru = [e for e in pasuje if e.get("platforma") == pl]
-        sure = [e["id"] for k in konce for e in (z_rejestru or [x for x in pasuje if k and not x.get("platforma")]) if (e.get("uid") or e["id"]).lower().endswith(k) or e["id"].endswith(k)]
+        sure = [e["id"] for k0 in konce if z_rejestru or not k0.startswith(":") for k in [k0.lstrip(":")] for e in (z_rejestru or [x for x in pasuje if k and not x.get("platforma")]) if (e.get("uid") or e["id"]).lower().endswith(k) or e["id"].endswith(k)]
         best[role] = next((i for i in sure if i not in mam), None)
         mam |= {best[role]} - {None}
         cands[role] = list(dict.fromkeys(sure + [e["id"] for e in z_rejestru] + [e["id"] for e in pasuje if any(w in _text(e) for w in ROLES[role]["words"])]))[:40]
@@ -720,7 +731,7 @@ DISCOVERABLE = {
     "pompa_ciepla": ["panasonic_heishamon", *pompy.MARKI],
     "licznik": ["glow", "octopus"],
     "domownicy": ["ha"],
-    "dostawca": ["octopus"], "ostrzezenia": ["meteoalarm"],
+    "dostawca": ["octopus"], "wezwania": ["axle"], "ostrzezenia": ["meteoalarm"],
 }
 
 
@@ -1102,6 +1113,11 @@ def validate(dev: dict, known_entities: set[str] | None, taken: set[str] = froze
     if cat == "dostawca":                        # samo dodanie nic nie włącza po cichu: przełączniki są w formularzu
         q = dev.get("parametry") or {}
         params.update(okna=bool(q.get("okna", True)), sesje=bool(q.get("sesje", True)), gora_zapisany=bool(q.get("gora_zapisany")), dolacz=bool(q.get("dolacz")))
+    if cat == "wezwania":                        # domyślnie nic nie robi: kto oddaje prąd, wybiera użytkownik
+        from .wezwania import KTO, POZIOM, STAWKA_P
+        kto = (dev.get("parametry") or {}).get("kto")
+        params["kto"] = kto if kto in KTO else "wyl"
+        params["wezwanie_min"], params["wezwanie_stawka"] = params.get("wezwanie_min") or POZIOM, params.get("wezwanie_stawka") or STAWKA_P
     if cat == "ostrzezenia":
         q = dev.get("parametry") or {}
         params["prog"] = int(q.get("prog")) if str(q.get("prog")) in ("2", "3", "4") else 3

@@ -261,6 +261,9 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         head -= math.ceil(max(0.0, -(_num(flow.get("bateria")) or 0.0)) / V)
     if woda_czeka(store, now):                                       # Komfort wody czeka na miejsce: auto ustępuje grzałce
         head -= HEATER_A
+    from . import wezwania as WZ
+    if override and WZ.zajety(store, now):                           # falownikiem steruje Axle, więc baterii nie da się zatrzymać: „Ładuj teraz” najmniejszym prądem, żeby auto nie opróżniło baterii
+        head = min(head, MIN_A)
     # cel SOC auta: ładuj aż bateria auta osiągnie próg (gdy jest encja SOC i ustawiony cel)
     soc = _num((states.get(E.get("bateria_auta")) or {}).get("state")) if E.get("bateria_auta") else None
     target_pct = float(p.get("cel_proc") or 0)
@@ -514,6 +517,9 @@ def _powiedz(notice, entry, cur, target, why, plan, target_pct, marka: bool = Fa
 def _hold(client, store, cfg, ev, now, notice, ponad: int = 0) -> None:
     """Bateria domu nie zasila auta: maks. prąd rozładowania 0 A (zapamiętaj poprzednią wartość)."""
     kto, dla = getattr(store, "kto", ""), store.ev_copy().get("trzyma_dla") or []
+    from . import wezwania as WZ
+    if WZ.zajety(store, now):                                        # falownikiem steruje Axle: zatrzymana bateria nic by nie oddała, a zapis kłóciłby się z Axle
+        return _release_hold(client, store, cfg, store.ev_copy(), now, notice)
     if ev.get("trzyma") or store.ev_copy().get("trzyma"):
         if kto not in dla:
             store.ev_update(trzyma_dla=[*dla, kto])

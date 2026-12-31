@@ -66,7 +66,7 @@ def blocks(plans: list, site, floor_pct: float, hours: int = 24) -> list[dict]:
     cap, out, i, soc = site.battery.capacity_kwh, [], 0, None
     plans = list(plans[:hours * 2])
     while i < len(plans):
-        run = _same_price(plans, i)
+        run = [] if plans[i].slot.bonus_eks_p else _same_price(plans, i)      # płatne wezwanie sieci ma własne godziny i granicę (wezwania.py)
         if not run:
             i, soc = i + 1, None
             continue
@@ -527,11 +527,12 @@ def _auto_car(store) -> bool:
 def holding(store, now: datetime) -> bool:
     """Czy eManager ma teraz niczego sam nie włączać (auto, grzałka): sprzedaż trwa albo zaraz ruszy.
     Gdy falownik nie przyjmuje końca sprzedaży, nie blokujemy innych urządzeń bez końca."""
+    from . import wezwania as WZ
     S = store.sale_copy()
     T, asked = S.get("trwa"), _dt(S.get("szykuje"))
     if T:
         return not (T.get("zamyka") and (T.get("proby") or 0) >= 3)
-    return asked is not None and timedelta(0) <= now - asked < timedelta(minutes=HOLD_MIN)
+    return WZ.cisza(store, now) or asked is not None and timedelta(0) <= now - asked < timedelta(minutes=HOLD_MIN)
 
 
 def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | None, now: datetime, notice=None, flow: dict | None = None, ready=None) -> dict | None:
@@ -541,27 +542,57 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     c = store.control_copy()
     m, floor = mode(c), max(normal(c.get("sprzedaz"))["min_soc"], getattr(cfg, "battery_min_pct", 0) or 0)
     soc = pct(_state(states, getattr(cfg.entities, "soc", None)))
+    from . import wezwania as WZ
+    ax = WZ.blok(store, devices, cfg, now)                       # płatne wezwanie sieci: ma pierwszeństwo przed zwykłą sprzedażą i własny poziom baterii
+    if ax:
+        m, floor = ax["tryb"], ax["cel"]
+    obcy = WZ.zajety(store, now)                                 # falownikiem steruje Axle
     if S.get("trwa"):
-        return _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m, floor, soc)
+        if obcy and not S["trwa"].get("zamyka"):
+            return stop(client, store, cfg, states, now, notice, "axle", S["trwa"])
+        return _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m, floor, soc, ax)
+    if obcy:
+        return {"stan": "axle"}
+    if ax:
+        r = _start(client, store, cfg, devices, states, snap, now, notice, flow, ready, S, m, floor, soc, ax)
+        if m == "sterowanie" and r and r["stan"] != "sprzedaje":
+            WZ.nie_ruszylo(store, now, r.get("problem") or CZEKA.get(r.get("czemu")) or CZEKA["stan"], notice)
+        return r
+    return _start(client, store, cfg, devices, states, snap, now, notice, flow, ready, S, m, floor, soc)
+
+
+CZEKA = {"poziom": _b("bateria jest za blisko ustawionego poziomu, poniżej którego nie oddaje prądu", "the battery is too close to the level below which it doesn't export"),
+         "soc": _b("nie ma odczytu poziomu baterii", "there is no battery level reading"), "licznik": _b("licznik sieci nie podaje odczytów", "the grid meter gives no readings"),
+         "auto": _b("ładuje się auto", "the car is charging"), "pauza": _b("falownik dwa razy nie przyjął dziś ustawień", "the inverter refused the settings twice today"),
+         "inne": _b("ktoś zmienił ustawienia falownika", "someone changed the inverter settings"), "starty": _b("oddawanie kilka razy się przerwało", "exporting stopped several times"),
+         "brak": _b("falownik nie podaje obecnych ustawień", "the inverter doesn't report its current settings"), "stan": _b("falownik nie jest jeszcze gotowy", "the inverter isn't ready yet")}
+
+
+def _start(client, store, cfg, devices, states, snap, now, notice, flow, ready, S, m, floor, soc, ax=None) -> dict | None:
+    from . import wezwania as WZ
     test = _dt(S.get("test_do"))
-    test = test if test and now < test else None
+    test = test if test and now < test and not ax else None
     if m == "wyl" and not test:
         return None
-    want = {"od": now.replace(second=0, microsecond=0), "do": test, "cel": max(int(math.ceil(floor)), int(soc or 0) - 10)} if test else current(snap, now, floor)
+    want = {"od": now.replace(second=0, microsecond=0), "do": test, "cel": max(int(math.ceil(floor)), int(soc or 0) - 10)} if test else {"od": now.replace(second=0, microsecond=0), "do": ax["do"], "cel": ax["cel"]} if ax else current(snap, now, floor)
     day = now.strftime("%Y-%m-%d")
     if not want:
         if m != "wyl":
             check(client, store, cfg, devices, states, now)
         return {"stan": "czeka"}
     if soc is None or soc < want["cel"] + SW.START_GAP or _dt(S.get("nie_przed")) and now < _dt(S["nie_przed"]) and not test:
-        return {"stan": "czeka"}
+        return {"stan": "czeka", "czemu": "soc" if soc is None else "poziom" if soc < want["cel"] + SW.START_GAP else "inne"}
     if S.get("pauza") == day and not test:
-        return {"stan": "pauza"}
+        return {"stan": "pauza", "czemu": "pauza"}
+    if ax and not WZ.licznik_ok(flow):                           # bez licznika nie widać, czy prąd idzie do sieci, ani ile się należy
+        return {"stan": "czeka", "czemu": "licznik"}
     starts = [t for t in S.get("starty") or [] if str(t)[:10] == day]
-    if not test and (len(starts) >= MAX_STARTS or (_dt(S.get("koniec")) and now - _dt(S["koniec"]) < timedelta(minutes=REST_MIN))):
+    if ax and len([t for t in S.get("starty") or [] if _dt(t) >= ax["od"]]) >= WZ.STARTY:
+        return {"stan": "czeka", "czemu": "starty"}
+    if not test and not ax and (len(starts) >= MAX_STARTS or (_dt(S.get("koniec")) and now - _dt(S["koniec"]) < timedelta(minutes=REST_MIN))):
         return {"stan": "czeka"}
     if _car(store, flow) and not _auto_car(store):               # auto się ładuje: prąd z baterii poszedłby do auta, nie do sieci
-        return {"stan": "czeka"}
+        return {"stan": "czeka", "czemu": "auto"}
     rows, bad, btn = settings(cfg, devices, states, SW.registry(client), now, want["od"], want["do"], want["cel"])
     store.sale_info = {"moze": bad is None, "powod": bad}
     if bad:
@@ -571,7 +602,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
         return {"stan": "czeka"}
     need = _diff(rows, states)
     if need is None:
-        return {"stan": "brak_odczytu"}
+        return {"stan": "brak_odczytu", "czemu": "brak"}
     if m != "sterowanie" and not test:                           # Próba: ta sama decyzja, tylko wpis do dziennika
         sig = f"sprzedaz|{want['od']:%H:%M}|" + ";".join(f"{w['encja']}={w['ustaw']}" for w in need)
         until = _dt(S.get("proba_do"))
@@ -584,7 +615,7 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     from . import pilnuj as PI
     theirs = {e for x in (store.guard_copy().get("sprawy") or {}).values() if x["stan"] in ("czeka", "zostaw") for e in x["encje"]}
     if theirs & {r["encja"] for r in rows}:                      # ktoś właśnie zmienił to ustawienie poza eManager
-        return {"stan": "czeka"}
+        return {"stan": "czeka", "czemu": "inne"}
     if _auto_car(store):                                         # auto ładowane przez eManager: najpierw je zatrzymujemy (ev.py), potem sprzedaż
         asked = _dt(S.get("szykuje"))
         if asked is None or now - asked >= timedelta(minutes=ASK_AGAIN_MIN):
@@ -595,13 +626,17 @@ def step(client, store, cfg, devices: list[dict], states: dict, snap: dict | Non
     span = f"{want['od']:%H:%M}–{want['do']:%H:%M}"
     known = [{**r, "bylo": _read(states, r), "pewne": False} for r in rows]
     T = {"id": uuid.uuid4().hex[:12], "od": _iso(want["od"]), "start": _iso(now), "do": _iso(want["do"]), "cel": want["cel"], "cel_f": want["cel"],
-         "soc": soc, "nast": known, "przycisk": btn, "test": bool(test), "zamyka": False, "zapis": None}
+         "soc": soc, "axle": bool(ax), "wezwanie": ((store.sale_copy().get("axle") or {}).get("od") if ax else None), "nast": known, "przycisk": btn, "test": bool(test), "zamyka": False, "zapis": None}
     store.sale_update(trwa=T, starty=starts + [_iso(now)], test_do=None, szykuje=None)     # najpierw na dysk: po awarii wiadomo, co cofnąć
     if need:
         e = _send(client, store, cfg, need, btn, now, _b("Sprzedaż z baterii", "Battery export"))
         PI.written(store, e["zmiany"], now)
         T["zapis"] = e["id"]
         store.sale_update(trwa=T)
+    if ax:
+        _notice(notice, "sprzedaz:" + T["id"], f"eManager oddaje prąd na wezwanie Axle: {span}, najniżej do {want['cel']}%.",
+                f"eManager is exporting for the Axle event: {span}, down to {want['cel']}% at the lowest.")
+        return {"stan": "sprzedaje", "zmiany": len(need)}
     _notice(notice, "sprzedaz:" + T["id"], f"eManager zaczął sprzedaż z baterii: {span}, najniżej do {want['cel']}%.",
             f"eManager started selling from the battery: {span}, down to {want['cel']}% at the lowest.")
     return {"stan": "sprzedaje", "zmiany": len(need)}
@@ -611,13 +646,17 @@ WHY = {"koniec": _b("koniec zaplanowanego czasu", "end of the planned time"), "p
        "plan": _b("plan się zmienił", "the plan changed"), "wylaczona": _b("sprzedaż została wyłączona", "selling was switched off"),
        "odczyt": _b("nie ma odczytu poziomu baterii", "there is no battery level reading"), "odmowa": _b("falownik nie przyjął ustawień", "the inverter didn't take the settings"),
        "inne": _b("ktoś zmienił ustawienia falownika", "someone changed the inverter settings"), "brak_pradu": _b("prąd nie popłynął do sieci", "no power went to the grid"),
-       "auto": _b("ładuje się auto", "the car is charging"),
+       "auto": _b("ładuje się auto", "the car is charging"), "axle": _b("zaraz zaczyna się wezwanie, przy którym falownikiem steruje Axle", "an event is about to start in which Axle controls the inverter"),
+       "wypisany": _b("nie bierzesz już udziału w wezwaniu Axle", "you have opted out of the Axle event"), "licznik": _b("licznik sieci przestał podawać odczyty", "the grid meter stopped reading"),
        "stop": _b("eManager jest zatrzymywany", "eManager is being stopped"), "falownik": _b("zmienił się wybrany falownik", "the chosen inverter changed")}
 
 
-def _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m, floor, soc) -> dict:
+def _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m, floor, soc, ax=None) -> dict:
+    from . import wezwania as WZ
     from .drivers import controller
     T = S["trwa"]
+    byl, T["axle"] = T.get("axle"), bool(ax) and not T["test"]  # zwykła sprzedaż płynnie przechodzi w wezwanie i z powrotem
+    A = store.sale_copy().get("axle") or {}
     wait = 10 if controller(getattr(cfg, "inverter_brand", None)) == "givtcp" else SW.PENDING_MIN
     waiting = SW._confirm(client, store, states, now, "sprzedaz", wait)
     for r in T["nast"]:                                          # ustawienie choć raz odczytane jako nasze
@@ -625,11 +664,17 @@ def _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m,
     if T["zamyka"]:
         return _close(client, store, cfg, states, now, notice, T, waiting)
     T["bez_soc"] = None if soc is not None else T.get("bez_soc") or _iso(now)
-    block = {"do": _dt(T["do"]), "cel": T["cel"]} if T["test"] else current(snap, now, floor)
+    block = {"do": _dt(T["do"]), "cel": T["cel"]} if T["test"] else {"do": ax["do"], "cel": ax["cel"]} if ax else current(snap, now, floor)
     entry = next((w for w in reversed(store.writes_copy()) if w.get("id") == T["zapis"]), None)
     why = None
-    if not T["test"] and m != "sterowanie":
+    if ax:
+        T["wezwanie"] = A.get("od")
+    if byl and not ax and (block is None or m != "sterowanie"):
+        why = "wypisany" if A.get("koniec") == "wypisany" else "koniec" if now >= _dt(T["do"]) - timedelta(minutes=1) else "wylaczona"
+    elif not T["test"] and m != "sterowanie":
         why = "wylaczona"
+    elif ax and ((flow or {}).get("bez_licznika") or _dt(A.get("bez_licznika")) and now - _dt(A["bez_licznika"]) >= timedelta(minutes=WZ.LICZNIK_MIN)):
+        why = "licznik"
     elif _car(store, flow):
         why = "auto"
     elif T["bez_soc"] and now - _dt(T["bez_soc"]) >= timedelta(minutes=NO_SOC_MIN):
@@ -651,6 +696,8 @@ def _running(client, store, cfg, devices, states, snap, now, notice, flow, S, m,
         if why is None and late and (T.get("sprzedal_w") or 0) < 200:
             why = "brak_pradu"
     if why:
+        if ax and why == "poziom":
+            WZ.zakoncz(store, "poziom")                      # cel osiągnięty: nie zaczynamy od nowa i nie blokujemy reszty domu
         return stop(client, store, cfg, states, now, notice, why, T)
     # plan przedłużył sprzedaż (albo pozwala zejść niżej): zapis dopiero, gdy falownik zaraz sam by skończył
     longer = block["do"] > _dt(T["do"]) and now >= _dt(T["do"]) - timedelta(minutes=5)
@@ -722,6 +769,12 @@ def _close(client, store, cfg, states, now, notice, T: dict, waiting: bool) -> d
             good = (w or 0) >= 200
             _notice(notice, "sprzedaz_test:" + T["id"], f"Krótka próba sprzedaży skończona. Do sieci szło najwyżej {w or 0} W. " + ("Działa." if good else "Prąd nie popłynął do sieci.") + " Ustawienia przywrócone.",
                     f"The short export test is over. At most {w or 0} W went to the grid. " + ("It works." if good else "No power went to the grid.") + " Settings restored.")
+        elif T.get("wezwanie"):
+            from . import wezwania as WZ
+            pl, en = WZ.podsumowanie(store, T["wezwanie"])
+            _notice(notice, ("axle_problem:" if T.get("powod") in ("licznik", "odczyt", "odmowa", "brak_pradu") else "sprzedaz_koniec:") + T["id"],
+                    f"eManager skończył oddawać prąd na wezwanie Axle ({why['pl']}).{pl} Ustawienia przywrócone.",
+                    f"eManager stopped exporting for the Axle event ({why['en']}).{en} Settings restored.")
         else:
             _notice(notice, "sprzedaz_koniec:" + T["id"], f"eManager skończył sprzedaż z baterii ({why['pl']}). Ustawienia przywrócone.",
                     f"eManager stopped selling from the battery ({why['en']}). Settings restored.")

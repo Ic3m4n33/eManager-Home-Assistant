@@ -76,7 +76,7 @@ const measure = (p, ev, pos) => p.evaluate(async ([ev, pos]) => {
   if (!e) return null;
   const what = (e.closest(".card")?.querySelector("h2,b")?.textContent || "").slice(0, 30) + " / " + e.textContent.trim().slice(0, 30), P = [];
   // karty szukamy po nazwie, a nie po kolejności: gdy obok pojawi się nowa, patrzymy dalej na tę samą. Karta, która znikła, nie ma dokąd skoczyć.
-  const nm = (x) => x.tagName === "SECTION" ? x.id || x.dataset.rf || (x.querySelector("h2") || {}).textContent || "" : "";
+  const nm = (x) => x.dataset?.rf ? x.dataset.rf : x.tagName === "SECTION" ? x.id || x.dataset.rf || (x.querySelector("h2") || {}).textContent || "" : "";
   for (let x = e; x !== v; x = x.parentElement) { const k = [...x.parentElement.children], n = nm(x); P.unshift(n && k.filter((c) => nm(c) === n).length === 1 ? n : k.indexOf(x)); }
   const get = () => { let e = v; for (const q of P) e = e && (typeof q === "string" ? [...e.children].find((c) => nm(c) === q) : e.children[q]); return e ? e.getBoundingClientRect().top : null; };
   const t0 = get(); let mx = 0, on = true;

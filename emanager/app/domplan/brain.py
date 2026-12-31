@@ -207,7 +207,7 @@ class Brain:
 
     def short(self, played: list[SlotPlan]) -> float:
         """Ile brakuje do życzeń użytkownika (bateria pełna na godzinę, zapas) – w pensach kary – i ile daje sesja Octopus (bonus_p)."""
-        out = sum(p.slot.bonus_p * (p.import_kwh - p.export_kwh) for p in played if p.slot.bonus_p)
+        out = sum(p.slot.bonus_p * (p.import_kwh - p.export_kwh) for p in played if p.slot.bonus_p) - sum(p.slot.bonus_eks_p * p.export_kwh for p in played if p.slot.bonus_eks_p)
         return out + (sum(r.missing_p(p.slot.start, p.soc_start_kwh) for r in self.cfg.requirements for p in played) if self.cfg.requirements else 0.0)
 
     # ---- 2. candidates --------------------------------------------------------
@@ -337,7 +337,7 @@ class Brain:
         for i, (p, s, target) in enumerate(zip(cand.plan, slots, goal)):
             st = p.state
             if st is BatteryState.EXPORT:
-                if last is None or abs(last.export_p - p.slot.export_p) > 0.01:
+                if last is None or abs(last.export_p - p.slot.export_p) > 0.01 or last.bonus_eks_p != p.slot.bonus_eks_p:
                     left = sum(x.export_kwh for x in _same_price(cand.plan, i))
                 last = p.slot
                 st = st if left > 0.01 else BatteryState.NORMAL
@@ -350,7 +350,7 @@ class Brain:
                 delta = min(max(target - soc, 0.0), b.charge_gain(soc, self.site.planned_charge_w, SLOT_HOURS), b.capacity_kwh - soc)
                 delta = max(delta, nat if nat > 0 else 0.0)
             elif st is BatteryState.EXPORT:
-                delta, _ = sell_delta(self.site, s, soc, left, self.cfg.export_floor_kwh)
+                delta, _ = sell_delta(self.site, s, soc, left, self.cfg.floor_kwh(s))
             elif st in (BatteryState.HOLD, BatteryState.OFF) or (blocked and nat < 0):
                 delta = max(nat, 0.0)
             else:
@@ -481,7 +481,7 @@ def _same_price(plans: list[SlotPlan], i: int) -> list[SlotPlan]:
     """Sprzedaż od i-tej półgodziny, dopóki trwa bez przerwy i po tej samej cenie."""
     out = []
     for p in plans[i:]:
-        if p.state is not BatteryState.EXPORT or abs(p.slot.export_p - plans[i].slot.export_p) > 0.01:
+        if p.state is not BatteryState.EXPORT or abs(p.slot.export_p - plans[i].slot.export_p) > 0.01 or p.slot.bonus_eks_p != plans[i].slot.bonus_eks_p:
             break
         out.append(p)
     return out

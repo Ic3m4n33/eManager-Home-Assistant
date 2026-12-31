@@ -220,7 +220,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
         "zamiary": getattr(res, "intents", None),
-        "octopus": getattr(res, "octopus", None), "burza": getattr(res, "storm", None),
+        "octopus": getattr(res, "octopus", None), "axle": getattr(res, "axle", None), "burza": getattr(res, "storm", None),
         "ceny_prognoza": getattr(res, "price_fc", None),
         "auto_plan": {k: v for k, v in auto.items() if k != "sloty"} or None,
         "nadmiar": getattr(res, "nadmiar", None),

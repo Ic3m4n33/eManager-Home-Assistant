@@ -577,6 +577,30 @@ reads it, unless you turn on *Join every Power Down session for me*. Each part h
 
 The hours are on the **Plan** tab in the *Special hours* card, and a notification can tell you about a session you haven't joined.
 
+#### Paid grid events: Axle Energy
+
+[Axle](https://axle.energy) pays for what your battery exports in announced hours: £1 per kWh by its own pages, usually for one hour. Its terms
+accept only residents of Great Britain; ask Axle first if you live in Northern Ireland. Needs an Axle account and Home Assistant's built-in
+**Axle Energy** integration (2026.10 or newer). Add it in Devices as **Paid grid events (Axle)**. After adding it eManager only shows the events until you
+choose who exports. Pick the same as in your Axle account, because Home Assistant doesn't pass that setting on:
+
+| Who exports | In Axle | What eManager does |
+|---|---|---|
+| Nobody, just show events | any | Shows the events and notifies you. Changes nothing |
+| eManager | Self-Dispatch | Charges the battery beforehand if it pays, exports at full power during the event down to the level you set (30% unless you change it), then restores the inverter settings. Only in *Control* |
+| Axle | Events Only | Charges the battery beforehand and writes nothing to the inverter from 10 minutes before the event to 30 minutes after it. Axle decides how low the battery goes, possibly almost empty. If the battery is still exporting 15 minutes after the event, you are told |
+
+- During an event the car, the immersion and the heat pump don't start by themselves. *Charge now* still works: when eManager exports, it ends the export; when Axle does, the car charges at the lowest current so that it doesn't drain the battery.
+- **When something fails:** if Axle hasn't answered for 15 minutes, eManager doesn't start; an event already running ends at its announced time. If the grid
+  meter stops for 10 minutes or the battery level can't be read, eManager stops, restores the settings and tells you.
+- A storm reserve comes before the event. An event comes before ordinary selling.
+- Inverters that can't sell (see battery export) get a message with the reason and are never written to. The same goes for two battery inverters.
+- The amount shown is what the grid meter measured times the rate. The final amount is Axle's. It isn't in the electricity costs eManager shows.
+- Don't use Axle's short-notice events together with Octopus Power Down: a meter can be registered with only one of them.
+- Events for taking power from the grid are shown, but eManager does nothing about them.
+
+The event is on the **Plan** tab in the *Special hours* card.
+
 #### Battery reserve before a storm
 
 Needs Home Assistant's built-in **MeteoAlarm** integration. Add it in Devices as **Weather warnings** and choose the warning level (yellow, amber or

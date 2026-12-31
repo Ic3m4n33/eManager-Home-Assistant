@@ -9,6 +9,15 @@
 - **Your settings come back:** on inverters that charge on command eManager restores the earlier settings after the charge, when the plan changes, when you leave Control and when the add-on stops. Until the cheap hours end a charged battery doesn't feed the car.
 - Checked in simulation, not on real inverters.
 
+**Paid grid events: Axle Energy (Great Britain)**
+
+- Axle pays for what your battery exports in announced hours. After you add it in Devices, eManager shows the events and does nothing else until you choose who exports: **eManager** (Self-Dispatch) or **Axle** (Events Only).
+- **eManager exports:** the plan charges the battery beforehand, the export stops at the battery level you set, and the inverter gets its earlier settings back.
+- **Axle exports:** eManager doesn't touch the inverter from 10 minutes before the event to 30 minutes after it.
+- The car, immersion and heat pump don't start by themselves during an event. If Axle, the grid meter or the battery reading fails, eManager doesn't start, or stops, and tells you.
+- On inverters that can't sell to the grid you get the reason, and nothing is written to them.
+- Checked in simulation, not with a real Axle event.
+
 ## Next version (not released)
 
 - **Inverter memory, your choice:** on an inverter with limited or unknown memory (Solis, SolaX and others) and a tariff with several cheap periods, choose *Protect the memory* or *Save more* with a daily write limit. **Save more with 20 writes a day is the default**, because it gives the lower bill. It also wears the inverter's memory faster, so the card shows how long the memory would last by the reported limits and what *Save more* brings on your own days. Tariffs with one cheap period are unchanged.

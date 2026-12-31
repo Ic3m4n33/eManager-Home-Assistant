@@ -144,6 +144,7 @@ class Slot:
     import_p: float     # pence per kWh
     export_p: float     # pence per kWh
     bonus_p: float = 0.0  # sesja Octopus: ile dodatkowo warta jest kWh mniej pobrana (albo więcej oddana); tylko do wyboru planu
+    bonus_eks_p: float = 0.0  # płatne wezwanie sieci (wezwania.py): dopłata za każdą kWh oddaną; tylko do wyboru planu
 
     @property
     def end(self) -> datetime:

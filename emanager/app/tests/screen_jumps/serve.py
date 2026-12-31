@@ -73,6 +73,17 @@ if __name__ == "__main__":
         store.obwody_days(circuit_days(now.date()), now.date().isoformat(), LISTA)
         snap["obwody"] = {"ostrzezenia": [{"encja": "sensor.vue_lodowka", "co": "stoi", "tekst": {lg: OB.alert_text({"nazwa": "Fridge", "co": "stoi", "od": now.isoformat()}, lg) for lg in ("pl", "en")}}],
                           "podwojne": {"obwody_kwh": 90, "dom_kwh": 70, "co": "Oven", "w_czym": "Kitchen"}}
+    # Axle Energy: wezwanie dziś wieczorem i jedno minione
+    ax = {"sensor.axle_energy_event_start": "unknown", "sensor.axle_energy_event_end": "unknown", "sensor.axle_energy_event_type": "unknown", "binary_sensor.axle_energy_participation": "on"}
+    stany = house.states
+    house.states = lambda: {**stany(), **{e: {"entity_id": e, "state": v, "attributes": {"friendly_name": e.split("axle_energy_")[1].replace("_", " ").capitalize()}} for e, v in ax.items()}}
+    if "--bez-axle" not in sys.argv:
+        store.devices["dodatkowe"].append({"id": "axle1", "kategoria": "wezwania", "marka": "axle", "nazwa": None, "parametry": {"kto": "emanager", "wezwanie_min": 30, "wezwanie_stawka": 100},
+                                           "encje": dict(zip(("wezwanie_od", "wezwanie_do", "wezwanie_rodzaj", "udzial"), ax))})
+        a = (now + timedelta(hours=3)).replace(minute=0, second=0, tzinfo=None)
+        snap["axle"] = {"kto": "emanager", "min_proc": 30, "stawka_p": 100.0, "tryb": "sterowanie", "moze": True, "nie_da_sie": None, "stan": "ok", "od": a.isoformat()[:16], "do": (a + timedelta(hours=1)).isoformat()[:16], "kier": "export",
+                        "liczy": True, "dno": 30, "cel": 30, "kwh": 2.4, "start_proc": 88, "oplaca": True,
+                        "historia": {"od": (a - timedelta(days=4)).isoformat()[:19], "do": (a - timedelta(days=4)).isoformat()[:19], "kto": "emanager", "kwh": 2.2, "p": 220.0, "koniec": None, "powod": None, "miesiac_p": 410.0, "ile": 2}}
     store.snapshot = lambda: snap
     web.serve(store, Runner(house, cfg), "127.0.0.1", int(sys.argv[1]), allow=("127.0.0.1",))
     print("ready", flush=True)

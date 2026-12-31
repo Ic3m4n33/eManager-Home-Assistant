@@ -169,7 +169,8 @@ def krok(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
     za_chwile = (now + timedelta(minutes=10)).time()
     laduje = bool(flow.get("laduje_plan")) or in_window(now.time(), *cfg.cheap_window) or in_window(za_chwile, *cfg.cheap_window)
     ciasno = bool(fuse) and bat_w > wolne
-    sprzedaz = bool(store.sale_copy().get("trwa"))
+    from . import wezwania as WZ
+    sprzedaz = bool(store.sale_copy().get("trwa")) or WZ.zajety(store, now)
     T = _bateria(client, store, cfg, devices, states, now, flow, wolne, bat_w, bat_ster and not sprzedaz, stracony and ile_s >= zapis_s and laduje and ciasno, wrocil or not bat_ster)
     if T and T.get("ustaw") is not None and not T.get("wraca"):
         flow["ladowanie_max_w"] = max(0.0, wolne)

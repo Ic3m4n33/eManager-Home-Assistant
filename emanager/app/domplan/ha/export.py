@@ -68,6 +68,7 @@ KEYS_EN = {
  "cena_baterii_gbp": "battery_price_gbp", "cykle_baterii": "battery_cycles",
  "osoba_1": "person_1", "osoba_2": "person_2", "dzien_roboczy": "workday", "domownicy": "household",
  **{f"pokoj_{n}": f"room_{n}" for n in range(1, 13)}, "ciepla_woda_stan": "hot_water_state",
+ "stawka_p": "rate_p", "moze": "possible", "nie_da_sie": "why_not", "historia": "history", "miesiac_p": "month_p", "ile": "count", "kier": "direction", "liczy": "will_export", "dno": "lowest_pct", "oplaca": "worth_it", "kto": "who_exports", "wezwanie_min": "event_min_pct", "wezwanie_stawka": "event_rate_p", "axle_historia": "axle_history",
  "nadmiar": "spare_sun", "jutro": "tomorrow", "kwh_c": "kwh_per_c", "limit_c": "limit_c", "obwody": "circuits", "lista": "list", "encja": "entity", "nad": "part_of", "podwojne": "double_count", "limit_pradu": "current_limit", "sterowanie": "charge_control", "wyslane": "sent", "kwh": "kwh", "pv": "solar",
 }
 

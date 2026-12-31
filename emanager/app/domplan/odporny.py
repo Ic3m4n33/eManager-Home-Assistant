@@ -68,7 +68,7 @@ def plan_odporny(site: SiteSpec, slots: list[Slot], przyszlosci: list[list[Slot]
         laduj = np.maximum(czesci[:, None, None] * zmiesci, np.maximum(nat, 0.0))
         delta = np.concatenate([nat[None], np.maximum(nat, 0.0)[None], np.broadcast_to(laduj, (CZESCI, M, POZIOMY))])      # dom z baterii, stoi, ładuje
         imp, exp, _ = _przeplywy(site, P, L, delta)
-        koszt = imp * (s0.import_p + s0.bonus_p) - exp * (s0.export_p + s0.bonus_p) + wear * np.abs(delta) + 1e-4 * t * (delta > nat + 1e-9)
+        koszt = imp * (s0.import_p + s0.bonus_p) - exp * (s0.export_p + s0.bonus_p + s0.bonus_eks_p) + wear * np.abs(delta) + 1e-4 * t * (delta > nat + 1e-9)
         if cfg.charge_allowed and not cfg.charge_allowed(s0):
             koszt[1:] += ZAKAZ
         koszt[1] += bez_stania

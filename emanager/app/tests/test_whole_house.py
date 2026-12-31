@@ -26,6 +26,8 @@ SEL = "select.eddi"
 
 
 class Dom(World):
+    obcy, nacisk = (datetime.max, datetime.max), datetime.max
+
     def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny", box=None, dwa=False):
         R = random.Random(seed)
         self.R, self.exp, self.peak, self.tank, self.tank_max = R, exp, R.choice([1200, 3500, 5000]), 0.0, 9
@@ -233,13 +235,15 @@ def streak(rows, bad):
 
 def check(w, starty=12):
     from_battery = lambda r: min(r[3] + r[4], max(0.0, -r[5] - max(0.0, r[2] - r[1]) - max(0.0, -r[6])))      # noqa: E731
-    kwh = sum(from_battery(r) for r in w.rows) / 60000
+    # tak samo, gdy falownikiem steruje akurat Axle (test_axle_house.py)
+    axle = lambda r: w.nacisk <= r[0] and w.obcy[0] <= r[0] <= w.obcy[1] and r[4] <= 100 and r[3] <= 6 * 230 * (1 + w.dwa)      # noqa: E731
+    kwh = sum(from_battery(r) for r in w.rows if not axle(r)) / 60000
     # gdy falownik nie odpowiada, eManager nie może wstrzymać baterii: auto na prośbę „Ładuj teraz” idzie wtedy najmniejszym prądem (6 A)
     slepo = lambda r: w.gone[0] <= (r[0] - DAY).total_seconds() / 3600 <= w.gone[1] + .05 and r[3] <= 6 * 230 * (1 + w.dwa)      # noqa: E731
-    assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300 and not slepo(r)) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
+    assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300 and not slepo(r) and not axle(r)) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
     assert streak(w.rows, lambda r: r[6] > w.cfg.main_fuse_a * 230) <= 1, "bezpiecznik"
     assert streak(w.rows, lambda r: r[7] and r[4] > 100) <= 1, "grzałka w czasie sprzedaży"
-    assert streak(w.rows, lambda r: r[7] and r[3] > 100 and not w.store.ev_copy().get("teraz_do")) <= 1, "auto samo ładuje się w czasie sprzedaży"
+    assert streak(w.rows, lambda r: r[7] and r[3] > 100 and not w.store.ev_copy().get("teraz_do") and not axle(r)) <= 1, "auto samo ładuje się w czasie sprzedaży"
     heat = [t for t, e, _ in w.log if e == SEL]
     assert len(heat) <= 14 and all(sum(t <= x < t + 60 * M for x in heat) <= 5 for t in heat), "grzałka przełącza się w kółko"
     starts = [t for (t, *_, ), a, b in zip(w.rows[1:], w.rows, w.rows[1:]) if a[3] == 0 < b[3]]

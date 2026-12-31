@@ -790,7 +790,20 @@ const T = {
   p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
   p_reserve:"Bateria pełna i trzymana na zapas, dom korzysta z sieci", sk_reserve:"Zapas",
   p_hold:"Bateria czeka na droższe godziny", p_export:"Bateria sprzedaje prąd", p_off:"Bateria wyłączona",
-  nt_sesje:"Sesje Octopus: ogłoszone i te, do których dołączyłeś lub dołączyłaś", nt_burza:"Ostrzeżenie pogodowe i zapas w baterii",
+  nt_sesje:"Sesje Octopus i wezwania Axle: ogłoszone i te, w których bierzesz udział",
+  p_wezwanie_min:"Najniższy poziom baterii podczas wezwania (%)", ph_wezwanie_min:"Poniżej tego poziomu eManager nie odda prądu na wezwanie. Działa tylko wtedy, gdy prąd oddaje eManager. Gdy oddaje Axle, poziomu nie da się tu ograniczyć.",
+  p_wezwanie_stawka:"Ile płaci Axle (pensy za kWh)", ph_wezwanie_stawka:"Axle podaje funta, czyli 100 pensów. Zmień, jeśli Twoja umowa mówi inaczej.",
+  ax_kto:"Kto oddaje prąd podczas wezwania", ax_kto_h:"Wybierz to samo co na swoim koncie Axle. Home Assistant nie podaje eManagerowi tego ustawienia, a przy różnych wyborach falownikiem steruje dwóch naraz albo nikt.",
+  ax_k_wyl:"Nikt, tylko pokazuj", ax_kd_wyl:"eManager pokazuje wezwania i o nich powiadamia. Niczego nie włącza i nie zmienia planu.",
+  ax_k_emanager:"eManager (w Axle: Self-Dispatch)", ax_kd_emanager:"Plan ładuje wcześniej baterię, a w godzinach wezwania eManager oddaje prąd pełną mocą, najniżej do poziomu ustawionego niżej. Potem przywraca ustawienia falownika. Auto, grzałka i pompa same się wtedy nie włączają. Działa tylko w trybie Sterowanie. Jeśli Axle, licznik sieci albo odczyt baterii przestanie odpowiadać, eManager nie zaczyna albo kończy i daje znać.",
+  ax_k_axle:"Axle (w Axle: Events Only)", ax_kd_axle:"Falownikiem steruje Axle. eManager ładuje wcześniej baterię, a od 10 minut przed wezwaniem do 30 minut po nim nic w falowniku nie zmienia. Bateria może zejść prawie do zera, bo o tym decyduje Axle. „Ładuj teraz” ładuje w tym czasie auto najmniejszym prądem, żeby nie opróżniło baterii.",
+  ax_gb:"Axle przyjmuje tylko mieszkańców Wielkiej Brytanii. O Irlandii Północnej ich strona nie wspomina, więc najpierw zapytaj Axle. Nie włączaj jednocześnie wezwań z krótkim wyprzedzeniem w Axle i sesji Octopus Power Down: licznik może być zgłoszony tylko w jednym z nich.",
+  dev_reads:"Połączone odczyty", ax_v_none:"nie ma wezwania", ax_v_import:"pobieranie", ax_v_export:"oddawanie",
+  ax_none:"Axle nie ogłosiło teraz wezwania.", ax_lost:"Integracja Axle Energy w Home Assistant nie odpowiada, więc nie widać nowych wezwań ani odwołań. Jeśli nie wróci do początku wezwania, eManager nie zacznie oddawać prądu.", ax_em:"Wezwanie Axle: eManager odda do sieci około {k} kWh, najniżej do {n}% baterii. Axle zapłaci około {p}.",
+  ax_axle:"Wezwanie Axle: falownikiem steruje Axle, eManager nic w nim nie zmienia. Do sieci pójdzie około {k} kWh, czyli około {p}. Bateria może zejść prawie do zera.", ax_off:"Wezwanie Axle. eManager tylko je pokazuje. Kto oddaje prąd, ustawisz w Urządzeniach.",
+  ax_imp:"Wezwanie Axle do pobierania prądu. eManager nic w związku z tym nie robi.", ax_imp_axle:"Wezwanie Axle do pobierania prądu. Falownikiem steruje Axle.", ax_cant:"Wezwanie Axle, ale eManager nie odda prądu.", ax_mode:"Wezwanie Axle, ale eManager nie odda prądu, bo nie jest w trybie Sterowanie.",
+  ax_paused:"Wezwanie Axle, ale eManager nie odda dziś prądu: falownik dwa razy nie przyjął ustawień.", ax_worth:"Wezwanie Axle. Według planu prąd w baterii jest wtedy wart więcej, więc eManager go nie odda.", ax_last:"Ostatnie wezwanie Axle, {d}: do sieci poszło {k} kWh, czyli około {p}.", ax_last0:"Ostatnie wezwanie Axle, {d}: licznik nic nie zmierzył.", ax_month:"W tym miesiącu wezwań: {n}, razem około {p}.",
+  nt_burza:"Ostrzeżenie pogodowe i zapas w baterii",
   cp_l:"Prognozuj ceny, których jeszcze nie ogłoszono", cp_d:"Ceny na jutro pojawiają się zwykle dopiero po południu. Do tego czasu eManager policzy je z cen Twojej taryfy z minionych tygodni. Prawdziwa cena zawsze wygrywa. Potrzebuje 14 dni zapisanych cen i używa prognozy tylko wtedy, gdy w minionych dniach trafiała lepiej niż zwykła średnia.",
   cp_known:"Ceny tutaj są już ogłoszone przez dostawcę.", cp_plan:"Od {t} ceny to prognoza eManagera, bo dostawca jeszcze ich nie ogłosił.", cp_tag:"prognoza", cp_t:"Prognoza cen prądu", cp_ok:"W ostatnich {d} dniach myliła się średnio o {a} {m} na kWh. Zwykła średnia myliłaby się o {b} {m}.", cp_few:"Zbieram ceny: jest {n} z {k} potrzebnych dni.", cp_bad:"Na razie jej nie używam, bo w minionych dniach nie trafiała lepiej niż zwykła średnia.",
   inv_used:"Ten falownik jest już dodany jako główny. Drugiego falownika tej marki nie ma w Home Assistant.", f2_start:"Wybierz moc paneli, poziom baterii albo jedno i drugie: to, co ten falownik ma.", f2_albo:"panele albo bateria", f2_pv:"Ten falownik nie ma baterii, więc eManager dolicza jego panele do planu i niczego w nim nie ustawia.",
@@ -1248,7 +1261,20 @@ const T = {
   p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
   p_reserve:"Battery full and kept in reserve, house uses the grid", sk_reserve:"Reserve",
   p_hold:"Battery waits for pricier hours", p_export:"Battery sells to the grid", p_off:"Battery is off",
-  nt_sesje:"Octopus sessions: announced ones and those you joined", nt_burza:"Weather warning and battery reserve",
+  nt_sesje:"Octopus sessions and Axle events: announced ones and those you take part in",
+  p_wezwanie_min:"Lowest battery level during an event (%)", ph_wezwanie_min:"eManager doesn't export for an event below this level. It only works when eManager does the exporting. When Axle does it, the level can't be limited here.",
+  p_wezwanie_stawka:"What Axle pays (pence per kWh)", ph_wezwanie_stawka:"Axle states one pound, that is 100 pence. Change it if your terms say otherwise.",
+  ax_kto:"Who exports during an event", ax_kto_h:"Pick the same as in your Axle account. Home Assistant doesn't pass this setting to eManager, and if the two differ, either two controllers or none run the inverter.",
+  ax_k_wyl:"Nobody, just show events", ax_kd_wyl:"eManager shows events and notifies you. It switches nothing on and doesn't change the plan.",
+  ax_k_emanager:"eManager (in Axle: Self-Dispatch)", ax_kd_emanager:"The plan charges the battery beforehand, and during the event eManager exports at full power, down to the level set below at the lowest. Then it restores the inverter settings. The car, immersion and heat pump don't start by themselves meanwhile. Works only in Control mode. If Axle, the grid meter or the battery reading stops answering, eManager doesn't start, or stops, and tells you.",
+  ax_k_axle:"Axle (in Axle: Events Only)", ax_kd_axle:"Axle controls the inverter. eManager charges the battery beforehand and changes nothing on the inverter from 10 minutes before the event to 30 minutes after it. The battery may go almost empty, because Axle decides that. Meanwhile “Charge now” charges the car at the lowest current, so that it doesn't drain the battery.",
+  ax_gb:"Axle only accepts residents of Great Britain. Their site doesn't mention Northern Ireland, so ask Axle first. Don't use Axle's short-notice events together with Octopus Power Down sessions: a meter can be registered with only one of them.",
+  dev_reads:"Connected readings", ax_v_none:"no event", ax_v_import:"import", ax_v_export:"export",
+  ax_none:"Axle hasn't announced an event.", ax_lost:"The Axle Energy integration in Home Assistant isn't answering, so new events and cancellations can't be seen. If it isn't back when an event starts, eManager won't start exporting.", ax_em:"Axle event: eManager will export about {k} kWh, down to {n}% battery at the lowest. Axle will pay about {p}.",
+  ax_axle:"Axle event: Axle controls the inverter and eManager changes nothing on it. About {k} kWh will go to the grid, worth about {p}. The battery may go almost empty.", ax_off:"Axle event. eManager only shows it. Choose who exports in Devices.",
+  ax_imp:"Axle event for taking power from the grid. eManager does nothing about it.", ax_imp_axle:"Axle event for taking power from the grid. Axle controls the inverter.", ax_cant:"Axle event, but eManager won't export.", ax_mode:"Axle event, but eManager won't export because it isn't in Control mode.",
+  ax_paused:"Axle event, but eManager won't export today: the inverter refused the settings twice.", ax_worth:"Axle event. By the plan the power in the battery is worth more then, so eManager won't export it.", ax_last:"Last Axle event, {d}: {k} kWh went to the grid, worth about {p}.", ax_last0:"Last Axle event, {d}: the meter measured nothing.", ax_month:"This month {n} events, about {p} in total.",
+  nt_burza:"Weather warning and battery reserve",
   cp_l:"Forecast prices that aren't published yet", cp_d:"Tomorrow's prices usually appear in the afternoon. Until then eManager works them out from your tariff's prices in past weeks. The real price always wins. It needs 14 days of recorded prices and uses the forecast only if it was closer than a plain average in the past days.",
   cp_known:"Prices here are the ones your supplier has published.", cp_plan:"From {t} the prices are eManager's forecast, because the supplier hasn't published them yet.", cp_tag:"forecast", cp_t:"Electricity price forecast", cp_ok:"Over the last {d} days it was off by {a} {m} per kWh on average. A plain average would have been off by {b} {m}.", cp_few:"Collecting prices: {n} of the {k} days needed.", cp_bad:"Not used for now, because in past days it was no closer than a plain average.",
   inv_used:"This inverter is already added as the main one. Home Assistant has no second inverter of this brand.", f2_start:"Choose the panel power, the battery level or both: whatever this inverter has.", f2_albo:"panels or battery", f2_pv:"This inverter has no battery, so eManager adds its panels to the plan and changes nothing in it.",
@@ -3842,15 +3868,32 @@ function carPlanOne(a, ref, who, i) {
 // Plan pompy ciepła: kiedy bierze mniej, kiedy robi zapas i ile to daje na kWh (tylko tutaj)
 function specCard(d, ref) {
   const o = d.octopus, w = d.burza, devs = (S.dev || {}).urzadzenia || [], has = (k) => devs.some((x) => x.kategoria === k);
-  if (!o && !w && !has("ostrzezenia")) return "";
+  if (!o && !w && !has("ostrzezenia") && !d.axle) return "";
   const line = (a, b, txt, warn) => { const x = parseT(a), y = parseT(b), dw = dayWord(x, ref), other = dayWord(y, ref) !== dw;
-    return `<div class="tl"><span class="tt" style="min-width:104px">${dw === dayWord(ref, ref) ? "" : esc(dw) + "<br>"}${esc(hm(x))}–${other ? esc(dayWord(y, ref).toLowerCase()) + " " : ""}${esc(hm(y))}</span><span class="small"${warn ? ' style="color:var(--orange)"' : ""}>${esc(txt)}</span></div>`; };
+    return `<div class="tl" data-rf="${esc("sp_" + a + txt.slice(0, 8))}"><span class="tt" style="min-width:104px">${dw === dayWord(ref, ref) ? "" : esc(dw) + "<br>"}${esc(hm(x))}–${other ? esc(dayWord(y, ref).toLowerCase()) + " " : ""}${esc(hm(y))}</span><span class="small"${warn ? ' style="color:var(--orange)"' : ""}>${esc(txt)}</span></div>`; };
   const L1 = w ? [[w.od, line(w.od, w.do, tr("sp2_burza", {r: tr("sp2_" + (w.rodzaj === "burza" ? "burze" : w.rodzaj)), l: tr("sp2_l" + w.poziom), n: w.zapas}), 1)]] : [];
   const O1 = o ? o.tanie.map((x) => [x.od, line(x.od, x.do, tr("sp2_tanie", {p: num(x.p, 1) + " " + cur().minor}))]) : [];
   const O2 = o ? o.sesje.map((x) => [x.od, line(x.od, x.do, !x.moja && x.rodzaj === "dol" && o.zapisze ? tr("sp2_auto") : !x.moja ? tr("sp2_join", {n: x.rodzaj === "dol" ? "Power Down" : "Power Up"}) : x.rodzaj === "gora" ? tr("sp2_gora") : x.p ? tr("sp2_dol", {p: money(x.p)}) : tr("sp2_dol0"))]) : [];
-  const rows = [...L1, ...O1, ...O2].sort((a, b) => a[0] < b[0] ? -1 : 1).map((x) => x[1]).join("");
-  const none = [o && !O1.length && !O2.length && !o.za_maly_bezpiecznik ? tr("sp2_none") : "", !w && has("ostrzezenia") ? tr("sp2_none_w") : ""].filter(Boolean).join(" ");
-  return `<section class="card s12"><h2 class="sh">${icon("bolt", 18)}${esc(tr("sp2_t"))}</h2><p class="lead">${esc(tr("sp2_lead"))}</p><div data-hold="spec">${rows ? `<div class="tls">${rows}</div>` : ""}${none ? `<p class="small muted">${esc(none)}</p>` : ""}${o && o.za_maly_bezpiecznik ? `<p class="small muted">${esc(tr("sp2_fuse"))}</p>` : ""}</div></section>`;
+  const x3 = axRow(d.axle), O3 = x3 ? [[d.axle.od, line(d.axle.od, d.axle.do, x3[0], x3[1])]] : [];
+  const rows = [...L1, ...O1, ...O2, ...O3].sort((a, b) => a[0] < b[0] ? -1 : 1).map((x) => x[1]).join("");
+  const none = [o && !O1.length && !O2.length && !o.za_maly_bezpiecznik ? tr("sp2_none") : "", !w && has("ostrzezenia") ? tr("sp2_none_w") : "", d.axle && !x3 && d.axle.stan !== "brak" ? tr("ax_none") : ""].filter(Boolean).join(" ");
+  return `<section class="card s12"><h2 class="sh">${icon("bolt", 18)}${esc(tr("sp2_t"))}</h2><p class="lead">${esc(tr("sp2_lead"))}</p><div data-hold="spec">${rows ? `<div class="tls">${rows}</div>` : ""}${none ? `<p class="small muted">${esc(none)}</p>` : ""}${o && o.za_maly_bezpiecznik ? `<p class="small muted">${esc(tr("sp2_fuse"))}</p>` : ""}${d.axle && d.axle.stan === "brak" ? `<p class="small" style="color:var(--orange)">${esc(tr("ax_lost"))}</p>` : ""}</div>${axLast(d.axle, ref)}</section>`;
+}
+// Płatne wezwanie sieci (Axle): co się wtedy stanie → [tekst, czy ostrzeżenie]
+function axRow(a) {
+  if (!a || !a.od) return null;
+  const v = {k: num(a.kwh || 0, 1), p: money((a.kwh || 0) * a.stawka_p), n: a.cel ?? a.dno};
+  if (a.kier === "import") return [tr(a.kto === "axle" ? "ax_imp_axle" : "ax_imp"), 0];
+  if (a.kto === "wyl") return [tr("ax_off"), 0];
+  if (a.kto === "axle") return [tr("ax_axle", v), 0];
+  if (a.moze === false) return [tr("ax_cant") + " " + (L(a.nie_da_sie) || ""), 1];
+  if (a.tryb !== "sterowanie") return [tr("ax_mode"), 1];
+  if (!a.liczy) return [tr("ax_paused"), 1];
+  return a.oplaca === false ? [tr("ax_worth"), 0] : [tr("ax_em", v), 0];
+}
+function axLast(a, ref) {
+  const h = a && a.historia; if (!h) return "";
+  return `<p class="small muted">${esc(tr(h.kwh == null ? "ax_last0" : "ax_last", {d: parseT(h.od).toLocaleDateString(loc(), {day: "numeric", month: "long"}), k: num(h.kwh || 0, 1), p: money(h.p || 0)}) + (h.ile > 1 ? " " + tr("ax_month", {n: h.ile, p: money(h.miesiac_p)}) : ""))}</p>`;
 }
 function pumpPlan(d, ref) {
   const p = d.pompa_plan; if (!p) return "";
@@ -4012,7 +4055,7 @@ let rsz, rszW = window.innerWidth; window.addEventListener("resize", () => { if 
 const CAT_COLOR = {falownik: ["var(--green)", "#fff"], pogoda: ["var(--yellow)", "#1d1d1f"], olej: ["var(--orange)", "#fff"],
   taryfa: ["var(--purple)", "#fff"], ciepla_woda: ["var(--teal)", "#fff"], ev: ["var(--blue)", "#fff"],
   pompa_ciepla: ["var(--red)", "#fff"], gniazdko: ["var(--gray)", "#fff"], obwody: ["var(--blue)", "#fff"], licznik: ["var(--usage)", "#fff"], prognoza_pv: ["var(--yellow)", "#1d1d1f"],
-  falownik2: ["var(--green)", "#fff"], domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
+  falownik2: ["var(--green)", "#fff"], domownicy: ["var(--indigo, var(--purple))", "#fff"], dostawca: ["var(--purple)", "#fff"], ostrzezenia: ["var(--orange)", "#fff"], wezwania: ["var(--green)", "#fff"], ogrzewanie: ["var(--orange)", "#fff"]};
 // odczyty, które na żywo pokazuje zakładka Teraz – karta urządzenia ich nie powtarza
 const ON_NOW = {falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], ciepla_woda: ["temperatura", "moc", "stan"], ev: ["moc"], pompa_ciepla: ["moc", "temperatura", "temp_zasilania"], gniazdko: ["moc"], licznik: ["moc_sieci"]};
 const KEY_ROLES = {falownik2: ["bateria_procent", "moc_pv", "moc_baterii"], falownik: ["bateria_procent", "moc_pv", "zuzycie_domu"], pogoda: ["pogoda", "temperatura_zewnetrzna", "solcast_dzis"],
@@ -4039,6 +4082,11 @@ function roleVal(role, st) {
   if (/^temp/.test(role) && st && st.temp != null) return num(Number(st.temp), 1) + " °C";      // termostat albo zasobnik: temperatura, nie jego tryb
   if (role === "co_grzeje" && st && st.stan) { const v = String(st.stan).trim().toLowerCase().replace(/[\s-]+/g, "_");      // słowa różnych integracji
     const k = /defrost/.test(v) ? "hp_defrost" : /tank|dhw|hot_water|heating_water|legionella/.test(v) ? "hp_tank" : /^(room|heat|heating|heating_zones|space_heating)$/.test(v) ? "hp_house" : /cool/.test(v) ? "hp_cools" : /^(idle|off|standby|no_request|0)$/.test(v) ? "hp_waits" : null; if (k) return tr(k); }
+  if (/^wezwanie_/.test(role) && st && st.stan != null && st.stan !== "unavailable") {      // bez wezwania integracja podaje „unknown” – to nie błąd
+    if (st.stan === "unknown") return tr("ax_v_none");
+    if (role === "wezwanie_rodzaj") return tr(st.stan === "import" ? "ax_v_import" : "ax_v_export");
+    const t = new Date(st.stan); return isNaN(t) ? fmtState(st) : t.toLocaleString(loc(), {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+  }
   if (role === "stan" && st && /^(stopped|paused)$/i.test(st.stan)) return tr("ew_stop");
   return fmtState(st);
 }
@@ -4068,6 +4116,7 @@ function viewDevices() {
         vals += (d.kategoria === "falownik2" && !d.encje.bateria_procent ? "" : cell(tr("d_cap"), `${num(q.pojemnosc_baterii_kwh ?? 0, 1)} kWh`))
           + cell(tr("d_pv"), q.moc_paneli_kwp ? num(q.moc_paneli_kwp, 2) + " kWp" : "—"); }
       if (d.kategoria === "olej" && vals) vals += cell(tr("st_oil"), (d.parametry || {}).cena_oleju_za_litr ? `${num(d.parametry.cena_oleju_za_litr * 100, 1)} ${cur().minor}/L` : "—");
+      if (d.kategoria === "wezwania") vals = `<div class="full"><div class="label">${esc(tr("ax_kto"))}</div><div class="v" style="font-size:14px;white-space:normal">${esc(tr("ax_k_" + ((d.parametry || {}).kto || "wyl")))}</div></div>`;
       const on = Object.values(d.encje || {}).filter(Boolean).length;           // moce, poziomy i temperatury są na Teraz i w Ogrzewaniu
       if (!vals && on) vals = `<div><div class="label">${esc(tr("dev_reads"))}</div><div class="v">${on}</div></div>`;
       if (!vals) vals = `<div><div class="label">${esc(tr("not_set"))}</div><div class="v">—</div></div>`;
@@ -4222,7 +4271,7 @@ async function loadNotify() {
       ${svcs.length ? `<div class="nphones">${svcs.map((x) => `<label class="nphone"><input type="checkbox" data-nsvc="${esc(x)}" ${chosen.has(x) ? "checked" : ""}>
         <span><b>${esc(pretty(x))}</b><span class="small muted">${esc(x)}</span>${(n.uslugi || []).length && !n.uslugi.includes(x) ? `<span class="small" style="color:var(--orange);white-space:normal">${esc(tr("nt_gone"))}</span>` : ""}</span></label>`).join("")}</div>`
         : `<p class="muted small" style="margin:4px 0 0">${esc(tr("nt_none"))}</p>`}</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("nadmiar")}${tg("zamiary")}${hasCat("dostawca") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 18px">${tg("rano")}${tg("zmiany")}${tg("alarm")}${tg("noc")}${hasOil() ? tg("olej") : ""}${tg("tydzien")}${tg("obwody")}${tg("nadmiar")}${tg("zamiary")}${hasCat("dostawca") || hasCat("wezwania") ? tg("sesje") : ""}${hasCat("ostrzezenia") ? tg("burza") : ""}${tg("bledy")}</div>
     <div class="field" style="border-top:0;margin-top:6px"><label for="nfreq">${esc(tr("nt_freq"))}</label><div class="h">${esc(tr("nt_freq_h"))}</div>
       <select id="nfreq">${["kazda", "godzina", "dzien", "problemy"].map((f) => `<option value="${f}" ${(u.zmiany_czest || "kazda") === f ? "selected" : ""}>${esc(tr("nt_f_" + f))}</option>`).join("")}</select></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px">
@@ -4711,6 +4760,7 @@ function renderSheet() {
         <div class="field"><label for="tfuse">${esc(tr("t_fuse"))}</label><div class="h">${esc(tr("t_fuse_h"))}</div><input id="tfuse" type="number" step="1" min="16" max="200" placeholder="100" value="${p.bezpiecznik_a || ""}"></div>
         <div class="field"><label>${esc(tr("t_cheap"))}</label><div class="h" id="tch">${esc(tr("t_cheap_h"))}</div><div class="trow" style="grid-template-columns:1fr 1fr"><input type="time" id="tc0" value="${esc(p.tanie_okno[0])}"><input type="time" id="tc1" value="${esc(p.tanie_okno[1])}"></div></div>`;
     } else {
+      if (d.kategoria === "wezwania") f += `<div class="field" style="border-top:0" role="radiogroup" aria-label="${esc(tr("ax_kto"))}"><label>${esc(tr("ax_kto"))}</label><div class="h">${esc(tr("ax_kto_h"))}</div>${["wyl", "emanager", "axle"].map((k) => `<label class="msw" style="display:flex;margin-top:8px;cursor:pointer;font-weight:400"><input type="radio" style="width:20px;height:20px;min-height:0;padding:0;accent-color:var(--blue)" name="ax_kto" value="${k}" ${((d.parametry || {}).kto || "wyl") === k ? "checked" : ""}><span><b>${esc(tr("ax_k_" + k))}</b><span class="small muted">${esc(tr("ax_kd_" + k))}</span></span></label>`).join("")}</div><p class="small muted">${esc(tr("ax_gb"))}</p>`;
       f += `<div class="field" style="border-top:0"><h2 style="font-size:16px;margin:4px 0 2px">${esc(tr("connect"))}</h2><div class="h" style="margin:0">${esc(tr("connect_lead"))}</div>${invBox(sh.inv, d.marka)}
         <button class="link" data-act="redetect" style="margin-top:6px">${icon("refresh", 14)} ${esc(tr("redetect"))}</button></div>`;
       // odczyty, których integracja tej marki nie ma (np. Zaptec: „samochód podłączony”, „tryb”), nie są pokazywane –
@@ -4728,7 +4778,7 @@ function renderSheet() {
         ${k === "pojemnosc_baterii_kwh" && cap && d.kategoria === "falownik" && !S.dev.urzadzenia.some((x) => x.kategoria === "falownik2") ? `<div class="h">${esc(tr(cap.zrodlo === "encja" ? "cap_entity" : "cap_measured", {v: num(cap.kwh, 1), n: cap.zdarzenia || 0}))}
           ${Math.abs((d.parametry[k] ?? 0) - cap.kwh) >= 0.1 ? `<button class="link" data-capuse="${cap.kwh}" style="margin-left:4px">${esc(tr("cap_use"))}</button>` : `<span style="color:var(--green)"> ✓</span>`}</div>` : ""}
         ${(T[LANG] || {})["ph_" + k] ? `<div class="h">${esc(tr("ph_" + k))}</div>` : ""}
-        <input id="p_${k}" data-param="${k}" type="number" step="0.01" min="${lo}" max="${hi}" value="${d.parametry[k] ?? (k === "zapas_proc" ? 80 : "")}"></div>`).join("");
+        <input id="p_${k}" data-param="${k}" type="number" step="0.01" min="${lo}" max="${hi}" value="${d.parametry[k] ?? ({zapas_proc: 80, wezwanie_min: 30, wezwanie_stawka: 100}[k] ?? "")}"></div>`).join("");
       // wymiana / rozbudowa baterii: od tej daty pojemność i zdrowie mierzone od nowa, wcześniejsze dni bez zmian
       if (d.kategoria === "falownik") {
         const bo = d.parametry.bateria_od;
@@ -4773,6 +4823,7 @@ function readForm() {
   document.querySelectorAll("#sheet [data-role]").forEach((el) => d.encje[el.dataset.role] = el.value || null);
   document.querySelectorAll("#sheet [data-param]").forEach((el) => d.parametry[el.dataset.param] = el.value === "" ? null : Number(el.value));
   document.querySelectorAll("#sheet [data-flag]").forEach((el) => d.parametry[el.dataset.flag] = el.checked);
+  const ax = $("#sheet input[name=ax_kto]:checked"); if (ax) d.parametry.kto = ax.value;
   const bp = $("#bz_prog"); if (bp) d.parametry.prog = Number(bp.value);
   const es = $("#ev_slonce"); if (es) d.parametry.slonce = es.checked;         // optymalizator auta
   const el8 = $("#ev_drozej"); if (el8) d.parametry.drozej = el8.checked;

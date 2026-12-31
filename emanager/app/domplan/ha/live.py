@@ -131,6 +131,7 @@ class LiveResult:
     czesto: bool = False                                # za_planem, a zapisów nie trzeba oszczędzać (pamiec.czesto)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     intents: dict | None = None                         # zamiary domowników w planie: wyjazd, bateria na godzinę, sprzęty (zamiary.py)
+    axle: dict | None = None                            # płatne wezwanie sieci (wezwania.py)
     octopus: dict | None = None                         # dodatkowe tanie godziny i sesje Octopus (octopus_dod.py)
     tariff: object = None                               # taryfa z prawdziwymi cenami tego przeliczenia (bez prognozy i dodatków)
     price_fc: dict | None = None                        # prognoza cen: od kiedy i jak się dotąd myliła (cena_prognoza.py)
@@ -158,7 +159,7 @@ WATER_MIN_KWH = 0.5        # i zostaje co najmniej tyle nadwyżki słońca na wo
 def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None, publish: bool = True,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
-             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, devices: list[dict] | None = None,
+             outside: frozenset = frozenset(), previous: str | None = None, sell: dict | None = None, axle: dict | None = None, devices: list[dict] | None = None,
              car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
@@ -168,6 +169,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     intents: zamiary domowników (zamiary.json); measured(rodzaj): zmierzony przebieg zmywarki, pralki albo suszarki;
     prices: zapisane ceny półgodzinne (ceny.json) – podstawa prognozy cen;
     sell: sprzedaż z baterii (sprzedaz.for_plan); None = wyłączona, wtedy plan jej nie zakłada;
+    axle: płatne wezwanie sieci (wezwania.dla_planu); None = nie ma takiego urządzenia;
     previous: plan wybrany przy poprzednim przeliczeniu – przy prawie równych wynikach zostaje, zamiast skakać co pół godziny."""
     client = FA.klient(client, cfg)
     ha_conf = client._req("GET", "/api/config") or {}
@@ -428,6 +430,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
             lo = np.maximum(0.0, np.asarray(lo) + dod[:len(lo)])
             hi = np.maximum(lo, np.asarray(hi) + dod[:len(hi)])
     fc = OD.bonusy(fc, octo)
+    from . import wezwania as WZ
+    fc = WZ.bonusy(fc, axle)                              # płatne wezwanie sieci: dopłata za prąd oddany w jego godzinach
     pv_day = sum(s.pv_kwh for s in fc[:48]) or 0.1
     solar_err = fm.accuracy["solar"].mae * 48 / pv_day
 
@@ -548,6 +552,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     inv_charges = adapter.view.charge_a is None or adapter.view.charge_a > 0
     inv_open = lambda s: inv_charges and in_window(s.start.time(), *inv_win)
     soc_kwh = cfg.battery_kwh * soc_pct / 100
+    if axle and axle.get("liczy"):                         # wezwanie: w jego godzinach bateria oddaje prąd do sieci, do własnej granicy
+        dno, zwykle = cfg.battery_kwh * axle["dno"] / 100, brain.cfg.export_allowed
+        brain.cfg = replace(brain.cfg, export_allowed=lambda s: WZ.czesc(axle, s.start) > 0 or bool(zwykle and zwykle(s)),
+                            export_floor=lambda s: dno if WZ.czesc(axle, s.start) > 0 else None)
     sale, with_sale = _sale_plan(brain, fc[:HORIZON_SLOTS], soc_kwh, state_now, cfg, adapter, sell, za_planem)
     if with_sale is not None and sell.get("aktywna") and (sale["zysk_p"] >= SALE_MIN_P or sell.get("trwa")):
         brain.cfg = with_sale
@@ -684,7 +692,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     from . import autoplan as AP                           # auto: godziny i koszt na tle gotowego planu domu
     from .ev import auta
     prows = [
-        {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p + p.slot.bonus_p, "cena_eks": p.slot.export_p + p.slot.bonus_p, "tanie": in_window(p.slot.start.time(), *win),
+        {"t": p.slot.start.strftime("%Y-%m-%dT%H:%M"), "cena": p.slot.import_p + p.slot.bonus_p, "cena_eks": p.slot.export_p + p.slot.bonus_p + p.slot.bonus_eks_p, "tanie": in_window(p.slot.start.time(), *win),
          "import": p.import_kwh, "eksport": p.export_kwh, "stan": shown_state(p),
          "bateria": 100 * max(p.soc_start_kwh, p.soc_end_kwh) / cfg.battery_kwh} for p in played]
     auto_plan, auto_plany, arows = None, {}, prows
@@ -729,7 +737,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, za_planem=za_planem, czesto=czesto, stanie=brain.stanie, kilka_por=kilka and not (octo and octo.get("tanie")), okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, za_planem=za_planem, czesto=czesto, stanie=brain.stanie, kilka_por=kilka and not (octo and octo.get("tanie")), okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, axle=WZ.z_planu(axle, played, cfg, wymogi), storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -762,7 +770,7 @@ def _intents_view(ZM, zam, brain, d, slots, soc_kwh, state, played, cap, now, me
     def koszt(dodatek):
         x = [replace(s, load_kwh=s.load_kwh + float(v)) if v else s for s, v in zip(slots, dodatek)]
         q = brain.follow(d.chosen, x, soc_kwh, state)[0]
-        return sum(p.cost_p + p.slot.bonus_p * p.import_kwh for p in q) - q[-1].soc_end_kwh * refill
+        return sum(p.cost_p + p.slot.bonus_p * p.import_kwh for p in q) - sum(p.slot.bonus_eks_p * p.export_kwh for p in q) - q[-1].soc_end_kwh * refill
     out["sprzety"], zam = ZM.podpowiedzi(zam, slots, koszt, [p.state.value for p in played], now, measured)
     return out, zam
 
@@ -784,7 +792,8 @@ def _sale_plan(brain, slots, soc_kwh, state, cfg, adapter, sell: dict | None, to
         lo_p, hi_p = min(s.import_p for s in slots), max(s.import_p for s in slots)
         cheap = lambda s: s.import_p <= lo_p + 0.25 * (hi_p - lo_p)      # noqa: E731
     # w tanim oknie bateria się ładuje: sprzedaż w jego środku dzieliłaby ładowanie na dwie części (jedno okno w falowniku, więcej zapisów)
-    on = replace(brain.cfg, export_allowed=lambda s: (toczone or adapter.export_allowed(s)) and not cheap(s), export_floor_kwh=cfg.battery_kwh * floor / 100)
+    wezwanie = brain.cfg.export_allowed                    # poza sprzedażą plan oddaje prąd tylko na wezwanie sieci
+    on = replace(brain.cfg, export_allowed=lambda s: bool(wezwanie and wezwanie(s)) or (toczone or adapter.export_allowed(s)) and not cheap(s), export_floor_kwh=cfg.battery_kwh * floor / 100)
     plans, cost, keep = {}, {}, brain.cfg
     for key in ("nie", "tak"):
         c = on if key == "tak" else keep
@@ -1633,7 +1642,7 @@ class Runner:
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
-                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(),
+                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), sell=self._sell(), axle=self._axle(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy(), "zapisy_dzis": PA.zapisane(self.store, self.local_now())},
                          intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy(), measured=lambda rodzaj: OBW.typowy(self.store.obwody_copy(), rodzaj))
             if r.intents_state is not None:
@@ -1702,6 +1711,19 @@ class Runner:
             return SP.for_plan(self.store, self.local_now())
         except Exception as e:  # noqa: BLE001 – plan ma powstać także bez sprzedaży
             self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
+            return None
+
+    def _axle(self) -> dict | None:
+        """Płatne wezwanie sieci dla planu (wezwania.py). Błąd = plan bez niego."""
+        from . import sprzedaz as SP
+        from . import wezwania as WZ
+        try:
+            devs = self._devices()
+            if WZ.ustawienia(WZ.urzadzenie(devs))["kto"] == "emanager":
+                SP.check(self.client, self.store, self.cfg, devs, self.client.states(), self.local_now())
+            return WZ.dla_planu(self.store, devs, self.cfg)
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] wezwania Axle – błąd: {e}", "en": f"[eManager] Axle events – error: {e}"})
             return None
 
     def _keep_solar(self) -> None:
@@ -1883,16 +1905,25 @@ class Runner:
         from . import okna as OK
         f["ladowanie_w"] = 1000 * (((self.store.snapshot() or {}).get("ladowanie") or {}).get("typowa_moc_kw") or 0)
         f["laduje_plan"] = plan_state == "charge" or OK.bateria_stoi(cfg, self.store.snapshot(), states, now)      # albo falownik jest w swoim oknie ładowania
+        from . import wezwania as WZ
+        try:                                                  # płatne wezwanie sieci: przed wszystkim, bo zmienia, co wolno innym
+            devs = DV.all_devices(cfg, self.store.devices_copy())
+            self.store.axle_ust = WZ.ustawienia(WZ.urzadzenie(devs))
+            WZ.krok(self.store, devs, states, f, getattr(self, "_tz", None) or now.tzinfo or ZoneInfo("Europe/London"), now, self.notice)
+        except Exception as e:  # noqa: BLE001 – wezwanie nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] wezwania Axle – błąd: {e}", "en": f"[eManager] Axle events – error: {e}"})
+        obcy = WZ.zajety(self.store, now)                     # falownikiem steruje teraz Axle
         try:                                                  # ustawienia falownika zmienione poza eManager (wszystkie marki)
-            self.guard_step(states, now)
+            if not obcy:                                      # zmiany Axle nie są cudze; co po nim zostanie, wyjdzie zaraz potem
+                self.guard_step(states, now)
         except Exception as e:  # noqa: BLE001 – pilnowanie ustawień nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] zmiany poza eManager – błąd: {e}", "en": f"[eManager] outside changes – error: {e}"})
         try:                                                  # nowe godziny albo sesja Octopus, ostrzeżenie pogodowe: plan od razu
             from . import burza as BZ
             from . import octopus_dod as OD
             devs, tz = DV.all_devices(cfg, self.store.devices_copy()), getattr(self, "_tz", None) or now.tzinfo or ZoneInfo("Europe/London")
-            sig = (OD.podpis(devs, states, tz, now), BZ.ostrzezenie(devs, states, tz, now))
-            if sig != getattr(self, "_dodatki", (None, None)) and self.event_wake({"pl": "zmiana u Octopusa albo w ostrzeżeniach pogodowych", "en": "a change at Octopus or in weather warnings"}):
+            sig = (OD.podpis(devs, states, tz, now), BZ.ostrzezenie(devs, states, tz, now), WZ.podpis(self.store))
+            if sig != getattr(self, "_dodatki", (None, None, None)) and self.event_wake({"pl": "zmiana u Octopusa, Axle albo w ostrzeżeniach pogodowych", "en": "a change at Octopus, Axle or in weather warnings"}):
                 self._dodatki = sig
             z = OD.zapisz_sie(self.client, self.store, devs, states, tz, now, self.notice)      # tylko z włączonym „dolacz”
             if z:
@@ -1944,12 +1975,13 @@ class Runner:
                         ready=lambda: ED.ready_for_sale(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states,
                                                         self.store.snapshot(), now, self.notice, f))
             was, selling = self._selling, bool(r) and r["stan"] in ("sprzedaje", "konczy")
-            self._selling = selling
-            if was != selling:
-                self.log({"pl": "[eManager] sprzedaż z baterii: " + ("start" if selling else "koniec"), "en": "[eManager] battery export: " + ("started" if selling else "finished")})
+            self._selling, zmiana = selling, was != selling
+            selling = selling or obcy                         # Axle steruje falownikiem: sterowniki ładowania też czekają
+            if zmiana:
+                self.log({"pl": "[eManager] sprzedaż z baterii: " + ("start" if self._selling else "koniec"), "en": "[eManager] battery export: " + ("started" if self._selling else "finished")})
                 self.store.wake.set()
         except Exception as e:  # noqa: BLE001 – sprzedaż nie może zatrzymać strażnika
-            selling = bool(self.store.sale_copy().get("trwa"))
+            selling = obcy or bool(self.store.sale_copy().get("trwa"))
             self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
         try:                                                  # falownik GivEnergy / GivTCP (sloty + docelowy SOC)
             from .drivers import controller as _ctrl
@@ -2108,6 +2140,9 @@ class Runner:
             if self.store.ev_copy().get("ogranicz"):                       # bez odczytu z CT ładowanie jest zmniejszone: plan go nie cofa
                 return None
             if self.store.sale_copy().get("trwa"):                         # sprzedaż z baterii: ustawienia ładowania poczekają (jej koniec budzi przeliczenie)
+                return None
+            from . import wezwania as WZ
+            if WZ.zajety(self.store, self.local_now()):                    # płatne wezwanie w trybie, w którym falownikiem steruje Axle
                 return None
             if controller(brand) in ("givtcp", "profil"):                  # własny sterownik w pętli strażnika (givtcp / sterowniki)
                 return None

@@ -20,7 +20,7 @@ DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": Tr
 # Jak często o zmianach automatycznych (18 gru): każda od razu / zbiorczo co godzinę / raz dziennie (o godzinie
 # wieczornej) / tylko problemy. Problemy (pętla, niepotwierdzony zapis, wstrzymanie) – zawsze od razu.
 CZEST = ("kazda", "godzina", "dzien", "problemy")
-PROBLEM_KEYS = ("octopus_zapis", "zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ceny_brak", "zewn")
+PROBLEM_KEYS = ("axle_problem", "octopus_zapis", "zegar", "auto_limit", "auto_pauza", "auto_petla", "auto_blad", "auto_duzo", "auto_licznik", "ceny_brak", "zewn")
 SUM_MAX = 8              # tyle zmian wypisujemy w podsumowaniu, reszta jako „+N”
 
 
@@ -159,6 +159,9 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
         out.append(("burza", "⛈ eManager", f"Ostrzeżenie: {co[0]}, {a} do {b}. Do tego czasu eManager trzyma w baterii {W['zapas']}% na wypadek przerwy w prądzie." if pl else
                     f"Warning: {co[1]}, {a} to {b}. Until then eManager keeps {W['zapas']}% in the battery in case of a power cut.", sig))
     if s["sesje"]:
+        from .wezwania import ogloszenie
+        if (w := ogloszenie((snap or {}).get("axle"), now, pl, _money)) and sent.get("axle") != w[1]:
+            out.append(("axle", "⚡ eManager", w[0], w[1]))
         for x in ((snap or {}).get("octopus") or {}).get("sesje") or []:
             a, b, key = datetime.fromisoformat(x["od"]), datetime.fromisoformat(x["do"]), "sesja_" + x["rodzaj"]
             sig = f"{x['do']}|{x['moja']}"
