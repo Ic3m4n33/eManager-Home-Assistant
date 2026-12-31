@@ -344,6 +344,11 @@ def test_no_event_is_not_a_fault_but_a_lost_integration_is():
     from domplan.ha import verify as VF
     assert VF.verdict(axle(), feed(None, None), {})["stan"] == "potwierdzone"
     assert VF.verdict(axle(), LOST, {})["stan"] == "zle"
+    from domplan.ha.diagnostics import checks
+    from domplan.ha.store import Store
+    from house import config
+    ile = lambda st: sum("Axle" in w["tytul"]["en"] and w["stan"] != "ok" for w in checks(Store(None), config(), [axle()], DV.catalog_for_ui(), st, None, datetime(2026, 12, 29, 12, tzinfo=timezone.utc))["kontrole"])      # noqa: E731
+    assert ile(feed(None, None)) == 0 and ile(LOST) >= 3               # Diagnostyka też nie woła o brak wezwania
 
 
 # ---- plan 48 h, ekrany, powiadomienia ----------------------------------------------------------------------------------

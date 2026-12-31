@@ -261,6 +261,8 @@ def checks(store, cfg, devices: list[dict], catalog: dict, states: dict | None, 
                     from .verify import reading
                     add("info", _b(f"{nm['pl']}: brak lokalizacji", f"{nm['en']}: no location"), reading(r, eid, states), fix(r))
                     continue
+                if d.get("kategoria") == "wezwania" and s.get("state") == "unknown":      # Axle nie ma teraz wezwania: to nie awaria
+                    continue
                 if s.get("state") in ("unavailable", "unknown", None):
                     add("err", _b(f"{nm['pl']}: brak odczytu", f"{nm['en']}: no reading"),
                         _b(f"„{lab['pl']}”: {eid} = {s.get('state')}.", f"'{lab['en']}': {eid} = {s.get('state')}."), fix(r))
