@@ -31,7 +31,9 @@ const CASES = {
   // 31.12.2026: „62.5 → 0” i „63 p” stały na drugim końcu karty niż ich opis
   zmiana_zaplanowana: [NONE, SUNNY, (d) => must(d.near === 1 && d.inv.includes("62.5 → 0"), "zaplanowana zmiana na karcie"), [], 20, (w) => { w.pozniej = {od: jutro(w, "00:40"), czas: jutro(w, "01:00"), zmiany: PRAD}; }],
   zmiana_przed_noca: [NONE, SUNNY, (d) => must(d.near === 2 && /61 p/.test(d.inv), "zmiana i jej wartość na karcie"), [], 20, (w) => { w.zmiany_przed = {czas: jutro(w, "01:00"), zmiany: PRAD}; }],
-  zmiana_teraz: [NONE, SUNNY, (d) => must(d.near === 1 && d.inv.includes("62.5 → 0"), "zmiana teraz na karcie"), [], 20, (w) => { w.zmiany = PRAD; }]};
+  zmiana_teraz: [NONE, SUNNY, (d) => must(d.near === 1 && d.inv.includes("62.5 → 0"), "zmiana teraz na karcie"), [], 20, (w) => { w.zmiany = PRAD; }],
+  // plan różni się dopiero później: „nic nie trzeba zmieniać” stało na karcie dwa razy, jedno pod drugim
+  roznica_pozniej: [{}, SUNNY, (d) => must((d.inv.match(/nic nie trzeba zmieniać|nothing (to change|needs changing)/gi) || []).length === 1, "że nic nie trzeba zmieniać, dokładnie raz"), [], 20, (w) => { w.nastepna_zmiana = {pl: "jutro o 04:00", en: "tomorrow at 04:00"}; }]};
 
 (async () => {
   const b = await chromium.launch({args: ["--no-proxy-server"]});

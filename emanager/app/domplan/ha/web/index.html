@@ -2341,7 +2341,7 @@ function viewNow() {
   const inv = (before ? before : !ch.length && (later || zc) ? later : ch.length
     ? `<h2>${esc(tr("inv_change"))}</h2><p class="lead">${esc(tr(autoFix ? "inv_auto_lead" : "inv_note"))}</p>` + ch.map(row).join("")
     : `<div style="display:flex;gap:10px"><span style="color:var(--green);flex:none;display:grid;align-self:start;margin-top:2px">${icon("check", 18)}</span>
-       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b><br>${lastRow || `<span class="muted small">${esc(tr("inv_ok_lead"))}</span>`}</span></div>`) + apBox;
+       <span><b>${esc(tr(laterDiff ? "inv_ok_now" : "inv_ok"))}</b>${lastRow ? "<br>" + lastRow : laterDiff ? "" : `<br><span class="muted small">${esc(tr("inv_ok_lead"))}</span>`}</span></div>`) + apBox;
   // trzeba coś zmienić → ta część idzie zaraz pod nagłówkiem (ważniejsza niż noc); wszystko w porządku → na dole
   const invFirst = !!(before || ch.length), invBox = inv ? `<div class="bsub">${inv}</div>` : "";
   // tylko uwagi, z którymi da się coś zrobić; reszta („historia: 23 z 30 dni” itp.) jest w Diagnostyce
