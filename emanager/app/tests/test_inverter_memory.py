@@ -1,4 +1,4 @@
-"""Pamięć falownika (EEPROM): ochrona domyślnie, więcej oszczędności na życzenie, dzienny limit i powrót do zwykłego okna."""
+"""Pamięć falownika (EEPROM): więcej oszczędności domyślnie, ochrona na życzenie, dzienny limit i powrót do zwykłego okna."""
 from datetime import datetime, time, timedelta, timezone
 from types import SimpleNamespace as NS
 
@@ -42,8 +42,9 @@ def poza(r):
     return [p.slot.start for p in r.decision.chosen.plan if p.state.value == "charge" and not 4 <= p.slot.start.hour < 7]
 
 
-def test_protection_is_the_default_and_the_plan_knows_it():
-    assert Store(None).control_copy()["pamiec"] == {"wybor": "chron", "limit": 12}
+def test_saving_money_is_the_default_and_protection_reaches_the_plan():
+    assert Store(None).control_copy()["pamiec"] == {"wybor": "wiecej", "limit": 20}
+    assert PA.czesto(CFG, Store(None).control_copy())                      # także Solis planuje „na każdą pogodę”
     r = plan_dnia("chron")
     assert r.kilka_por and not r.okna_toczone and not poza(r)              # plan nie liczy na ładowanie, którego nie będzie
     r = plan_dnia("wiecej")
@@ -66,12 +67,13 @@ def test_which_inverters_have_the_choice():
     assert not w("givenergy_givtcp")["wybierz"] and PA.wiecej(NS(inverter_brand="deye_solarman", cheap_window=(time(4), time(7))), c, 99)
     assert not w("solis_modbus", False)["wybierz"] and w("tesla_powerwall") is None
     m = PA.widok(CFG, {"pamiec": {"wybor": "wiecej", "limit": 12}}, 5, True, {"dni": 7, "zysk_p": 5.4, "zapisy": 10.0, "zapisy_chron": 0})
+    assert m["limit_lata_od"] == 2.3 and w("huawei_solar")["limit_lata_od"] is None
     assert m["wyczerpany"] and m["pomiar"]["lata_od"] == 2.7 and m["pomiar"]["lata_do"] == 27.4
 
 
 @pytest.mark.parametrize("x", [None, 5, {"wybor": "zle", "limit": 999}, {"limit": "12"}])
-def test_bad_settings_mean_protection(x):
-    assert PA.normal(x) == {"wybor": "chron", "limit": 12}
+def test_bad_settings_mean_the_default(x):
+    assert PA.normal(x) == {"wybor": "wiecej", "limit": 20}
 
 
 def test_daily_limit_gives_the_usual_window_back():

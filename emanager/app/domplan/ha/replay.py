@@ -219,10 +219,10 @@ class Replayer:
         return {"dni": out, "autostrojenie": tuned, "policzono": today.strftime("%Y-%m-%dT%H:%M")}
 
 
-def pamiec(args: tuple, toczone: bool, wynik: dict, today: datetime) -> dict | None:
+def pamiec(args: tuple, toczone: bool, wynik: dict, today: datetime, czesto: bool = False) -> dict | None:
     """Ile na dniach TEGO domu daje przestawianie okna za planem w porównaniu z oknem stojącym w taniej porze i ile to zapisów
     (pamiec.py). Jeden ze sposobów policzyła już powtórka (wynik), drugi liczymy tu na tych samych dniach."""
-    inny = Replayer(*args[:7], toczone=not toczone, chron=toczone)
+    inny = Replayer(*args[:7], toczone=not toczone, chron=toczone, czesto=czesto)
     rows = []
     for d in wynik.get("dni") or []:
         e = (d.get("emanager") or {}).get("balanced")

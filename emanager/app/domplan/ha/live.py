@@ -1745,7 +1745,7 @@ class Runner:
             try:
                 out = Replayer(*args, toczone=toczone, chron=chron, czesto=czesto, stanie=bool(r.stanie)).run(now)
                 if getattr(r, "kilka_por", False) and PA.ograniczona(getattr(cfg, "inverter_brand", None)) and controller(getattr(cfg, "inverter_brand", None)) is None:
-                    out["pamiec"] = pamiec(args, toczone, out, now)      # ile dałoby więcej zapisów, na danych tego domu
+                    out["pamiec"] = pamiec(args, toczone, out, now, PA.normal(self.store.control_copy().get("pamiec"))["limit"] == max(PA.LIMITY))      # ile dałoby więcej zapisów, na danych tego domu
                 self.store.set_replay(out)
                 sec = _time.monotonic() - t0
                 self.log({"pl": f"[eManager] powtórka {len(out['dni'])} dni i autostrojenie: {sec:.0f} s",

@@ -703,7 +703,7 @@ recalculates the plan. It refuses if the plan was recalculated since you looked 
 nothing to change, or for anything other than the TOU window, TOU charge current and max discharge current. The
 button is for Solis and SolaX in Monitor; in Trial it is hidden, and other inverters are set by Control mode.
 
-**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** This happens only after you choose *Save more* (section 8a, Inverter memory). Half-hourly prices (Agile), Cosy, or a cheap weekend have
+**Tariffs with several cheap periods (Solis and SolaX, Control and Trial).** This is the default; *Protect the memory* switches it off (section 8a, Inverter memory). Half-hourly prices (Agile), Cosy, or a cheap weekend have
 more than one good time to charge, but these inverters are given one charge window. So eManager writes the hours of the next worthwhile
 charge into it and, once that has passed or the battery has reached its target, the hours of the one after. When nothing more is
 planned the window is empty (00:00–00:00), because the inverter repeats it every day. Expect up to your daily limit of written values. A plain
@@ -1072,8 +1072,8 @@ Some inverters keep their charge hours in memory that wears out with every write
 confirms that the charge times wear the memory. Moving those hours several times a day saves money only on a tariff with several cheap periods (Cosy,
 Agile), so on such a tariff the battery card in **Settings → Mode** lets you choose:
 
-- **Protect the memory** (the default). The battery charges from the grid only in the main cheap period. There are hardly any writes.
-- **Save more.** The battery charges in every worthwhile period, and the inverter gets new hours several times a day. You set the daily limit: 8, 12 or
+- **Protect the memory.** The battery charges from the grid only in the main cheap period. There are hardly any writes.
+- **Save more** (the default, with 20 values a day). The battery charges in every worthwhile period, and the inverter gets new hours several times a day. You set the daily limit: 8, 12 or
   20 written values. When it is used up, eManager puts the usual cheap hours back and leaves them alone until midnight.
 
 After three full days the card shows what *Save more* would have saved on your own days, how many writes it would need and how long the memory would last

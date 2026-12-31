@@ -6,7 +6,7 @@ użytkownik wybiera, co jest ważniejsze:
   • „wiecej” – ładowanie we wszystkich tanich porach doby: taniej, ale kilka–kilkanaście zapisów dziennie, najwyżej tyle, ile
     wynosi dzienny limit. Po jego wyczerpaniu eManager oddaje falownikowi zwykłe okno i do północy działa jak przy „chron”.
 Falowniki, których pamięć wytrzymuje bardzo dużo zapisów, nie mają tego wyboru: nic ich nie wstrzymuje.
-Falownik nieznany = ograniczony, i ekran mówi to wprost.
+Falownik nieznany = ograniczony, i ekran mówi to wprost. Domyślnie działa „wiecej” z największym limitem.
 
 Wybór ma znaczenie tylko przy taryfie z kilkoma tanimi porami. Przy jednej taniej porze zmierzyliśmy na danych prawdziwego domu,
 że częstsze zapisy niczego nie dają, więc nic się wtedy nie zmienia.
@@ -19,7 +19,8 @@ from datetime import datetime
 
 WYBORY = ("chron", "wiecej")
 LIMITY = (8, 12, 20)
-LIMIT = 12
+DOMYSLNY = "wiecej"           # Paweł, 31.12.2026: oszczędność prądu ważniejsza niż oszczędzanie pamięci falownika
+LIMIT = 20
 RAZ = 4                       # przestawienie okna to najwyżej tyle wartości
 KARA_CHRON_P = 30.0           # falowniki z własnym sterownikiem: ładowanie poza tanią porą tylko, gdy da wyraźnie więcej
 
@@ -45,7 +46,7 @@ def ograniczona(brand: str | None) -> bool:
 
 def normal(x) -> dict:
     x = x if isinstance(x, dict) else {}
-    return {"wybor": x.get("wybor") if x.get("wybor") in WYBORY else "chron", "limit": x.get("limit") if x.get("limit") in LIMITY else LIMIT}
+    return {"wybor": x.get("wybor") if x.get("wybor") in WYBORY else DOMYSLNY, "limit": x.get("limit") if x.get("limit") in LIMITY else LIMIT}
 
 
 def wiecej(cfg, control: dict | None, uzyte: int | None = None) -> bool:
@@ -58,7 +59,7 @@ def wiecej(cfg, control: dict | None, uzyte: int | None = None) -> bool:
 
 
 def czesto(cfg, control: dict | None) -> bool:
-    """Czy zapisów nie trzeba oszczędzać: trwała pamięć albo użytkownik sam wybrał największy dzienny limit."""
+    """Czy zapisów nie trzeba oszczędzać: trwała pamięć albo największy dzienny limit (tak jest domyślnie)."""
     p = normal((control or {}).get("pamiec"))
     return not ograniczona(getattr(cfg, "inverter_brand", None)) or p["wybor"] == "wiecej" and p["limit"] == max(LIMITY)
 
@@ -87,7 +88,8 @@ def widok(cfg, control: dict | None, uzyte: int, dotyczy: bool, pomiar: dict | N
     p = normal((control or {}).get("pamiec"))
     okna = bool(dotyczy and cfg.cheap_window[0] != cfg.cheap_window[1])
     out = {"rodzaj": r, "skad": skad, "limit_od": lo, "limit_do": hi, **p, "limity": list(LIMITY), "wybierz": bool(okna and r != "duza"),
-           "wyczerpany": bool(okna and r != "duza" and p["wybor"] == "wiecej" and not miesci(uzyte, p["limit"])), "pomiar": None}
+           "wyczerpany": bool(okna and r != "duza" and p["wybor"] == "wiecej" and not miesci(uzyte, p["limit"])), "pomiar": None,
+           "limit_lata_od": lata(p["limit"], lo), "limit_lata_do": lata(p["limit"], hi)}      # gdyby cały limit schodził codziennie
     if out["wybierz"] and pomiar and pomiar.get("dni"):
         out["pomiar"] = {**pomiar, "lata_od": lata(pomiar["zapisy"], lo), "lata_do": lata(pomiar["zapisy"], hi)}
     return out

@@ -89,7 +89,7 @@ def test_only_when_writes_need_no_saving():
     cfg = lambda m: type("C", (), {"inverter_brand": m})()      # noqa: E731
     w = lambda x, n: {"pamiec": {"wybor": x, "limit": n}}      # noqa: E731
     assert PA.czesto(cfg("deye_solarman"), None) and PA.czesto(cfg("solis_modbus"), w("wiecej", 20))
-    assert not PA.czesto(cfg("solis_modbus"), w("wiecej", 12)) and not PA.czesto(cfg("solis_modbus"), w("chron", 20)) and not PA.czesto(cfg("nieznany"), None)
+    assert not PA.czesto(cfg("solis_modbus"), w("wiecej", 12)) and not PA.czesto(cfg("solis_modbus"), w("chron", 20)) and PA.czesto(cfg("nieznany"), None)      # domyślnie 20 zapisów
 
 
 @pytest.mark.parametrize("lang", ["pl", "en"])
