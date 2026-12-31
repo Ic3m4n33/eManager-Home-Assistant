@@ -517,8 +517,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if (nasze or {}).get("zwrot") and steruje and not toczone:      # okno po przestawianiu za planem: sterownik w ciągu minuty wpisze zwykłe tanie godziny, więc plan już z nimi liczy
         adapter.view = replace(odczyt, charge_start=cfg.cheap_window[0], charge_end=cfg.cheap_window[1])
     kara = adapter.extra_entry_penalty
+    wolno_ladowac = None
     if steruje and kilka and not wolno and not zyczy:      # chronimy pamięć: ładowanie zostaje w taniej porze taryfy
         kara = lambda s, st: 1000.0 if st is BatteryState.CHARGE and not in_window(s.start.time(), *cfg.cheap_window) else 0.0      # noqa: E731
+        wolno_ladowac = lambda s: in_window(s.start.time(), *cfg.cheap_window)      # noqa: E731 – sama kara za start nie wystarcza: „ładowanie” trwające od nocy przeciągało się na następną tanią porę, której falownik nie obejmie
     # Falowniki z własnym sterownikiem też ładują tylko w godzinach z planu, a potem bateria zasila dom, także w taniej porze.
     # Przy kilku tanich porach plan ma więc te same zasady co przy przestawianym oknie, a nie zasady okna, które stoi w miejscu.
     za_planem = toczone or bool(own and steruje and kilka and wolno)
@@ -526,7 +528,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     pcfg = OK.plan_cfg(czesto, requirements=wymogi) if za_planem else \
         PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
                       export_allowed=lambda s: False,         # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
-                      extra_entry_penalty=kara, requirements=wymogi)
+                      extra_entry_penalty=kara, charge_allowed=wolno_ladowac, hold_allowed=wolno_ladowac, requirements=wymogi)
     # ciepła woda liczy się tylko tam, gdzie jest grzałka na nadwyżkę słońca. eManager nie włącza jej na prąd z sieci,
     # więc plan też tego nie zakłada: czego nie da słońce, to olej (gdy dom go ma) albo najtańszy prąd.
     heater = any(x.get("kategoria") == "ciepla_woda" and (x.get("encje") or {}).get("tryb_pracy") for x in devices or [])

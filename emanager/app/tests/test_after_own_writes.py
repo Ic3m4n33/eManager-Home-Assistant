@@ -2,16 +2,19 @@
 podniesiony na czas sprzedaży). Żaden z nich nie jest ustawieniem użytkownika: obie następne noce mają się ładować tak samo, jak
 z czystego falownika, i nie może pojawić się „oszczędność” wynikająca tylko z tego, co eManager sam zmienił."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 import pytest
 from house import INV, House, config, typical_days
+from test_charge_windows import COSY, T0, agile
 
 from domplan.ha import chwilowe as CW
+from domplan.ha import okna as OK
 from domplan.ha import snapshot as SN
-from domplan.ha.adapter import user_amps
+from domplan.ha.adapter import in_window, user_amps
 from domplan.ha.live import run_once
 from domplan.ha.store import WRITES_KEEP, Store
+from domplan.inputs import Rate, Tariff
 
 D0 = datetime(2026, 12, 26, tzinfo=timezone.utc)
 SLONCE = [2.0 / 9 if 20 <= i < 29 else 0.0 for i in range(48)]
@@ -176,3 +179,72 @@ def test_users_current_survives_a_full_log_and_a_restart(tmp_path, stary):
     for x in (s, Store(tmp_path)):
         assert user_amps(x.writes_copy(), x.prady) == {"prad_ladowania_tou": 50}
     assert json.loads((tmp_path / "prady.json").read_text())["user"] == {"prad_ladowania_tou": 50}
+
+
+# ---- taryfy: Go, Intelligent Go (także z dodatkowymi godzinami), Cosy, Agile; Automat i Chroń -------------------
+def jedna(a, b, tanio, drogo):
+    return Tariff((Rate(a, b, tanio), Rate(b, a, drogo)), 12.0)
+
+
+TARYFY = {"go": (jedna(time(0, 30), time(5, 30), 8.5, 29), (time(0, 30), time(5, 30))),
+          "igo": (jedna(time(23, 30), time(5, 30), 7, 29), (time(23, 30), time(5, 30))),
+          "cosy": (COSY, (time(4), time(7))), "agile": (agile(), (time(1), time(5)))}
+
+
+def godziny(a, b):
+    return dict(zip((INV[r] for r in OK.ROLE), (a.hour, a.minute, b.hour, b.minute)))
+
+
+def na_taryfie(nazwa, wybor, zostawione, dodatkowe=False, zapisy=0):
+    """Solis w trybie Sterowanie, 15 grudnia 20:00, bateria 35%; w falowniku stoi to, co eManager wpisał dwie godziny temu."""
+    taryfa, cw = TARYFY[nazwa]
+    now = T0.replace(hour=20, tzinfo=timezone.utc)
+    h = Po(typical_days(now + timedelta(days=1), days=14, use=18.0), lambda n, d: SLONCE)
+    for t, v in h.rows:
+        if t > now - timedelta(hours=1):
+            v["sensor.soc"] = 35
+    zm = {"czysty": {}, "0 A": {"number.a": 0}, "puste": godziny(time(0), time(0)), "13-16": godziny(time(13), time(16)),
+          "krótsze": godziny(cw[0], time((cw[0].hour + 2) % 24, cw[0].minute))}[zostawione]
+    h.now, h.teraz, dev, store = now, {**godziny(*cw), **zm}, [], Store(None)
+    n = now.replace(tzinfo=None)
+    if dodatkowe:
+        dysp = {"start": (now + timedelta(hours=2)).isoformat(), "end": (now + timedelta(hours=3)).isoformat(), "source": "SMART"}
+        st0 = h.states
+        h.states = lambda: {**st0(), "binary_sensor.d": {"entity_id": "binary_sensor.d", "state": "off", "attributes": {"planned_dispatches": [dysp], "completed_dispatches": [], "started_dispatches": []}}}
+        dev = [{"id": "o", "kategoria": "dostawca", "marka": "octopus", "encje": {"dyspozycje": "binary_sensor.d"}, "parametry": {"okna": True, "sesje": True}}]
+    store.set_control({**store.control_copy(), "tryb": "sterowanie", "urzadzenia": {"falownik": True}, "pamiec": {"wybor": wybor, "limit": 12 if dodatkowe or zapisy else 0}})
+    if zm:
+        store.add_write({"id": "n", "zrodlo": "auto", "wynik": "ok", "czas": (n - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%S"), **({"sterownik": OK.NAZWA, "okno": "x"} if zostawione in ("puste", "13-16") else {}),
+                         "zmiany": [{"rola": INVR[e], "encja": e, "bylo": 62.5 if e == "number.a" else 1, "ustaw": x, "stan": "potwierdzone"} for e, x in zm.items()]})
+    cfg = config("pl", tariff=taryfa, cheap_window=cw, inverter_brand="solis_modbus")
+    r = run_once(cfg, h, now, publish=True, archive={}, devices=dev, car={"ev": {}, "control": store.control_copy(), "zapisy_dzis": zapisy},
+                 chwilowe=CW.zmiany(store, cfg, n), nasze=CW.nasze(store, cfg, h.states(), n))
+    return r, SN.build(r, cfg, store, 1.0)
+
+
+@pytest.mark.parametrize("wybor", ["automat", "chron"])
+@pytest.mark.parametrize("nazwa", ["go", "igo", "igo+", "cosy", "agile"])
+def test_every_tariff_plans_the_same_whatever_was_left_in_the_inverter(nazwa, wybor):
+    plus, nazwa = nazwa.endswith("+"), nazwa.rstrip("+")
+    r0, s0 = na_taryfie(nazwa, wybor, "czysty", plus)
+    kilka = nazwa in ("cosy", "agile")
+    assert r0.okna_toczone == (plus or kilka and wybor == "automat")
+    if not plus:
+        assert (s0["oszczednosc_p"] > 20) == kilka, "przy jednej taniej porze zwykłe okno jest już najlepsze"
+    cw = TARYFY[nazwa][1]
+    for co in ("0 A", "puste", "13-16", "krótsze"):
+        r, s = na_taryfie(nazwa, wybor, co, plus)
+        assert koszt(s) == pytest.approx(koszt(s0), abs=3), co
+        assert s["oszczednosc_p"] == pytest.approx(s0["oszczednosc_p"], abs=3), co
+        assert any(p["stan"] == "charge" for p in s["plan"]), co
+        if s["ustawienia_falownika"]["okno"] is not None and co == "13-16":
+            assert s["ustawienia_falownika"]["okno"] == "13:00–16:00", "ekran pokazuje to, co naprawdę stoi w falowniku"
+        if kilka and wybor == "chron":                        # okno stoi w miejscu: plan nie może liczyć na ładowanie poza nim
+            assert all(in_window(datetime.fromisoformat(p["t"]).time(), *cw) for p in s["plan"] if p["stan"] == "charge"), co
+
+
+def test_reaching_the_daily_limit_goes_back_to_the_usual_hours():
+    """Automat z limitem: limit zapisów na dziś wyczerpany, w falowniku zostało okno 13–16."""
+    r, s = na_taryfie("cosy", "chron", "13-16", zapisy=12)
+    r0, s0 = na_taryfie("cosy", "chron", "czysty", zapisy=12)
+    assert not r.okna_toczone and koszt(s) == pytest.approx(koszt(s0), abs=1) and szczyty(s) == szczyty(s0)
