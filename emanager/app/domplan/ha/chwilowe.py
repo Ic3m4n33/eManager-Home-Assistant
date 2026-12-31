@@ -58,6 +58,9 @@ def nasze(store, cfg, states: dict, now: datetime) -> dict:
             break
     stoi, tanie = OK.okno(inv, states), OK._tanie(cfg)
     inne = stoi is not None and stoi != tanie and tanie[0] != tanie[1]
+    T = store.ev_copy().get("ogranicz")                       # brak miejsca na bezpieczniku bez licznika: 0 A też jest nasze
+    if T and not T["ustaw"] and T["encja"] == inv.get("prad_ladowania_tou"):
+        prad = True
     return {"prad0": bool(prad), "okno": bool(okno and inne), "zwrot": OK.do_zwrotu(cfg, store, store.snapshot(), states, now)}
 
 

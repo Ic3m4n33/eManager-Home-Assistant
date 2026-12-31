@@ -95,6 +95,7 @@ class Candidate:
     level: float = 0.0              # do ilu (0..1) ładować najbliższej nocy (plan_room)
 
 
+OWN_P = 5.0                           # powrót do zwykłych ustawień to nie oszczędność (tyle samo co live.MIN_WORTH_P)
 USUAL = "usual_settings"              # zwykłe ustawienia domu (tylko wewnątrz decide)
 
 
@@ -504,7 +505,7 @@ class Brain:
         reasons.append(("chosen", {"name": best.key, "expected": best.expected, "worst": best.worst,
                                    "grid": best.grid_charge_kwh}))
         distinct = [e for e in evals[1:]
-                    if not (usual and e.key == "current_settings") and abs(e.expected - best.expected) > 0.5 or abs(e.worst - best.worst) > 0.5]
+                    if not (usual and e.key == "current_settings") and (abs(e.expected - best.expected) > 0.5 or abs(e.worst - best.worst) > 0.5)]
         if distinct:
             runner = min(distinct, key=lambda e: e.score) if best.key == "plan_robust" else distinct[0]
             reasons.append(("vs", {"name": runner.key, "diff": runner.score - best.score,
@@ -523,7 +524,8 @@ class Brain:
         if cur and cur.key != best.key and cur.short_p > best.short_p + 1:
             reasons.append(("wish", {"more": max(0.0, best.expected - cur.expected)}))
         elif cur and cur.key != best.key:
-            reasons.append(("vs_current", {"saving": cur.expected - best.expected}))
+            saved = (usual or cur).expected - best.expected
+            reasons.append(("own_change", {}) if usual and saved < OWN_P else ("vs_current", {"saving": saved}))
         elif cur:
             reasons.append(("current_is_best", {}))
         return Decision(chosen, evals, scen, reasons, cands, usual)

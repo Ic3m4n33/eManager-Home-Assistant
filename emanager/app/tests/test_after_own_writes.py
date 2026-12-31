@@ -38,7 +38,7 @@ def plan(godzina, soc, teraz=None, store=None, min_ent=False, brand=None):
     cfg.entities.inverter = {**INV, **({"min_soc_falownika": "number.min"} if min_ent else {})}
     store = store or Store(None)
     teraz_dom = h.now.replace(tzinfo=None)
-    r = run_once(cfg, h, h.now, publish=True, user_amps=user_amps(store.writes_copy(), store.prady), chwilowe=CW.zmiany(store, cfg, teraz_dom),
+    r = run_once(cfg, h, h.now, publish=True, user_amps=user_amps(store.writes_copy(), store.prady), chwilowe=CW.zmiany(store, cfg, teraz_dom), nasze=CW.nasze(store, cfg, h.states(), teraz_dom),
                  car={"ev": store.ev_copy(), "control": store.control_copy()})
     return SN.build(r, cfg, store, 1.0)
 
@@ -124,6 +124,32 @@ def test_a_sale_that_took_over_a_held_battery_gives_back_the_first_value():
     T["nast"].append({"encja": "number.d", "bylo": 0, "ustaw": 62.5, "jak": "num"})
     s.sale_update(trwa=T)
     assert float(CW.zmiany(s, cfg, datetime(2026, 12, 26, 20))["number.d"]["bylo"]) == 40
+
+
+def nasz_zapis(**zm):
+    s = Store(None)
+    s.add_write({"id": "n", "zrodlo": "auto", "wynik": "ok", "czas": "2026-12-26T04:06:00", "zmiany": [
+        {"rola": INVR[e], "encja": e, "bylo": {"number.a": 62.5, "number.sh": 1, "number.eh": 8}.get(e, 0), "ustaw": v, "stan": "potwierdzone"} for e, v in zm.items()]})
+    return s
+
+
+INVR = {v: k for k, v in INV.items()}
+ZOSTAWIONE = {"0 A": {"number.a": 0}, "krótsze okno": {"number.eh": 5, "number.em": 0}, "puste okno": {"number.sh": 0, "number.eh": 0}}
+
+
+@pytest.mark.parametrize("co", list(ZOSTAWIONE))
+def test_no_saving_from_undoing_our_own_change(co):
+    zm = ZOSTAWIONE[co]
+    czysty, s = plan(20, 35), plan(20, 35, zm, nasz_zapis(**zm))
+    assert abs(s["oszczednosc_p"] - czysty["oszczednosc_p"]) < 5 and koszt(s) == pytest.approx(koszt(czysty), abs=3)
+    assert s["decyzja"]["obecne_p"] - koszt(s) == pytest.approx(s["oszczednosc_p"], abs=0.15)
+    assert min(szczyty(s)) >= 75 and s["zysk_zmiany_p"] > 40, "powrót do ładowania nadal jest wart zapisu"
+    assert s["zmiany"] or s["zmiany_przed"] or s["pozniej"], "ktoś musi przywrócić zwykłe ustawienia"
+
+
+def test_a_saving_on_the_users_own_bad_setting_is_real():
+    s = plan(20, 35, {"number.a": 0})                          # użytkownik sam wpisał 0 A: eManager naprawdę oszczędza
+    assert s["oszczednosc_p"] > 100
 
 
 # ---- prąd użytkownika -------------------------------------------------------------------------------------------
