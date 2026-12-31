@@ -27,7 +27,7 @@
 
 ## What it works with
 
-- **Inverters:** Solis, SolaX, Deye / Sunsynk, GivEnergy, Huawei SUN2000, Fox ESS, SolarEdge, Sigenergy. Tesla Powerwall is read only. For any other inverter you can pick the entities yourself.
+- **Inverters:** Solis, SolaX, Deye / Sunsynk, GivEnergy, Huawei SUN2000, Fox ESS, SolarEdge, Sigenergy, LuxPower / EG4, Growatt, Victron, Fronius, Tesla Powerwall (through Tesla Fleet, Teslemetry or Tessie), Enphase, AlphaESS, Anker SOLIX X1, EP Cube, Hanchu. Kostal and the Growatt, AlphaESS and Fox ESS clouds are read only. For any other inverter you can pick the entities yourself.
 - **Tariffs:** fixed periods, or Octopus Energy including Agile
 - **Also:** Solcast, myenergi Eddi, EV chargers, and heat pumps (Panasonic, Mitsubishi Ecodan, Vaillant, Daikin, Samsung, Viessmann, Bosch, NIBE, Grant, LG and others)
 

@@ -2247,6 +2247,12 @@ class Runner:
                 SP.stop(self.client, self.store, self.cfg, self.client.states(), self.local_now(), None, "stop")
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] sprzedaż z baterii – błąd: {e}", "en": f"[eManager] battery export – error: {e}"})
+        try:                                          # ładowanie „na żądanie” (marki.py): falownik wraca do ustawień sprzed ładowania
+            from . import devices as DV
+            from . import marki as MK
+            MK.oddaj(self.client, self.store, self.cfg, DV.all_devices(self.cfg, self.store.devices_copy()), self.client.states(), self.local_now())
+        except Exception as e:  # noqa: BLE001
+            self.log({"pl": f"[eManager] oddanie ustawień falownika – błąd: {e}", "en": f"[eManager] giving the inverter settings back – error: {e}"})
 
 
 def loop(cfg: LiveConfig, client: HAClient, every_min: int, publish: bool = True,

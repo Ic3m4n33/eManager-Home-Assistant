@@ -74,8 +74,32 @@ BRANDS = {
                           ("number.givtcp_ab_discharge_target_soc_1", "", "4"), (G + "mode", "", "Eco", opt("Eco", "Timed Export"))],
                          {G + "discharge_start_time_slot_1": "17:00:00", G + "discharge_end_time_slot_1": "19:00:00", G + "mode": "Timed Export", "number.givtcp_ab_discharge_target_soc_1": "50"}),
 }
-NAME = {"sofar": "deye_solarman", "kstar": "deye_solarman"}
-IGNORE = {"solax_modbus": {"number.w", "number.t"}, "solaredge_modbus": {"select.b", "number.t"}}      # wartości bez skutku po zakończeniu
+# --- marki z marki.py ---
+W = {"min": -10000, "max": 10000}
+BRANDS |= {
+    "luxpower": ([("time.ca", "ac_charging_start_time", "01:00:00"), ("time.cb", "ac_charging_end_time", "08:00:00"), ("time.a", "forced_discharge_start_time", "00:00:00"), ("time.b", "forced_discharge_end_time", "00:00:00"),
+                  ("switch.d", "forced_discharge", "off"), ("number.s", "forced_discharge_soc_limit", "20"), ("number.p", "forced_discharge_power", "0", {"max": 100})],
+                 {"time.a": "17:00:00", "time.b": "19:00:00", "switch.d": "on", "number.s": "50", "number.p": "100"}),
+    "eg4": ([("time.a", "forced_discharge_start_time_1", "00:00:00"), ("time.b", "forced_discharge_end_time_1", "00:00:00"), ("switch.d", "forced_dischg_en", "off"), ("number.s", "forced_discharge_soc_limit", "20")],
+            {"time.a": "17:00:00", "time.b": "19:00:00", "switch.d": "on"}),
+    "growatt_modbus": ([("time.a", "grid_first_time_period_7_start", "00:00:00"), ("time.b", "grid_first_time_period_7_end", "00:00:00"), ("select.e", "grid_first_time_period_7_enable", "Disabled", opt("Disabled", "Enabled")),
+                        ("number.s", "discharge_stopped_soc", "10")], {"time.a": "17:00:00", "time.b": "19:00:00", "select.e": "Enabled", "number.s": "50"}),
+    "growatt_mod": ([("time.a", "mod_tou_9_start", "00:00:00"), ("time.b", "mod_tou_9_end", "00:00:00"), ("select.e", "mod_tou_9_enable", "Disabled", opt("Disabled", "Enabled")),
+                     ("select.p", "mod_tou_9_priority", "Load Priority", opt("Load Priority", "Battery Priority", "Grid Priority"))], {"time.a": "17:00:00", "time.b": "19:00:00", "select.e": "Enabled", "select.p": "Grid Priority"}),
+    "victron_gx": ([("number.w", "system_ac_power_set_point", "50", W), ("number.s", "system_ess_min_soc_limit", "10")], {"number.w": "-3200", "number.s": "50"}),
+    "fronius": ([("number.c", "battery_charge_power_limit", "100"), ("switch.c", "battery_charge_power_limit_enabled", "off"), ("number.d", "battery_discharge_power_limit", "100"),
+                 ("switch.d", "battery_discharge_power_limit_enabled", "off"), ("number.r", "battery_minimum_reserve", "7")], {"number.c": "-100", "switch.c": "on", "number.r": "50"}),
+    "fronius_modbus": ([("select.m", "ext_control_mode", "auto", opt("auto", "charge_from_grid", "discharge_to_grid")), ("number.dp", "grid_discharge_power", "0", {"max": 10000}), ("number.r", "soc_minimum", "7")],
+                       {"select.m": "discharge_to_grid", "number.r": "50"}),
+    "alphaess_modbus": ([("switch.f", "force_discharging", "off"), ("switch.g", "force_charging", "off"), ("number.p", "force_discharging_power", "5", {"max": 20}), ("number.s", "force_discharging_cutoff_soc", "10"),
+                         ("number.t", "force_discharging_duration", "120")], {"switch.f": "on", "number.p": "3.2", "number.s": "50"}),
+    "anker_x1": ([("switch.m", "modbus_control", "off"), ("number.w", "battery_setpoint", "0", W), ("sensor.w", "battery_setpoint", "0")], {"switch.m": "on", "sensor.w": "3200"}),
+    "ep_cube": ([("sensor.m", "operating_mode", "self_consumption")], {"sensor.m": "force_export"}),
+    "hanchu": ([("sensor.f", "inverter_status", "idle"), ("switch.fc", "fast_charge", "off"), ("switch.fd", "fast_discharge", "off")], {"sensor.f": "fast_discharging"}),
+}
+NAME = {"sofar": "deye_solarman", "kstar": "deye_solarman", "eg4": "luxpower", "growatt_mod": "growatt_modbus"}
+IGNORE = {"solax_modbus": {"number.w", "number.t"}, "solaredge_modbus": {"select.b", "number.t"},
+          "fronius_modbus": {"number.dp"}, "alphaess_modbus": {"number.p", "number.s", "number.t"}, "anker_x1": {"number.w", "sensor.w"}}      # wartości bez skutku po zakończeniu
 
 
 class Rig:
@@ -104,9 +128,19 @@ class Rig:
             return
         if dom == "huawei_solar":
             self.st["sensor.f"]["state"] = "Discharging at 3200W until 50%" if srv == "forcible_discharge_soc" else "Stopped"
+        elif dom == "ep_cube":
+            self.st["sensor.m"]["state"] = "force_export" if srv == "force_export" else "self_consumption"
+        elif dom == "hanchuess":
+            assert data["sn"] == "x"
+            self.st["sensor.f"]["state"] = "fast_discharging" if data["act"] == 3 else "idle"
         elif srv != "press":
             v = data.get("time", data.get("option", data.get("value")))
             self.st[data["entity_id"]]["state"] = str(v) if v is not None else srv.replace("turn_", "")
+        if self.brand == "anker_x1":                              # zadana moc działa (i jest widoczna) tylko przy włączonym sterowaniu
+            self.st["sensor.w"]["state"] = self.st["number.w"]["state"] if self.st["switch.m"]["state"] == "on" else "0"
+        if self.brand == "fronius_modbus":                        # moc można wpisać dopiero w tym trybie
+            m = self.st["select.m"]["state"] == "discharge_to_grid"
+            self.st["number.dp"]["state"] = ("0" if self.st["number.dp"]["state"] == "unavailable" else self.st["number.dp"]["state"]) if m else "unavailable"
         if self.brand == "solaredge_modbus":                      # integracja: polecenie widać tylko w „Remote Control”
             r = self.st["select.a"]["state"] == "Remote Control"
             for e, v in (("select.b", "Maximize Self Consumption"), ("number.t", "3600")):

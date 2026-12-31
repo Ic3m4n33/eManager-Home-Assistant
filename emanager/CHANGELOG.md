@@ -1,5 +1,14 @@
 # Changelog
 
+## The version after the next one (not released)
+**More inverters**
+
+- **Control and readings:** LuxPower / EG4, Growatt (local), Victron ESS, Fronius GEN24, Tesla Powerwall over the internet, Enphase IQ Battery, AlphaESS (local), Anker SOLIX X1, Canadian Solar EP Cube and Hanchu. Selling from the battery works on all of them except Tesla and Enphase, which offer no such command.
+- **Readings only:** Growatt cloud, AlphaESS cloud, Fox ESS cloud and Kostal Plenticore. The card says why eManager doesn't control them.
+- **Recognised by the integration,** whatever the entities are called and in any language. A home with only a Tesla car isn't taken for a home with a Powerwall.
+- **Your settings come back:** on inverters that charge on command eManager restores the earlier settings after the charge, when the plan changes, when you leave Control and when the add-on stops. Until the cheap hours end a charged battery doesn't feed the car.
+- Checked in simulation, not on real inverters.
+
 ## Next version (not released)
 
 - **Inverter memory, your choice:** on an inverter with limited or unknown memory (Solis, SolaX and others) and a tariff with several cheap periods, choose *Protect the memory* or *Save more* with a daily write limit. **Save more with 20 writes a day is the default**, because it gives the lower bill. It also wears the inverter's memory faster, so the card shows how long the memory would last by the reported limits and what *Save more* brings on your own days. Tariffs with one cheap period are unchanged.
