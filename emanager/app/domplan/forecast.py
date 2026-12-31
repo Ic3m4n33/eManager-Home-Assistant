@@ -322,7 +322,7 @@ def _learn_load(recs: list[Record]) -> Learnt:
 
 def _learn_solar(recs: list[Record]) -> Learnt:
     n = len(recs) - 7 * SLOTS_PER_DAY
-    if n < SLOTS_PER_DAY or not any(r.pv_forecast_kwh > 0.005 for r in recs[:n]):
+    if n < 7 * SLOTS_PER_DAY or not any(r.pv_forecast_kwh > 0.005 for r in recs[:n]):
         return Learnt()
     test = recs[n:]
     raw, act = np.array([r.pv_forecast_kwh for r in test]), np.array([r.pv_kwh for r in test])

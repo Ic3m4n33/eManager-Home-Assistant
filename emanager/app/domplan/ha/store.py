@@ -61,6 +61,8 @@ class Store:
         self.last_error: dict | None = None
         self.history: deque = deque(maxlen=HISTORY_KEEP)
         self.forecasts: dict[str, dict] = {}      # „2026-12-07T13:30” → {pv, zu, zrobiona}
+        self.learn_days: dict[str, dict] = {}     # „2026-12-07” → prognoza i pomiar tego dnia co pół godziny (learning.day_records), ponad rok
+        self.learn_lost = False                    # plik z tymi dniami był uszkodzony
         self.logs: deque = deque(maxlen=LOG_KEEP)
         self.devices: dict = {"rdzen": {}, "dodatkowe": []}   # zmiany urządzeń z interfejsu
         self.cfg_dirty = False                                 # rdzeń zmieniony → przed przebiegiem odśwież konfigurację
@@ -107,9 +109,7 @@ class Store:
             h = self._p("historia.json")
             if h.exists():
                 self.history.extend(json.loads(h.read_text()))
-            f = self._p("prognozy.json")
-            if f.exists():
-                self.forecasts = json.loads(f.read_text())
+            self._load_learning()
             s = self._p("ostatni.json")
             if s.exists():
                 self.latest = json.loads(s.read_text())
@@ -194,6 +194,36 @@ class Store:
         except (ValueError, OSError):
             pass                                   # uszkodzony plik → zaczynamy od nowa
 
+    def _load_learning(self):
+        """Prognozy i zapisy dni osobno: uszkodzony plik nie blokuje reszty. Zostaje odłożony obok, a eManager zbiera dni od nowa
+        (te z ostatnich tygodni od razu odtworzy z drugiego pliku i historii Home Assistant)."""
+        for name, attr in (("prognozy.json", "forecasts"), ("nauka.json", "learn_days")):
+            p = self._p(name)
+            try:
+                if p.exists():
+                    raw = json.loads(p.read_text())
+                    if not isinstance(raw, dict) or not all(isinstance(v, dict) for v in raw.values()):
+                        raise ValueError(name)
+                    setattr(self, attr, raw)
+            except (ValueError, OSError):
+                setattr(self, attr, {})
+                self.learn_lost = True
+                try:
+                    os.replace(p, self._p(name + ".uszkodzony"))
+                except OSError:
+                    pass
+
+    def remember_days(self, days: dict | None) -> None:
+        """Zapisy dni do nauki. Plik zmienia się raz na dobę (nowy dzień), a nie przy każdym przeliczeniu – mniej zapisów na kartę SD."""
+        if days is None or days == self.learn_days:
+            return
+        with self.lock:
+            self.learn_days = dict(days)
+            try:
+                self._save("nauka.json", self.learn_days)
+            except OSError:                        # pełny dysk: plan działa dalej, zapis spróbuje przy następnym dniu
+                pass
+
     def _save(self, name, obj):
         if not self.dir:
             return
@@ -205,7 +235,7 @@ class Store:
     # ---- kopia zapasowa (eksport/import) – przeniesienie historii i ustawień bez terminala -----------------
     # Wszystkie pliki stanu: nauczone dane, historia, dziennik zmian, raporty, urządzenia, taryfa, powiadomienia.
     # NIE ma tu tokenu ani adresu HA (te dostajemy od Supervisora), więc kopia jest bezpieczna do przenoszenia.
-    BACKUP_FILES = ("historia.json", "prognozy.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
+    BACKUP_FILES = ("historia.json", "prognozy.json", "nauka.json", "ostatni.json", "urzadzenia.json", "powtorka.json",
                     "dni.json", "polgodziny.json", "sterowanie.json", "ev.json", "eddi.json",
                     "zapisy.json", "zapisy_licznik.json", "powiadomienia.json", "sprawdzenie.json", "zegar.json", "pilnuj.json", "zamiary.json", "obwody.json", "taryfy.json", "ceny.json")
 
@@ -241,6 +271,7 @@ class Store:
             # wyczyść pamięć i wczytaj od nowa z właśnie zapisanych plików (historia to deque – inaczej by się podwoiła)
             self.history.clear()
             self.forecasts, self.latest, self.replay, self.days, self.halves = {}, None, None, {}, {}
+            self.learn_days, self.learn_lost = {}, False
             self.devices = {"rdzen": {}, "dodatkowe": []}
             self.control = {"tryb": "doradca", "urzadzenia": dict(CONTROL_DEVICES), "debug": False, "interwal_min": None,
                             "przycisk": True, "pamiec": inverter_memory(None), "limit_dzienny": 4}

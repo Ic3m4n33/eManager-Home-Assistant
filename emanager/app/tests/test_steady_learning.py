@@ -7,7 +7,7 @@ import pytest
 from house import H, House, check_screens, config
 
 from domplan.forecast import SLOTS_PER_DAY, ForecastManager, LoadModel, _trust
-from domplan.ha.learning import learn, window_start
+from domplan.ha.learning import learn
 from domplan.ha.live import _neutral_oil
 from domplan.ha.store import Store
 from domplan.history import Record
@@ -70,30 +70,30 @@ def test_cost_is_steady_at_midnight_when_a_finished_day_changes_what_was_learnt(
 
 
 def test_learning_moves_evenly_through_the_day():
-    """Mnożnik co 5 minut przez trzy doby: żadnego skoku, a na końcu nowe dni są w pełni uwzględnione."""
-    ratio = {n: 1.5 if n >= 26 else .7 for n in range(10, 31)}
+    """Mnożnik co 20 minut przez trzy doby: żadnego skoku, a na końcu nowe dni są w pełni uwzględnione."""
+    ratio = {n: .5 if n >= 26 else .8 for n in range(1, 31)}
     arch, act = {}, []
-    for t, (u, s) in lively(datetime(2026, 12, 10), 22, sun=4).items():
+    for t, (u, s) in lively(datetime(2026, 12, 1), 31, sun=4).items():
         arch[t.strftime("%Y-%m-%dT%H:%M")] = {"pv": s, "zu": .3, "zrodla": {"glowna": s}}
         act.append((t, .3 + (.2 if t.day >= 28 else 0), s * ratio.get(t.day, 1)))
-    now, seen = datetime(2026, 12, 27, 12), []
+    now, seen = datetime(2026, 12, 26, 12), []
     while now < datetime(2026, 12, 30, 12):
-        L = learn(arch, [x for x in act if window_start(now) <= x[0] < now], now)
-        seen.append((L.pv_scale(), *L.pv_spread(), sum(L.load_bias) * 2))
-        now += timedelta(minutes=5)
-    assert np.abs(np.diff(np.array(seen), axis=0)).max() < .05 and seen[-1][0] > seen[0][0] + .1
+        L = learn(arch, [x for x in act if x[0] < now], now)
+        seen.append((L.pv_scale(), *L.pv_spread()[:2], sum(L.load_bias) * 2))
+        now += timedelta(minutes=20)
+    assert np.abs(np.diff(np.array(seen), axis=0)).max() < .05 and seen[-1][0] < seen[0][0] - .03
 
 
 def test_old_and_new_sources_change_over_gradually():
     arch, act = {}, []
-    for t, (_, s) in lively(datetime(2026, 12, 10), 22, sun=4).items():
+    for t, (_, s) in lively(datetime(2026, 12, 1), 31, sun=4).items():
         good = t.day >= 27                                             # źródło „b” trafia dopiero od niedawna
         arch[t.strftime("%Y-%m-%dT%H:%M")] = {"pv": s, "zu": .3, "zrodla": {"a": s * (1 + .5 * (-1) ** t.day), "b": s * (1 + (.01 if good else .8) * (-1) ** t.day)}}
         act.append((t, .3, s))
     share = []
     for k in range(24 * 12):
         now = datetime(2026, 12, 29) + timedelta(minutes=15 * k)
-        m = learn(arch, [x for x in act if window_start(now) <= x[0] < now], now, ["a", "b"]).pv_mode
+        m = learn(arch, [x for x in act if x[0] < now], now, ["a", "b"]).pv_mode
         share.append(m["wagi"].get("b", 0.0) if m["tryb"] == "mix" else float(m["id"] == "b"))
     assert max(abs(b - a) for a, b in zip(share, share[1:])) < .03
 

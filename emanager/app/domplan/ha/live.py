@@ -41,7 +41,7 @@ from . import obwody as OBW
 
 FUTURE_SLOTS = 144        # 3 dni prognozy (jak w symulacji)
 MIN_DAYS = 10             # minimum historii: 7 dni testu prognoz + 3 dni przed nimi (HA domyślnie trzyma 10 dni)
-MIN_CLOUD_DAYS = 10       # ile dni historii zachmurzenia potrzeba do korekty ML prognozy PV
+MIN_CLOUD_DAYS = 14       # ile dni historii zachmurzenia potrzeba do korekty ML prognozy PV: 7 dni nauki + 7 dni sprawdzianu
 
 
 def setup_missing(cfg) -> list[str]:
@@ -161,8 +161,10 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
              cache_path: str | None = None, archive: dict | None = None, risk_auto: str | None = None,
              mode: str | None = None, user_amps: dict | None = None, moc: list | None = None,
              outside: frozenset = frozenset(), previous: str | None = None, previous_level: float | None = None, sell: dict | None = None, axle: dict | None = None, devices: list[dict] | None = None,
-             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None, every_min: int = 5) -> LiveResult:
+             car: dict | None = None, intents: dict | None = None, measured=None, prices: dict | None = None, every_min: int = 5,
+             past: dict | None = None, past_lost: bool = False) -> LiveResult:
     """archive: wcześniejsze prognozy (surowe) z eManager – do uczenia się na błędach;
+    past: zapisy minionych dni (nauka.json: prognoza i pomiar); past_lost: ten plik był uszkodzony i nauka zaczyna od nowa;
     risk_auto: podejście do ryzyka wybrane przez autostrojenie (gdy w konfiguracji „auto”);
     outside: ustawienia falownika zmienione poza eManager (pilnuj.outside) – ich poprawka nie czeka na AHEAD_SHOW_H;
     devices: urządzenia z ustawień; auto i grzałka mają własne pomiary, więc nie uczą prognozy zużycia domu;
@@ -263,6 +265,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     actual_house = [(t, None if np.isnan(house[tail + i]) else float(house[tail + i]), p) for i, (t, _, p) in enumerate(actual)]
     from . import zamiary as ZM                            # wyjazd, bateria na godzinę, zmywarka i pralka
     zam = ZM.sprzatnij(intents or {}, now, actual_house, measured)
+    surowy_dom = [(t, None if np.isnan(z) or ZM.nieobecny(zam, t) else float(z), None if np.isnan(p) else float(p))
+                  for t, z, p in zip(starts, house, pv_raw)]                       # cała historia: z niej powstają zapisy dni do nauki
     pusty = ZM.pusty_dom(zam, starts, house)
     house = ZM.bez_wyjazdow(zam, starts, house)            # dni wyjazdu nie uczą prognozy, ile dom zużywa
     actual_house = [(t, None if ZM.nieobecny(zam, t) else z, p) for t, z, p in actual_house]
@@ -383,7 +387,14 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
         sources = [PV.PVSource("chmury", "chmury", {t: (sky(t), None, None) for t in fut_starts})]
     elif PV.uncovered(sources, {t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp) * k_sky for t in fut_starts[:48]}):
         warn.append(("w.no_solar_data", {}))          # plan liczy te godziny bez słońca (bezpiecznie: więcej z taniej nocy)
-    learned = learn(archive or {}, actual_house, now, [s.id for s in sources])   # czego nauczył się na własnych błędach
+    czyste = lambda d: sum(D.clear_sky_kwh(datetime.combine(d, datetime.min.time()) + i * D.SLOT, tz, lat, lon, cfg.pv_kwp) for i in range(D.SLOTS_PER_DAY))  # noqa: E731
+    dni_dalej = [now.date() + timedelta(days=i) for i in (1, 2)]
+    dalej = [max(sum(v[0] for t, v in s.slots.items() if t.date() == dz) for s in sources) / max(0.1, czyste(dz)) for dz in dni_dalej]
+    encje = {"glowna": E.solcast_tomorrow or E.solcast_today, **{x["id"]: x.get("jutro") or x.get("dzis") for x in E.pv_sources or ()}}
+    learned = learn(archive or {}, surowy_dom, now, [s.id for s in sources], past=past, full=czyste, kwp=cfg.pv_kwp,
+                    ents={i: e for i, e in encje.items() if e}, ahead=dalej)                  # czego nauczył się na własnych błędach
+    if past_lost:
+        warn.append(("w.learn_lost", {}))
     pv_fc, pv_p10, pv_p90, pv_used = PV.combine(sources, learned.pv_mode, fut_starts)
     if external:      # historia zachmurzenia nie ma znaczenia, gdy słońce liczy Solcast / inna integracja
         warn[:] = [w for w in warn if w[0] != "w.cloud_hist"]
@@ -416,14 +427,23 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # surowa prognoza (przed korektami) – archiwum do nauki; korekty liczone zawsze względem niej
     raw_fc = [(s.start, float(s.pv_kwh), float(s.load_kwh), pv_p10[i], pv_p90[i], src_vals[i]) for i, s in enumerate(fc[:48])]
     # ---- 4b. korekty z nauki na własnych błędach
-    if learned.pv_active or learned.load_active:
+    # Ile słońca zapowiada prognoza na każdy dzień planu wobec czystego nieba: dzień słoneczny i pochmurny mają osobną naukę.
+    # Dzień, który już trwa, to prognoza na resztę dnia i zmierzony początek; ostatni, urwany dzień planu porównujemy tylko z jego godzinami.
+    udzial, dni_fc = {}, [s.start.date() for s in fc]
+    for dz in set(dni_fc):
+        ma = {s.start: float(s.pv_kwh) for s in fc if s.start.date() == dz}
+        if dz == now.date():
+            ma = {t: p for t, _, p in actual if t.date() == dz and p is not None and t not in ma} | ma
+        niebo = sum(D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp) for t in ma) * (learned.pv_best or 0)
+        udzial[dz] = sum(ma.values()) / niebo if niebo > 0.2 else None
+    if learned.pv_k < 1 or learned.pv_k_dark < 1 or learned.load_active:
         sts = [s.start for s in fc]
         zu = correct_load(np.array([s.load_kwh for s in fc]), sts, learned)
         shift = zu - np.array([s.load_kwh for s in fc])
-        k = learned.pv_scale()
-        fc = [replace(s, pv_kwh=s.pv_kwh * k, load_kwh=float(z)) for s, z in zip(fc, zu)]
-        pv_p10 = [None if v is None else v * k for v in pv_p10]
-        pv_p90 = [None if v is None else v * k for v in pv_p90]
+        ks = [learned.pv_scale(udzial[dz]) for dz in dni_fc]
+        fc = [replace(s, pv_kwh=s.pv_kwh * k, load_kwh=float(z)) for s, z, k in zip(fc, zu, ks)]
+        pv_p10 = [None if v is None else v * k for v, k in zip(pv_p10, ks)]
+        pv_p90 = [None if v is None else v * k for v, k in zip(pv_p90, ks)]
         lo = np.maximum(0.0, np.asarray(lo) + shift[:len(lo)])
         hi = np.maximum(lo, np.asarray(hi) + shift[:len(hi)])
     # ---- 4c. zamiary: podczas wyjazdu dom zużywa mało, a zaplanowana zmywarka przesuwa zużycie na swoją godzinę
@@ -539,12 +559,12 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     if adapter.view.charge_start is not None and adapter.view.charge_end is not None:
         # okno ładowania z falownika → mózg liczy też opcję „wcześniej z baterii” (krótsze okno)
         brain.tou_window = adapter.view.window(cfg.cheap_window)
-    brain.pv_spread = learned.pv_spread()             # wariant pochmurny / słoneczny z własnych błędów prognozy
-    # Pasmo Solcast (P10/P90 dla każdej półgodziny) – dopóki eManager nie zna własnego rozrzutu błędów.
-    # Gdy już zna (≥ 5 dni), wygrywa rozrzut wyuczony z prawdziwych pomiarów.
-    band = None
-    if any(v is not None for v in pv_p10[:HORIZON_SLOTS]) and not learned.pv_active:
-        band = (pv_p10[:HORIZON_SLOTS], pv_p90[:HORIZON_SLOTS])
+    # Wariant pochmurny i słoneczny: pasmo źródła (np. P10/P90 z Solcast), a gdy eManager ma dość własnych dni tego rodzaju
+    # (słonecznych albo pochmurnych) – rozrzut z prawdziwych pomiarów.
+    brain.pv_spread = None
+    band = learned.band(dni_fc[:HORIZON_SLOTS], [float(s.pv_kwh) for s in fc[:HORIZON_SLOTS]], pv_p10[:HORIZON_SLOTS], pv_p90[:HORIZON_SLOTS],
+                        float(solar_err), udzial)
+    if band:
         brain.pv_band = band
     # Dwa RÓŻNE okna: tanie okno z TARYFY (noc, karta „Dziś w nocy”, raport ładowania, cieniowanie wykresu)
     # i okno TOU ustawione w FALOWNIKU (co falownik zrobi przy obecnych ustawieniach). Gdy użytkownik
@@ -682,7 +702,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     }
     exp = next(sc for sc in d.scenarios if sc.key == "expected")
     played, _ = brain.follow(d.chosen, exp.slots, soc_kwh, state_now)
-    night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), learned, band)
+    night = _night_decision(played, d, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win), band)
     # czy bateria zdąży się naładować w tanim oknie – z mocą ładowania zmierzoną w ostatnich nocach
     top_kw = float(lim_bat.get("max_charge_w") or 3200) / 1000        # z falownika albo z ustawień tego domu; puste = 3,2 kW
     cap_kw = min(top_kw, (site.tou_charge_w or 1e9) / 1000)        # realny sufit ładowania (prąd TOU / ustawiona moc)
@@ -1156,7 +1176,7 @@ def _sources_info(sources, used, learned) -> list:
              "pasmo": any(v[1] is not None for v in s.slots.values())} for s in sources]
 
 
-def _night_decision(played, d, cap, window_open, learned, band=None) -> dict | None:
+def _night_decision(played, d, cap, window_open, band=None) -> dict | None:
     """Najbliższe tanie okno: ile eManager ładuje z sieci i dlaczego (np. „jutro słonecznie – tylko do 45 %”)."""
     i = next((k for k, p in enumerate(played) if window_open(p.slot)), None)
     if i is None:
@@ -1170,11 +1190,8 @@ def _night_decision(played, d, cap, window_open, learned, band=None) -> dict | N
     day = played[j + 1:j + 1 + 48]
     pv_next = sum(p.slot.pv_kwh for p in day)
     use_next = sum(p.slot.load_kwh for p in day)
-    spread = learned.pv_spread() if learned is not None else None
     rng = None
-    if spread:
-        rng = [round(pv_next * spread[0], 1), round(pv_next * spread[1], 1)]
-    elif band:                                       # zakres z Solcast P10–P90
+    if band:                                         # pasmo z własnych pomiarów albo ze źródła (P10–P90)
         idx = [x for x in range(j + 1, min(j + 49, len(band[0])))]
         covered = sum(played[x].slot.pv_kwh for x in idx if band[0][x] is not None)
         if pv_next > 0 and covered >= 0.8 * pv_next:   # pasmo pokrywa (prawie) całe słońce dnia; resztę bierzemy z P50
@@ -1251,7 +1268,9 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
     """% baterii na początku każdego slotu (8 dni) i liczba zmian ustawień falownika dzień po dniu –
     potrzebne do uczciwego porównania z tym, co naprawdę działo się w falowniku (np. pod innym programem)."""
     E = cfg.entities
-    tail = starts[-8 * D.SLOTS_PER_DAY:]
+    from .capacity import BATTERY_DAYS
+    long = starts[-BATTERY_DAYS * D.SLOTS_PER_DAY:]        # tempo ładowania i sprawność: noce z kilku tygodni
+    tail = starts[-8 * D.SLOTS_PER_DAY:]                   # porównania, liczniki i zużycie falownika: ostatnie dni
     soc_hist, changes, capacity, meter, taper, moc_w, own_w = [], {}, None, {}, (), None, None
     try:
         cache = SlotCache(cache_path)
@@ -1261,25 +1280,25 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
         bands = {b: f"{E.soc}@tempo{b}" for b in CP.TAPER_BANDS}       # jak szybko przybywało % na każdym poziomie baterii
         for b, k in bands.items():
             cache.follow(f"bateria_tempo{b}", k)
-        todo = sorted({s for k in (key, *bands.values()) for s in cache.missing(k, tail)})
+        todo = sorted({s for k in (key, *bands.values()) for s in cache.missing(k, long)})
         if todo:
             rows = []
             for c0, c1 in chunks(todo[0] - timedelta(hours=2), now):
                 rows.extend(client.history([E.soc], c0.replace(tzinfo=tz), c1.replace(tzinfo=tz)).get(E.soc, []))
             rows.sort(key=lambda x: x[0])
-            sub = [s for s in tail if s >= todo[0]]
+            sub = [s for s in long if s >= todo[0]]
             pts = [(t, D.pct(v)) for t, v in D.to_local(rows, tz)]
-            cache.put(key, sub, D.slot_value_at(pts, sub), set(cache.missing(key, tail)))
+            cache.put(key, sub, D.slot_value_at(pts, sub), set(cache.missing(key, long)))
             for b, tempo in CP.charge_speed(pts, sub).items():
-                cache.put(bands[b], sub, np.array(tempo, dtype=float), set(cache.missing(bands[b], tail)))
+                cache.put(bands[b], sub, np.array(tempo, dtype=float), set(cache.missing(bands[b], long)))
             cache.save()
         vals = cache.get(key, tail)
         soc_hist = [(t, None if np.isnan(v) else float(v)) for t, v in zip(tail, vals)]
         dark = {t: p < 0.05 for t, p in zip(starts, pv)} if pv is not None else {}
         since = since0 = getattr(cfg, "battery_since", None) or ""
-        nights = [i for i, t in enumerate(tail) if dark.get(t, True) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since
+        nights = [i for i, t in enumerate(long) if dark.get(t, True) and t.date() < now.date() and t.strftime("%Y-%m-%d") >= since
                   and in_window(t.time(), *cfg.cheap_window)]
-        tempo = {b: [(tail[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, tail)]}
+        tempo = {b: [(long[i].date(), v[i]) for i in nights if not np.isnan(v[i])] for b, k in bands.items() for v in [cache.get(k, long)]}
         eff = _eff(cfg).get("charge_eff") or BatterySpec.charge_eff
         taper, moc_w = CP.taper(tempo, cfg.battery_kwh, eff), CP.moc_ladowania(tempo, cfg.battery_kwh, eff)
         # energia baterii w każdej półgodzinie (wartość bezwzględna) – do wykrycia pojemności baterii
@@ -1288,7 +1307,7 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
             bkey = bp + "@abs_kwh"
             cache.follow("moc_baterii@abs_kwh", bkey)
             scale = 1000.0 if _units(client).get(bp) == "kW" else 1.0
-            todo = cache.missing(bkey, tail)
+            todo = cache.missing(bkey, long)
             if todo:
                 rows = []
                 for c0, c1 in chunks(todo[0] - timedelta(hours=1), now):
@@ -1300,15 +1319,16 @@ def _history_extras(client, cfg, tz, starts, now, cache_path, pv=None, load=None
                         pts.append((t, abs(float(v)) * scale))
                     except (TypeError, ValueError):
                         pts.append((t, None))
-                sub = [s for s in tail if s >= todo[0]]
+                sub = [s for s in long if s >= todo[0]]
                 cache.put(bkey, sub, D.slot_energy_kwh(pts, sub), set(todo))
                 cache.save()
-            ev = cache.get(bkey, tail)
+            ev_long, soc_long = cache.get(bkey, long), cache.get(key, long)
+            ev = ev_long[-len(tail):]
             from .capacity import from_history
             since = getattr(cfg, "battery_since", None)          # nowa bateria → tylko pomiary od dnia wymiany
-            keep = [not since or t.strftime("%Y-%m-%d") >= since for t, _ in soc_hist]
-            capacity = from_history([None if np.isnan(x) or not k else float(x) for x, k in zip(ev[:-1], keep)],
-                                    [v if k else None for (_, v), k in zip(soc_hist, keep)])
+            keep = [not since or t.strftime("%Y-%m-%d") >= since for t in long]
+            capacity = from_history([None if np.isnan(x) or not k else float(x) for x, k in zip(ev_long[:-1], keep)],
+                                    [None if np.isnan(v) or not k else float(v) for v, k in zip(soc_long, keep)])
         # liczniki falownika „pobór / oddanie dzisiaj” → kWh w każdej półgodzinie (dokładny koszt, jak na rachunku)
         mi, me = (E.inverter or {}).get("energia_import_dzis"), (E.inverter or {}).get("energia_eksport_dzis")
         if mi and me:
@@ -1666,7 +1686,7 @@ class Runner:
             from .adapter import user_amps
             self.store.lang = getattr(self.cfg, "lang", "pl")          # nazwy encji w HA w języku aplikacji
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, every_min=self.store.control_copy().get("interwal_min") or self.every, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
-                         archive=self.store.forecasts_copy(), risk_auto=tuned,
+                         archive=self.store.forecasts_copy(), past=self.store.learn_days, past_lost=self.store.learn_lost, risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
                          previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), previous_level=_planned_morning(self.store.latest, self.local_now()), sell=self._sell(), axle=self._axle(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy(), "zapisy_dzis": PA.zapisane(self.store, self.local_now())},
@@ -1783,7 +1803,7 @@ class Runner:
         cfg = replace(self.cfg, battery_min_pct=r.min_inverter) if getattr(r, "min_inverter", None) is not None else self.cfg
         cfg = replace(cfg, battery_taper=getattr(r, "taper", ()), battery_moc_w=getattr(r, "moc_w", None))
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
-                r.solar_err, r.learned.pv_spread() if r.learned else None)
+                r.solar_err, sp[:2] if r.learned and (sp := r.learned.pv_spread()) else None)
         toczone, chron, czesto = bool(r.za_planem), self._chroni(r), bool(r.czesto)
         now = r.now
 
@@ -2508,7 +2528,8 @@ def _with_measured_rt(cfg, store):
         days = store.days_copy()
     except Exception:  # noqa: BLE001
         return cfg
-    rt = next((r.get("sprawnosc") for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("sprawnosc")), None)
+    # sprawność z dawnych wersji bywała liczona z 2 ładowań (bez „sprawnosc_n”) – za mało, żeby zmieniała plan
+    rt = next((r["sprawnosc"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("sprawnosc") and r.get("sprawnosc_n")), None)
     # ostatni dobry pomiar zostaje, gdy czujnik zamilknie: falownik zużywa wtedy tyle samo co przedtem
     own = next((r["wlasne_w"] for d, r in sorted(days.items(), reverse=True) if d >= since and r.get("wlasne_w") is not None), None)
     same = rt == getattr(cfg, "battery_rt", None) and own == getattr(cfg, "battery_own_w", None)

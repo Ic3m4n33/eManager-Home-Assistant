@@ -83,11 +83,11 @@ def learned(nights):
 
 
 def test_learns_the_slowdown_from_own_nights_only_when_it_is_sure():
-    assert learned([night(d, 2) for d in range(4)]) == ((95.0, 1000.0),)
-    assert learned([night(d, 2) for d in range(2)]) == ()                     # za mało nocy
-    assert learned([night(d, 1) for d in range(4)]) == ()                     # nie zwalnia
-    assert learned([night(d, 2, until=94) for d in range(4)]) == ()           # nigdy tam nie doszła
-    assert learned([night(0, 9)] + [night(d, 1) for d in range(1, 5)]) == ()  # jedna dziwna noc niczego nie zmienia
+    assert learned([night(d, 2) for d in range(5)]) == ((95.0, 1000.0),)
+    assert learned([night(d, 2) for d in range(4)]) == ()                     # za mało nocy
+    assert learned([night(d, 1) for d in range(6)]) == ()                     # nie zwalnia
+    assert learned([night(d, 2, until=94) for d in range(6)]) == ()           # nigdy tam nie doszła
+    assert learned([night(0, 9)] + [night(d, 1) for d in range(1, 7)]) == ()  # jedna dziwna noc niczego nie zmienia
 
 
 def test_a_gap_in_readings_is_not_slow_charging():
@@ -112,7 +112,25 @@ def test_measures_the_charging_power_nobody_entered():
         pts = [x for n in nights for x in n]
         sl = [D0 + i * H for i in range(48 * 10)]
         return CP.moc_ladowania({b: [(t.date(), x) for t, x in zip(sl, v) if x == x] for b, v in CP.charge_speed(pts, sl).items()}, 40.0, 1.0)
-    assert moc([night(d, 1) for d in range(4)]) == 8000 and moc([night(d, 1) for d in range(2)]) is None
+    assert moc([night(d, 1) for d in range(5)]) == 8000 and moc([night(d, 1) for d in range(4)]) is None
     c = NS(charge_w=None, discharge_w=None, inverter_ac_w=None, export_limit_w=None, battery_moc_w=8000.0)
     assert CP.power_limits(c)[0]["max_charge_w"] == 8000
     assert CP.power_limits(NS(**{**c.__dict__, "charge_w": 5000}))[0]["max_charge_w"] == 5000      # wpisana moc jest ważniejsza
+
+
+def test_battery_efficiency_needs_four_charges_and_four_discharges():
+    def cykle(n):
+        e, soc = [], [20.0]
+        for _ in range(n):
+            for d, k in ((20, 2.1), (20, 2.1), (-20, 1.9), (-20, 1.9)):
+                e.append(k)
+                soc.append(soc[-1] + d)
+        return CP.from_history(e, soc)
+    assert "sprawnosc" not in cykle(3) and cykle(3)["kwh"] and cykle(4)["sprawnosc"] == pytest.approx(1.9 / 2.1, abs=.001)
+
+
+def test_efficiency_measured_by_an_old_version_from_two_charges_is_not_used():
+    from domplan.ha.live import _with_measured_rt
+    old, new = {"2026-12-30": {"sprawnosc": .8}}, {"2026-12-30": {"sprawnosc": .9, "sprawnosc_n": 4}}
+    rt = lambda days: _with_measured_rt(config(battery_rt=None), NS(days_copy=lambda: days)).battery_rt      # noqa: E731
+    assert rt(old) is None and rt(new) == .9

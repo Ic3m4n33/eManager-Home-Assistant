@@ -48,7 +48,8 @@ def from_entities(states: dict) -> dict | None:
     return best
 
 
-MIN_EFF_EVENTS = 2      # tyle ładowań i tyle rozładowań (każde ≥ MIN_SWING punktów %), zanim podamy sprawność
+BATTERY_DAYS = 22        # z tylu ostatnich dni eManager uczy się baterii (3 tygodnie nocy + dzisiejszy)
+MIN_EFF_EVENTS = 4      # tyle ładowań i tyle rozładowań (każde ≥ MIN_SWING punktów %), zanim podamy sprawność
 INV_RT = 0.95           # straty przetwarzania w falowniku (AC↔DC) w obie strony – nie widać ich czujnikiem baterii
 
 
@@ -198,7 +199,7 @@ def from_history(energy_kwh: list, soc_start: list) -> dict | None:
 # BMS ścina prąd, gdy bateria dochodzi do pełna; każda robi to inaczej. Zamiast zgadywać, mierzymy czas między kolejnymi
 # procentami z ostatnich nocy i porównujemy go z tempem tej samej nocy na niższym poziomie.
 TAPER_BANDS = (0, 80, 90, 95, 98)      # od ilu % zaczyna się przedział; 0 = zwykłe tempo, z którym porównujemy
-TAPER_NIGHTS = 3                       # tyle nocy musi to pokazać
+TAPER_NIGHTS = 5                       # tyle nocy musi to pokazać (to stała cecha baterii i falownika, więc mniej niż przy pogodzie)
 TAPER_FROM = 0.85                      # wolniej niż tyle zwykłego tempa – dopiero to zwalnianie, a nie szum
 STEP_MAX_H = 1.0                       # dłuższa przerwa między procentami = ładowanie stało
 

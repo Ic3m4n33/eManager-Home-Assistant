@@ -37,7 +37,8 @@ def _reports(res, cfg, store) -> dict | None:
     if store is not None:
         store.record_halves(RP.halves(getattr(res, "actual", None), getattr(res, "soc_hist", None), getattr(res, "meter", None), getattr(res, "osobno", None)))
         cap = getattr(res, "capacity_found", None)
-        extra = {res.now.strftime("%Y-%m-%d"): {"pojemnosc_kwh": cap["kwh"], **({"sprawnosc": cap["sprawnosc"]} if cap.get("sprawnosc") else {})}} \
+        extra = {res.now.strftime("%Y-%m-%d"): {"pojemnosc_kwh": cap["kwh"], **({"sprawnosc": cap["sprawnosc"], "sprawnosc_n": min(cap["zdarzenia_lad"], cap["zdarzenia_rozl"])}
+                                                                                             if cap.get("sprawnosc") else {})}} \
             if cap and cap.get("zrodlo") == "pomiary" else {}
         if (own := getattr(res, "own_w", None)) is not None:
             extra.setdefault(res.now.strftime("%Y-%m-%d"), {})["wlasne_w"] = own
@@ -68,8 +69,7 @@ def _band(res, i, k):
     b = getattr(res, "pv_band", None)
     if b and i < len(b[k]) and b[k][i] is not None:
         return round(b[k][i], 3)
-    sp = res.learned.pv_spread() if getattr(res, "learned", None) is not None else None
-    return round(res.played[i].slot.pv_kwh * sp[k], 3) if sp else None
+    return None
 
 
 def _grade(rel: float | None) -> str | None:
@@ -178,6 +178,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
     if store is not None:
         # archiwum: SUROWA prognoza (przed korektami z nauki) – tylko z nią nauka jest uczciwa
         store.archive_forecasts(res.raw_fc or [(p.slot.start, p.slot.pv_kwh, p.slot.load_kwh) for p in res.played[:48]], res.now)
+        store.remember_days(getattr(getattr(res, "learned", None), "days", None))
         arch = store.forecasts_copy()
         by_day: dict[str, list] = {}
         for t, zu, pv in act:

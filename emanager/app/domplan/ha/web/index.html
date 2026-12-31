@@ -794,9 +794,9 @@ const T = {
   lg_charge:"ładowanie z sieci", lg_normal:"normalnie", lg_hold:"wstrzymanie", lg_export:"sprzedaż", lg_off:"bateria wyłączona", lg_cheap:"tani prąd",
   
   src_t:"Źródła prognozy słońca", src_lead:"Plan używa tylko prognoz dodanych w Urządzeniach. Każda jest sprawdzana z tym, co naprawdę dały panele. Gdy jest ich kilka, eManager je łączy, a jednej używa tylko wtedy, gdy jest wyraźnie dokładniejsza.",
-  src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"ocena za {n}/{m} dni", src_best:"najdokładniejsza",
-  src_share:"{v}% planu", src_off:"tylko test", src_mode_one:"Plan korzysta tylko z tego źródła.", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi; po 5 pełnych dniach porównania eManager wybierze sam.",
-  src_mode_best:"Plan korzysta z jednego źródła – na minionych dniach było wyraźnie dokładniejsze niż mieszanka.", src_mode_mix:"Plan korzysta z mieszanki – żadne źródło nie było od niej wyraźnie dokładniejsze.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
+  src_key:"klucz API", src_nokey:"nie potrzeba klucza API", src_band:"z zakresem (P10–P90)", src_wait:"{n} z {m} słonecznych dni do porównania źródeł", src_best:"najdokładniejsza",
+  src_share:"{v}% planu", src_off:"tylko test", src_mode_one:"Plan korzysta tylko z tego źródła.", src_mode_wait:"Na razie plan bierze pierwsze źródło z danymi. eManager wybierze sam, gdy każde źródło będzie miało {m} słonecznych dni do porównania.",
+  src_mode_best:"Plan korzysta z jednego źródła: na minionych dniach mieszanka nie była od niego dokładniejsza.", src_mode_mix:"Plan korzysta z mieszanki – żadne źródło nie było od niej wyraźnie dokładniejsze.", collecting:"zbieram dane – pierwsza ocena po dobie", lg_band:"zakres zużycia (8 dni na 10)",
   dt_time:"Czas", dt_batt:"Bateria", dt_pv:"Słońce", dt_use:"Zużycie", dt_grid:"Z sieci", dt_exp:"Do sieci", dt_price:"Cena",
   p_charge:"Bateria ładuje się z sieci", p_battery:"Dom korzysta z baterii", p_solar:"Słońce zasila dom i ładuje baterię", p_grid:"Dom korzysta z sieci, bateria czeka",
   p_reserve:"Bateria pełna i trzymana na zapas, dom korzysta z sieci", sk_reserve:"Zapas",
@@ -1159,9 +1159,10 @@ const T = {
   cmp_total:"Razem", cmp_writes:"zapisy", cmp_wait:"Porównanie pojawi się po pierwszej nocy – eManager potrzebuje najpierw własnych prognoz z wyprzedzeniem i pełnej doby pomiarów.",
   cmp_running:"Liczę porównanie…", cmp_when:"Policzono {t}",
   cmp_note:"Koszt = prąd z sieci − eksport, ten sam model baterii dla wszystkich; różnica stanu baterii o północy wyceniona po tańszej stawce. Rzeczywistość odtworzona z prawdziwego % baterii co pół godziny.",
+  learn_pv_dark:"Dni pochmurne obniżam o {v}%.", learn_use_no:"Mam {n} dni do porównania. Poprawka godzin nie zmniejszyłaby błędu, więc plan bierze zwykłą średnią zużycia.",
   learn_t:"Poprawka zużycia", learn_use:"O ile poprawiana jest każda godzina", 
-  learn_pv_wait:"Uczę się: {n} z {m} dni z porównaniem prognozy i pomiaru.", learn_use_wait:"Uczę się: {n} z {m} dni.",
-  learn_pv_over:"Prognoza zawyża słońce o {v}% – koryguję ją w dół.", learn_pv_under:"W ostatnich dniach słońca było średnio o {v}% więcej niż w prognozie. Nie podnoszę jej: kilka dni to za mało, żeby liczyć na dodatkowe słońce.", learn_pv_ok:"Prognoza raz zawyża, raz zaniża, a średnio wychodzi na zero – nie ma stałego błędu do poprawienia. Pojedynczy dzień może się mocno różnić.",
+  learn_pv_wait:"Mam {n} z {m} słonecznych dni, które można porównać z prognozą. Do tego czasu plan liczy słoneczne dni dokładnie tak, jak podaje prognoza.", learn_use_wait:"Mam {n} z {m} dni do porównania (najlepiej {b}). Do tego czasu plan bierze zwykłą średnią zużycia.",
+  learn_pv_over:"W słoneczne dni prognoza obiecywała za dużo, więc obniżam je w planie o {v}%. Na {n} minionych dniach ta poprawka zmniejszyła błąd.", learn_pv_under:"W słoneczne dni było średnio o {v}% więcej słońca niż w prognozie. Nie podnoszę jej: gdyby dodatkowe słońce nie przyszło, zabrakłoby prądu na drogie godziny.", learn_pv_ok:"Mam {n} słonecznych dni do porównania. Poprawka nie zmniejszyłaby błędu, więc plan bierze prognozę bez zmian. Pojedynczy dzień może się mocno różnić.",
   
   learn_use_err:"Średni błąd zużycia: {a} → {b} kWh na pół godziny po poprawce.", learn_days:"{n} dni danych",
   tune_t:"Autostrojenie", tune_lead:"Co noc eManager powtarza minione dni z każdym podejściem do ryzyka i wybiera to, które naprawdę wyszłoby najtaniej.",
@@ -1275,9 +1276,9 @@ const T = {
   lg_charge:"grid charging", lg_normal:"normal", lg_hold:"hold", lg_export:"export", lg_off:"battery off", lg_cheap:"cheap rate",
   
   src_t:"Solar forecast sources", src_lead:"The plan uses only the forecasts added in Devices. Each is checked against what your panels really produced. With several, eManager blends them and uses a single one only when it is clearly more accurate.",
-  src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"rating after {n}/{m} days", src_best:"most accurate",
-  src_share:"{v}% of plan", src_off:"test only", src_mode_one:"The plan uses only this source.", src_mode_wait:"For now the plan uses the first source with data; after 5 full days of comparison eManager will choose by itself.",
-  src_mode_best:"The plan uses one source – on past days it was clearly more accurate than the blend.", src_mode_mix:"The plan uses a blend – no single source was clearly more accurate.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
+  src_key:"API key", src_nokey:"no API required", src_band:"with range (P10–P90)", src_wait:"{n} of {m} sunny days to compare the sources", src_best:"most accurate",
+  src_share:"{v}% of plan", src_off:"test only", src_mode_one:"The plan uses only this source.", src_mode_wait:"For now the plan uses the first source with data. eManager will choose by itself once every source has {m} sunny days to compare.",
+  src_mode_best:"The plan uses one source: on past days a blend was not more accurate.", src_mode_mix:"The plan uses a blend – no single source was clearly more accurate.", collecting:"collecting data – first rating after a day", lg_band:"usage range (8 days in 10)",
   dt_time:"Time", dt_batt:"Charge", dt_pv:"Solar", dt_use:"Use", dt_grid:"From grid", dt_exp:"To grid", dt_price:"Price",
   p_charge:"Battery charges from the grid", p_battery:"House runs on the battery", p_solar:"Solar powers the house and charges the battery", p_grid:"House uses the grid, battery waits",
   p_reserve:"Battery full and kept in reserve, house uses the grid", sk_reserve:"Reserve",
@@ -1640,9 +1641,10 @@ const T = {
   cmp_total:"Total", cmp_writes:"writes", cmp_wait:"The comparison appears after the first night – eManager first needs its own forecasts made in advance and a full day of measurements.",
   cmp_running:"Working out the comparison…", cmp_when:"Calculated {t}",
   cmp_note:"Cost = grid import − export, the same battery model for all; the midnight battery difference is valued at the cheap rate. Reality is rebuilt from the real battery % every half-hour.",
+  learn_pv_dark:"Cloudy days are lowered by {v}%.", learn_use_no:"I have {n} days to compare. An hourly correction would not make the error smaller, so the plan uses the plain average use.",
   learn_t:"Usage correction", learn_use:"How much each hour is corrected", 
-  learn_pv_wait:"Learning: {n} of {m} days with forecast vs measurement.", learn_use_wait:"Learning: {n} of {m} days.",
-  learn_pv_over:"The forecast overstates sun by {v}% – I correct it down.", learn_pv_under:"In recent days there was on average {v}% more sun than forecast. I don't raise the forecast: a few days are too few to count on extra sun.", learn_pv_ok:"Sometimes too high, sometimes too low, but right on average – there is no steady error to correct. A single day can be well off.",
+  learn_pv_wait:"I have {n} of {m} sunny days to compare with the forecast. Until then the plan takes sunny days exactly as forecast.", learn_use_wait:"I have {n} of {m} days to compare (ideally {b}). Until then the plan uses the plain average use.",
+  learn_pv_over:"On sunny days the forecast promised too much, so the plan lowers them by {v}%. On {n} past days this correction made the error smaller.", learn_pv_under:"On sunny days there was on average {v}% more sun than forecast. I don't raise the forecast: if the extra sun didn't come, you would run short in the expensive hours.", learn_pv_ok:"I have {n} sunny days to compare. A correction would not make the error smaller, so the plan uses the forecast as it is. A single day can be well off.",
   
   learn_use_err:"Average usage error: {a} → {b} kWh per half-hour after correction.", learn_days:"{n} days of data",
   tune_t:"Self-tuning", tune_lead:"Every night eManager replays past days with each risk attitude and picks the one that would really have been cheapest.",
@@ -5154,7 +5156,7 @@ function usageCard(d) {
 
 // Prognoza a rzeczywistość: słońce i zużycie obok siebie, ten sam układ. Obie prognozy surowe (sprzed nauki): po korekcie liczonej z tych samych dni błąd wyglądałby na mniejszy, niż jest.
 function cmpCharts(d) {
-  const days = ((d.porownanie && d.porownanie.dni) || []).slice(-7).reverse(), nk = d.nauka;
+  const days = ((d.porownanie && d.porownanie.dni) || []).slice(-7).reverse(), nk = d.nauka && d.nauka.pv_need ? d.nauka : null;
   if (!days.length) return `<section class="card s12"><h2>${esc(tr("nc_t"))}</h2><p class="muted">${esc(tr("nc_wait"))}</p></section>`;
   const half = (ic, ttl, col, fc, real, note) => {
     const max = Math.max(0.5, ...days.flatMap((x) => [fc(x), real(x)])), sum = days.reduce((a, x) => a + real(x), 0);
@@ -5163,10 +5165,11 @@ function cmpCharts(d) {
     return `<div><div class="fhead"><b>${icon(ic, 16)}${esc(ttl)}</b><span class="muted small">${err === null ? "" : esc(tr("nc_err", {v: err}))}</span></div>
       ${days.map((x) => `<div class="fday"><span>${esc(parseT(x.data + "T00:00").toLocaleDateString(loc(), {weekday: "short", day: "numeric"}))}</span><div>${bar(fc(x), .4)}${bar(real(x), 1)}</div><span>${num(fc(x), 1)} → <b>${num(real(x), 1)}</b></span></div>`).join("")}
       <p class="muted small" style="margin:10px 0 0">${esc(note)}</p></div>`; };
-  const c = nk && nk.pv_active ? Math.round((nk.pv_scale - 1) * 100) : null;
-  const pvNote = !nk ? "" : c === null ? tr("learn_pv_wait", {n: nk.pv_days, m: 5}) : nk.pv_seen > 1.03 && c > -3 ? tr("learn_pv_under", {v: Math.round((nk.pv_seen - 1) * 100)}) : Math.abs(c) < 3 ? tr("learn_pv_ok") : c < 0 ? tr("learn_pv_over", {v: Math.round(100 / nk.pv_scale - 100)}) : tr("learn_pv_ok");
+  const low = (k) => Math.round((1 - k) * 100);
+  const pvNote = !nk ? "" : [nk.pv_days < nk.pv_need ? tr("learn_pv_wait", {n: nk.pv_days, m: nk.pv_need}) : low(nk.pv_k) >= 1 ? tr("learn_pv_over", {v: low(nk.pv_k), n: nk.pv_days})
+    : nk.pv_mean > 1.03 ? tr("learn_pv_under", {v: Math.round((nk.pv_mean - 1) * 100)}) : tr("learn_pv_ok", {n: nk.pv_days}), low(nk.pv_k_dark) >= 1 ? tr("learn_pv_dark", {v: low(nk.pv_k_dark)}) : ""].join(" ").trim();
   const zf = days.reduce((a, x) => a + x.zu_prog, 0), zr = days.reduce((a, x) => a + x.zu, 0), zd = zf > 0.5 && zr > 0.5 ? Math.round(100 * (zr > zf ? zr / zf - 1 : zf / zr - 1)) : 0;
-  const useNote = !nk ? "" : !nk.load_active ? tr("learn_use_wait", {n: nk.load_days, m: 3}) : zd < 3 ? tr("nc_use_ok") : tr(zr > zf ? "nc_use_under" : "nc_use_over", {v: zd});
+  const useNote = !nk ? "" : nk.load_days < nk.load_need ? tr("learn_use_wait", {n: nk.load_days, m: nk.load_need, b: nk.load_best}) : !nk.load_active ? tr("learn_use_no", {n: nk.load_days}) : zd < 3 ? tr("nc_use_ok") : tr(zr > zf ? "nc_use_under" : "nc_use_over", {v: zd});
   return `<section class="card s12"><h2>${esc(tr("nc_t"))}</h2><p class="lead">${esc(tr("nc_l"))}</p><div class="fhalves">
       ${half("sun", tr("nc_sun_t"), "var(--yellow)", (x) => x.pv_prog, (x) => x.pv, pvNote)}${half("home", tr("nc_use_t"), "var(--usage)", (x) => x.zu_prog, (x) => x.zu, useNote)}</div></section>`;
 }
@@ -5184,7 +5187,7 @@ function dayReview(rp) {
 }
 
 function viewLearn() {
-  const d = S.data, rp = d.powtorka, nk = d.nauka;
+  const d = S.data, rp = d.powtorka, nk = d.nauka && d.nauka.pv_need ? d.nauka : null;     // wynik zapisany przez starszą wersję: bez opisu do pierwszego przeliczenia
   const pick = (rp && rp.autostrojenie && rp.autostrojenie.ryzyko) || (d.ryzyko && d.ryzyko.uzyte) || "balanced";
   // --- porównanie dzień po dniu
   let cmp;
@@ -5216,10 +5219,9 @@ function viewLearn() {
   }
   // --- czego się nauczył
   let lrn = "";
-  if (nk) {
+  if (nk && nk.load_active) {                              // zanim zacznie działać, ile dni brakuje mówi „Prognoza a rzeczywistość”
     let use;
-    if (!nk.load_active) use = `<p class="muted">${esc(tr("learn_use_wait", {n: nk.load_days, m: 3}))}</p>`;
-    else { const b = nk.load_bias, bm = Math.max(0.02, ...b.map(Math.abs));
+    { const b = nk.load_bias, bm = Math.max(0.02, ...b.map(Math.abs));
       use = `<div style="display:flex;gap:2px;align-items:center;height:80px;margin-top:6px">${b.map((v, h) => `<div title="${h}:00 ${v > 0 ? "+" : ""}${num(v, 2)} kWh" style="flex:1;height:80px;display:flex;flex-direction:column;justify-content:center">
           <div style="height:40px;display:flex;align-items:flex-end"><div style="width:100%;border-radius:2px;background:var(--usage);height:${v > 0 ? (40 * v / bm).toFixed(0) : 0}px"></div></div>
           <div style="height:40px"><div style="width:100%;border-radius:2px;background:var(--orange);height:${v < 0 ? (40 * -v / bm).toFixed(0) : 0}px"></div></div></div>`).join("")}</div>
@@ -5239,10 +5241,10 @@ function viewLearn() {
     srcs = `<section class="card s12"><h2>${esc(tr("src_t"))}</h2><p class="lead">${esc(tr("src_lead"))}</p>
       ${zs.map((z) => `<div class="row" style="flex-wrap:wrap;gap:8px"><span style="flex:1;min-width:180px"><b>${esc(L(z.nazwa))}</b>
           <span class="muted small"> · ${esc([API[z.api], z.pasmo ? tr("src_band") : ""].filter(Boolean).join(" · "))}</span></span>
-        <span class="small muted" style="min-width:150px;text-align:right">${z.blad === null ? esc(tr("src_wait", {n: z.dni, m: 5}))
-          : esc(tr("err_slot", {v: num(z.blad, 3)})) + (best && best.id === z.id && zs.filter((x) => x.blad !== null).length > 1 ? ` · <b style="color:var(--green)">${esc(tr("src_best"))}</b>` : "")}</span>
+        <span class="small muted" style="min-width:150px;text-align:right">${z.blad === null || !nk ? esc(tr("src_wait", {n: z.dni, m: nk ? nk.pv_need : 7}))
+          : esc(tr("err_slot", {v: num(z.blad, 3)})) + (zs.length > 1 && z.dni < nk.pv_need ? " · " + esc(tr("src_wait", {n: z.dni, m: nk.pv_need})) : best && best.id === z.id && zs.filter((x) => x.blad !== null && x.dni >= nk.pv_need).length > 1 ? ` · <b style="color:var(--green)">${esc(tr("src_best"))}</b>` : "")}</span>
         <span class="chip" style="min-width:74px;justify-content:center;background:${z.udzial > 0 ? "color-mix(in srgb,var(--green) 16%,transparent)" : "var(--fill2)"};color:${z.udzial > 0 ? "var(--green)" : "var(--muted)"}">${z.udzial > 0 ? esc(tr("src_share", {v: Math.round(100 * z.udzial)})) : esc(tr("src_off"))}</span></div>`).join("")}
-      <p class="muted small" style="margin:10px 0 0">${esc(zs.length === 1 ? tr("src_mode_one") : nk && nk.pv_mode ? (nk.pv_mode.tryb === "mix" ? tr("src_mode_mix") : tr("src_mode_best")) : tr("src_mode_wait"))}</p></section>`;
+      <p class="muted small" style="margin:10px 0 0">${esc(zs.length === 1 ? tr("src_mode_one") : nk && nk.pv_mode ? (nk.pv_mode.tryb === "mix" ? tr("src_mode_mix") : tr("src_mode_best")) : tr("src_mode_wait", {m: nk ? nk.pv_need : 7}))}</p></section>`;
   }
   // --- autostrojenie
   const at = rp && rp.autostrojenie;

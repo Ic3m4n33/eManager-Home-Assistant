@@ -1003,12 +1003,28 @@ eManager recognises each source by its **data**, not its name, so it works with 
 eManager uses **only the solar forecasts added in Devices**. Cloud cover is never mixed in with them. If a forecast stops
 giving data, eManager uses the earlier forecast it saved from it; after that it plans those hours without sun and shows a warning.
 
-Each source is recorded separately and compared with what your panels actually produced. After 5 full days,
-eManager blends them if you added more than one, or uses a single one if it was at least 10 % better than the blend. Results are on
-**Learning → Technical details**. eManager also corrects a forecast's steady bias; for example, if Solcast
-is consistently 10 % too high, eManager scales it down. It never scales a forecast up: when there was more sun than
-forecast, Learning shows it, but the plan doesn't count on it. When the error jumps from day to day
-(typical in winter), it is mostly weather, so the correction is weaker.
+Each source is recorded separately and compared with what your panels actually produced. Once every source has **7 sunny
+days** to compare, eManager blends them if you added more than one, or uses a single one if the blend was not more accurate.
+Results are on **Learning → Technical details**.
+
+**What eManager learns, and when it may change the plan.** Nothing it learns counts until two things are true: there are
+enough days to compare, and on past days the correction really made the error smaller. Each day is checked with what the
+*other* days taught, never with itself. After that, the more days, the stronger the correction.
+
+| What | Needs | Until then |
+|---|---|---|
+| **Sun** | 7 sunny days with a saved forecast (full effect from 14). Cloudy days are learned separately, also from 7 | the forecast as it is, with the range from its source |
+| **House use, hour by hour** | 7 days, best from 28 | the plain average of your days |
+| **Charging power and slowing down near full** | 5 nights out of the last 3 weeks | the values from settings |
+| **Battery efficiency** | 4 charges and 4 discharges of at least 25 % points | a typical 95 % each way |
+
+- A day is *sunny* when the forecast promised at least 40 % of what your panels give on the best days at that time of year.
+  Only days from the last 60 days, or from around the same date a year ago, are compared: June says nothing about December.
+- eManager lowers a forecast that promises too much. It **never raises** one: if the extra sun didn't come, the battery
+  would run short in the expensive hours.
+- Days with the panels off, gaps in the meter readings, a different panel size or a different forecast entity teach nothing.
+- Forecasts and measurements are kept for 400 days in one small file, saved once a day and included in the backup. If the file is damaged,
+  eManager tells you, plans without corrections and starts again from the days Home Assistant still has.
 
 ---
 

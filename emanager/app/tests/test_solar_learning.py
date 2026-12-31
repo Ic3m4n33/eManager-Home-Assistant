@@ -1,9 +1,11 @@
-"""Nauka prognozy słońca: mnożnik z właściwego źródła, bez skoku w nocy i bez dni z wyłączonymi panelami."""
-from datetime import datetime, timedelta
+"""Nauka na minionych dniach: dopiero z dość dużej liczby dni, tylko gdy naprawdę pomaga, i nigdy z dni, które nic nie mówią."""
+import json
+from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
-from domplan.ha.learning import learn, window_start
+from domplan.ha.learning import KEEP_DAYS, learn, merge_days
+from domplan.ha.store import Store
 
 SLOT = timedelta(minutes=30)
 IDS = ["glowna", "drugie"]                            # dwie prognozy dodane w Urządzeniach
@@ -13,7 +15,7 @@ SUN = range(20, 28)                                    # 10:00–14:00
 def _data(days, now, first=None):
     """days: {ile dni temu: (pv z archiwum, {źródło: kWh/dzień}, pomiar kWh/dzień)} → (archiwum, pomiary)."""
     arch, act = {}, []
-    t = first or window_start(now)
+    t = first or datetime.combine(now.date() - timedelta(days=max(days, default=1) + 2), time(0))
     while t < now:
         pv, src, real = days.get((now.date() - t.date()).days, (0, {}, 0))
         k = 1 / len(SUN) if t.hour * 2 + t.minute // 30 in SUN else 0
@@ -23,112 +25,249 @@ def _data(days, now, first=None):
     return arch, act
 
 
-def test_scale_comes_from_the_source_in_use():
-    # Solcast zawyża 2×, drugie źródło trafia; do wczoraj plan (pole „pv”) szedł z Solcast
-    real = {1: 1, 2: 5, 3: 2, 4: 6, 5: 1, 6: 4, 7: 3}
-    wrong_shape = {1: 6, 2: 6, 3: 8, 4: 7, 5: 5, 6: 5, 7: 6}
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (s, {"glowna": s, "drugie": real[d] * (1 + 0.05 * (-1) ** d)}, real[d]) for d, s in wrong_shape.items()}, now)
-    L = learn(arch, act, now, IDS)
-    assert L.pv_mode.get("id") == "drugie" or L.pv_mode["wagi"]["drugie"] > 0.9
-    assert L.pv_scale() == pytest.approx(1.0, abs=0.06)          # było 0,6: mnożnik Solcast na prognozie drugiego źródła
+NOW = datetime(2026, 12, 31, 12)
+CLEAR = lambda d: 4.0                                  # model czystego nieba na dzień (kWh); najlepsze dni dają 10
 
 
-def test_scale_of_a_blend_uses_the_blend():
-    # błędy obu źródeł się znoszą → mieszanka; jej mnożnik to 1, choć „pv” w archiwum było 2× za duże
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (8, {"glowna": 4 + (-1) ** d, "drugie": 4 - (-1) ** d}, 4) for d in range(1, 8)}, now)
-    L = learn(arch, act, now, IDS)
-    assert L.pv_mode["tryb"] == "mix"
-    assert L.pv_scale() == pytest.approx(1.0, abs=0.15)      # stare: 0,6
+def _one(f, r, d):
+    return {d: (f, {"glowna": f}, r)}
 
 
-def test_scale_does_not_jump_during_the_night():
-    ratio = {1: .5, 2: .6, 3: .7, 4: .8, 5: 1.1, 6: 1.2, 7: 1.3, 8: 1.4}
-    seen = []
-    for hm in ((1, 0), (4, 0), (4, 30), (7, 30)):
-        now = datetime(2026, 12, 26, *hm)
-        arch, act = _data({d: (4, {"glowna": 4}, 4 * r) for d, r in ratio.items()}, now)
-        L = learn(arch, act, now, IDS)
-        seen.append((L.pv_scale(), *L.pv_spread()))
-        assert L.pv_days == 7
-    # nauka przesuwa się równo przez całą dobę, więc przez noc zmienia się tylko odrobinę (kiedyś: skok o 04:30)
-    assert all(max(abs(x - y) for x, y in zip(a, b)) < .015 for a, b in zip(seen, seen[1:]))
+def _sun(days, now=NOW, ids=("glowna",), **kw):
+    return learn(*_data(days, now), now, list(ids), full=CLEAR, ahead=kw.pop("ahead", [2.5]), **kw)
 
 
-def test_days_with_panels_off_are_ignored():
-    now = datetime(2026, 12, 26, 12)
-    days = {d: (4, {"glowna": 4}, 4) for d in range(1, 8)}
-    days[2] = days[3] = (4, {"glowna": 4}, 0)          # falownik wyłączony: 0 kWh przez całą dobę
-    arch, act = _data(days, now)
-    L = learn(arch, act, now, IDS)
-    assert L.pv_days == 5 and L.pv_scale() == pytest.approx(1.0) and L.pv_spread()[0] == pytest.approx(1.0)
+def _sunny(n, ratio=.7, first=3):
+    """n słonecznych dni (co drugi dzień), pomiędzy nimi pochmurne, w których prognoza trafia."""
+    out = {}
+    for i in range(n):
+        out |= _one(9, 9 * (ratio(i) if callable(ratio) else ratio), first + 2 * i) | _one(1.5, 1.5, first + 1 + 2 * i)
+    return out
+
+
+# ---- słońce: ile dni i czy pomaga
+def test_five_sunny_days_change_nothing():
+    L = _sun(_sunny(5))
+    assert L.pv_days == 5 and L.pv_scale(.9) == 1.0 and L.pv_spread(.9) is None and not L.pv_active
+
+
+def test_from_seven_sunny_days_the_correction_works_and_grows():
+    k = [_sun(_sunny(n)).pv_scale(.9) for n in (6, 7, 10, 14, 20)]
+    assert k[0] == 1.0 and k[1] == pytest.approx(.85, abs=.01) and k[1] > k[2] > k[3] == pytest.approx(.7, abs=.01) == pytest.approx(k[4], abs=.01)
+
+
+def test_many_days_that_would_not_help_change_nothing():
+    """Prognoza raz zawyża, raz zaniża: poprawka ze średniej nic nie daje na dniach, z których się nie uczyła."""
+    L = _sun(_sunny(20, lambda i: (.45, 1.35, .7, 1.4, .95)[i % 5]))
+    assert L.pv_days >= 20 and L.pv_scale(.9) == pytest.approx(1.0, abs=.01) and not L.pv_better
+    lo, hi, w = L.pv_spread(.9)
+    assert lo < .6 and hi > 1.1 and w == pytest.approx(1)                         # za to rozrzut jest już znany
+
+
+def test_more_sun_than_forecast_never_raises_it():
+    for h in range(0, 24, 3):
+        L = _sun(_sunny(15, 1.4), datetime(2026, 12, 31, h, 25))
+        assert L.pv_scale(.9) == 1.0 and L.pv_mean > 1.3
+        lo, hi, _ = L.pv_spread(.9)
+        assert lo <= 1.0 <= hi < 1.1                                              # rozrzut też nie podnosi prognozy
+
+
+def test_dark_month_says_nothing_about_a_sunny_tomorrow():
+    """31.12.2026: ciemne dni po 0,5–4,7 kWh zmieniły prognozę 9,5 kWh. Teraz uczą tylko dni pochmurnych, także gdy słonecznych nie było wcale."""
+    for r in (.5, 1.6):
+        L = _sun({d: (2, {"glowna": 2}, 2 * r) for d in range(1, 31)}, ahead=[9.5 / 4])
+        assert L.pv_days == 0 and L.pv_dark_days >= 28 and L.pv_scale(.95) == 1.0 and L.pv_spread(.95) is None
+        assert L.pv_scale(.2) == (pytest.approx(.6, abs=.02) if r < 1 else 1.0)   # 0,6 = najmocniejsza poprawka
+    # bez tej prognozy 2 kWh byłoby „najlepszym dniem”; próg rośnie razem z zapowiedzianym słońcem
+    assert _sun({d: (2, {"glowna": 2}, 1) for d in range(1, 31)}, ahead=[]).pv_days > 0
+
+
+def test_day_between_cloudy_and_sunny_changes_smoothly():
+    L = _sun(_sunny(14))
+    k = [L.pv_scale(x / 100) for x in range(0, 101)]
+    assert k[0] == 1.0 and k[-1] == pytest.approx(.7, abs=.01) and max(abs(a - b) for a, b in zip(k, k[1:])) < .02
+
+
+def test_last_winter_counts_and_last_summer_does_not():
+    past = lambda first: _sun(_sunny(9), datetime.combine(first, time(12))).days  # noqa: E731
+    now = datetime(2026, 12, 31, 12)
+    assert _sun({}, now, past=past(date(2026, 1, 10))).pv_days == 9
+    assert _sun({}, now, past=past(date(2026, 7, 10))).pv_days == 0
+
+
+# ---- awarie i zmiany w domu
+def _later(past, **kw):
+    """Tylko z zapisanych dni: Home Assistant nie ma już nic."""
+    return learn({}, [], NOW, ["glowna"], past=past, full=CLEAR, ahead=[2.5], **kw)
+
+
+def test_panels_off_other_panels_other_forecast_and_gaps_teach_nothing():
+    days = _sunny(9)
+    ok = _sun(days, kwp=5.0, ents={"glowna": "sensor.a"})
+    assert ok.pv_days == 9 and ok.pv_active
+    off = {d: (f, z, 0.0) for d, (f, z, _) in days.items()}
+    assert _sun(off).pv_days == 0 and _sun(off).pv_scale(.9) == 1.0               # panele wyłączone przez cały czas
+    assert _later(ok.days, kwp=8.0).pv_days == 0                             # więcej paneli niż wtedy
+    assert _later(ok.days, kwp=5.0, ents={"glowna": "sensor.b"}).pv_days == 0 # inna prognoza pod tą samą nazwą
+    assert _later(ok.days, kwp=5.0, ents={"glowna": "sensor.a"}).pv_days == 9
+    arch, act = _data(days, NOW)
+    gap = [(t, zu, None if 9 <= t.hour < 15 else pv) for t, zu, pv in act]        # licznik milczał w środku dnia
+    assert learn(arch, gap, NOW, IDS[:1], full=CLEAR).pv_days == 0
+    assert learn({}, act, NOW, IDS[:1], full=CLEAR).pv_days == 0                  # nie było prognozy
+    assert learn({}, [], NOW, IDS[:1], full=CLEAR).pv_scale(.9) == 1.0
+
+
+def test_days_stay_over_a_year_even_when_home_assistant_forgets_them():
+    past = _sun(_sunny(9)).days
+    later = NOW + timedelta(days=390 - 21)
+    got = merge_days(past, {}, later)
+    assert len(got) == sum(date.fromisoformat(d) >= later.date() - timedelta(days=KEEP_DAYS) for d in past) > 10
+    d = max(past)
+    empty = {**past[d], "rp": [None] * 48, "ru": [None] * 48}
+    assert merge_days(past, {d: empty}, NOW)[d] == past[d]                         # pusta historia nie kasuje zapisanego dnia
+    fuller = {**past[d], "rp": [1.0] * 48}
+    assert merge_days(past, {d: fuller}, NOW)[d]["rp"][0] == 1.0                   # późno odzyskany pomiar poprawia go
+    assert merge_days({"2026-12-20": {"p": "zepsute"}, "2026-12-21": None}, {}, NOW) == {}
+
+
+def test_file_is_written_once_a_day_survives_damage_and_is_in_the_backup(tmp_path, monkeypatch):
+    st = Store(tmp_path)
+    days = _sun(_sunny(9)).days
+    names, real = [], st._save
+    monkeypatch.setattr(st, "_save", lambda n, o: (names.append(n), real(n, o)))
+    st.remember_days(days)
+    st.remember_days(json.loads(json.dumps(days)))
+    assert names == ["nauka.json"]                                                 # drugi raz to samo = bez zapisu na kartę
+    assert Store(tmp_path).learn_days == days and "nauka.json" in st.export_bundle()["pliki"]
+    (tmp_path / "ostatni.json").write_text('{"x": 1}')
+    for zly in ("{ucięty", "[1, 2]"):
+        for n in ("nauka.json", "prognozy.json"):
+            (tmp_path / n).write_text(zly)
+        x = Store(tmp_path)
+        assert x.learn_days == {} and x.forecasts == {} and x.learn_lost and x.latest == {"x": 1}      # reszta danych cała
+        assert (tmp_path / "nauka.json.uszkodzony").exists()
+    fresh = Store(tmp_path)
+    assert not fresh.learn_lost
+
+    def full_disk(*_):
+        raise OSError("No space left")
+    monkeypatch.setattr(fresh, "_save", full_disk)
+    fresh.remember_days(days)
+    assert fresh.learn_days == days
+
+
+# ---- zużycie domu
+def _use(n, extra, now=NOW):
+    """n dni: prognoza 0,3 kWh na półgodzinę; extra(dzień, godzina) = o ile więcej naprawdę."""
+    arch, act = _data({d: (0, {}, 0) for d in range(1, n + 1)}, now)
+    first = now.date() - timedelta(days=n)
+    act = [(t, .3 + extra(t.toordinal(), t.hour), p) for t, _, p in act if t.date() >= first]
+    return learn(arch, act, now, [])
+
+
+def test_house_use_is_corrected_from_seven_days_only_when_it_helps():
+    evening = lambda d, h: .4 if h == 18 else 0                                    # noqa: E731
+    assert not _use(6, evening).load_active
+    a, b = _use(9, evening), _use(28, evening)
+    assert a.load_active and 0 < a.load_bias[18] < b.load_bias[18] < .4 and a.load_bias[3] == 0
+    assert b.load_mae_after < b.load_mae_before
+    noise = lambda d, h: ((d * 7919 + h * 104729) % 100 / 100 - .5) * .5           # noqa: E731
+    L = _use(28, noise)
+    assert L.load_days == 28 and not L.load_active and not L.load_better
+
+
+# ---- kilka źródeł prognozy
+def _src(n, a, b, real=6, step=1):
+    return {d: (a(d), {"glowna": a(d), "drugie": b(d)}, real if not callable(real) else real(d)) for d in range(1, n * step + 1, step)}
+
+
+def test_sources_are_chosen_only_after_seven_sunny_days():
+    a, b = (lambda d: 9 if d % 2 else 3.5), (lambda d: 6 + .1 * (-1) ** d)
+    kw = dict(ids=IDS, ahead=[1.8])
+    assert _sun(_src(6, a, b), **kw).pv_mode is None
+    m = _sun(_src(12, a, b), **kw).pv_mode
+    assert m.get("id") == "drugie" or m["wagi"]["drugie"] > .9
+
+
+def test_blend_only_when_it_is_not_worse_than_the_first_source():
+    kw = dict(ids=IDS, ahead=[1.8])
+    m = _sun(_src(14, lambda d: 6 + 2 * (-1) ** d, lambda d: 6 - 2 * (-1) ** d), **kw).pv_mode      # błędy się znoszą
+    assert m["tryb"] == "mix" and .4 < m["wagi"]["glowna"] < .6
+    m = _sun(_src(14, lambda d: 6 + .3 * (-1) ** d, lambda d: 9 if d % 2 else 3.5), **kw).pv_mode
+    assert m == {**m, "tryb": "najlepsze", "id": "glowna"}
+    assert _sun(_src(14, lambda d: 6, lambda d: 6), ids=["nowe"]).pv_days == 0
+    L = _sun(_src(14, lambda d: 12, lambda d: 6), ids=["glowna"], ahead=[3])
+    assert L.pv_mode is None and list(L.sources) == ["glowna"] and L.pv_scale(.9) == pytest.approx(.6, abs=.04)
 
 
 def test_old_archive_without_sources_still_works():
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (4, {}, 3) for d in range(1, 8)}, now)
-    assert learn(arch, act, now, IDS).pv_scale() == pytest.approx(0.75)
+    arch, act = _data({d: (8, {}, 6) for d in range(1, 16)}, NOW)
+    assert learn(arch, act, NOW, IDS, full=CLEAR, ahead=[2]).pv_scale(.9) == pytest.approx(.75, abs=.01)
 
 
-def test_near_tie_keeps_the_blend():
-    # źródła prawie równe: przewaga rzędu 1 % to przypadek, więc żadne nie wypada z gry
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (4, {"glowna": 5 if d % 2 else 3, "drugie": 5.02 if d % 2 else 2.98}, 4) for d in range(1, 8)}, now)
-    m = learn(arch, act, now, IDS).pv_mode
-    assert m["tryb"] == "mix" and m["wagi"]["glowna"] == pytest.approx(0.5, abs=0.02)
+# ---- bez skoków
+def test_nothing_jumps_at_midnight_or_when_the_seventh_day_arrives():
+    seen, now = [], datetime(2026, 12, 14, 12)
+    first = datetime(2026, 12, 10)
+    arch, act, t = {}, [], datetime(2026, 12, 1)
+    while t < datetime(2026, 12, 24):
+        k = 1 / len(SUN) if t.hour * 2 + t.minute // 30 in SUN else 0
+        arch[t.strftime("%Y-%m-%dT%H:%M")] = {"pv": 9 * k, "zu": .3, "zrodla": {"glowna": 9 * k}}
+        act.append((t, .3 + (.3 if t.hour == 18 else 0), 9 * k * (.6 if t >= first else .8)))
+        t += SLOT
+    past = {}
+    now = datetime(2026, 12, 6, 12)
+    while now < datetime(2026, 12, 20):
+        L = learn(arch, [x for x in act if now - timedelta(days=9) <= x[0] < now], now, IDS[:1], past=past, full=CLEAR, ahead=[2.5])
+        past = L.days
+        lo, hi = L.band([0], [1.0], [.5], [1.3], .3, {0: .9})
+        seen.append((L.pv_scale(.9), lo[0], hi[0], sum(L.load_bias)))
+        now += timedelta(minutes=15)
+    d = [max(abs(a[i] - b[i]) for a, b in zip(seen, seen[1:])) for i in range(4)]
+    assert max(d) < .03 and seen[0][0] == 1.0 and seen[-1][0] < .75, d
 
 
-def test_steady_error_is_corrected_fully_but_weather_noise_is_not():
-    now = datetime(2026, 12, 26, 12)
-    steady = {d: (4, {"glowna": 4}, 4 * r) for d, r in enumerate((.78, .8, .82, .8, .79, .81, .8), 1)}
-    noisy = {d: (4, {"glowna": 4}, 4 * r) for d, r in enumerate((.35, 1.6, .7, .4, 1.5, .8, .5), 1)}
-    k = lambda days: learn(*_data(days, now), now, IDS)
-    assert k(steady).pv_scale() == pytest.approx(0.8, abs=0.01)
-    L = k(noisy)
-    assert (1 - L.pv_scale()) < 0.5 * (1 - L.pv_p50)      # z odchylenia mediany zostaje mniej niż połowa
-    lo, hi = L.pv_spread()                                 # pasmo dalej obejmuje dni, które naprawdę były
-    assert lo * L.pv_scale() == pytest.approx(L.pv_p10, abs=0.01) and hi * L.pv_scale() == pytest.approx(L.pv_p90, abs=0.01)
+# ---- cały dom: plan, ekrany, awaria, aktualizacja
+def _house(sunny_days, soc_days=20):
+    """Dom z historią; Solcast na słoneczne dni zapowiada 9 kWh, a panele dają 5,4."""
+    from house import House, typical_days
+    now = datetime(2026, 12, 20, 21, tzinfo=timezone.utc)
+    halves, arch = typical_days(now, days=soc_days), {}
+    bright = {(now - timedelta(days=2 * i + 1)).date() for i in range(sunny_days)}
+    for t, (use, _) in list(halves.items()):
+        i = t.hour * 2 + t.minute // 30
+        fc = (9 if t.date() in bright else 1.5) / 9 if 20 <= i < 29 else 0.0
+        halves[t] = (use, fc * (.6 if t.date() in bright else 1))
+        arch[t.strftime("%Y-%m-%dT%H:%M")] = {"pv": fc, "zu": round(use, 4), "zrodla": {"glowna": fc}, "zrobiona": "2026-12-01T00:00"}
+    st = Store(None)
+    st.forecasts = {k: v for k, v in arch.items() if k < now.strftime("%Y-%m-%dT%H:%M")}
+    return House(halves, lambda *_: [1.0 if 20 <= i < 29 else 0.0 for i in range(48)]), now, st
 
 
-def test_blend_weights_stay_close_to_equal():
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (4, {"glowna": 4 + 1.5 * (-1) ** d, "drugie": 4 - (-1) ** d}, 4) for d in range(1, 8)}, now)
-    m = learn(arch, act, now, IDS).pv_mode
-    assert m["tryb"] == "mix" and 0.5 < m["wagi"]["drugie"] <= 0.75      # samo 1/błąd² dałoby ok. 0,9
+@pytest.mark.parametrize("n, k", [(5, 1.0), (9, None)])
+def test_whole_house_uses_the_correction_only_with_enough_sunny_days(n, k):
+    from house import check_screens, config
+    h, now, st = _house(n)
+    r, s, out = h.run(now, config(), st)
+    assert check_screens(r, s, out) == []
+    tomorrow = sum(p.slot.pv_kwh for p in r.played if p.slot.start.date() == (now + timedelta(days=1)).date())
+    assert s["nauka"]["pv_days"] == n and s["nauka"]["pv_need"] == 7
+    if k:
+        assert tomorrow == pytest.approx(9, abs=.05)
+        assert r.pv_band[0][30] == pytest.approx(r.played[30].slot.pv_kwh * .5, abs=.01)           # pasmo prosto z Solcast
+    else:
+        assert 5.4 < tomorrow < 8.2
+        assert s["noc"]["pv_zakres"][0] <= s["noc"]["pv_jutro_kwh"] <= s["noc"]["pv_zakres"][1]
+    assert len(st.learn_days) >= 18 and max(st.learn_days) == "2026-12-19"                        # aktualizacja: stare prognozy od razu w nowym zapisie
+    assert "days" not in s["nauka"]                                                                 # rok danych nie jedzie do przeglądarki
 
 
-def test_dark_days_do_not_inflate_a_sunny_day():
-    # w pochmurne dni 0,6 → 1,1 kWh (×1,8), w słoneczne trafia: jutrzejsze słońce ma zostać bez podbicia
-    now = datetime(2026, 12, 26, 12)
-    days = {d: (0.6, {"glowna": 0.6}, 1.1) for d in (1, 2, 4, 6)} | {d: (8, {"glowna": 8}, 7.8) for d in (3, 5, 7)}
-    assert learn(*_data(days, now), now).pv_scale() == pytest.approx(1.0, abs=0.05)
-
-
-def test_source_that_was_not_added_is_not_learned_from():
-    now = datetime(2026, 12, 26, 12)
-    arch, act = _data({d: (4, {"glowna": 8, "drugie": 4}, 4) for d in range(1, 8)}, now)
-    L = learn(arch, act, now, ["glowna"])
-    assert L.pv_mode is None and list(L.sources) == ["glowna"] and L.pv_scale() == pytest.approx(0.6)
-    assert learn(arch, act, now, ["nowe"]).pv_days == 0
-
-
-def test_more_sun_than_forecast_does_not_raise_tomorrow():
-    """31.12.2026: tydzień ciemnych dni ze słońcem ponad prognozę zrobił z 9,5 kWh na jutro 13 i skasował nocne ładowanie.
-    Decyzja Pawła: kilka dni to za mało. Mnożnik zostaje 1 przez cały dzień, a ekran nadal wie, że słońca było więcej."""
-    dni = {d: (f, {"glowna": f}, 1.5 * f) for d, f in {1: 2.0, 2: 1.4, 3: 4.7, 4: .9, 5: 3.1, 6: 2.2, 7: 1.8, 8: 2.0, 9: 2.4}.items()}
-    for h in range(0, 24):
-        now = datetime(2026, 12, 31, h, 25)
-        arch, act = _data(dni, now)
-        L = learn(arch, act, now, IDS[:1])
-        assert L.pv_scale() == 1.0 and L.pv_seen() > 1.2, h
-        lo, hi = L.pv_spread()
-        assert .3 <= lo <= 1.0 <= hi < 1.3                        # rozrzut też nie podnosi prognozy
-    assert L.to_dict()["pv_scale"] == 1.0 and L.to_dict()["pv_seen"] == pytest.approx(L.pv_seen())
-
-
-def test_a_forecast_that_always_promises_too_much_is_still_lowered():
-    now = datetime(2026, 12, 31, 12)
-    arch, act = _data({d: (6, {"glowna": 6}, 4.2) for d in range(1, 10)}, now)
-    L = learn(arch, act, now, IDS[:1])
-    assert L.pv_scale() == L.pv_seen() == pytest.approx(.7, abs=.03)
+def test_whole_house_with_a_damaged_file_plans_and_says_so():
+    from house import config
+    from domplan.ha.live import run_once
+    h, now, st = _house(5)
+    h.now = now
+    r = run_once(config(), h, now, archive={}, past={}, past_lost=True)
+    assert "w.learn_lost" in [k for k, _ in r.warning_keys] and r.played and r.learned.pv_scale() == 1.0
+    r = run_once(config(), h, now, archive=st.forecasts_copy(), past={"2026-12-10": {"p": 1}})
+    assert r.learned.pv_days == 5

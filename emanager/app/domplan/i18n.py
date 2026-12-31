@@ -23,6 +23,8 @@ TEXT: dict[str, dict[str, str]] = {
                   "en": "No outdoor temperature sensor – the usage model can't account for past weather"},
     "w.cloud_hist": {"pl": "Historia zachmurzenia: {have} z {need} dni – korekta PV włączy się sama, gdy HA zbierze dane (błąd PV na razie zawyżony)",
                      "en": "Cloud history: {have} of {need} days – the solar correction switches on by itself once HA has the data (solar error overstated for now)"},
+    "w.learn_lost": {"pl": "Plik z minionymi dniami, z których eManager się uczy, był uszkodzony. Nauka zaczyna od dni, które ma jeszcze Home Assistant; do tego czasu plan bierze prognozy bez poprawek. Nic nie trzeba robić.",
+                     "en": "The file with the past days eManager learns from was damaged. Learning starts again from the days Home Assistant still has; until then the plan uses the forecasts uncorrected. There is nothing you need to do."},
     "w.solcast_missing": {"pl": "Nie ma encji prognozy słońca {entity} – wybierz właściwą w Urządzenia → Pogoda i prognoza słońca",
                           "en": "Solar forecast entity {entity} not found – pick the right one in Devices → Weather and solar forecast"},
     "w.no_solcast": {"pl": "Nie dodano prognozy słońca, więc liczę ją z zachmurzenia – mniej dokładnie. Dodaj w Urządzeniach np. Open-Meteo Solar Forecast (za darmo, bez klucza)",
