@@ -102,6 +102,7 @@ TEXT: dict[str, dict[str, str]] = {
     "cand.no_grid_charge": {"en": "No grid charging", "pl": "Bez ładowania z sieci"},
     "cand.plan_early": {"en": "Use the battery earlier", "pl": "Wcześniej z baterii"},
     "cand.plan_room": {"en": "Leave room for the sun", "pl": "Miejsce na słońce"},
+    "cand.plan_robust": {"en": "Plan for every weather", "pl": "Plan na każdą pogodę"},
     # ---- scenarios
     "scen.expected": {"en": "typical", "pl": "typowy"},
     "scen.dull": {"en": "dull & busy", "pl": "pochmurny"},
@@ -150,6 +151,11 @@ TEXT: dict[str, dict[str, str]] = {
               "I change the plan only when it clearly pays, from about {need}, because the forecast shifts a little every half hour.",
         "pl": "{name} byłby ok. {saving} tańszy. Po odjęciu zużycia pamięci falownika (warte ≈{writes}) zostałoby ok. {left}. "
               "Plan zmieniam dopiero wtedy, gdy to się wyraźnie opłaca, od ok. {need}, bo prognoza co pół godziny trochę się zmienia."},
+    "r.robust": {
+        "en": "{name} would be about {saving} cheaper if the day goes exactly as forecast. I chose the plan that is cheapest on average, "
+              "because days rarely go exactly as forecast.",
+        "pl": "{name} byłby ok. {saving} tańszy, gdyby dzień był dokładnie taki jak w prognozie. Wybieram plan najtańszy średnio, "
+              "bo prognoza rzadko sprawdza się co do joty."},
     "r.current_is_best": {
         "en": "Your current inverter settings are already the best choice - nothing to change.",
         "pl": "Obecne ustawienia falownika są już najlepsze - nic nie trzeba zmieniać."},

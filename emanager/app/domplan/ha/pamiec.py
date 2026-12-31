@@ -57,6 +57,12 @@ def wiecej(cfg, control: dict | None, uzyte: int | None = None) -> bool:
     return p["wybor"] == "wiecej" and (uzyte is None or miesci(uzyte, p["limit"]))
 
 
+def czesto(cfg, control: dict | None) -> bool:
+    """Czy zapisów nie trzeba oszczędzać: trwała pamięć albo użytkownik sam wybrał największy dzienny limit."""
+    p = normal((control or {}).get("pamiec"))
+    return not ograniczona(getattr(cfg, "inverter_brand", None)) or p["wybor"] == "wiecej" and p["limit"] == max(LIMITY)
+
+
 def miesci(uzyte: int, limit: int) -> bool:
     """Czy w limicie zmieści się jeszcze jedno przestawienie okna i powrót do zwykłego?"""
     return uzyte + 2 * RAZ <= limit

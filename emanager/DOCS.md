@@ -1080,6 +1080,11 @@ After three full days the card shows what *Save more* would have saved on your o
 at that rate. If it saves nothing, the card says so. If the maker gives no limit, eManager treats the memory as limited. GivEnergy, Deye and Sunsynk are reported to
 take about a million writes, so there is nothing to choose and eManager doesn't hold back.
 
+**How the plan is made when writes need no saving** (GivEnergy, Deye, Sunsynk, or *Save more* with 20 values a day). Every charging hour is tested against
+25 versions of the weather and your usage at once, and eManager picks what is cheapest on average. On the Why tab this is *Plan for every weather*. With 8 or
+12 values a day, with a wish for the battery level, a storm reserve or battery selling, the plan is made the earlier way, from a typical, a dull and a sunny day. GivEnergy and the Deye and
+Sunsynk time programs also let the battery wait at its target until the charge hours end, so it is still full when dear hours start; the plan uses that only there.
+
 Some changes are never blocked by this choice: a full battery at a time you asked for, the storm reserve, holding the battery while the car charges, and
 selling. The extra Intelligent Go hours are used with either choice, within the daily limit.
 

@@ -632,6 +632,20 @@ def profile(brand: str, es: list[dict]):
     return None, None
 
 
+def stoi_na_celu(client, brand: str, devices: list[dict], states: dict) -> bool:
+    """Czy po dojściu do celu bateria stoi do końca godzin ładowania, a dom bierze z sieci: GivEnergy oraz programy Deye i Sunsynk.
+    Bez pewności „nie”: plan po prostu na postój nie liczy."""
+    from .drivers import controller
+    if controller(brand) == "givtcp":
+        return True
+    if brand not in ("deye_solarman", "sunsynk_kellerza"):
+        return False
+    try:
+        return profile(brand, inverter_entities(brand, devices, states, registry(client)) or [])[1] == "programy"
+    except Exception:  # noqa: BLE001 – brak listy encji nie może zatrzymać planu
+        return False
+
+
 def covered(name: str, es, states):
     """→ funkcja(minuta doby): czy falownik przy OBECNYCH ustawieniach ładuje wtedy z sieci. None = marka „na żądanie”
     (Huawei, Sigenergy, SolarEdge) – tam nie ma okna, jest tylko start i stop."""

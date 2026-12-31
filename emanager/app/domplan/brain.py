@@ -88,7 +88,7 @@ class Scenario:
 
 @dataclass
 class Candidate:
-    key: str            # plan_expected | plan_cautious | plan_bold | current_settings | no_grid_charge | plan_early | plan_room
+    key: str            # plan_expected | plan_cautious | plan_bold | current_settings | no_grid_charge | plan_early | plan_room | plan_robust
     plan: list[SlotPlan]
     blocked: object = None          # własne okno blokady rozładowania (plan_early); None = okno z falownika
     window: tuple | None = None     # (start, koniec) okna ładowania, które ta opcja potrzebuje (plan_early)
@@ -130,6 +130,8 @@ class Brain:
         self.tou_window: tuple | None = None
         # okno w falowniku i tak przestawia się kilka razy na dobę (okna.py): „obecne ustawienia” nie są wtedy darmowe
         self.moving = False
+        self.stanie = False             # falownik trzyma baterię na celu do końca godzin ładowania
+        self.odporny = False            # ładowanie wolno zaczynać często: plan liczony na wszystkich przyszłościach naraz (odporny.py)
 
     # Zmiana wybranego wariantu dopiero, gdy nowy jest lepszy o tyle pensów na 48 h (tyle samo co apply.FLAP_MIN_P: mniejszej
     # oszczędności Sterowanie i tak nie zapisuje). Przy 3 p prawie równe warianty zamieniały się co godzinę, a z nimi
@@ -240,6 +242,14 @@ class Brain:
                 seen.add(sig)
                 unique.append(c)
         return unique
+
+    def _robust(self, exp: list[Slot], ens: list, soc: float, state: BatteryState) -> Candidate | None:
+        """Plan odporny na pomyłki prognozy. Życzeń co do poziomu baterii i sprzedaży nie zna: wtedy zostają zwykłe plany."""
+        if not (self.odporny and self.moving and ens) or self.cfg.requirements or self.cfg.export_allowed and any(map(self.cfg.export_allowed, exp)):
+            return None
+        from .odporny import plan_odporny
+        p = plan_odporny(self.site, exp, ens, soc, self.cfg, state, RISK_LAMBDA[self.risk] - RISK_LAMBDA["balanced"] if self.risk == "cautious" else 0.0, self.stanie)
+        return Candidate("plan_robust", p) if p else None
 
     ROOM = (.95, .9, .85, .8, .7, .6, .5)
 
@@ -377,6 +387,8 @@ class Brain:
         cands = self.candidates(scen, soc, state, window_open)
         lam = RISK_LAMBDA[self.risk]
         ens = self.ensemble(expected, load_lo, load_hi, solar_rel_err)
+        if (robust := self._robust(expected, ens, soc, state)) is not None:
+            cands.append(robust)
         evals = []
         for c in cands:
             costs, writes, wear, short = {}, 0.0, 0.0, 0.0
@@ -426,8 +438,10 @@ class Brain:
             pairs = [(e, c) for e, c in zip(evals, cands) if c.key != "plan_room" or e is keep]
             evals, cands = [e for e, _ in pairs], [c for _, c in pairs]
         # lowest score wins; on a (near) tie prefer changing nothing, then the simplest plan
-        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early", "plan_room"]
-        evals.sort(key=lambda e: (round(e.score), order.index(e.key)))
+        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early", "plan_room", "plan_robust"]
+        # plan odporny już sam porównał wszystkie ruchy we wszystkich przyszłościach i w ciągu dnia dopasowuje się do tego, co się
+        # dzieje; tu jest widać tylko jego pierwszy przebieg, więc ta ocena byłaby dla niego zaniżona
+        evals.sort(key=lambda e: (e.key != "plan_robust", round(e.score), order.index(e.key)))
         chosen = next(c for c in cands if c.key == evals[0].key)
         self.last_key = chosen.key
 
@@ -441,11 +455,13 @@ class Brain:
         distinct = [e for e in evals[1:]
                     if abs(e.expected - best.expected) > 0.5 or abs(e.worst - best.worst) > 0.5]
         if distinct:
-            runner = distinct[0]
+            runner = min(distinct, key=lambda e: e.score) if best.key == "plan_robust" else distinct[0]
             reasons.append(("vs", {"name": runner.key, "diff": runner.score - best.score,
                                    "exp_diff": runner.expected - best.expected,
                                    "worst_diff": runner.worst - best.worst}))
-            if runner.expected < best.expected - 0.5:
+            if runner.expected < best.expected - 0.5 and best.key == "plan_robust":
+                reasons.append(("robust", {"name": runner.key, "saving": best.expected - runner.expected}))
+            elif runner.expected < best.expected - 0.5:
                 # tańszy w typowym dniu, a jednak przegrał: wyjaśnij dlaczego (zapisy / ryzyko)
                 left = best.expected - runner.expected - (runner.writes_p - best.writes_p)      # co zostaje po odjęciu zapisów
                 key = "not_ready" if runner.short_p > best.short_p + 1 else "not_worth" if runner.worst > best.worst + 0.5 else "not_worth_switch" if left > 0.5 else "not_worth_writes"

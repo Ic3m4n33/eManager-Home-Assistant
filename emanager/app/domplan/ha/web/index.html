@@ -897,6 +897,7 @@ const T = {
   dearer:"drożej", cheaper:"taniej", same_cost:"tyle samo",
   o_plan_expected:"Dopasowany do najbardziej prawdopodobnej pogody i zużycia.",
   o_plan_cautious:"Zakłada pochmurny dzień i większe zużycie – więcej zapasu w baterii.",
+  o_plan_robust:"Sprawdza każdą godzinę ładowania na wszystkich wersjach pogody naraz i wybiera to, co średnio wychodzi najtaniej.",
   o_plan_bold:"Zakłada słońce i mniejsze zużycie – mniej ładowania z sieci.",
   o_current_settings:"Nic nie zmieniamy – falownik działa tak jak teraz.",
   o_no_grid_charge:"Bateria ładuje się tylko ze słońca.",
@@ -1353,6 +1354,7 @@ const T = {
   dearer:"more", cheaper:"less", same_cost:"same cost",
   o_plan_expected:"Fitted to the most likely weather and use.",
   o_plan_cautious:"Assumes a dull, busy day – keeps more in the battery.",
+  o_plan_robust:"Tests every charging hour against all the weather versions at once and picks what is cheapest on average.",
   o_plan_bold:"Assumes sun and lower use – less grid charging.",
   o_current_settings:"Change nothing – the inverter works as it does now.",
   o_no_grid_charge:"The battery charges from solar only.",
@@ -4979,7 +4981,7 @@ function viewWhy() {
       ${cell(tr("opt_night"), x.noc_proc === null || x.noc_proc === undefined ? "—" : num(x.noc_proc) + "%")}${cell(tr("opt_exp"), esc(money(x.oczekiwany_p)))}${cell(cap1(tr("worst")), esc(money(x.najgorszy_p)))}
       <div class="x">${howTo(x)}</div></div>`).join("");
   // z powodów mózgu tylko te, których nie ma w tabeli (tańszy sposób przegrał, kończy się olej)
-  const ks = dc.powody_klucze || [], notes = (L(dc.powody) || []).filter((t, i) => ["not_worth", "not_worth_writes", "not_worth_switch", "oil_low"].includes(ks[i]));
+  const ks = dc.powody_klucze || [], notes = (L(dc.powody) || []).filter((t, i) => ["not_worth", "not_worth_writes", "not_worth_switch", "robust", "oil_low"].includes(ks[i]));
   const sc = dc.warianty.map((w) => `<div class="htile"><div class="label" style="display:flex;align-items:center;gap:6px">${icon(w.klucz === "sunny" ? "sun" : w.klucz === "dull" ? "cloud" : "gauge", 16)}${esc(cap1(L(w.nazwa)))}</div>
       <div class="row"><span class="muted small">${esc(tr("dt_pv"))}</span><b>${num(w.pv_kwh, 1)} kWh</b></div><div class="row" style="padding-bottom:0"><span class="muted small">${esc(tr("dt_use"))}</span><b>${num(w.zu_kwh, 1)} kWh</b></div></div>`).join("");
   const g = tr("g").map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("");

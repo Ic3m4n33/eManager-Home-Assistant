@@ -34,7 +34,7 @@ def _key(t: datetime) -> str:
 
 class Replayer:
     def __init__(self, cfg, archive: dict, actual: list, soc_hist: list, inv_changes: dict, solar_err: float = 0.2,
-                 pv_spread=None, toczone: bool = False, chron: bool = False):
+                 pv_spread=None, toczone: bool = False, chron: bool = False, czesto: bool = False, stanie: bool = False):
         self.cfg = cfg
         self.cap = cfg.battery_kwh
         from .capacity import power_limits, wear_p_per_kwh
@@ -53,7 +53,8 @@ class Replayer:
         wo = lambda s: in_window(s.start.time(), *self.win)  # noqa: E731
         self.window_open = wo
         self.toczone = toczone                      # taryfa z kilkoma tanimi porami: okno jedzie za planem (okna.py), jak na żywo
-        self.pcfg = plan_cfg() if toczone else \
+        self.odporny, self.stanie = toczone and czesto, stanie
+        self.pcfg = plan_cfg(czesto) if toczone else \
             PlannerConfig(normal_blocks_discharge=wo, export_allowed=lambda s: False,          # powtórka bez sprzedaży z baterii (ustawienie mogło być wtedy inne)
                                   extra_entry_penalty=lambda s, st: (1000.0 if chron else 8.0) if st is BatteryState.CHARGE and not wo(s) else 0.0)
         self.solis = replace(self.pcfg, normal_blocks_discharge=wo, hold_allowed=None, full_power=False)       # „zawsze do 100%”: okno stoi w tanich godzinach
@@ -124,7 +125,7 @@ class Replayer:
     def emanager(self, slots: list[Slot], d0: datetime, soc0: float, risk: str, every: int = 2) -> tuple[float, int] | None:
         """Decyzja co `every` sloty (domyślnie co godzinę) na prognozie z tamtej chwili."""
         b = Brain(self.site, self.pcfg, HotWaterSpec(), risk=risk)
-        b.pv_spread, b.moving = self.pv_spread, self.toczone
+        b.pv_spread, b.moving, b.odporny, b.stanie = self.pv_spread, self.toczone, self.odporny, self.stanie
         if self.toczone:
             b.SWITCH_COST_P = ZMIANA_P
         ad = ReadOnlyHAAdapter({}, self.win)

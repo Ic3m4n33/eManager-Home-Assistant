@@ -121,7 +121,8 @@ def test_window_follows_the_plan_and_saves(nazwa):
     assert all(s["okna_toczone"] for s in h.snaps)
     assert p < old - 20                                                    # w dobę wyraźnie taniej
     assert store.control_copy()["tryb"] == "sterowanie"                    # wykrywanie pętli się nie włączyło
-    assert len(okna_h(h)) <= 9 and len(h.calls) <= 30
+    dni = [sum(c[0].date() == d for c in h.calls) for d in {c[0].date() for c in h.calls}]
+    assert len(okna_h(h)) <= 12 and max(dni) <= 20                          # wybrany dzienny limit
     assert not any((s["zmiany"] or (s["zmiany_przed"] or {}).get("zmiany")) for s in h.snaps)      # nic do ręcznego ustawienia
 
 
@@ -291,6 +292,7 @@ def test_brands_with_their_own_driver_plan_every_cheap_period():
     """Deye i podobne: plan ma te same zasady co przy przestawianym oknie, bo taki falownik też ładuje tylko w godzinach z planu."""
     deye, solis = _plan("deye_solarman", "chron"), _plan("solis_modbus", "wiecej")
     assert deye.za_planem and not deye.okna_toczone and solis.za_planem and solis.okna_toczone
+    assert _plan("givenergy_givtcp", "chron").stanie and deye.czesto and deye.decision.chosen.key == "plan_robust" and not solis.stanie
     assert _ladowania(deye) >= 2 and _ladowania(solis) >= 2
     assert not any(p.state.value == "hold" for p in deye.decision.chosen.plan)      # tego sterownik nie wykona, więc plan na to nie liczy
     # bez sterowania i przy ochronie pamięci nic się nie zmienia

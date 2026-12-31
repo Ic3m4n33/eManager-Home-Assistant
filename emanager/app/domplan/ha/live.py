@@ -127,6 +127,8 @@ class LiveResult:
     okna_zyczenie: bool = False                         # okno jedzie za planem, bo prosił o to użytkownik (zamiary, zapas)
     kilka_por: bool = False                             # taryfa ma więcej niż jedną tanią porę na dobę
     za_planem: bool = False                             # ładowanie w każdej taniej porze: przestawiane okno albo własny sterownik falownika
+    stanie: bool = False                                # falownik trzyma baterię na celu do końca godzin ładowania
+    czesto: bool = False                                # za_planem, a zapisów nie trzeba oszczędzać (pamiec.czesto)
     okna_toczone: bool = False                          # okno w falowniku przestawiane za planem kilka razy na dobę (okna.py)
     intents: dict | None = None                         # zamiary domowników w planie: wyjazd, bateria na godzinę, sprzęty (zamiary.py)
     octopus: dict | None = None                         # dodatkowe tanie godziny i sesje Octopus (octopus_dod.py)
@@ -506,7 +508,8 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     # Falowniki z własnym sterownikiem też ładują tylko w godzinach z planu, a potem bateria zasila dom, także w taniej porze.
     # Przy kilku tanich porach plan ma więc te same zasady co przy przestawianym oknie, a nie zasady okna, które stoi w miejscu.
     za_planem = toczone or bool(own and steruje and kilka and wolno)
-    pcfg = OK.plan_cfg(requirements=wymogi) if za_planem else \
+    czesto = za_planem and PA.czesto(cfg, ctl)              # zapisów nie trzeba oszczędzać → plan odporny na pomyłki prognozy (odporny.py)
+    pcfg = OK.plan_cfg(czesto, requirements=wymogi) if za_planem else \
         PlannerConfig(normal_blocks_discharge=adapter.normal_blocks_discharge,
                       export_allowed=lambda s: False,         # sprzedaż tylko wtedy, gdy eManager naprawdę ją wykona (niżej)
                       extra_entry_penalty=kara, requirements=wymogi)
@@ -523,7 +526,9 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     brain = Brain(site, pcfg, hw, risk=risk)
     brain.last_key = previous
     if za_planem:                                          # ładowanie i tak się przestawia, a drobnych zmian pilnuje zapisy.settle
-        brain.SWITCH_COST_P, brain.moving = OK.ZMIANA_P, True
+        brain.SWITCH_COST_P, brain.moving, brain.odporny = OK.ZMIANA_P, True, czesto
+        from . import sterowniki as SW
+        brain.stanie = czesto and SW.stoi_na_celu(client, getattr(cfg, "inverter_brand", None), devices or [], states)
     if adapter.view.charge_start is not None and adapter.view.charge_end is not None:
         # okno ładowania z falownika → mózg liczy też opcję „wcześniej z baterii” (krótsze okno)
         brain.tou_window = adapter.view.window(cfg.cheap_window)
@@ -724,7 +729,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
                      inverter_status=(states.get((E.inverter or {}).get("status_falownika") or "") or {}).get("state"),
-                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, za_planem=za_planem, kilka_por=kilka and not (octo and octo.get("tanie")), okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
+                     dom_szczyt_w=szczyt_w, water_control=water_ctrl, heat_states=states, sale=sale, auto_plan=auto_plan, auto_plany=auto_plany, pump_plan=pump_plan, okna_toczone=toczone, za_planem=za_planem, czesto=czesto, stanie=brain.stanie, kilka_por=kilka and not (octo and octo.get("tanie")), okna_zyczenie=zyczy, taper=taper, moc_w=moc_w, octopus=octo, storm=storm, tariff=znana, price_fc=ceny_pr, intents=zam_view, intents_state=zam, obwody=obw, tz=tz, nadmiar=nadmiar,
                      osobno=osobno, polozenie=(lat, lon, str(tz)))
     if publish:
         _publish(client, cfg, res, mode)
@@ -1731,14 +1736,14 @@ class Runner:
         cfg = replace(cfg, battery_taper=getattr(r, "taper", ()), battery_moc_w=getattr(r, "moc_w", None))
         args = (cfg, self.store.forecasts_copy(), list(r.actual), list(r.soc_hist), dict(r.inv_changes),
                 r.solar_err, r.learned.pv_spread() if r.learned else None)
-        toczone, chron = bool(r.za_planem), self._chroni(r)
+        toczone, chron, czesto = bool(r.za_planem), self._chroni(r), bool(r.czesto)
         now = r.now
 
         def work():
             self.store.replay_running = True
             t0 = _time.monotonic()
             try:
-                out = Replayer(*args, toczone=toczone, chron=chron).run(now)
+                out = Replayer(*args, toczone=toczone, chron=chron, czesto=czesto, stanie=bool(r.stanie)).run(now)
                 if getattr(r, "kilka_por", False) and PA.ograniczona(getattr(cfg, "inverter_brand", None)) and controller(getattr(cfg, "inverter_brand", None)) is None:
                     out["pamiec"] = pamiec(args, toczone, out, now)      # ile dałoby więcej zapisów, na danych tego domu
                 self.store.set_replay(out)
