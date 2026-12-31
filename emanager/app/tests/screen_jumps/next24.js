@@ -4,16 +4,19 @@ const {chromium} = require(process.env.PLAYWRIGHT || "playwright");
 const [, , URL_] = process.argv, bad = [];
 const SIZES = {telefon: [390, 844], tablet: [1180, 820]};
 const n = (x) => parseFloat(String(x).replace(/[^0-9.\-−]/g, "").replace("−", "-"));
+const polowa = (w) => w.plan.findIndex((p, i) => i > 18 && p.t.slice(14, 16) === "30");      // druga połowa godziny
 // co zmienić w planie, zanim zobaczy go strona
 const CASES = {
   zwykly: () => {},
   // ładowanie tylko w drugiej połowie godziny: stary wykres brał co drugą półgodzinę i by je zgubił
-  pol_godziny: (w) => { w.plan.forEach((p) => { p.stan = "normal"; }); w.plan[21].stan = "charge"; w.plan[21].import = 1.6; w.plan[25].stan = "export"; w.plan[25].eksport = 1.1; w.plan[25].cena_eks = 15; },
+  pol_godziny: (w) => { w.plan.forEach((p) => { p.stan = "normal"; }); w.plan[polowa(w)].stan = "charge"; w.plan[polowa(w)].import = 1.6; w.plan[polowa(w) + 4].stan = "export"; w.plan[polowa(w) + 4].eksport = 1.1; w.plan[polowa(w) + 4].cena_eks = 15; },
   auto: (w) => { const od = w.plan[6].t, poza = w.plan[60].t; w.auto_plan = {wykonuje: true, do: poza, potrzeba_kwh: 9, koszt_p: 400, zabraknie_kwh: 0, godziny: [{od, do: w.plan[8].t, kwh: 6, koszt_p: 300, skad: "siec"}, {od: poza, do: w.plan[62].t, kwh: 3, koszt_p: 100, skad: "siec"}]}; },
   auto_bez_sterowania: (w) => { w.auto_plan = {wykonuje: false, do: w.plan[9].t, potrzeba_kwh: 9, koszt_p: 300, zabraknie_kwh: 0, godziny: [{od: w.plan[6].t, do: w.plan[8].t, kwh: 6, koszt_p: 300, skad: "siec"}]}; },
   krotki: (w) => { w.plan = w.plan.slice(0, 11); },
   bateria_wylaczona: (w) => { w.plan.forEach((p) => { p.stan = "off"; }); },
   bez_ceny_sprzedazy: (w) => { w.plan.forEach((p) => { delete p.cena_eks; }); },
+  od_wpol: (w) => { w.plan = w.plan.slice(parseInt(w.plan[0].t.slice(14, 16)) === 30 ? 0 : 1); },
+  od_pelnej: (w) => { w.plan = w.plan.slice(parseInt(w.plan[0].t.slice(14, 16)) === 30 ? 1 : 0); },
   pusty: (w) => { w.plan = []; },
   stary: (w, x) => { x.status.blad = {czas: w.czas, tekst: {pl: "brak odczytu", en: "no reading"}}; },
 };
@@ -39,8 +42,11 @@ async function one(b, size, name) {
     return [...t.tBodies[0].rows].slice(0, 48).map((r) => Object.fromEntries([...r.cells].map((c, i) => [h[i], c.textContent.trim()]))); });
   const k = Object.keys(rows[0]), col = (q) => k.find((x) => q.test(x)), T = col(/^Time/), S = col(/^Battery/), PV = col(/^PV/), U = col(/^(House use|Use|Usage).*kWh/i), G = col(/^(From|Grid)/), E = col(/^(To|Export|Sold)/), C = col(/kWh$/) && k[k.length - 1];
   if (![T, S, PV, U, G, E, C].every(Boolean)) { say(`nieznane kolumny: ${k}`); return p.close(); }
-  if (now.slupki.length !== Math.ceil(rows.length / 2)) say(`słupków ${now.slupki.length}, półgodzin ${rows.length}`);
-  now.slupki.forEach((s, i) => { const a = rows[2 * i], c = rows[2 * i + 1] || a, st = [a, c].map((r) => r[S].replace("● ", ""));
+  // półgodziny z tabeli zebrane w pełne godziny: „tomorrow 01:00” i „tomorrow 01:30” to jeden słupek
+  const hours = [...rows.reduce((m2, r) => { const h = r[T].slice(0, -3); m2.set(h, [...(m2.get(h) || []), r]); return m2; }, new Map()).values()];
+  if (now.slupki.length !== hours.length) say(`słupków ${now.slupki.length}, godzin ${hours.length}`);
+  now.slupki.forEach((s, i) => { const a = hours[i][0], st = hours[i].map((r) => r[S].replace("● ", ""));
+    if (hours[i].some((r) => n(r[C]) < 20) !== s.tani) say(`${s.t}: kreska taniego prądu ${s.tani}, a cena w Planie ${hours[i].map((r) => r[C])}`);
     const want = st.includes("Grid charging") ? "Grid charging" : st.includes("Export") ? "Export" : st[0];
     if (!a[T].endsWith(s.t) || a["%"] !== s.proc || want !== s.stan) say(`${s.t}: ${s.proc} ${s.stan}, a Plan: ${a[T]} ${a["%"]} ${want}`); });
   const sum = (q) => rows.reduce((x, r) => x + n(r[q]), 0), near = (co, a, b2, d) => { if (!(Math.abs(a - b2) <= d)) say(`${co}: na Teraz ${a}, w Planie ${b2.toFixed(2)}`); };

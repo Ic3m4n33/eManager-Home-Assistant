@@ -2233,7 +2233,9 @@ function isFault(st) { return !!st && /fault|error|alarm|fail|protect|błąd|bla
 // Kolor bierze obie połowy godziny, żeby półgodzinne ładowanie albo sprzedaż nie znikły między słupkami.
 function hoursCard(d) {
   const day = (d.plan || []).slice(0, 48); if (!day.length) return "";
-  const bars = day.filter((p, i) => i % 2 === 0).map((p, i) => { const both = [p, day[2 * i + 1] || p]; return {...p, stan: (both.find((q) => q.stan === "charge") || both.find((q) => q.stan === "export") || p).stan}; });
+  // słupki idą pełnymi godzinami, jak tani prąd: gdy plan zaczyna się o wpół do, pierwszy słupek to samo pół godziny
+  const bars = []; day.forEach((p) => { const t = parseT(p.t), last = bars[bars.length - 1]; if (last && t.getMinutes() >= 30 && parseT(last[0].t).getHours() === t.getHours()) last.push(p); else bars.push([p]); });
+  bars.forEach((h, i) => { bars[i] = {...h[0], tanie: h.some((q) => q.tanie), stan: (h.find((q) => q.stan === "charge") || h.find((q) => q.stan === "export") || h[0]).stan}; });
   const hrs = bars.map((p) => { const t = parseT(p.t);
     return `<div class="c ${p.tanie ? "cheap" : ""}" title="${hm(t)} · ${num(p.bateria)}% · ${esc(tr("st_" + p.stan))}"><span class="p">${num(p.bateria)}%</span>
       <div class="w"><i style="height:${Math.max(3, p.bateria)}%;background:${st(p.stan).c}"></i></div><div class="l"></div><span class="t${t.getHours() === 0 ? " tom" : ""}">${hm(t)}</span></div>`; }).join("");
@@ -2245,7 +2247,7 @@ function hoursCard(d) {
   return `<section class="card s12" id="h24card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
       <div><h2>${esc(tr("hours"))}</h2><p class="lead" style="margin:0">${esc(tr("hours_lead"))}</p></div>
       <div class="h24sum">${sums.map(([l, v]) => `<div><div class="label">${esc(l)}</div><div class="big" style="font-size:24px">${v}</div></div>`).join("")}</div></div>
-      <div class="h24">${hrs}</div>
+      <div class="h24" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">${hrs}</div>
       <div class="legend">${[...new Set(bars.map((p) => p.stan))].map((k) => `<span><i style="background:${st(k).c}"></i>${esc(tr("lg_" + k))}</span>`).join("")}<span><i style="background:var(--green);height:3px;border-radius:2px;vertical-align:3px"></i>${esc(tr("lg_cheap"))}</span></div></section>`;
 }
 
