@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.39.2
+**The plan weighs charging on both nights**
+
+- **Both nights in the plan can charge to part of the battery.** Before, the plan compared "charge to 50 to 95% tonight" only together with a full charge the night after. That made it look dear, so with a sunny forecast the plan could show no grid charging for 48 hours, although charging both nights to about 60% was cheaper. The night after now gets its own level, and every option for tonight is compared with the same next night.
+- **A cloudy day counts more.** When two plans cost about the same, the one that costs clearly less if the sun doesn't come wins, even if the other was already chosen. The *Bold* risk setting, which *Automatic* can choose, no longer ignores the bad day completely.
+- Tariffs with several cheap periods, where eManager moves the charging hours, plan as before, except that *Bold* also counts the bad day a little.
+
 ## 0.39.1
 **Night charging is back in the plan**
 
