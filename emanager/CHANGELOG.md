@@ -7,6 +7,11 @@
 - **A cloudy day counts more.** When two plans cost about the same, the one that costs clearly less if the sun doesn't come wins, even if the other was already chosen. The *Bold* risk setting, which *Automatic* can choose, no longer ignores the bad day completely.
 - Tariffs with several cheap periods, where eManager moves the charging hours, plan as before, except that *Bold* also counts the bad day a little.
 
+**Time and date fields**
+
+- **On iPad and iPhone** time and date fields no longer run over the field beside them: Plan, tariff rates, tariff comparison, car and notifications.
+- **On narrow phones** the clock icon no longer covers the minutes in the tariff rates.
+
 ## 0.39.1
 **Night charging is back in the plan**
 
