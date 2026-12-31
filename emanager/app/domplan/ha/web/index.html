@@ -98,6 +98,7 @@ a.btn{text-decoration:none}
 .small{font-size:13px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--sep)}
 .row:first-of-type{border-top:0}
+.row.near{justify-content:flex-start;flex-wrap:wrap;gap:2px 10px}      /* wartość tuż za opisem, nie na drugim końcu karty */
 .nfacts{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;margin-top:10px}
 .nfacts>div{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:12px;background:var(--fill2);min-width:0}
 .nfacts span{font-size:11.5px;color:var(--text3)} .nfacts>div{justify-content:space-between}
@@ -2116,8 +2117,8 @@ function bindBackup() {
 // ---- przycisk „Zastosuj”: zapis do falownika tylko po potwierdzeniu; stan w S.ap (przetrwa odświeżenie widoku)
 const AP_TONE = {juz: "var(--text2)", wyslane: "var(--blue)", potwierdzone: "var(--green)", niepotwierdzone: "var(--orange)", blad: "var(--red)", zewnetrzna: "var(--text2)"};
 function apRows(e) {
-  return (e.zmiany || []).map((r) => `<div class="row"><span>${esc(L(r.co))}</span><span class="small" style="text-align:right">
-    <span class="muted" style="white-space:nowrap">${esc(r.bylo ?? "?")} → <b style="color:var(--text)">${esc(r.ustaw)}</b></span><br>
+  return (e.zmiany || []).map((r) => `<div class="row near"><span>${esc(L(r.co))}</span><span class="small">
+    <span class="muted" style="white-space:nowrap">${esc(r.bylo ?? "?")} → <b style="color:var(--text)">${esc(r.ustaw)}</b></span> ·
     <span style="color:${AP_TONE[r.stan] || "var(--text2)"}">${esc(tr("ap_s_" + r.stan))}${r.blad ? ` (${esc(r.blad)})` : ""}</span></span></div>`).join("");
 }
 function applyBox(d, can) {
@@ -2153,7 +2154,7 @@ function outsideBox() {
       : ["wraca", "licze"].includes(x.typ) ? (x.typ === "wraca" ? [b("zostaw", "zc_keep")] : [])
       : [undo ? b("przywroc", "zc_restore", false, {v: val(x, x.bylo)}) : "", x.typ === "roznica" && x.mala ? b("plan", "zc_back") : "", b("ok", "zc_ok")];
     return `<div class="zc${ask || x.typ === "spor" ? " ask" : ""}"><b>${esc(tr(ask ? (x.drugie ? "zc_q2" : "zc_q") : "zc_t", {t: hm(parseT(x.termin))}))}</b>
-      <div class="row"><span>${esc(L(x.co))}</span><span style="text-align:right"><span class="muted" style="white-space:nowrap">${esc(val(x, x.bylo))} →</span> <b style="white-space:nowrap">${esc(val(x, x.jest))}</b></span></div>
+      <div class="row near"><span>${esc(L(x.co))}</span><span><span class="muted" style="white-space:nowrap">${esc(val(x, x.bylo))} →</span> <b style="white-space:nowrap">${esc(val(x, x.jest))}</b></span></div>
       <p class="small">${esc(conf ? tr("zc_restore_q", {v: val(x, x.bylo)}) : why)}</p><p class="muted small">${ask ? esc(tr("zc_t")) + ". " : ""}${esc(tr("zc_seen", {t: when(parseT(x.czas))}))}</p>
       ${btns.join("") ? `<div class="zb">${btns.join("")}</div>` : ""}</div>`; }).join("");
 }
@@ -2308,13 +2309,13 @@ function viewNow() {
   const autoDoes = (c) => (c.klucz === "chg.window" && (c.powinno === cwTxt || earlyEnd(c.powinno)))
     || c.klucz === "chg.tou_zero" || c.klucz === "chg.tou_current";
   const autoFix = modeNow() === "sterowanie" && apList.length && apList.every(autoDoes);
-  const row = (c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted" style="white-space:nowrap">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`;
+  const row = (c) => `<div class="row near"><span>${esc(L(c.co))}</span><span class="muted" style="white-space:nowrap">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`;
   // doradca: teraz nic, ale PRZED nocą trzeba coś ustawić w falowniku (eManager tego nie zrobi sam)
   const before = !ch.length && pz && (pz.zmiany || []).length
     ? `<div style="display:flex;gap:12px;align-items:center"><div style="width:40px;height:40px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--orange) 18%,transparent);color:var(--orange);display:grid;place-items:center">${icon("warn", 22)}</div>
        <div><h2 style="margin:0">${esc(pz.czas <= d.czas ? tr("inv_now_t") : tr("inv_before", {t: hm(parseT(pz.czas))}))}</h2><div class="muted small">${esc(tr(autoFix ? "inv_auto_lead" : "inv_before_lead"))}</div></div></div>`
       + `<div style="margin-top:10px">${pz.zmiany.map(row).join("")}</div>`
-      + (save && save > 0.5 ? `<div class="row"><span class="muted">${esc(tr("inv_before_worth"))}</span><b>${money(save)}</b></div>` : "")
+      + (save && save > 0.5 ? `<div class="row near"><span class="muted">${esc(tr("inv_before_worth"))}</span><b>${money(save)}</b></div>` : "")
     : "";
   const lw = (S.status || {}).ostatni_zapis, lwT = lw && parseT(lw.czas);
   const lastRow = lw && lwT && Date.now() - lwT.getTime() < 86400000
@@ -5090,9 +5091,9 @@ function riskText(d) {
 function howTo(x) {
   const line = (t) => `<div class="row"><span class="muted">${esc(t)}</span></div>`;
   if (x.klucz === "current_settings") return "";                 // opis obok już mówi: nic nie zmieniamy
-  const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
+  const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row near"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
     : [line(tr("how_same"))];
-  if (x.zapisy_p > 0.05) items.push(`<div class="row"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
+  if (x.zapisy_p > 0.05) items.push(`<div class="row near"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
   return `<details class="how" data-id="how-${x.klucz}"><summary>${esc(tr(x.wybrana ? "how_t_chosen" : "how_t"))}</summary><div style="margin-top:4px">${items.join("")}</div></details>`;
 }
 // Uzasadnienie nocy: widełki pogody, ile doda słońce, dokąd dojdzie bateria i co znaczy okno w falowniku
