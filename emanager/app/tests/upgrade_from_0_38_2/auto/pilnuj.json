@@ -1,0 +1,1 @@
+{"marka":null,"baza":{"tryby":{"encje":["sensor.tryb"],"wart":"35: Self-Use + TOU"},"okno":{"encje":["number.sh","number.sm","number.eh","number.em"],"wart":"01:00–08:00"},"prad_tou":{"encje":["number.a"],"wart":62.5},"max_rozl":{"encje":["number.d"],"wart":0.0},"prad_rozl_tou":{"encje":["number.i_maksymalny_prad_rozladowania_tou"],"wart":50.0}},"kandydat":{},"sprawy":{}}

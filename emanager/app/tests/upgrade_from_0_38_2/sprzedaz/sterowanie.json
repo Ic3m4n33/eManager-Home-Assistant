@@ -1,0 +1,1 @@
+{"ustawienia":{"tryb":"sterowanie","urzadzenia":{"falownik":true,"ev":true},"przycisk":true,"sprzedaz":{"tryb":"sterowanie","min_soc":50},"od_zapisu":null,"limit_dzienny":6,"nadwyzka":{"tryb":"sterowanie","kolejnosc":"auto","prog_baterii":60},"tryby":{"ev":"inteligentny"},"pompa":{"tryb":"reczny"}},"proba":[]}

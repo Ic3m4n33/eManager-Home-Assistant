@@ -208,7 +208,10 @@ def step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now:
         r = _step(client, widok(store, devices, d), cfg, [d, *reszta], states, f, now, notice, selling, share)
         out = r if d is cars[0] else out
         w = next((x.get("w") or 0 for x in flow.get("urzadzenia") or [] if x.get("id") == d["id"]), 0) or 0
-        zajete += max(0.0, ((r or {}).get("prad") or 0) * V - w)
+        faz, znane = LA.fazy(d, widok(store, devices, d).ev_copy())
+        zajete += max(0.0, ((r or {}).get("prad") or 0) * V * faz - w)
+        if not znane and (r or {}).get("stan") == "slonce":           # to auto na razie sprawdza, ile bierze: reszta słońca czeka na nie, a nie na następne
+            zajete = max(zajete, (solar_surplus_w(f, w) or 0.0) - w)
     return out
 
 
@@ -232,7 +235,8 @@ def _bez_lacznosci(client, store, cfg, d, states, ev, flow, now, notice, dry) ->
     if not L:
         L = {"od": now.isoformat(timespec="seconds"), "w": ost.get("w") or 0, "auto": bool(ost.get("auto"))}
         if L["w"] and LA.prad(d, states) is not None:                # ładowarka straciła swoją chmurę i sama dobiera prąd: liczymy tyle, ile to auto potrafi wziąć
-            L["w"] = max(L["w"], round(min(LA.max_a(d, states) * V, ev.get("moc_max_w") or LA.max_a(d, states) * V)))
+            calosc = LA.max_a(d, states) * V * LA.fazy(d, ev)[0]
+            L["w"] = max(L["w"], round(min(calosc, ev.get("moc_max_w") or calosc)))
     if L["w"]:                                                       # dom bierze dużo mniej niż samo auto: ono już nie ładuje
         dom = _num(flow.get("dom")) if flow.get("dom_znany", True) and not flow.get("zaciety") else None
         L["bez"] = L.get("bez", 0) + 1 if dom is not None and dom < 0.7 * L["w"] else 0
@@ -334,6 +338,8 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     car_w = next((x.get("w") or 0 for x in flow.get("urzadzenia") or [] if x.get("id") == d.get("id")), 0) or 0
     store.ev_update(**AP.sesja(ev, E, states, car_w, status, now))
     if not connected:
+        if (ev.get("fazy") or {}).get("pewne"):                       # następne może być inne auto
+            store.ev_update(fazy={**ev["fazy"], "pewne": False, "a": 0})
         _release_hold(client, store, cfg, ev, now, notice)
         store.ev_update(stan="brak_auta", prad=None, ostatni={"auto": False, "w": 0})
         return {"stan": "brak_auta"}
@@ -349,6 +355,10 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     if flow.get("bez_licznika") and _inne_laduja(store, flow, d.get("id")):       # nie widać, ile bierze dom: drugie auto czeka na pierwsze, żeby dwa razy 6 A nie zajęło tego samego miejsca
         head -= MIN_A
     min_a, teraz_a = LA.min_a(d, states), LA.prad(d, states)
+    if nowe := LA.poznaj_fazy(d, ev, teraz_a, car_w, now):
+        store.ev_update(fazy=nowe)
+        ev = store.ev_copy()
+    faz, znane = LA.fazy(d, ev)                                      # słońce liczymy w watach, a ładowarka chce amperów na fazę
     # po poleceniu moc auta z chmury bywa jeszcze stara (0 W), a licznik już je widzi: to nie jest nowe zużycie domu, więc nie obniżamy prądu bez potrzeby
     spozniona = bool(teraz_a) and LA.po_poleceniu(d, ev, now) and car_w < teraz_a * V * 0.5 and _num(flow.get("siec")) is not None and flow.get("siec_znana", True) and not flow.get("bez_licznika")
     if spozniona and fuse and flow["siec"] <= fuse * FUSE_MARGIN * V:
@@ -380,9 +390,20 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     # nadwyżka słońca (opcja): moc z paneli, która BEZ auta poszłaby w eksport; prąd z baterii się nie liczy (flow.solar_surplus_w),
     # a gdy eManager sprzedaje z baterii (selling), auto z nadwyżki nie ładuje.
     # Bateria domu ma pierwszeństwo samoistnie: gdy się ładuje, eksportu nie ma, więc nadwyżki dla auta też nie.
-    solar_a = max(0.0, (solar_surplus_w(flow, car_w) or 0.0) / V) if (p.get("slonce") or komfort) and not selling else 0.0
+    moc_w = LA.moc_teraz(d, ev, states, car_w, now)
+    solar_a = max(0.0, (solar_surplus_w(flow, moc_w) or 0.0) / (V * faz)) if (p.get("slonce") or komfort) and not selling else 0.0
     if przydzial is not None and p.get("slonce"):
-        solar_a = przydzial["auto_w"] / V + 1e-6
+        solar_a = przydzial["auto_w"] / (V * faz) + 1e-6
+    if not znane and solar_a >= min_a:                               # nie wiadomo, na ilu fazach ładuje auto: najpierw najmniejszy prąd, po zmierzeniu mocy reszta
+        solar_a = min_a
+    stary = LA.stary_odczyt(d, ev, now)
+    zlecone = (ev["marka"].get("amp") if stary else None) or teraz_a or 0
+    if marka and LA.rodzaj(d) not in LA.TRYBY and ev.get("stan") == "slonce" and not selling and zlecone:
+        F = ev.get("fazy") or {}
+        if not znane and zlecone == min_a and (stary or F.get("a") == min_a and (now - datetime.fromisoformat(F["od"])).total_seconds() < LA.FAZY_CHMURA_S):
+            solar_a = min_a                                          # sprawdzenie faz trwa do końca, żeby nie trzeba było go powtarzać
+        elif stary:
+            solar_a = min(solar_a, zlecone)                          # prąd podnosimy dopiero, gdy widać skutek poprzedniej zmiany
     if spozniona and ev.get("stan") == "slonce" and not selling and flow["siec"] <= ODDAJE_W and (_num(flow.get("bateria")) or 0.0) >= -ODDAJE_W:
         solar_a = max(solar_a, teraz_a)
     solar_ok = solar_a >= min_a
@@ -394,10 +415,10 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
     pelny = min(emax, max(MIN_A, round((ev.get("moc_max_w") or emax * V) / V)))       # tyle bierze to auto, gdy ładowarka nie zna amperów
     ze_slonca = solar_ok and not (cheap and not past_dep) and not override
     if marka:
-        target = LA.cel(d, target, ze_slonca, pelny, teraz_a == 0)
+        target = LA.cel(d, target, ze_slonca, max(pelny, round((ev.get("moc_max_w") or 0) / V)) if ze_slonca else pelny, teraz_a == 0)      # auto 11 kW z Ohme rusza ze słońca dopiero, gdy jest całe 11 kW
         target = _nieposluszna(store, d, states, ev, target, emax, now, notice)
     cur = LA.prad(d, states, pelny)
-    if car_w > 1000 and cur and (cur >= emax - STEP_A or car_w < cur * V * 0.85) and car_w > (ev.get("moc_max_w") or 0):
+    if car_w > 1000 and cur and not LA.stary_odczyt(d, ev, now) and (cur >= emax - STEP_A or car_w < cur * V * faz * 0.85) and car_w > (ev.get("moc_max_w") or 0):
         store.ev_update(moc_max_w=round(car_w))                      # ile to auto naprawdę bierze – z tą mocą liczy plan
     toczone = bool((store.snapshot() or {}).get("okna_toczone"))
     stoi = OK.bateria_stoi(cfg, store.snapshot(), states, now) if toczone else cheap_now       # okno falownika nie zawsze jest całym tanim oknem
@@ -445,7 +466,7 @@ def _step(client, store, cfg, devices: list[dict], states: dict, flow: dict, now
         why = "bez_trzymania" if poza else "bezpiecznik"
     if selling and why in ("czeka", "plan", "dostalo"):
         why = "sprzedaz"
-    dane = max(cur or 0.0, target) * V                                # tyle auto może brać, gdyby ładowarka zaraz zamilkła
+    dane = max(cur or 0.0, target) * V * faz                                # tyle auto może brać, gdyby ładowarka zaraz zamilkła
     store.ev_update(ostatni={"auto": True, "w": round(max(car_w, min(dane, ev.get("moc_max_w") or dane))) if bierze else 0})
     store.ev_update(stan=why, prad=target, cel=(target_pct or None) if soc is not None else None, soc=soc)
     z_baterii = False
@@ -564,7 +585,7 @@ def _krok_marki(client, store, d, states, ev, now, notice, dry, target, slonce, 
     nowa = prosba and ev.get("teraz_do") and (not stop or datetime.fromisoformat(ev["teraz_do"]) - timedelta(hours=NOW_HOURS) >= datetime.fromisoformat(stop))
     if czemu := LA.wolno_wyslac(ev, kom, now, bool(nowa), obniza=target < (cur or 0), przerwa=LA.PRAD_CO_S if LA.rodzaj(d) == "zaptec" else LA.WLACZ_S):
         return {"stan": why, "prad": cur, "czeka": czemu}
-    M = {**LA.zanotuj(ev, kom, now, LA.zapamietaj(d, states)), "id": d.get("id"),
+    M = {**LA.zanotuj(ev, kom, now, LA.zapamietaj(d, states)), "id": d.get("id"), "amp": target,
          "urz": {k: d.get(k) for k in ("id", "kategoria", "marka", "encje")}}         # komu oddać ustawienia, także po usunięciu albo wymianie ładowarki
     try:
         for dom, svc, x in kom:

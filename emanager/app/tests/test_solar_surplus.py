@@ -107,6 +107,7 @@ def test_sale_does_not_wait_forever_or_for_foreign_heater():
     (flow(0, 300, -3000), False, 0), (flow(3000, 500, 0), False, 10), (flow(3000, 500, -3000), True, 0), (flow(3000, 500, -3000), False, 10)])
 def test_car(fl, selling, amps):
     r, sent = Rig(), []
+    r.store.ev_update(fazy={"id": "ev", "ile": 1, "pewne": True, "naj": 1})
     r.set_number = lambda eid, v, confirmed=False: sent.append(v)
     st = {**r.states, LIM: {"state": "0", "attributes": {"max": 32}}}
     EV.step(r, r.store, CFG, DEV, st, fl, datetime(2026, 12, 29, 11, 0), selling=selling)

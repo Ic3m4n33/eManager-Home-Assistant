@@ -173,3 +173,27 @@ def test_a_day_with_an_event_on_the_new_brands(monkeypatch, typ, seed, kto):
         assert sum(r[7] for r in w.w_oknie()) > (15 if typ in SPRZ else -1)
     if typ not in SPRZ:
         assert not any(r[7] for r in w.rows)
+
+
+def test_silent_charger_during_an_axle_event_does_not_touch_the_inverter(monkeypatch):
+    """Ładowarka przestaje odpowiadać tuż przed wezwaniem, którym steruje Axle: tryb bezpieczny ładowarki nie zapisuje nic do falownika."""
+    from domplan.ha import ev as EV
+    from domplan.ha import wezwania as WZ
+    from test_zaptec import H, DZIEN
+    h = H(grid=3000.0)
+    h.cfg.entities.inverter = {"max_prad_rozladowania": "number.d"}
+    zapisy = []
+    h.state, h.set_number = lambda e: {"state": "50"}, lambda e, v, confirmed=False: zapisy.append((e, v))
+    monkeypatch.setattr(WZ, "zajety", lambda s, n: True)
+    EV.charge_now(h.s, True, DZIEN)
+    for k in range(4):
+        h.krok(DZIEN + k * M)
+    h.flow.update(bateria=-3000, dom=8000)
+    for k in h.st:
+        h.st[k] = {**h.st[k], "state": "unavailable"}
+    for k in range(4, 15):
+        h.krok(DZIEN + k * M)
+    assert zapisy == [] and any("ev_lacznosc" in n[0] for n in h.notes), (h.s.ev_copy(), h.notes)
+    monkeypatch.setattr(WZ, "zajety", lambda s, n: False)                      # po wezwaniu bateria znów jest chroniona
+    h.krok(DZIEN + 16 * M)
+    assert zapisy == [("number.d", 0)]

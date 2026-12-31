@@ -97,16 +97,17 @@ def policz(d: dict | None, ev: dict, control: dict, states: dict, cfg, rows: lis
     if kwh is None or not rows:
         return None
     lim = LA.max_a(d, states)
-    kw = min(MAX_A, lim) * V / 1000
+    faz = LA.fazy(d, ev)[0]
+    kw = min(MAX_A, lim) * V * faz / 1000
     kw = min(kw, max(MIN_KW, float(ev["moc_max_w"]) / 1000)) if ev.get("moc_max_w") else kw
     do = gotowe_na(p.get("wyjazd"), cfg.cheap_window, now)
     w = wybierz(rows, kwh, now, do, kw, float(getattr(cfg, "main_fuse_a", 0) or 0), moze_trzymac(cfg, d),
-                bool(p.get("drozej")) or komfort, bool(p.get("slonce")) and not komfort, zaraz=komfort, bez=None if ev.get("trzyma") else ev.get("bez_trzymania"),
+                bool(p.get("drozej")) or komfort, bool(p.get("slonce")) and not komfort, zaraz=komfort, fazy=faz, bez=None if ev.get("trzyma") else ev.get("bez_trzymania"),
                 pusta=float(getattr(cfg, "battery_min_pct", 0) or 0) + PUSTA_PCT, wiecej=0.0 if komfort or not _num(p.get("min_proc")) else (brakuje_kwh(d, ev, states, reszta=True) or 0.0) - kwh)
     return {**w, "potrzeba_kwh": round(kwh, 1), "do": do.strftime("%Y-%m-%dT%H:%M"), "wykonuje": control.get("tryb") == "sterowanie"}
 
 
-def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False, wiecej=0.0, bez=None, pusta=0.0) -> dict:
+def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False, wiecej=0.0, bez=None, pusta=0.0, fazy=1) -> dict:
     """zaraz: od razu po kolei zamiast od najtańszej (Komfort). wiecej: ile ponad minimum wolno dołożyć prądem tańszym od własnego słońca.
     bez: dzień, w którym baterii nie da się już zatrzymać (limit zapisów). pusta: od tego poziomu w dół bateria i tak nic nie odda, więc nie trzeba jej trzymać."""
     now = now.replace(tzinfo=None)
@@ -128,7 +129,7 @@ def wybierz(rows, kwh, now, do, kw, fuse_a, trzyma, drozej, slonce, zaraz=False,
             wolna = pusty or (r.get("tanie") and not cala_doba)
             siec.append((0 if zaraz else round(r["cena"], 1) + (0 if wolna else .01), t, wolne * h, r["cena"], (r.get("cena_eks") or 0) - r["cena"]))
         slon = min(kw, (r.get("eksport") or 0) * 2)
-        if slonce and not r.get("tanie") and slon >= MIN_KW and (r.get("cena_eks") or 0) < r["cena"]:
+        if slonce and not r.get("tanie") and slon >= MIN_KW * fazy and (r.get("cena_eks") or 0) < r["cena"]:
             panele.append((t, slon * h * SUN_PART, r.get("cena_eks") or 0.0))
     # słońce: tylko tyle, ile po jego zachodzie da się jeszcze tanio dołożyć, gdyby nie zaświeciło
     ost = max((t for t, *_ in panele), default=None)

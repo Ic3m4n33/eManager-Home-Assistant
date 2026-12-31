@@ -1,0 +1,1 @@
+{"rdzen":{},"dodatkowe":[{"id":"z","kategoria":"ev","marka":"zaptec_go2","nazwa":"Zaptec","encje":{"moc":"sensor.z_moc_ladowania","stan":"sensor.z_tryb_ladowarki","sterowanie":"switch.z_ladowanie","limit_pradu":"number.z_maksymalny_prad_ladowarki"},"parametry":{}}]}

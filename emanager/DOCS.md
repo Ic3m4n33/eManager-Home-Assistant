@@ -562,6 +562,8 @@ Set these under **Devices → your charger**:
 - **Charge car to (%)** — eManager charges until the car's battery reaches this level, then pauses. 0 or empty = just charge whenever the window is cheap.
 - **Car battery (SOC) entity** — map the car's battery-% sensor (often from the car's own integration, not the charger). Needed for the target.
 - **Use surplus solar** — during the day, when you're exporting, charge the car from the free surplus. The house battery comes first (if it's still charging there's no surplus for the car).
+  A car on one phase needs at least 1.4 kW of surplus, a car on three phases at least 4.1 kW. eManager works out the phases from the charging power: until it
+  knows, it gives the car only the lowest current for a few minutes. If the surplus is too small for three phases, the car then waits for more sun. A charger without a power reading stays at the lowest current on surplus sun.
 - **Ready by (departure)** — the time the car should be ready. It ends the cheap window it falls in; it never blocks *Charge now* or the sun.
 
 The charger's work mode is in **Settings → Mode → EV charger**:

@@ -154,6 +154,7 @@ def test_late_power_reading_after_a_start_does_not_lower_the_current():
 
 def test_sun_leaves_a_margin_and_a_sale_stops_the_car():
     h = H(grid=-4600.0, pv=5000.0, slonce=True)
+    h.s.ev_update(fazy={"id": "ev", "ile": 1, "pewne": True, "naj": 1})
     assert h.krok(DZIEN) == ("slonce", [("set_value", 16)])                                          # 80% z 20 A
     assert h.krok(DZIEN + 20 * M, selling=True) == ("sprzedaz", [("turn_off", None)])
 

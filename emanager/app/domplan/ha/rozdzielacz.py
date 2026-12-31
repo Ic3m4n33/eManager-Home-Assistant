@@ -131,6 +131,7 @@ class Pamiec:
     def __init__(self):
         self.pula, self.krotko, self.jedzie, self.zimna, self.pelna_do, self.kolej, self.historia, self.ost = [], 0, False, 0, None, [], [], None
         self.goraca = self.przed = False
+        self.fazy = 1
 
 
 def _mem(store) -> Pamiec:
@@ -141,7 +142,7 @@ def _mem(store) -> Pamiec:
     return m
 
 
-def rozdziel(b: BL.Bilans, val: dict, kolej: list[str], M: Pamiec, now: datetime, auto: bool, woda: bool, max_a: float) -> dict:
+def rozdziel(b: BL.Bilans, val: dict, kolej: list[str], M: Pamiec, now: datetime, auto: bool, woda: bool, max_a: float, fazy: int = 1) -> dict:
     """Ile słońca dostaje auto (W) i czy grzałka może brać resztę. Suma nigdy nie przekracza nadwyżki."""
     at = {k: i for i, k in enumerate(kolej)}
     pula = b.nadwyzka([k for k, on in (("auto", auto), ("woda", woda)) if on])
@@ -153,16 +154,21 @@ def rozdziel(b: BL.Bilans, val: dict, kolej: list[str], M: Pamiec, now: datetime
     auto_ok = auto and at["auto"] < at["siec"]
     dla_wody = min(pula, HEATER_W) if woda_ok and at["woda"] < at["auto"] else 0.0
     wolne = pula_auta - dla_wody if auto_ok else 0.0
+    amp_w = V * fazy                                     # jeden amper na każdej fazie; auto trójfazowe potrzebuje co najmniej 4,1 kW
+    if M.fazy != fazy:                                   # właśnie zmierzono, że auto bierze trzy razy więcej: bez czekania, jeśli słońca na to nie ma
+        if M.jedzie and wolne < MIN_A * amp_w:
+            M.jedzie, M.krotko = False, 0
+        M.fazy = fazy
     M.pula = [(t, w) for t, w in M.pula if (now - t).total_seconds() < START_MIN * 60 - 1] + [(now, wolne)]
     if not auto_ok:
         M.jedzie = False
     elif M.jedzie:
-        M.krotko = M.krotko + 1 if wolne < MIN_A * V else 0
+        M.krotko = M.krotko + 1 if wolne < MIN_A * amp_w else 0
         if M.krotko >= STOP_MIN:
             M.jedzie, M.krotko = False, 0
-    elif len(M.pula) >= START_MIN and min(w for _, w in M.pula) >= MIN_A * V:
+    elif len(M.pula) >= START_MIN and min(w for _, w in M.pula) >= MIN_A * amp_w:
         M.jedzie, M.krotko = True, 0
-    auto_w = min(max(wolne, MIN_A * V), max_a * V) if M.jedzie else 0.0
+    auto_w = min(max(wolne, MIN_A * amp_w), max_a * amp_w) if M.jedzie else 0.0
     return {"pula_w": round(max(pula, pula_auta)), "auto_w": round(auto_w), "woda": woda_ok}
 
 
@@ -170,7 +176,9 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     """Jedna decyzja (co minutę) → widok dla interfejsu; „przydzial” to polecenie dla auta i grzałki, gdy tryb = sterowanie."""
     from . import eddi as ED
     from . import ev as EV
-    c, M, b = store.control_copy(), _mem(store), BL.licz(flow)
+    from . import ladowarki as LA
+    moce = {x["id"]: LA.moc_teraz(x, EV.widok(store, devices, x).ev_copy(), states, 0.0, now) for x in EV.auta(devices)}
+    c, M, b = store.control_copy(), _mem(store), BL.licz({**flow, "urzadzenia": [{**u, "w": moce[u["id"]]} if moce.get(u.get("id")) else u for u in flow.get("urzadzenia") or []]} if any(moce.values()) else flow)
     ust = normal(c.get("nadwyzka"))
     woda_komfort = TR.tryb(c, "ciepla_woda") == "komfort"
     if woda_komfort:                                      # Komfort wody: jej słońce idzie przed autem i przed sprzedażą
@@ -208,10 +216,10 @@ def krok(store, cfg, devices: list[dict], states: dict, flow: dict, snap: dict |
     grzeje = tryb_grz.lower() in {x.lower() for x in ED.ON_OPTIONS}
     gotowa = bool(heater) and (woda_komfort or soc is None or soc >= (ED.SOC_OFF if grzeje else ED.NEAR_FULL_LIVE))
     chce = bool(car) and EV.wants_solar(EV.widok(store, devices, car), cfg, car, states, now)
-    from . import ladowarki as LA
     lim = LA.max_a(car, states) if car else None
     ster = lambda k: glob not in ("proba", "sterowanie") or on.get(k)        # noqa: E731 – w Monitorze pokazujemy, co by było
-    p = rozdziel(b, val, kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A))
+    p = rozdziel(b, val, kolej, M, now, chce and bool(ster("ev")), gotowa and bool(ster("ciepla_woda")), min(EV.MAX_A, _num(lim) or EV.MAX_A),
+                 LA.fazy(car, EV.widok(store, devices, car).ev_copy())[0] if car else 1)
     p["auto_id"] = car["id"] if car else None
     p["woda"] = p["woda"] or (pelna and not M.goraca and grzeje)
     mam = {"bateria": True, "siec": True, "auto": chce, "woda": bool(heater)}

@@ -48,7 +48,7 @@ def test_departure(at, window, btn, want):
 
 
 def test_departure_leaves_solar_charging():
-    assert go("12:00", grid(-3000, pv=3400), slonce=True, wyjazd="07:30") == ("slonce", 13)
+    assert go("12:00", grid(-3000, pv=3400), slonce=True, wyjazd="07:30") == ("slonce", 6)      # nie wiadomo jeszcze, na ilu fazach ładuje auto
 
 
 @pytest.mark.parametrize("w, car, want", [(-9000, 0, 32), (7000, 0, 23), (12000, 0, 0), (16000, 0, 0), (7360 + 4600, 7360, 32), (3000, 7360, 32)])

@@ -133,6 +133,10 @@ class Store:
                 if sc.exists():
                     raw = json.loads(sc.read_text())
                     c = raw.get("ustawienia") or {}
+                    # zapis z 0.38.2 albo starszej: Zapteca przez chmurę tylko odczytywaliśmy, więc po aktualizacji nie zaczyna się sterować sam
+                    marki = {d.get("marka") for d in (self.devices or {}).get("dodatkowe") or [] if d.get("kategoria") == "ev"}
+                    if "pamiec" not in c and marki and marki <= {"zaptec_go", "zaptec_go2"}:
+                        c = {**c, "urzadzenia": {**(c.get("urzadzenia") or {}), "ev": False}}
                     self.control = {"tryb": c.get("tryb") if c.get("tryb") in MODES else "doradca",
                                     "urzadzenia": {**CONTROL_DEVICES, **{k: bool(v) for k, v in (c.get("urzadzenia") or {}).items()
                                                                          if k in CONTROL_DEVICES}},

@@ -189,6 +189,55 @@ def prad(d: dict, states: dict, pelny: float = MAX_A) -> float | None:
     return lim if sw == "on" else 0.0
 
 
+FAZY_S = {"amp": 90}      # tyle prąd musi stać bez zmian, żeby odczyt mocy na pewno był już nowy; ładowarki przez chmurę: FAZY_CHMURA_S
+FAZY_CHMURA_S = 180
+
+
+def fazy(d: dict, ev: dict) -> tuple[int, bool]:
+    """Na ilu fazach ładuje to auto → (fazy, czy wiadomo). Dopóki nie wiadomo, ze słońca wolno dać tylko najmniejszy prąd:
+    to samo 6 A to 1,4 kW na jednej fazie i 4,1 kW na trzech. Ładowarka, która zawsze ładowała na jednej fazie, nie musi tego sprawdzać co podłączenie."""
+    if rodzaj(d) in TRYBY:                                     # bez amperów: Zappi samo dopasowuje moc, Ohme liczymy z całej mocy auta
+        return 1, True
+    F = ev.get("fazy") or {}
+    if F.get("id") != d.get("id"):
+        return 1, False
+    return (F["ile"], True) if F.get("pewne") else (1, F.get("naj") == 1)
+
+
+def poznaj_fazy(d: dict, ev: dict, cur: float | None, car_w: float, now: datetime) -> dict | None:
+    """Uczy się faz z mocy, którą auto bierze przy znanym prądzie → nowe pole „fazy” w ev.json albo None (bez zmian).
+    W czasie jednego podłączenia liczba faz może tylko rosnąć: pod koniec ładowania auto trójfazowe bierze mniej i wygląda jak jednofazowe."""
+    if rodzaj(d) in TRYBY:
+        return None
+    F0 = ev.get("fazy") or {}
+    F = dict(F0) if F0.get("id") == d.get("id") else {"id": d.get("id")}
+    if not cur or F.get("a") != cur:
+        F.update(a=cur or 0, od=now.isoformat(timespec="seconds"))
+        return F if F != F0 else None
+    x = car_w / (cur * V)
+    if x < 0.6 or (now - datetime.fromisoformat(F["od"])).total_seconds() < FAZY_S.get(rodzaj(d), FAZY_CHMURA_S):
+        return None
+    ile = 1 if x <= 1.4 else 3 if x > 2.4 or cur > 16 else 2      # powyżej 16 A auto bierze mniej, niż wolno (11 kW przy 32 A), więc liczymy ostrożnie
+    F.update(ile=max(ile, F.get("ile") or 1) if F.get("pewne") else ile, pewne=True)
+    F["naj"] = max(F.get("naj") or 1, F["ile"])
+    return F if F != F0 else None
+
+
+def stary_odczyt(d: dict, ev: dict, now: datetime) -> bool:
+    """Czy odczyt mocy z chmury może być jeszcze sprzed ostatniego polecenia."""
+    M = ev.get("marka") or {}
+    return rodzaj(d) in MARKI and M.get("id") == d.get("id") and bool(M.get("t")) and (now - datetime.fromisoformat(M["t"])).total_seconds() < FAZY_CHMURA_S
+
+
+def moc_teraz(d: dict, ev: dict, states: dict, w: float, now: datetime) -> float:
+    """Moc auta tuż po poleceniu przez chmurę: odczyt jest jeszcze sprzed zmiany, więc liczymy ją z ustawionego prądu. Inaczej nadwyżka wychodzi za duża albo za mała."""
+    a = (ev.get("marka") or {}).get("amp")                      # tyle zleciliśmy: stan ładowarki też bywa jeszcze stary
+    a = prad(d, states) if a is None else a
+    if rodzaj(d) in TRYBY or a is None or not stary_odczyt(d, ev, now):
+        return w
+    return min(a * V * fazy(d, ev)[0], ev.get("moc_max_w") or 1e9)
+
+
 def cel(d: dict, amp: float, slonce: bool, pelny: float, stoi: bool = False) -> float:
     """Ładowarka bez amperów: albo pełna moc (gdy się mieści), albo stop. Zappi na słońcu sam dopasowuje moc."""
     r = rodzaj(d)

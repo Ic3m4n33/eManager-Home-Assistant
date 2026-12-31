@@ -26,6 +26,7 @@ SEL = "select.eddi"
 
 
 class Dom(World):
+    fazy = 1                                              # na ilu fazach ładuje pierwsze auto (na trzech bierze najwyżej 16 A na fazę)
     obcy, nacisk = (datetime.max, datetime.max), datetime.max
 
     def __init__(self, monkeypatch, seed, share="sterowanie", order="oplacalnosc", exp=5.0, faults=True, tryby=None, auto=None, prog=None, price=None, pump="inteligentny", box=None, dwa=False):
@@ -109,6 +110,7 @@ class Dom(World):
             wolne = pv - base - (min(3000, max(0, pv - base)) if self.soc < 100 else 0)
             amp = {"Fast": 32, "max_charge": 32, "Eco+": int(max(0, wolne) / 230), "Stopped": 0, "paused": 0}.get(self.swoje["tryb"], 0)
         car = amp * 230 if self.car and amp >= 6 and (self.car_soc or 0) < 100 else 0.0
+        car = min(car, 16 * 230) * self.fazy if self.fazy > 1 else car
         self.car2 = a2 * 230 if self.dwa and (a2 := float(self.v["number.car2"])) >= 6 and self.plug2[0] <= h % 24 < self.plug2[1] else 0.0
         car += self.car2
         left, cap = pv - base - car, min(3000 - min(pv, 2900), float(self.v[self.held]) * 52)
@@ -241,7 +243,7 @@ def check(w, starty=12):
     # gdy falownik nie odpowiada, eManager nie może wstrzymać baterii: auto na prośbę „Ładuj teraz” idzie wtedy najmniejszym prądem (6 A)
     slepo = lambda r: w.gone[0] <= (r[0] - DAY).total_seconds() / 3600 <= w.gone[1] + .05 and r[3] <= 6 * 230 * (1 + w.dwa)      # noqa: E731
     assert kwh < 0.6 and streak(w.rows, lambda r: from_battery(r) > 300 and not slepo(r) and not axle(r)) <= 5, f"z baterii do auta i wody: {kwh:.2f} kWh"
-    assert streak(w.rows, lambda r: r[6] > w.cfg.main_fuse_a * 230) <= 1, "bezpiecznik"
+    assert streak(w.rows, lambda r: r[6] - r[3] * (1 - 1 / w.fazy) > w.cfg.main_fuse_a * 230) <= 1, "bezpiecznik"
     assert streak(w.rows, lambda r: r[7] and r[4] > 100) <= 1, "grzałka w czasie sprzedaży"
     assert streak(w.rows, lambda r: r[7] and r[3] > 100 and not w.store.ev_copy().get("teraz_do") and not axle(r)) <= 1, "auto samo ładuje się w czasie sprzedaży"
     heat = [t for t, e, _ in w.log if e == SEL]

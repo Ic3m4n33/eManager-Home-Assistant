@@ -34,7 +34,13 @@
 - **The same Zaptec over OCPP and the cloud:** eManager recognises it, and only OCPP controls and counts it.
 - **When a car charger stops answering**, over the cloud or OCPP, the home battery doesn't feed the car, battery charging makes room on the main fuse, and you get a notification.
 - **OCPP:** when the charger refuses a current change, you are told, and eManager retries every 5 minutes instead of every minute.
+- After the update a Zaptec that was only read isn't controlled until you switch on the EV charger in Settings, Mode.
 - Checked in simulation, not on a real Zaptec.
+
+**Charging the car from surplus sun, all chargers controlled by current**
+
+- **Three-phase cars take only what the panels give.** Before, they were counted as one phase, so they could take up to three times more, from the battery or the grid. eManager recognises the phases from the charging power. Until it knows, the car gets the lowest current for a few minutes. Three phases need at least 4.1 kW of surplus.
+- **Chargers controlled over the internet:** the power reading comes late, so after each change eManager waits for its effect before it raises the current again.
 
 ## 0.38.2
 **A removed device is gone everywhere, at once**

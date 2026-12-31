@@ -1,0 +1,1 @@
+{"rdzen":{},"dodatkowe":[{"id":"ob","kategoria":"obwody","marka":"auto","nazwa":null,"encje":{},"parametry":{"lista":[{"encja":"sensor.k","nazwa":"Kuchnia","rodzaj":"kuchnia","nad":null}]}},{"id":"auto","kategoria":"ev","marka":"ocpp","nazwa":"Auto","encje":{"limit_pradu":"number.car","stan":"sensor.carst","moc":"sensor.carw"},"parametry":{"slonce":true}}]}
