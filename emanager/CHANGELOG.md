@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.5
+**No empty cards at night**
+
+- **Surplus sun** leaves the Now tab after sunset and comes back in the morning when the panels start. At night, the list of where the sun went during the day is at the end of Details.
+- **Hot water** stays on Now at night only while the water is heating or something isn't working.
+- **New messages on the Hot water card:** no connection to the Eddi for 5 minutes (before, the card kept the last state), the Eddi isn't accepting commands, and the heater is on although eManager didn't start it.
+
+**Details instead of Why**
+
+- The *Why* tab and the button on Now are called *Details*. What is on the tab has not changed.
+
 ## 0.39.4
 **Learning waits for enough data and has to prove itself**
 
