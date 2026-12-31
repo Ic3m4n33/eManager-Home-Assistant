@@ -1,6 +1,16 @@
 # Changelog
 
-## The version after the next one (not released)
+## Next version (not released)
+**Plan and inverter writes**
+
+- **Inverter memory, Automatic or Protect:** for every inverter eManager controls, on a tariff with several cheap periods. **Automatic is the default**: eManager always picks the cheapest setting, with no limit on writes. *Protect* lets you choose how many writes a day are allowed: as few as possible, 8, 12 or 20. Automatic wears the inverter's memory faster, so the card shows how long it would last by the reported limits and what moving the hours brings on your own days. Tariffs with one cheap period are unchanged.
+- **Loop protection keeps the battery safe:** on a tariff with several cheap periods, when settings keep going back and forth or change 15 times within 6 hours, eManager puts the usual cheap hours back for 24 hours and tells your phones. The car, hot water and the fuse limit keep working. Before, Control switched off and the inverter was left with the last hours written. That still happens if the loop goes on.
+- **Deye, Sunsynk, GivEnergy and other inverters with their own controls, on a tariff with several cheap periods:** the plan no longer assumes that the battery stands still for a whole cheap period or waits between periods, because these inverters don't do that. It now charges in every cheap period that pays off. In simulation this was 2 to 4p a day cheaper; not yet checked on a real inverter.
+- **Plan for every weather, on tariffs with several cheap periods:** eManager now tests every charging hour against 25 versions of the weather and your usage at once and picks what is cheapest on average, instead of fitting the plan to one forecast. On GivEnergy, Deye and Sunsynk the battery can also wait full for the dear hours. It works with *Automatic* (the default). When you have set a wish for the battery, a storm reserve or selling, the earlier way of planning is used. The Why tab says when it was chosen.
+- **Steadier usage forecast:** it now learns from up to 28 days, with recent days counting more and weekends kept apart.
+- **Octopus Power Down:** eManager can join every session for you. The switch is off until you turn it on, and if joining fails you are told.
+- **Two inverters:** a second Deye, Sunsynk or other inverter through Solarman is now set together with the main one. Before, it was only counted in the plan.
+
 **More inverters**
 
 - **Control and readings:** LuxPower / EG4, Growatt (local), Victron ESS, Fronius GEN24, Tesla Powerwall over the internet, Enphase IQ Battery, AlphaESS (local), Anker SOLIX X1, Canadian Solar EP Cube and Hanchu. Selling from the battery works on all of them except Tesla and Enphase, which offer no such command.
@@ -18,15 +28,22 @@
 - On inverters that can't sell to the grid you get the reason, and nothing is written to them.
 - Checked in simulation, not with a real Axle event.
 
-## Next version (not released)
+## 0.38.2
+**A removed device is gone everywhere, at once**
 
-- **Inverter memory, Automatic or Protect:** for every inverter eManager controls, on a tariff with several cheap periods. **Automatic is the default**: eManager always picks the cheapest setting, with no limit on writes. *Protect* lets you choose how many writes a day are allowed: as few as possible, 8, 12 or 20. Automatic wears the inverter's memory faster, so the card shows how long it would last by the reported limits and what moving the hours brings on your own days. Tariffs with one cheap period are unchanged.
-- **Loop protection keeps the battery safe:** on a tariff with several cheap periods, when settings keep going back and forth or change 15 times within 6 hours, eManager puts the usual cheap hours back for 24 hours and tells your phones. The car, hot water and the fuse limit keep working. Before, Control switched off and the inverter was left with the last hours written. That still happens if the loop goes on.
-- **Deye, Sunsynk, GivEnergy and other inverters with their own controls, on a tariff with several cheap periods:** the plan no longer assumes that the battery stands still for a whole cheap period or waits between periods, because these inverters don't do that. It now charges in every cheap period that pays off. In simulation this was 2 to 4p a day cheaper; not yet checked on a real inverter.
-- **Plan for every weather, on tariffs with several cheap periods:** eManager now tests every charging hour against 25 versions of the weather and your usage at once and picks what is cheapest on average, instead of fitting the plan to one forecast. On GivEnergy, Deye and Sunsynk the battery can also wait full for the dear hours. It works with *Automatic* (the default). When you have set a wish for the battery, a storm reserve or selling, the earlier way of planning is used. The Why tab says when it was chosen.
-- **Steadier usage forecast:** it now learns from up to 28 days, with recent days counting more and weekends kept apart.
-- **Octopus Power Down:** eManager can join every session for you. The switch is off until you turn it on, and if joining fails you are told.
-- **Two inverters:** a second Deye, Sunsynk or other inverter through Solarman is now set together with the main one. Before, it was only counted in the plan.
+- **Reports, Where the electricity goes:** a circuit you untick disappears from every day, past days included. Electricity that no other circuit covers goes back to *Rest of the house*, so each day still adds up. Days saved by 0.38.0 and 0.38.1 are corrected by the update itself. Tick the circuit again and its history is back.
+- **Power and daily counter of one circuit:** only the power sensor is suggested now. Tick one and the other is unticked, keeping its name. If both were ticked before, they are counted once and Devices says so.
+- **Any device added, renamed or removed:** the plan, warnings and notifications are recalculated straight away instead of at the next half hour.
+- **Removed or replaced car charger (Zappi, Ohme, Wallbox, Hypervolt):** it gets back the settings it had before eManager. "Charge now" doesn't stay behind.
+- **Removed immersion diverter:** its last state and the learnt tank size are forgotten.
+- **Removed circuits:** measured dishwasher and washing machine runs are no longer used in the cheapest-hour hint.
+
+**Texts about the sun are true at night too**
+
+- **Surplus sun and Hot water on Now:** when the panels give no power, the cards say so. Before, they said that the house was using everything the panels give, or that there wasn't enough sun above the house load.
+- **No reading from the panels:** by day it is no longer shown as 0 W or as a lack of sun. Now shows a dash and says that the reading is missing and what to check. Nothing starts on surplus sun until it is back, as before. At night, when many inverters sleep, no warning is shown.
+- **Phone message when the panels stop being read by day:** after 15 minutes, once a day at most, with what to check, and a short note when the reading is back. The other tabs show it at the top of the screen.
+- **Messages about the immersion** give the same true reason when it stops.
 
 ## 0.38.1
 **Information that 0.38.0 removed is back**

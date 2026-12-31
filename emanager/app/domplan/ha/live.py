@@ -1649,7 +1649,7 @@ class Runner:
                 self.store.set_intents(r.intents_state, was=zam)
             try:                                                  # koszty obwodów, przebiegi, ostrzeżenia – nie mogą zatrzymać planu
                 from . import obwody as OB
-                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz)
+                r.obwody = OB.after_run(self.client, self.store, r.obwody, self.cfg, r.meter, r.now, r.tz, failed=any(k == "w.obwody" for k, _ in r.warning_keys))
             except Exception as e:  # noqa: BLE001
                 r.obwody = None
                 self.log({"pl": f"[eManager] obwody domu – błąd: {e}", "en": f"[eManager] home circuits – error: {e}"})
@@ -1937,6 +1937,11 @@ class Runner:
             ct = BC.krok(self.client, self.store, cfg, DV.all_devices(cfg, self.store.devices_copy()), states, f, now, self.notice)
         except Exception as e:  # noqa: BLE001 – nie może zatrzymać strażnika
             self.log({"pl": f"[eManager] odczyty głównego CT – błąd: {e}", "en": f"[eManager] main CT readings – error: {e}"})
+        try:                                                  # brak odczytu z paneli w dzień: powiedz o tym
+            from . import panele as PN
+            PN.krok(self.store, cfg, f, now, self.notice)
+        except Exception as e:  # noqa: BLE001 – nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] odczyt paneli – błąd: {e}", "en": f"[eManager] panel reading – error: {e}"})
         sale = SALE.holding(self.store, now)                  # sprzedaż trwa albo zaraz ruszy: nic innego samo się nie włącza
         share = None                                          # rozdzielacz nadwyżki: jedna decyzja dla auta i grzałki
         try:

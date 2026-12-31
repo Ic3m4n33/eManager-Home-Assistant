@@ -450,6 +450,9 @@ Names and "part of" already set in Home Assistant's Energy dashboard (*individua
 | **A steadier plan** | an exceptional day of cooking, laundry or dishwashing is trimmed to the top of your normal range before the usage forecast learns from it. A habit (the same weekday, or three such days in a week) is kept. Weather-dependent circuits are never trimmed |
 | **Warnings** (on Now and on the phone) | a fridge or freezer that has used nothing for 6 hours; something always-on that uses clearly more for two days running; an oven or hob on for longer than ever before. The first ones are possible after about 9 days of data |
 
+One circuit often has two sensors: power (W) and a daily counter (kWh). Tick one; ticking the other swaps them. Untick a circuit and it leaves
+Reports at once, past days included; what no other circuit covers goes back to *Rest of the house*. Tick it again and its history returns.
+
 Whole-house and "balance" sensors are never added up. A car, Eddi or heat pump with its own meter in Devices **and** a circuit is counted
 once. If the circuits together use more than the house, Devices says so and suggests which one is part of which.
 Circuits are read only: they never switch anything and never take part in decisions about surplus sun or selling.
@@ -869,6 +872,8 @@ your connection in amps, in both directions (exporting loads the fuse too). The 
 You get one warning on screen and one phone message, then a note when readings are back. Normal settings return after 5 minutes of good readings.
 
 It can't limit the house itself, or the battery if the whole inverter stops answering: a Solis then keeps charging in the hours stored inside it, at the current set earlier. Inverters without a charge power setting in Home Assistant can't be lowered either. Your fuse is always the real protection, so set battery power and car current so that they normally fit together.
+
+**When the panels' power stops being read by day**, the Now tab shows a dash instead of 0 W and eManager starts nothing on surplus sun. After 15 minutes you get one phone message (once a day at most), then a note when the reading is back. At night, with the sun below about 3°, a missing reading is normal for many inverters, so nothing is sent.
 
 #### Inverter and battery on the Now tab
 

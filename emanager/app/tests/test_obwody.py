@@ -322,7 +322,7 @@ class CircuitHouse(House):
 
     def states(self):
         import house as HS
-        HS.UNITS.update({"sensor.oven": "W", "sensor.dish": "W", "sensor.total": "W"})
+        HS.UNITS.update({k: "W" for k in ("sensor.oven", "sensor.dish", "sensor.total", "sensor.oven2", "sensor.oven_dzienne_zuzycie", "sensor.inny")})
         return super().states()
 
     def statistics(self, ids, a, b, period):
@@ -350,7 +350,7 @@ def test_one_feast_does_not_change_the_plan(tmp_path, stats):
     store = Store(tmp_path)
     r, info = forecast(CircuitHouse(feast=(1,), stats=stats), LIST, store=store)
     assert abs(r.load_today_kwh - want) < .4 * abs(before - want) and before > want + .5
-    assert info == {"ostrzezenia": [], "podwojne": None} and not [w for w in r.warning_keys if w[0] == "w.obwody"]
+    assert info == {"ostrzezenia": [], "podwojne": None, "raz": []} and not [w for w in r.warning_keys if w[0] == "w.obwody"]
     s = Store(tmp_path).obwody_copy()                                   # po restarcie
     d = s["dni"]["2026-12-28"]
     assert set(d) == {"sensor.oven", "sensor.dish", "@reszta"} and d["sensor.oven"][0] == pytest.approx(12.8, abs=.1)
@@ -462,3 +462,79 @@ def test_circuits_never_switch_anything(monkeypatch, seed):
         check(w)
         return w.log, w.hp.calls, w.rows
     assert one(LIST) == one([])
+
+
+# ------------------------------------------------------------ odznaczenie, usunięcie, zmiana nazwy i wymiana obwodu
+def device(rows):
+    return [{"id": "o", "kategoria": "obwody", "encje": {}, "parametry": {"lista": rows}}]
+
+
+def day_store(day, house, lista=()):
+    s = Store(None)
+    s.days["2026-12-28"] = {"zu_kwh": house}
+    s.obwody = {"dni": {"2026-12-28": day}, "lista": list(lista)}
+    return s
+
+
+def test_an_unticked_circuit_leaves_every_day_at_once_and_the_day_still_adds_up():
+    day = {"p": [10, 200], "dzienne": [10, 200], "@reszta": [5, 100]}          # tak zapisał 0.38.1: ten sam prąd dwa razy
+    v = OB.view(day_store(day, 15.0), device([row("p")]))
+    assert v["dni"]["2026-12-28"] == {"p": [10, 200], "@reszta": [5, 100]} and [r["encja"] for r in v["lista"]] == ["p"]
+    day = {"p": [10, 200], "stary": [4, 60], "@reszta": [1, 20]}               # prawdziwy obwód: jego prąd wraca do reszty domu
+    s = day_store(day, 15.0)
+    assert OB.view(s, device([row("p")]))["dni"]["2026-12-28"] == {"p": [10, 200], "@reszta": [5, 80]}
+    assert OB.view(s, device([row("p"), row("stary")]))["dni"]["2026-12-28"] == day          # ponowne zaznaczenie przywraca historię
+    sub = {"p": [10, 200], "pod": [4, 60], "@reszta": [5, 100]}                 # podobwód jest już w obwodzie nadrzędnym
+    assert OB.view(day_store(sub, 15.0), device([row("p")]))["dni"]["2026-12-28"]["@reszta"] == [5, 100]
+    assert OB.view(day_store(sub, 15.0), device([row("p"), row("pod", nad="p")]))["dni"]["2026-12-28"] == sub
+    assert OB.view(day_store({"p": [10, 200], "dz": [10, 200], "x": [2, 30], "@reszta": [5, 100]}, None), device([row("p")]))["dni"]["2026-12-28"]["@reszta"] == [7, 130]
+
+
+def test_the_update_cleans_what_the_old_version_saved(tmp_path):
+    """Dane z 0.38.1 (dzienne zużycie zaznaczone, potem odznaczone) po pierwszym przeliczeniu: ani śladu, a suma dnia to dom."""
+    s = Store(tmp_path)
+    day = {"sensor.oven": [12.8, 300], "sensor.oven_dzienne_zuzycie": [12.8, 300], "sensor.dish": [1, 20], "@auto": [7, 100], "@reszta": [2, 40]}
+    s.obwody_days({"2026-12-28": day, "2026-12-26": day}, "2026-12-28", LIST[:2])
+    r, info = forecast(CircuitHouse(feast=(1,)), LIST[:2], store=s)
+    dni = Store(tmp_path).obwody_copy()["dni"]
+    assert all(set(d) == {"sensor.oven", "sensor.dish", "@reszta"} for d in dni.values()) and info["raz"] == []
+    for d in ("2026-12-26", "2026-12-28"):
+        assert sum(v[0] for v in dni[d].values()) == pytest.approx(sum(a for t, a, _ in r.actual if t.date().isoformat() == d), abs=.05)
+    # zmiana miejsca, wymiana miernika i usunięcie całej listy
+    swapped = [row("sensor.oven2", "kuchnia"), row("sensor.dish", "zmywarka", "sensor.oven2")]
+    h = CircuitHouse()
+    for _, v in h.rows:
+        v["sensor.oven2"] = v["sensor.dish"] + 100
+    forecast(h, swapped, store=s)
+    assert all(set(d) == {"sensor.oven2", "sensor.dish", "@reszta"} for d in s.obwody_copy()["dni"].values())
+    assert OB.typowy(s.obwody_copy(), "zmywarka")
+    forecast(CircuitHouse(), store=s)
+    assert OB.typowy(s.obwody_copy(), "zmywarka") is None                                 # po usunięciu nie zostaje w podpowiedziach
+
+
+def test_power_and_daily_counter_of_one_circuit_are_counted_once():
+    h = CircuitHouse(feast=(1,))
+    for t, v in h.rows:
+        v["sensor.oven_dzienne_zuzycie"], v["sensor.inny"] = v["sensor.oven"] * 1.01, v["sensor.oven"] * .99
+    both = [row("sensor.oven_dzienne_zuzycie", "piekarnik", name="Licznik"), *LIST[:2]]
+    s = Store(None)
+    r, info = forecast(h, both, store=s)
+    assert info["raz"] == ["Licznik"] and info["podwojne"] is None and r.load_today_kwh == pytest.approx(forecast(h, LIST[:2])[0].load_today_kwh)
+    assert set(s.obwody_copy()["dni"]["2026-12-28"]) == {"sensor.oven", "sensor.dish", "@reszta"} == set(OB.view(s, device(both))["dni"]["2026-12-28"])
+    _, info = forecast(h, [*LIST[:2], row("sensor.inny", name="Inny")])                    # nazwa się nie zgadza: nie zgadujemy, mówimy
+    assert info["podwojne"]["to_samo"] and {info["podwojne"]["co"], info["podwojne"]["w_czym"]} == {"Inny", "Piekarnik"}
+
+
+def test_the_picker_proposes_power_and_knows_its_daily_counter():
+    """Emporia na ESPHome po polsku, dzienne liczniki dodane do panelu Energia: propozycja ma być jedna na obwód."""
+    e = []
+    for n in ("gabinet_kontakty", "kuchnia_swiatla", "boiler"):
+        e += [ent(f"sensor.esp_emporia_{n}_aktualne_zuzycie", "esphome", f"Emporia {n} Aktualne zużycie"),
+              ent(f"sensor.esp_emporia_{n}_dzienne_zuzycie", "esphome", f"Emporia {n} Dzienne zużycie", unit="kWh", klasa="energy")]
+    e += [ent("sensor.esp_a1", "esphome", "Garage power"), ent("sensor.esp_b7", "esphome", "Garage daily energy", unit="kWh", klasa="energy"),
+          ent("sensor.zagadka_kwh", "esphome", "Zagadka", unit="kWh", klasa="energy")]
+    f = {r["encja"]: r for r in OB.find(e, [], [{"energia": x["id"], "nazwa": "N " + x["nazwa"]} for x in e if x["jednostka"] == "kWh"])}
+    assert {k for k, r in f.items() if r["polecany"]} == {x["id"] for x in e if x["jednostka"] == "W"}
+    assert set(f) - {x["id"] for x in e if x["jednostka"] == "W"} == {"sensor.zagadka_kwh"}
+    left = {r["encja"]: r["para"] for r in OB.others(e, [], list(f.values()))}
+    assert left["sensor.esp_emporia_boiler_dzienne_zuzycie"] == "sensor.esp_emporia_boiler_aktualne_zuzycie" == f["sensor.esp_emporia_boiler_aktualne_zuzycie"]["para"] and left["sensor.esp_b7"] == "sensor.esp_a1"

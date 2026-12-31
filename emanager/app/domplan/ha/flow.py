@@ -268,6 +268,7 @@ def _battery_temps(states: dict, inv: dict) -> list[dict]:
 def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: datetime | None = None) -> dict:
     """Wszystko, czego potrzebuje schemat: węzły rdzenia + każde urządzenie z odczytem mocy.
     Moc baterii i sieci tylko z encji wskazanych w Urządzeniach – bez nich przepływ jest szacowany (≈)."""
+    from .verify import slonce_nisko
     E, inv = cfg.entities, cfg.entities.inverter or {}
     pv = max(0.0, watts(states, E.pv_power) or 0.0)
     load = max(0.0, watts(states, E.load_power) or 0.0)
@@ -303,7 +304,8 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
     batt, grid, bk, gk = resolve(pv, load, batt_raw, grid_raw, soc_trend, key=(b_id, g_id))
     # samosprawdzenie: słońce + pobór z sieci powinno ≈ dom + ładowanie baterii (różnica = straty falownika itp.)
     check = None
-    if bk and batt_raw is not None and grid_raw is not None:
+    pv_ok, ciemno = watts(states, E.pv_power) is not None, slonce_nisko(states)      # wiele falowników zasypia na noc: wtedy brak odczytu to nie awaria
+    if bk and batt_raw is not None and grid_raw is not None and (pv_ok or ciemno):  # bez odczytu z paneli nie ma czego sprawdzać
         diff = pv + grid - load - batt
         # dodatnia różnica = straty falownika (zwykle 50–150 W); ujemna ponad niedokładność czujników = coś się nie zgadza
         tol = noise_w(pv, load, batt, grid)
@@ -329,6 +331,7 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
         conn = {"a": round(amps, 1), "max": fuse, "proc": round(100 * amps / fuse)}
     soc = pct(states.get(E.soc, {}).get("state"))
     return {"czas": datetime.now().strftime("%H:%M:%S"), "pv": round(pv), "dom": round(load),
+            "pv_znane": pv_ok, "ciemno": bool(ciemno), "slonce_znane": ciemno is not None,
             "bateria": None if batt is None else round(batt), "siec": None if grid is None else round(grid),
             "dom_znany": watts(states, E.load_power) is not None, "bateria_znana": bk or approx, "siec_znana": gk or approx, "przyblizone": approx, "kierunek": kier,
             "soc": soc, "urzadzenia": extra, "bilans": check, "przylacze": conn,
@@ -347,6 +350,18 @@ def compute(states: dict, cfg, devices: list[dict], soc_trend: int = 0, now: dat
 # ----------------------------------------------------------------------------------------------
 # Strażnik: czy bateria robi to, co zakłada plan? (co minutę, niezależnie od interfejsu)
 # ----------------------------------------------------------------------------------------------
+PV_ZERO_W = 5             # poniżej tylu watów panele nic nie dają (szum pomiaru)
+
+
+def bez_slonca(flow: dict | None) -> str | None:
+    """Dlaczego nie ma mowy o nadwyżce słońca: „zero” – panele nie dają prądu (noc, śnieg, wyłączone), „brak_pv” – nie wiadomo, bo w dzień
+    nie ma odczytu z paneli. None = panele dają prąd. Tylko do opisów: decyzje liczą brak odczytu jako 0 W (nic nie rusza na słońcu)."""
+    f = flow or {}
+    if not f.get("ciemno") and (f.get("pv_znane") is False or _num(f.get("pv")) is None):
+        return "brak_pv"
+    return "zero" if (_num(f.get("pv")) or 0.0) < PV_ZERO_W else None
+
+
 def solar_surplus_w(flow: dict | None, own_w: float = 0.0) -> float | None:
     """Nadwyżka ze SŁOŃCA (W): to, co bez tego odbiornika (own_w – ile sam teraz bierze) szłoby do sieci, minus to, co oddaje
     bateria, i nigdy więcej, niż dają panele. Prąd z baterii (np. sprzedaż do sieci) to nie nadwyżka. Ujemna = pobór z sieci.

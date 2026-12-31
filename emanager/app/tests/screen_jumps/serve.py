@@ -24,16 +24,35 @@ METERS = {"sensor.vue_total": ("Emporia Total Power", "esphome", 1200), "sensor.
           "sensor.vue_lodowka": ("Emporia Lodówka", "esphome", 62), "sensor.vue_7": ("Emporia Circuit 7", "esphome", 14), "sensor.zmywarka": ("Zmywarka", "shelly", 1830), "sensor.obcy_miernik": ("Garaż gniazdka", "inny", 5)}
 LISTA = [{"encja": "sensor.vue_kuchnia", "nazwa": "Kitchen", "rodzaj": "kuchnia", "nad": None}, {"encja": "sensor.vue_piekarnik", "nazwa": "Oven", "rodzaj": "piekarnik", "nad": "sensor.vue_kuchnia"},
          {"encja": "sensor.vue_lodowka", "nazwa": "Fridge", "rodzaj": "lodowka", "nad": None}, {"encja": "sensor.zmywarka", "nazwa": "Dishwasher", "rodzaj": "zmywarka", "nad": None}]
+# --dwa-liczniki: jak u użytkownika 0.38.1, który zaznaczył moc i dzienne zużycie tych samych obwodów (removed.js)
+DZIENNE = {f"{e}_dzienne_zuzycie": e for e in ("sensor.vue_kuchnia", "sensor.vue_lodowka")}
+if "--dwa-liczniki" in sys.argv:
+    LISTA = [{**r, "nad": None} for r in LISTA if r["rodzaj"] != "piekarnik"]
+    LISTA += [{"encja": d, "nazwa": METERS[e][0] + " Dzienne zużycie", "rodzaj": "inne", "nad": None} for d, e in DZIENNE.items()]
+
+
+def doubled_days(house_days):
+    """Kilka dni zapisanych przez 0.38.1: ten sam prąd raz z mocy, raz z licznika dziennego, a na resztę domu zostaje za mało."""
+    out = {}
+    for d, x in sorted(house_days.items())[-4:]:
+        k = {"sensor.vue_kuchnia": 3.1, "sensor.vue_lodowka": .8, "sensor.zmywarka": 1.1}
+        k |= {n: k[e] for n, e in DZIENNE.items()}
+        k["@reszta"] = max(0.0, (x.get("zu_kwh") or 12) - sum(k.values()))
+        out[d] = {i: [round(v, 3), round(v * 21, 1)] for i, v in k.items()}
+    return out
 
 
 class MeteredHouse(House):
     def states(self):
         out = super().states()
         out.update({e: {"entity_id": e, "state": str(w), "attributes": {"unit_of_measurement": "W", "device_class": "power", "friendly_name": n}} for e, (n, _, w) in METERS.items()})
+        if "--dwa-liczniki" in sys.argv:
+            out.update({d: {"entity_id": d, "state": "1.2", "attributes": {"unit_of_measurement": "kWh", "device_class": "energy", "friendly_name": METERS[e][0] + " Dzienne zużycie"}} for d, e in DZIENNE.items()})
         return out
 
     def registry(self):
-        return {e: {"platforma": p, "urzadzenie": "vue" if "vue" in e else e, "nazwa_urz": "Emporia" if "vue" in e else n, "uid": e} for e, (n, p, _) in METERS.items()}
+        return {e: {"platforma": p, "urzadzenie": "vue" if "vue" in e else e, "nazwa_urz": "Emporia" if "vue" in e else n, "uid": e} for e, (n, p, _) in METERS.items()} | {
+            d: {"platforma": "esphome", "urzadzenie": "vue", "nazwa_urz": "Emporia", "uid": d} for d in (DZIENNE if "--dwa-liczniki" in sys.argv else ())}
 
 
 def circuit_days(today):
@@ -70,7 +89,7 @@ if __name__ == "__main__":
     _, snap, _ = house.run(now, cfg, store)
     if "--bez-obwodow" not in sys.argv:                          # bez nich: propozycja „Mierniki obwodów” w Urządzeniach
         store.devices["dodatkowe"].append({"id": "obwody1", "kategoria": "obwody", "marka": "auto", "nazwa": None, "encje": {}, "parametry": {"lista": LISTA}})
-        store.obwody_days(circuit_days(now.date()), now.date().isoformat(), LISTA)
+        store.obwody_days(doubled_days(store.days_copy()) if "--dwa-liczniki" in sys.argv else circuit_days(now.date()), now.date().isoformat(), LISTA)
         snap["obwody"] = {"ostrzezenia": [{"encja": "sensor.vue_lodowka", "co": "stoi", "tekst": {lg: OB.alert_text({"nazwa": "Fridge", "co": "stoi", "od": now.isoformat()}, lg) for lg in ("pl", "en")}}],
                           "podwojne": {"obwody_kwh": 90, "dom_kwh": 70, "co": "Oven", "w_czym": "Kitchen"}}
     # Axle Energy: wezwanie dziś wieczorem i jedno minione

@@ -565,17 +565,20 @@ class Store:
             self.obwody.update(json.loads(json.dumps(kw)))
             self._save("obwody.json", self.obwody)
 
-    def obwody_days(self, days: dict, fresh: str, rows: list[dict]) -> None:
-        """Koszty obwodów w dniach. Dni od „fresh” liczone od nowa; starsze tylko uzupełniamy (nowy obwód), bo zapisane są już ostateczne."""
+    def obwody_days(self, days: dict, fresh: str, rows: list[dict], twins: list[dict] = ()) -> None:
+        """Koszty obwodów w dniach. Dni od „fresh” liczone od nowa. Starsze są ostateczne, chyba że zmieniła się lista obwodów (doszedł, ubył, zmienił
+        miejsce): wtedy „reszta” też jest inna, więc cały dzień zastępujemy policzonym teraz. Nigdy nie łączymy starego dnia z nowym."""
         with self.lock:
             all_ = self.obwody.setdefault("dni", {})
+            what = lambda x: sorted((r["encja"], r.get("nad") or "") for r in x)          # noqa: E731
+            changed = what(self.obwody.get("lista") or []) != what(rows)
             for d, vals in days.items():
                 old = all_.get(d, {})
-                new = any(k not in old for k in vals)                 # doszedł obwód: „reszta” tego dnia jest inna, więc liczymy cały dzień
-                all_[d] = {**old, **vals} if d >= fresh or new else old
+                if d >= fresh or changed or set(old) != set(vals):
+                    all_[d] = vals
             for d in sorted(all_)[:-400]:
                 del all_[d]
-            self.obwody["lista"] = rows
+            self.obwody["lista"], self.obwody["blizniaki"] = rows, list(twins)
             self._save("obwody.json", self.obwody)
 
     def eddi_copy(self) -> dict:
@@ -585,6 +588,11 @@ class Store:
     def eddi_update(self, **kw) -> None:
         with self.lock:
             self.eddi.update(kw)
+            self._save("eddi.json", self.eddi)
+
+    def eddi_forget(self) -> None:
+        with self.lock:
+            self.eddi = {}
             self._save("eddi.json", self.eddi)
 
     def verify_copy(self) -> dict:
@@ -673,11 +681,12 @@ class Store:
                     "ostatni_zapis": self._last_write(),
                     "ev": {**{k: self.ev.get(k) for k in ("stan", "teraz_do", "prad", "trzyma", "z_baterii", "cel", "soc")},
                            "auta": {i: {k: a.get(k) for k in ("stan", "teraz_do", "prad", "z_baterii", "cel", "soc")} for i, a in (self.ev.get("auta") or {}).items()}},
-                    "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka", "teraz_w", "siec_w", "dom_w", "grzalka_w")},
+                    "eddi": {k: self.eddi.get(k) for k in ("stan", "tryb", "nadwyzka", "bez_slonca", "teraz_w", "siec_w", "dom_w", "grzalka_w")},
                     "nastepny": self.next_run.isoformat(timespec="seconds") if self.next_run else None,
                     "blad": self.last_error, "ma_wynik": self.latest is not None,
                     "alarm": getattr(self, "alarm", None),
                     "licznik": getattr(self, "licznik", None),               # główny CT nie podaje odczytów (bezpiecznik.py)
+                    "panele": getattr(self, "panele", None),                 # w dzień brak odczytu mocy paneli (panele.py)
                     "nadmiar": getattr(self, "nadmiar", None),               # słońce idzie do sieci przy pełnej baterii (nadmiar.py)
                     "nadwyzka": getattr(self, "rozdzial", None),             # rozdzielacz nadwyżki słońca (rozdzielacz.py)
                     "falownik_sterownik": getattr(self, "inverter_ctl", None)}

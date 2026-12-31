@@ -80,6 +80,14 @@ def reading(role: str, eid: str, states: dict, sun_down: bool = False) -> dict |
     return None
 
 
+def slonce_nisko(states: dict) -> bool | None:
+    """Noc albo słońce tuż nad horyzontem (poniżej 3°): falownik może wtedy spać i nie podawać odczytu. None = nie wiadomo."""
+    try:
+        return float((states["sun.sun"].get("attributes") or {})["elevation"]) < 3
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
 def sun_down(states: dict) -> bool:
     """Słońce wyraźnie pod horyzontem (encja sun.sun jest w każdym HA)."""
     s = states.get("sun.sun") or {}

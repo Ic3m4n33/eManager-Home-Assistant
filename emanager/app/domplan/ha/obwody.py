@@ -180,7 +180,7 @@ def find(ents: list[dict], devices: list[dict], energy: list[dict] = ()) -> list
         stat, rate = x.get("energia"), x.get("moc")
         dev = (by.get(stat) or {}).get("urzadzenie")
         near = per_dev.get(dev, []) if dev else []
-        eid = rate if rate in power else near[0] if len(near) == 1 else _twin(stat, near) or (stat if stat in by else None)
+        eid = rate if rate in power else _twin(stat, near, by) or (near[0] if len(near) == 1 else stat if stat in by else None)
         if eid:
             stat_to[stat], panel[eid] = eid, x
     out = []
@@ -203,7 +203,8 @@ def find(ents: list[dict], devices: list[dict], energy: list[dict] = ()) -> list
         blank = bool(re.fullmatch(r"\s*((circuit|obwod|cir|ct|clamp|channel|kanal|canal|output|input|switch|power|moc|energy|energia|meter|licznik|em|stromkreis|circuito|phase|faza)\s*)*[a-z]?\s*\d*\s*", _plain(name)))
         out.append({"encja": i, "nazwa": name, "rodzaj": kd, "nad": None, "miernik": METERS.get(plat, plat or "Home Assistant"), "integracja": plat,
                     "urzadzenie": dev, "szacunek": plat in ESTIMATE, "stan": e.get("stan"), "jednostka": e.get("jednostka"),
-                    "licznik": i in counter or e.get("jednostka") in KWH, "z_panelu": bool(x), "polecany": bool(x) or (KINDS[kd]["typ"] != "pomin" and not blank)})
+                    "licznik": i in counter or e.get("jednostka") in KWH, "para": _pair(e, power, per_dev, by),
+                    "z_panelu": bool(x), "polecany": not (i in panel and i not in power and per_dev.get(e.get("urzadzenie"))) and (bool(x) or (KINDS[kd]["typ"] != "pomin" and not blank))})
     ids = {r["encja"] for r in out}
     for r in out:                                             # podrzędność ustawiona już w panelu Energia
         up = stat_to.get((panel.get(r["encja"]) or {}).get("nad"))
@@ -213,9 +214,15 @@ def find(ents: list[dict], devices: list[dict], energy: list[dict] = ()) -> list
 
 def others(ents: list[dict], devices: list[dict], found: list[dict]) -> list[dict]:
     """Czujniki mocy i energii, których nie rozpoznaliśmy jako obwód: użytkownik może wskazać je sam z listy (np. miernik nieznanej integracji)."""
+    by = {e["id"]: e for e in ents}
+    power = {e["id"]: e for e in ents if e["domena"] == "sensor" and e.get("jednostka") in WATTS and (e.get("klasa") or "power") == "power"}
+    per_dev: dict[str, list[str]] = {}
+    for i, e in power.items():
+        if e.get("urzadzenie"):
+            per_dev.setdefault(e["urzadzenie"], []).append(i)
     skip = {r["encja"] for r in found} | {e for d in devices if d.get("kategoria") != "obwody" for e in (d.get("encje") or {}).values() if e}
     out = [{"encja": e["id"], "nazwa": e["nazwa"], "urzadzenie": e.get("nazwa_urz") or "", "miernik": METERS.get(e.get("platforma") or "", e.get("platforma") or "Home Assistant"),
-            "stan": e.get("stan"), "jednostka": e.get("jednostka"), "rodzaj": guess_kind(e["nazwa"])}
+            "stan": e.get("stan"), "jednostka": e.get("jednostka"), "rodzaj": guess_kind(e["nazwa"]), "para": _pair(e, power, per_dev, by)}
            for e in ents if e["domena"] == "sensor" and e["id"] not in skip and not e["id"].startswith("sensor.emanager_")
            and ((e.get("jednostka") in WATTS and (e.get("klasa") or "power") == "power") or (e.get("jednostka") in KWH and e.get("klasa") == "energy"))]
     return sorted(out, key=lambda r: (r["jednostka"] in KWH, r["miernik"], _natural(r["nazwa"])))
@@ -225,11 +232,33 @@ def _natural(s: str) -> list:
     return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", s.lower()) if x]
 
 
-def _twin(stat: str | None, near: list[str]) -> str | None:
-    """Czujnik mocy do licznika energii na tym samym urządzeniu: wspólny początek nazwy („kitchen_daily_energy” → „kitchen_power”)."""
-    core = lambda i: re.sub(r"_(total_)?(daily_|today_|dzienna_)?(energy|energia|power|moc)(_today|_dzis|_daily)?$", "", i or "")   # noqa: E731
-    hit = [i for i in near if core(i) == core(stat)]
-    return hit[0] if len(hit) == 1 else None
+# słowa, które mówią, CO czujnik mierzy, a nie KTÓRY obwód. Po ich usunięciu moc i licznik kWh tego samego obwodu mają tę samą nazwę
+ENERGY_WORDS = set("energy energia energie energii energi kwh wh daily today dzienna dzienne dzienny dziennie dzis total calkowita calkowite monthly weekly yearly month week year miesieczne "
+                   "tagesverbrauch tages taglich quotidienne journaliere jour dagelijks dag diaria diario hoy oggi giornaliero licznik".split())
+MEASURE_WORDS = ENERGY_WORDS | set("power moc watt watts w kw current currently aktualna aktualne aktualny biezace biezaca biezacy obecne chwilowa chwilowe teraz now active minute average live zuzycie pradu usage "
+                                   "consumption verbrauch stromverbrauch aktuell aktueller leistung wirkleistung puissance consommation actuelle vermogen verbruik huidig potencia potenza consumo actual attuale instant".split())
+
+
+def _core(text: str) -> str:
+    return " ".join(w for w in _plain(text).split() if w not in MEASURE_WORDS)
+
+
+def _twin(stat: str | None, near: list[str], by: dict | None = None) -> str | None:
+    """Czujnik mocy do licznika energii na tym samym urządzeniu: ta sama nazwa bez słów „moc”, „dzienne zużycie”, „daily energy”."""
+    if not stat:
+        return None
+    name = lambda i: _core(((by or {}).get(i) or {}).get("nazwa") or "")                     # noqa: E731
+    for core in (lambda i: _core(i.split(".", 1)[-1]), name):
+        mine = core(stat)
+        hit = [i for i in near if i != stat and mine and core(i) == mine]
+        if len(hit) == 1:
+            return hit[0]
+    return None
+
+
+def _pair(e: dict, power: dict, per_dev: dict, by: dict) -> str | None:
+    """Wspólny znak mocy i licznika kWh jednego obwodu (encja mocy): wybierak pozwala zaznaczyć tylko jedno z nich."""
+    return e["id"] if e["id"] in power else _twin(e["id"], per_dev.get(e.get("urzadzenie"), []), by)
 
 
 def validate(params: dict, known: set[str] | None, taken: set[str]) -> dict:
@@ -381,6 +410,31 @@ def same(a: np.ndarray, b: np.ndarray) -> bool:
     return bool(on.sum() >= 4 and np.abs(x - y)[on].sum() <= 0.2 * np.maximum(x, y)[on].sum())
 
 
+def alike(a: np.ndarray, b: np.ndarray) -> bool:
+    """Czy dwa czujniki pokazują to samo zużycie półgodzina po półgodzinie (np. moc i licznik kWh jednego obwodu, także małego)."""
+    ok = ~np.isnan(a) & ~np.isnan(b)
+    x, y = a[ok], b[ok]
+    if len(x) < DAY or max(x.sum(), y.sum()) < 0.3 or x.std() < 1e-3 or y.std() < 1e-3:       # stały pobór niczego nie dowodzi
+        return False
+    return bool(abs(x.sum() - y.sum()) <= 0.03 * max(x.sum(), y.sum()) and np.corrcoef(x, y)[0, 1] >= 0.98)
+
+
+def drop_twins(rows: list[dict], kwh: dict) -> tuple[list[dict], list[dict]]:
+    """Moc i licznik kWh tego samego obwodu, zaznaczone razem: zostaje jedno (moc, bo jest dokładniejsza). → (obwody, pominięte).
+
+    Pomijamy sami tylko wtedy, gdy zgadza się i nazwa, i pomiar. Gdy zgadza się sam pomiar, decyduje użytkownik (too_much)."""
+    core = lambda r: _core(r["encja"].split(".", 1)[-1])                                    # noqa: E731
+    counter = lambda r: bool(ENERGY_WORDS & set(_plain(r["encja"]).split()))                 # noqa: E731
+    keep, out = list(rows), []
+    for r in sorted((r for r in rows if counted(r)), key=counter, reverse=True):             # najpierw liczniki kWh
+        other = next((o for o in keep if o is not r and counted(o) and core(o) and core(o) == core(r) and alike(kwh[o["encja"]], kwh[r["encja"]])), None)
+        if other and r in keep:
+            keep.remove(r)
+            out.append({"encja": r["encja"], "co": r["nazwa"], "w": other["encja"]})
+    to = {x["encja"]: x["w"] for x in out}
+    return [{**r, "nad": None if to.get(r["nad"], r["nad"]) == r["encja"] else to.get(r["nad"], r["nad"])} for r in keep], out
+
+
 def mark_same(rows: list[dict], kwh: dict, own: dict[str, tuple[str, np.ndarray]]) -> list[dict]:
     """Obwód, który mierzy to samo co auto / woda / pompa z Urządzeń, traktujemy jako to urządzenie, choćby podpis był inny."""
     back, out = {v: k for k, v in OWN.items()}, []
@@ -404,7 +458,14 @@ def too_much(rows: list[dict], excl: dict, load: np.ndarray) -> dict | None:
     ok = ~np.isnan(load[-n:])
     a, b = float(tot[-n:][ok].sum()), float(load[-n:][ok].sum())
     outside = sum(float(np.nan_to_num(excl[r["encja"]])[-n:][ok].sum()) for r in rows if r["rodzaj"] in OWN and r["encja"] in excl)      # auto bywa podłączone przed czujnikiem domu
-    if ok.sum() < DAY or a - outside <= 1.1 * b + 0.5:
+    if ok.sum() < DAY:
+        return None
+    ids = [r for r in rows if r["encja"] in excl]
+    for k, p in enumerate(ids):                                # dwa czujniki tego samego, choć suma domu jeszcze tego nie zdradza
+        for c in ids[k + 1:]:
+            if p["encja"] != c.get("nad") and c["encja"] != p.get("nad") and alike(excl[p["encja"]][-n:], excl[c["encja"]][-n:]):
+                return {"to_samo": True, "obwody_kwh": round(a, 1), "dom_kwh": round(b, 1), "co": c["nazwa"], "w_czym": p["nazwa"]}
+    if a - outside <= 1.1 * b + 0.5:
         return None
     best = None
     for p in rows:
@@ -656,19 +717,50 @@ def gather(client, cache, devices: list[dict], starts: list[datetime], now: date
     keys = load_cache(client, cache, rows + more, starts, now, tz)
     kwh = {r["encja"]: cache.get(k, starts) for r, k in zip(rows, keys)}
     own = {e: (c, cache.get(e if e in known else key(e), starts)) for e, c in cat.items()}
+    rows, twins = drop_twins(rows, kwh)
     rows = mark_same(rows, kwh, own)
-    return {"rows": rows, "kwh": kwh, "excl": exclusive(rows, kwh), "own": own, "starts": list(starts), "keys": keys, "load": load.copy(), "pv": pv.copy()}
+    return {"blizniaki": twins, "rows": rows, "kwh": kwh, "excl": exclusive(rows, kwh), "own": own, "starts": list(starts), "keys": keys, "load": load.copy(), "pv": pv.copy()}
 
 
-def view(store) -> dict:
-    """Dane karty „Na co idzie prąd” w Raportach: lista (nazwy, podrzędność) i sumy dni."""
+def visible(day: dict, ids: set[str], house: float | None) -> dict:
+    """Zapisany dzień tak, jak widzi go dzisiejsza lista obwodów. Zużycie odznaczonego obwodu wraca do „reszty domu”, ale tylko tyle, ile
+    naprawdę mieści się w zużyciu domu tego dnia: gdy ten sam prąd liczy już inny obwód, nic nie dochodzi. Suma dnia = dom."""
+    out = {k: v for k, v in day.items() if k[0] == "@" or k in ids}
+    gone = {k: v for k, v in day.items() if k not in out}
+    if not gone:
+        return out
+    if house is None:                                         # bez licznika domu: to samo zużycie co w innym obwodzie = podwójny pomiar
+        gone = {k: v for k, v in gone.items() if not any(abs(v[0] - o[0]) <= 0.05 * max(v[0], 0.2) for o in out.values())}
+        room = sum(v[0] for v in gone.values())
+    else:
+        room = max(0.0, house - sum(v[0] for v in out.values()))
+    kwh, p = sum(v[0] for v in gone.values()), sum(v[1] for v in gone.values())
+    if kwh > 0 and room > 0:
+        part, rest = min(1.0, room / kwh), out.get("@reszta") or [0.0, 0.0]
+        out["@reszta"] = [round(rest[0] + part * kwh, 3), round(rest[1] + part * p, 2)]
+    return out
+
+
+def view(store, devices: list[dict] | None = None) -> dict:
+    """Dane karty „Na co idzie prąd” w Raportach: lista (nazwy, podrzędność) i sumy dni. Zawsze według obecnej listy z Urządzeń, więc odznaczony
+    obwód znika od razu, także z minionych dni. Zapisanych dni nie kasujemy: ponowne zaznaczenie przywraca historię."""
     s = store.obwody_copy()
-    return {"lista": s.get("lista") or [], "dni": s.get("dni") or {}}
+    twins = {x["encja"] for x in s.get("blizniaki") or []}
+    rows = [r for r in rows_of(devices) if counted(r) and r["encja"] not in twins] if devices is not None else s.get("lista") or []
+    ids, sub = {r["encja"] for r in rows}, {r["encja"] for r in rows if r.get("nad")}
+    house = {d: v.get("zu_kwh") for d, v in store.days_copy().items()}
+    out = {}
+    for d, day in (s.get("dni") or {}).items():
+        h, inner = house.get(d), sum(v[0] for k, v in day.items() if k in sub)               # podobwody są już w obwodzie nadrzędnym
+        out[d] = visible(day, ids, None if h is None else h + inner)
+    return {"lista": [{k: r.get(k) for k in ("encja", "nazwa", "rodzaj", "nad")} for r in rows], "dni": out}
 
 
-def after_run(client, store, g: dict | None, cfg, meter: dict | None, now: datetime, tz) -> dict | None:
+def after_run(client, store, g: dict | None, cfg, meter: dict | None, now: datetime, tz, failed: bool = False) -> dict | None:
     """Po przeliczeniu planu: zapisz koszty dni, przebiegi i ostrzeżenia. → skrót do wyniku (ostrzeżenia, podwójne liczenie)."""
     if not g:
+        if store.obwody_copy().get("biegi") and not failed:    # obwody usunięte: zmierzone przebiegi zmywarki nie zostają w podpowiedziach
+            store.obwody_update(biegi={})
         return None
     starts, rows, load, pv = g["starts"], g["rows"], g["load"], g["pv"]
     warn = alerts(rows, g["excl"], starts)
@@ -678,6 +770,7 @@ def after_run(client, store, g: dict | None, cfg, meter: dict | None, now: datet
     days = costs(starts[-n:], rows, cut(g["kwh"]), cut(g["excl"]), {k: (c, v[-n:]) for k, (c, v) in g["own"].items()}, load[-n:], price)
     whole = starts[-n].strftime("%Y-%m-%d") if starts[-n].hour or starts[-n].minute else None      # pierwsza doba okna bywa niepełna
     store.obwody_days({d: v for d, v in days.items() if d != whole}, (now - timedelta(days=1)).strftime("%Y-%m-%d"),
-                      [{k: r.get(k) for k in ("encja", "nazwa", "rodzaj", "nad")} for r in rows if counted(r)])
+                      [{k: r.get(k) for k in ("encja", "nazwa", "rodzaj", "nad")} for r in rows if counted(r)], g.get("blizniaki") or [])
     track_runs(client, store, rows, now, tz)
-    return {"ostrzezenia": [{**a, "tekst": {lg: alert_text(a, lg) for lg in ("pl", "en")}} for a in warn], "podwojne": too_much(rows, g["excl"], load)}
+    return {"ostrzezenia": [{**a, "tekst": {lg: alert_text(a, lg) for lg in ("pl", "en")}} for a in warn], "podwojne": too_much(rows, g["excl"], load),
+            "raz": [x["co"] for x in g.get("blizniaki") or []]}

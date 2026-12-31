@@ -265,7 +265,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
             cap = 0.0
         out = RP.history(store.days_copy(), store.halves_copy(), standing, today)
         from . import obwody as OB
-        out["obwody"] = OB.view(store) if OB.devices_row(store.devices_copy().get("dodatkowe", [])) else None
+        out["obwody"] = OB.view(store, dod) if OB.devices_row(dod := store.devices_copy().get("dodatkowe", [])) else None
         out["pojemnosc_kwh"] = cap or None          # do szacunku poboru i oddawania co pół godziny (zmiana % baterii → kWh)
         return out
 
@@ -628,20 +628,18 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         if inv:                           # bez falownika nic do niego nie zapisujemy
                             c = store.control_copy()
                             store.set_control({**c, "urzadzenia": {**(c.get("urzadzenia") or {}), "falownik": False}})
-                        if planned or inv:
-                            store.wake.set()              # usunięto źródło prognozy → przelicz plan
-                        return self._json({"ok": True, "przelicz": planned or inv})
+                        store.wake.set()                  # bez usuniętego urządzenia od razu: plan, ostrzeżenia i powiadomienia nie mogą go pamiętać do następnej półgodziny
+                        return self._json({"ok": True, "przelicz": True})
                     if path == "/api/urzadzenia":
                         old = {d["id"] for d in store.devices_copy().get("dodatkowe", [])}
                         ov, core = DV.save_device(store.devices_copy(), body, set(st) if st else None, DV.core_devices(runner.cfg_factory(), store.devices_copy()))
                         store.set_devices(ov, core)
-                        if core:
-                            store.wake.set()              # rdzeń zmieniony → przelicz plan od razu
+                        store.wake.set()                  # nowa nazwa, inny czujnik albo odznaczony obwód mają być widoczne wszędzie od razu
                         # id zapisanego urządzenia – interfejs od razu sprawdza, czy działa
                         nid = body.get("id") or next((d["id"] for d in ov["dodatkowe"] if d["id"] not in old), None)
                         if body.get("kategoria") == "falownik":
                             nid = "falownik"
-                        return self._json({"ok": True, "przelicz": core, "id": nid})
+                        return self._json({"ok": True, "przelicz": True, "id": nid})
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
             if path in ("/api/powiadomienia", "/api/powiadomienia/test"):
