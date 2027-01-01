@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from . import tresc as TR
+
 DEFAULTS = {"uslugi": [], "rano": True, "zmiany": True, "alarm": True, "noc": True, "noc_godz": "21:00", "olej": True, "olej_prog": 600,
             "tydzien": True, "obwody": True, "nadmiar": True, "bledy": True, "zamiary": True, "sesje": True, "burza": True, "jezyk": "", "zmiany_czest": "kazda"}
 
@@ -120,21 +122,14 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
                      else (f"Change on the inverter now: {items}." if soon else f"Change on the inverter before {przed_at:%H:%M}: {items}."))
         przed_sig = przed["czas"] + "|" + ";".join(f"{c.get('encja')}={c['powinno']}" for c in przed["zmiany"])
     if s["noc"] and snap and snap.get("noc") and (now.hour, now.minute) >= (hh, mm) and sent.get("noc") != today:
-        n = snap["noc"]
-        what = {"full": ("ładowanie baterii do pełna", "charge the battery to full"),
-                "partial": (f"ładowanie tylko do {n['cel_proc']}%", f"charge only to {n['cel_proc']}%"),
-                "none": ("bez ładowania z sieci", "no grid charging")}[n["rodzaj"]][0 if pl else 1]
-        sun = n.get("slonce_proc")
-        msg = (f"Dziś w nocy: {what}. Jutro słońce ok. {n['pv_jutro_kwh']:.1f} kWh"
-               + (f" (+{sun}% baterii)" if sun else "") + f", zużycie ok. {n['zuzycie_jutro_kwh']:.1f} kWh.") if pl else \
-              (f"Tonight: {what}. Tomorrow's sun about {n['pv_jutro_kwh']:.1f} kWh"
-               + (f" (+{sun}% battery)" if sun else "") + f", use about {n['zuzycie_jutro_kwh']:.1f} kWh.")
-        c = snap.get("koszt_dzis") or {}
-        if c.get("jutro_p") is not None:
-            msg += (f" Koszt jutro ok. {_money(c['jutro_p'])}." if pl else f" Tomorrow's cost about {_money(c['jutro_p'])}.")
+        w = TR.wieczor(snap, now, pl, _money)
+    else:
+        w = None
+    if w:
+        title, lines = w
         if przed_txt:                                    # co ustawić w falowniku przed nocą – w tym samym powiadomieniu
-            msg += " " + przed_txt
-        out.append(("noc", "🌙 eManager", msg, today))
+            lines.append(przed_txt)
+        out.append(("noc", "🌙 " + title, "\n".join(lines), today))
         if przed_txt:
             out.append(("przed", "", "", przed_sig))     # pusta treść = tylko znacznik (już wysłane w wieczornym)
     elif przed_txt and przed_sig != sent.get("przed") and przed_at > now - timedelta(hours=2) and \
@@ -144,29 +139,8 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
 
     noc = ((snap or {}).get("ladowanie") or {}).get("noc")
     if s["rano"] and noc and noc.get("data") == today and now.hour < 12 and sent.get("rano") != today:
-        end, kw, full = noc.get("koniec_proc"), noc.get("moc_kw"), noc.get("pelna_o")
-        typ = ((snap or {}).get("ladowanie") or {}).get("typowa_moc_kw")
-        slow = kw is not None and typ is not None and kw < 0.8 * typ          # wolniej niż zwykle – BMS / temperatura?
-        if full:
-            msg = (f"Bateria pełna o {full}" if pl else f"Battery full at {full}")
-        else:
-            pk, pko = noc.get("szczyt_proc"), noc.get("szczyt_o")
-            if pk is not None and pk > (end or 0) + 1:          # okno skończone wcześniej – najpierw szczyt nocy
-                msg = (f"Bateria najwyżej {pk:.0f}% o {pko}, {end:.0f}% na koniec taniego okna" if pl else
-                       f"Battery at most {pk:.0f}% at {pko}, {end:.0f}% at the end of the cheap window")
-            else:
-                msg = (f"Bateria {end:.0f}% na koniec taniego okna" if pl else f"Battery {end:.0f}% at the end of the cheap window")
-        if kw:
-            msg += (f", ładowanie {kw:.1f} kW" if pl else f", charging at {kw:.1f} kW")
-            if slow:
-                msg += (f" – wolniej niż zwykle ({typ:.1f} kW)" if pl else f" – slower than usual ({typ:.1f} kW)")
-        msg += "."
-        forced = ((snap or {}).get("ladowanie") or {}).get("wymuszone") or []
-        if forced:
-            kwh, cost = sum(f["kwh"] for f in forced), sum(f["koszt_p"] for f in forced)
-            msg += (f" Ładowanie wymuszone poza tanim oknem: {kwh:.1f} kWh ≈ {_money(cost)}." if pl else
-                    f" Forced charging outside the cheap window: {kwh:.1f} kWh ≈ {_money(cost)}.")
-        out.append(("rano", "🔋 eManager" if (full and not slow and not forced) else "⚠ eManager", msg, today))
+        warn, title, lines = TR.rano(snap, sent.get("noc_plan"), now, pl, _money)
+        out.append(("rano", ("⚠ " if warn else "🔋 ") + title, "\n".join(lines), today))
 
     if s["zamiary"]:                                       # zaplanowana zmywarka albo pralka: teraz trzeba ją włączyć
         from .zamiary import powiadom
@@ -224,15 +198,9 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
             out.append(("olej", "🛢 eManager", msg, today))
 
     if s["tydzien"] and snap and now.weekday() == 0 and now.hour >= 8 and sent.get("tydzien") != today:
-        days = [d for d in (snap.get("dni") or []) if not d.get("dzis")][-7:]
-        if days:
-            cost = sum(d["koszt_p"] for d in days)
-            selfs = [d["samowystarczalnosc"] for d in days if d.get("samowystarczalnosc") is not None]
-            sf = f"{sum(selfs) / len(selfs):.0f}%" if selfs else "—"
-            msg = (f"Ostatnie 7 dni: prąd {_money(cost)} (średnio {_money(cost / len(days))} dziennie), "
-                   f"samowystarczalność {sf}.") if pl else \
-                  (f"Last 7 days: electricity {_money(cost)} (about {_money(cost / len(days))} a day), self-sufficiency {sf}.")
-            out.append(("tydzien", "📊 eManager", msg, today))
+        if days := snap.get("tydzien"):
+            title, lines = TR.tydzien(days, pl, _money)
+            out.append(("tydzien", "📊 " + title, "\n".join(lines), today))
 
     if s["bledy"] and error and sent.get("bledy") != today:
         txt = error.get("tekst")

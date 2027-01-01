@@ -1271,12 +1271,12 @@ app), tick what you want, and press **Send test**.
 | Notification | When |
 |---|---|
 | Battery alarm | the watchdog sees the battery doing something other than the plan (once per alarm) |
-| Evening plan | every evening at your chosen time: tonight's charge, tomorrow's sun and tomorrow's cost |
-| Morning check | once a morning after the cheap window: when the battery was full (or how far it got), whether it charged slower than usual, and any forced charging in the last 24 h |
+| Evening plan | every evening at your chosen time: tonight's charge in the title, then the battery level at the start and end of the cheap hours, energy from the grid, tomorrow's sun and use, and the cost of today and tomorrow |
+| Morning check | once a morning after the cheap window: whether the night went to plan, energy charged, any forced charging in the last 24 h, and today's sun, use and cost. ⚠ appears when the battery is more than 5 points below the plan, charged slower than usual or charged outside the cheap window |
 | Oil below threshold | once a day (after 9:00) while the tank is below your threshold |
 | Spare sun | sun is going, or will go, to the grid with the battery full: when to run the dishwasher or washing machine; once a day at most |
 | Circuits | the fridge stopped, something always-on uses clearly more, or the oven was left on; once per event (needs *Home circuits*) |
-| Weekly summary | Mondays at 8:00: cost and self-sufficiency of the last 7 days |
+| Weekly summary | Mondays at 8:00: cost of the last 7 full days, the cheapest and dearest day, sun, use, energy from and to the grid, and self-sufficiency |
 | Calculation error | at most once a day |
 | Changes eManager makes by itself | depends on **How often about automatic changes**: *every change straight away* (default), *grouped, at most hourly*, *daily summary* (at the evening time) or *only the important ones* (changes made outside eManager, many writes) |
 

@@ -6,7 +6,7 @@ składa sam, po polsku albo po angielsku. Powody decyzji przychodzą już gotowe
 """
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from ..i18n import currency as _currency
 from ..i18n import name, reason_text
@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text, shown_state
 
-VERSION = "0.39.7"
+VERSION = "0.39.8"
 LANGS = ("pl", "en")
 
 
@@ -63,6 +63,15 @@ def _days_before_change(res, cfg, store) -> list:
     stored = store.days_copy()
     return [dict(stored[d["data"]], data=d["data"]) if d.get("data", "") < since and d.get("data") in stored else d
             for d in days if d.get("data", "") >= since or d.get("data") in stored]
+
+
+def _week(res, cfg, store) -> list:
+    """7 pełnych dni przed dzisiejszym do poniedziałkowego powiadomienia (karta „7 dni” liczy dzisiejszy jako siódmy).
+    Dni z zapisanej historii; koszt z opłatą stałą, tak jak na karcie."""
+    saved = store.days_copy() if store is not None else {d["data"]: d for d in getattr(res, "days_stats", None) or []}
+    days = [(res.now - timedelta(days=i)).strftime("%Y-%m-%d") for i in range(7, 0, -1)]
+    return [{**saved[d], "data": d, "koszt_p": round(saved[d]["koszt_p"] + (cfg.standing_pence or 0), 1)}
+            for d in days if (saved.get(d) or {}).get("koszt_p") is not None]
 
 
 def _band(res, i, k):
@@ -268,6 +277,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "dni": [dict(d, koszt_p=round(d["koszt_p"] + (cfg.standing_pence or 0), 1)) if d.get("koszt_p") is not None else d
                 for d in _days_before_change(res, cfg, store)],
         "raporty": _reports(res, cfg, store),
+        "tydzien": _week(res, cfg, store),                         # po _reports: ono zapisuje ostatnie dni w historii
         "prognozy": prognozy,
         "porownanie": porownanie,
         "ogrzewanie": HE.overview(getattr(res, "heat_states", {}), dev_list),

@@ -1005,7 +1005,7 @@ def _charge_report(cfg, soc_hist, soc_pct, slot_now, actual, win, cap_kw=None) -
                     full_at = t1 if soc[t] < 98 else t
             t += D.SLOT
         if end in soc:
-            out["noc"] = {"data": end.strftime("%Y-%m-%d"), "start_proc": soc.get(start), "koniec_proc": soc[end],
+            out["noc"] = {"data": end.strftime("%Y-%m-%d"), "koniec_o": end.strftime("%H:%M"), "start_proc": soc.get(start), "koniec_proc": soc[end],
                           "pelna_o": full_at.strftime("%H:%M") if full_at else None, "moc_kw": round(top, 2) if top else None,
                           "szczyt_proc": peak[0] if peak else None, "szczyt_o": peak[1].strftime("%H:%M") if peak else None}
     return out
@@ -2317,8 +2317,11 @@ class Runner:
     def notify_tick(self, now: datetime | None = None) -> list:
         """Wyślij powiadomienia, na które przyszła pora (wołane co minutę)."""
         from . import notify as NT
+        from .tresc import plan_nocy
         now = now or self.local_now()
         st = self.store.status()
+        if plan := plan_nocy(self.store.snapshot(), self.store.notify_sent.get("noc_plan"), now):      # rano porównamy z nim baterię
+            self.store.mark_sent("noc_plan", plan)
         todo = NT.due(self.store.notify, self.store.notify_sent, now, self.store.snapshot(), st.get("alarm"),
                       st.get("blad"), self.cfg.lang, st.get("nadmiar"))
         for key, title, msg, mark in todo:

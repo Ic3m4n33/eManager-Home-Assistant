@@ -48,7 +48,7 @@ def wszystkie(d):
     d.poszlo += [(k, t, m, None) for k, t, m, _ in todo if m]
     assert post(d, "powiadomienia/test", {"uslugi": [TEL], "jezyk": "pl"})["ok"]          # język z przeglądarki już się nie liczy
     assert [x[0] for x in d.poszlo] == [TEL, NT.DZWONEK, "zmiany_sum", "noc", "bledy", TEL]
-    return " | ".join(x[2] for x in d.poszlo)
+    return " | ".join(x[1] + "\n" + x[2] for x in d.poszlo)
 
 
 PL = ("Awaria", "Zmiany eManager", "Zmiana", "Dziś w nocy", "Nie mogę policzyć planu", "Powiadomienia działają")
@@ -95,7 +95,7 @@ def test_evening_message_again(dom):
         post(dom, "jezyk", {"jezyk": jezyk_})
         dom.poszlo.clear()
         assert post(dom, "powiadomienia/wieczorne", {"uslugi": [TEL]}) == {"ok": True, "wyslano": 1, "blad": None}
-        assert len(dom.poszlo) == 1 and dom.poszlo[0][0] == TEL and tekst in dom.poszlo[0][2]
+        assert len(dom.poszlo) == 1 and dom.poszlo[0][0] == TEL and tekst in dom.poszlo[0][1]
     assert dom.store.notify_sent == przed                                                 # zwykła wieczorna przyjdzie jak zawsze
 
 

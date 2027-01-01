@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.8
+**More detail in the evening, morning and Monday notifications**
+
+- **The title now says the main thing,** such as "Tonight: charge to 80%", so you can read it without opening the notification. The details are on separate lines underneath.
+- **Evening:** battery level at the start and end of the cheap hours, energy from the grid, the range of tomorrow's sun, and the cost of today and tomorrow.
+- **Morning:** how the night compares with the plan, energy charged, and today's sun, use and cost.
+- **Monday:** the cheapest and dearest day, sun, use, and energy from and to the grid.
+- **No more false warnings in the morning.** The warning sign appeared whenever the battery wasn't full, even if the plan was to charge only part of it. Now it appears when the battery is below the plan, charged slowly or charged outside the cheap window.
+- **The Monday message covers 7 full days.** Before, it added up only 6, so the cost was too low.
+- When a reading or forecast is missing, or the plan is old, the message says so.
+
 ## 0.39.7
 **Notifications in the language of the app**
 
