@@ -158,6 +158,9 @@ TEXT: dict[str, dict[str, str]] = {
               "because days rarely go exactly as forecast.",
         "pl": "{name} byłby ok. {saving} tańszy, gdyby dzień był dokładnie taki jak w prognozie. Wybieram plan najtańszy średnio, "
               "bo prognoza rzadko sprawdza się co do joty."},
+    "r.reserve": {
+        "en": "{name} would be about {saving} cheaper on average, but it leaves a different reserve in the battery than your risk attitude.",
+        "pl": "{name} byłby średnio ok. {saving} tańszy, ale zostawia w baterii inny zapas niż wybrane podejście do ryzyka."},
     "r.current_is_best": {
         "en": "Your current inverter settings are already the best choice - nothing to change.",
         "pl": "Obecne ustawienia falownika są już najlepsze - nic nie trzeba zmieniać."},

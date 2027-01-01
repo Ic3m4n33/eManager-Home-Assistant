@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.39.6
+**Every risk attitude now plans the day its own way**
+
+- **Cautious, Balanced and Bold gave the same plan.** They only weighed the bad day a little more or less, and that rarely changed the result. Now each has its own battery level for the morning:
+  - **Cautious** charges enough to last until the next cheap power on a dull, busy day too.
+  - **Balanced** charges what works out cheapest on average and adds a third of that reserve.
+  - **Bold** charges only what works out cheapest on average.
+- **A change takes effect at the next calculation.** Before, the old plan kept its priority after you changed the attitude.
+- **Control really charges the reserve.** Before, it skipped every change that didn't save at least 10 p, and a reserve costs a little on average.
+- **Details shows the three attitudes under the same names as in Settings,** with the morning level, the average cost and the cost of a dull day. When they come out the same, it says so.
+- If the choice can't be saved, you are told. Before, nothing appeared.
+- On tariffs with several cheap periods, Balanced now counts the dearest futures a little and Cautious more than before.
+
 ## 0.39.5
 **No empty cards at night**
 

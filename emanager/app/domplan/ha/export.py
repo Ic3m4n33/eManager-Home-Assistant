@@ -40,7 +40,7 @@ KEYS_EN = {
  "pojemnosc_najwyzsza": "capacity_highest", "pojemnosc_teraz": "capacity_now", "pojemnosc_ustawiona": "capacity_set",
  "pojemnosc_wykryta": "capacity_detected", "polgodziny": "half_hours", "pomiary": "measurements", "pominiete": "skipped",
  "pompa_droga_p": "heat_pump_peak_p", "pompa_tania_p": "heat_pump_cheap_p", "poprzedni": "previous_month", "porownanie": "comparison",
- "potrzebne": "needed", "powiadomienia": "notifications", "powody": "reasons", "powtorka": "replay", "prad_ladowania_tou": "tou_charge_current",
+ "potrzebne": "needed", "powiadomienia": "notifications", "powody": "reasons", "podejscia": "risk_attitudes", "opcja": "option", "pochmurno_p": "dull_day_p", "wybrane": "selected", "wymagane": "reserve_required", "powtorka": "replay", "prad_ladowania_tou": "tou_charge_current",
  "prognozy": "forecasts", "przeliczenia": "calculation_runs", "pv_jutro_kwh": "solar_tomorrow_kwh", "pv_kwh": "solar_kwh",
  "pv_proc_mozliwej": "solar_pct_of_possible", "pv_zakres": "solar_range", "raporty": "reports", "rdzen": "core", "reszta_p": "rest_of_day_p",
  "rodzaj": "kind", "ryzyko": "risk", "samowystarczalnosc": "self_sufficiency_pct", "siec_kwh": "grid_kwh", "skala": "scale",

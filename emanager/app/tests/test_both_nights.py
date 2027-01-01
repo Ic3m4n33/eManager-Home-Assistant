@@ -123,10 +123,10 @@ def test_the_screen_from_09_46_is_never_flat_for_two_nights(ryzyko, rozrzut):
     b = mozg(ryzyko, "plan_expected")                                 # tak było u Pawła: poprzedni plan nie ładował
     d = decyzja(b=b, rozrzut=rozrzut)
     n1, n2 = noce(d)
-    assert laduje(n1) and .55 * CAP <= n1[-1].soc_end_kwh <= .8 * CAP                       # tej nocy część, bo jutro ma być słońce
+    assert laduje(n1) and .55 * CAP <= n1[-1].soc_end_kwh <= (.9 if ryzyko == "cautious" else .8) * CAP      # tej nocy część, bo jutro ma być słońce; „Ostrożne” trzyma zapas na pochmurny dzień
     assert laduje(n2) or n2[-1].soc_end_kwh >= .55 * CAP              # następnej: ładuje albo ma zapas z pierwszej
     mam, najlepszy = najtaniej(b[0], d, .97)
-    assert mam <= najlepszy + 6
+    assert mam <= najlepszy + {"bold": 6, "balanced": 20, "cautious": 60}[ryzyko]      # zapas wybranego podejścia średnio trochę kosztuje (od 0.39.6)
 
 
 def test_options_for_tonight_differ_only_tonight():
@@ -171,8 +171,9 @@ def test_the_battery_really_charges_and_it_pays(monkeypatch, ekran, slonce):
     (10.0, (1.0, 8.0), 1.0, 1.0, .97), (10.0, (1.0, 8.0), .3, 1.0, .6),  # mniejsze baterie
     (5.0, (1.0, 8.0), 1.0, 1.0, .97), (5.0, (0.5, 5.5), .3, 1.0, .6)])
 def test_no_simple_way_of_charging_both_nights_is_clearly_cheaper(cap, okno, slonce, zuzycie, bateria):
-    """Nie pytamy planu, czy jest dobry: liczymy osobno wszystkie proste sposoby na obie noce. Żaden nie może być tańszy o więcej niż 10 p."""
-    b = mozg("balanced", None, cap, okno)
+    """Nie pytamy planu, czy jest dobry: liczymy osobno wszystkie proste sposoby na obie noce. Żaden nie może być tańszy o więcej niż 10 p.
+    Sprawdza podejście bez zapasu: od 0.39.6 „Zrównoważone” i „Ostrożne” celowo dokładają zapas, który średnio kosztuje."""
+    b = mozg("bold", None, cap, okno)
     d = decyzja(b=b, slonce=slonce, zuzycie=zuzycie, bateria=bateria)
     mam, najlepszy = najtaniej(b[0], d, bateria)
     assert mam <= najlepszy + 10, (d.chosen.key, round(mam), round(najlepszy))

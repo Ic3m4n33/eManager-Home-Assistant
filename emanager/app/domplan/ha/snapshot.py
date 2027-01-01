@@ -151,11 +151,16 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
     opcje = [{"klucz": e.key, "nazwa": bi(lambda lg, k=e.key: name(k, lg)), "oczekiwany_p": round(e.expected, 1),
               "najgorszy_p": round(e.worst, 1), "zapisy_p": round(e.writes_p, 1),
               "zuzycie_baterii_p": round(getattr(e, "wear_p", 0.0), 1), "przyszlosci": getattr(e, "futures", 0),
-              "siec_kwh": round(e.grid_charge_kwh, 1), "wybrana": e.key == d.chosen.key,
+              "siec_kwh": round(e.grid_charge_kwh, 1), "wybrana": e.key == d.chosen.key, "pochmurno_p": round(e.costs["dull"], 1),
               "noc_proc": (getattr(res, "options_how", {}).get(e.key) or {}).get("noc_proc"),
               "jak": [{"co": bi(lambda lg, w=w: tx(w, lg)), "teraz": cur, "powinno": want}
                       for w, cur, want in (getattr(res, "options_how", {}).get(e.key) or {}).get("zmiany", [])]}
              for e in d.evaluations]
+    how = getattr(res, "podejscia", None) or {}
+    podejscia = [{"klucz": m, "opcja": c.key, "oczekiwany_p": round(e.expected, 1), "najgorszy_p": round(e.worst, 1), "pochmurno_p": round(e.costs["dull"], 1), "zapisy_p": round(e.writes_p, 1),
+                  "wybrane": m == res.risk_used, "noc_proc": (how.get(m) or {}).get("noc_proc"),
+                  "jak": [{"co": bi(lambda lg, w=w: tx(w, lg)), "teraz": cur, "powinno": want} for w, cur, want in (how.get(m) or {}).get("zmiany", [])]}
+                 for m, (c, e, _) in getattr(d, "modes", {}).items()]
     warianty = [{"klucz": sc.key, "nazwa": bi(lambda lg, k=sc.key: name(k, lg)), "waga": round(sc.weight, 2),
                  "pv_kwh": round(sc.pv_kwh, 1), "zu_kwh": round(sc.load_kwh, 1)} for sc in d.scenarios]
 
@@ -220,7 +225,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "decyzja": {"klucz": d.chosen.key, "nazwa": bi(lambda lg: name(d.chosen.key, lg)),
                     "powody": bi(lambda lg: [reason_text(k, v, lg) for k, v in d.reasons]),
                     "powody_klucze": [k for k, _ in d.reasons],
-                    "opcje": opcje, "warianty": warianty,
+                    "opcje": opcje, "podejscia": podejscia, "warianty": warianty,
                     "obecne_p": round(by["current_settings"].expected, 1) if "current_settings" in by else None},
         "sprzedaz": getattr(res, "sale", None),
         "zamiary": getattr(res, "intents", None),
@@ -235,6 +240,7 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
         "zwykle_okno": cfg.cheap_window[0] != cfg.cheap_window[1],      # jest do czego wrócić po pętli
         "kilka_por": bool(getattr(res, "kilka_por", False)),
         "okna_toczone": bool(getattr(res, "okna_toczone", False)),
+        "wymagane": bool(getattr(d, "must", False)),       # zmiana potrzebna przez zapas wybranego podejścia, choć kosztuje
         "oszczednosc_p": None if res.savings_p is None else round(res.savings_p, 1),
         "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                    for c in res.changes if c.needed],

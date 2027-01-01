@@ -34,6 +34,11 @@ from .model import SLOT_HOURS
 
 # „Odważne” też liczy się ze złym dniem, tylko słabiej: przy 0,0 plan bez ładowania wygrywał z równie tanim, który w pochmurny dzień był o 91 p lepszy (31.12.2026).
 RISK_LAMBDA = {"cautious": 0.5, "balanced": 0.2, "bold": 0.1}
+# Podejście do ryzyka mówi, na jaki dzień bateria ma rano starczyć. Sama waga złego dnia nie wystarczała: 1.01.2027 wszystkie trzy podejścia
+# wybierały ten sam plan. Odważne: poziom najtańszy średnio, bez zapasu. Ostrożne: tyle, żeby do następnej taniej pory starczyło też w dzień
+# pochmurny i z większym zużyciem. Zrównoważone: jedna trzecia drogi między nimi. Ostrożne nigdy nie ma więc rano mniej niż zrównoważone, a ono mniej niż odważne.
+MODES = ("bold", "balanced", "cautious")
+RESERVE = {"bold": 0.0, "balanced": 1 / 3, "cautious": 1.0}
 
 # Zespół możliwych przyszłości (Brain 2): tyle losowych, ale realistycznych wariantów pogody i zużycia
 # ocenia każdą strategię. Losowanie jest powtarzalne (ziarno z daty) – te same dane = ta sama decyzja.
@@ -94,6 +99,7 @@ class Candidate:
     blocked: object = None          # własne okno blokady rozładowania (plan_early); None = okno z falownika
     window: tuple | None = None     # (start, koniec) okna ładowania, które ta opcja potrzebuje (plan_early)
     level: float = 0.0              # do ilu (0..1) ładować najbliższej nocy (plan_room)
+    risk: str | None = None         # plan odporny liczy się osobno dla każdego podejścia do ryzyka
 
 
 @dataclass
@@ -117,6 +123,8 @@ class Decision:
     scenarios: list[Scenario]
     reasons: list[tuple[str, dict]] = field(default_factory=list)   # (message key, values) for i18n
     candidates: list = field(default_factory=list)                  # every option compared (for "how to set it")
+    modes: dict = field(default_factory=dict)   # podejście → (Candidate, Evaluation, rano 0..1 albo None): co wybrałoby każde z trzech podejść
+    must: bool = False                          # obecne ustawienia nie dają zapasu wybranego podejścia: zmiana jest potrzebna, choć kosztuje
 
 
 class Brain:
@@ -133,6 +141,8 @@ class Brain:
         # okno w falowniku i tak przestawia się kilka razy na dobę (okna.py): „obecne ustawienia” nie są wtedy darmowe
         self.moving = False
         self.stanie = False             # falownik trzyma baterię na celu do końca godzin ładowania
+        self._need: float | None = None  # ile (kWh) bateria ma mieć rano, żeby starczyła w pochmurny dzień; None = nie ma nocy, na którą warto kupować zapas
+        self._dawn = 0                  # ile półgodzin do końca najbliższej taniej pory
         self.odporny = False            # ładowanie wolno zaczynać często: plan liczony na wszystkich przyszłościach naraz (odporny.py)
 
     # Zmiana wybranego wariantu dopiero, gdy nowy jest lepszy o tyle pensów na 48 h (tyle samo co apply.FLAP_MIN_P: mniejszej
@@ -242,6 +252,7 @@ class Brain:
             od, rest = wspolna
             out = [c if c.key == "current_settings" else replace(c, plan=c.plan[:od] + rest[od:]) for c in out]
         out += room
+        self._plans = {c.key: c.plan for c in out}
         # drop duplicates (same states for the next 24 h); the current settings always stay:
         # without them there is no saving to show and "nothing to change" looks like a different plan
         seen, unique = set(), []
@@ -252,13 +263,30 @@ class Brain:
                 unique.append(c)
         return unique
 
-    def _robust(self, exp: list[Slot], ens: list, soc: float, state: BatteryState) -> Candidate | None:
+    def _robust(self, exp: list[Slot], ens: list, soc: float, state: BatteryState) -> list[Candidate]:
         """Plan odporny na pomyłki prognozy. Życzeń co do poziomu baterii i sprzedaży nie zna: wtedy zostają zwykłe plany."""
         if not (self.odporny and self.moving and ens) or self.cfg.requirements or self.cfg.export_allowed and any(map(self.cfg.export_allowed, exp)):
-            return None
+            return []
         from .odporny import plan_odporny
-        p = plan_odporny(self.site, exp, ens, soc, self.cfg, state, RISK_LAMBDA[self.risk] - RISK_LAMBDA["balanced"] if self.risk == "cautious" else 0.0, self.stanie)
-        return Candidate("plan_robust", p) if p else None
+        return [Candidate("plan_robust", p, risk=m) for m in MODES if (p := plan_odporny(self.site, exp, ens, soc, self.cfg, state, self.ROBUST[m], self.stanie))]
+
+    ROBUST = {"bold": 0.0, "balanced": 0.3, "cautious": 1.0}      # ile w planie odpornym liczy się średnia z najdroższych przyszłości
+
+    def need(self, z: int, end: int) -> float | None:
+        """Ile kWh ma być w baterii o z-tej półgodzinie, żeby w pochmurny dzień z większym zużyciem starczyło do półgodziny `end` (następna tania pora).
+        Za końcem horyzontu liczy się ta sama pora dobę wcześniej. Wynik zależy tylko od prognozy, a nie od tego, ile bateria ma teraz,
+        więc w trakcie ładowania się nie przesuwa."""
+        sl, b = getattr(self, "_dull", None), self.site.battery
+        if not sl or end <= z or z < 1:
+            return None
+        day = [sl[i if i < len(sl) else i - 48] for i in range(z, end)]
+        if sl[z - 1].import_p / (b.charge_eff * b.discharge_eff) + 2 * (getattr(b, "wear_p_per_kwh", 0.0) or 0.0) >= max(s.import_p for s in day):
+            return None                                    # zapas z taniej pory nic nie daje: straty zjadłyby różnicę cen
+        r = b.min_kwh
+        for s in reversed(day):
+            d = natural_delta(self.site, s, b.capacity_kwh)
+            r = max(b.min_kwh, r - (d if d < 0 else natural_delta(self.site, s, b.min_kwh)))
+        return min(r, b.capacity_kwh)
 
     ROOM = (.95, .9, .85, .8, .7, .6, .5)
 
@@ -285,6 +313,8 @@ class Brain:
             levels, zero = (1.0, *self.ROOM), True
         on = [p.state is BatteryState.CHARGE for p in plan0]
 
+        self._level = None
+
         def noc(i: int) -> tuple[int, int] | None:
             """Najbliższe ładowanie od i-tej półgodziny, zaczynające się w ciągu doby: (początek, koniec)."""
             a = next((k for k in range(i, min(48, len(on))) if on[k]), None)
@@ -296,7 +326,16 @@ class Brain:
         if not blok:
             return [], None
         (a, z), out = blok, []
+        self._dawn, self._need = z, self.need(z, next((i for i in range(z, len(on)) if on[i]), a + 48))
         rest, dobrana = self._later(plan0, (a, z), soc, exp, zero)
+
+        def level(q: float, around: list[SlotPlan] | None) -> Candidate | None:
+            """Najbliższej nocy dokładnie do q. Gdy plan `around` sprzedaje z baterii, poza nocą zostaje on, żeby zapas nie wyłączał sprzedaży."""
+            if a == 0 and q * cap <= soc + .005 * cap:
+                return None
+            poza = around if around and any(p.state is BatteryState.EXPORT for p in around) else rest
+            return Candidate("plan_room", [replace(p, soc_end_kwh=q * cap) if a <= i < z else poza[i] for i, p in enumerate(plan0)], level=q)
+        self._level = level
         for q in levels:
             if a == 0 and q * cap <= soc:              # już tyle ma: niżej się nie da, bo w oknie bateria stoi
                 # „Wystarczy”: bez tej opcji najniższym poziomem był następny (50 → 60 → 70…) i bateria pięła się co pół godziny do pełna
@@ -335,7 +374,10 @@ class Brain:
                 res.append(self.cost(played, self.hw) + self.wear(played))
             mean, k = float(np.mean(res)), max(1, round(len(res) * CVAR_Q))
             return round(mean + lam * (float(np.mean(sorted(res)[-k:])) - mean))
-        best = min(options, key=score)
+        best, k1, cap_ = min(options, key=score), max(on) + 1, self.LEVEL_TOL * cap
+        if RESERVE[self.risk] and (need := self.need(k1, k1 + 48 - len(on))) and need > best[k1 - 1].soc_end_kwh + cap_:      # kolejna noc też trzyma się wybranego podejścia
+            q = best[k1 - 1].soc_end_kwh + RESERVE[self.risk] * (need - best[k1 - 1].soc_end_kwh)
+            return [replace(p, state=BatteryState.CHARGE, soc_end_kwh=q) if i in on else p for i, p in enumerate(plan0)], True
         return best, best is not typical
 
     def _early(self, exp: list[Slot], soc: float, state: BatteryState) -> Candidate | None:
@@ -450,17 +492,16 @@ class Brain:
 
         scen = self.scenarios(expected, load_lo, load_hi, solar_rel_err, getattr(self, "pv_spread", None),
                               getattr(self, "pv_band", None))
+        self._need, self._dawn, self._level, self._dull = None, 0, None, next(s for s in scen if s.key == "dull").slots
         ens = self._futures = self.ensemble(expected, load_lo, load_hi, solar_rel_err)
         cands = self.candidates(scen, soc, state, window_open)
-        lam = RISK_LAMBDA[self.risk]
-        if (robust := self._robust(expected, ens, soc, state)) is not None:
-            cands.append(robust)
+        cands += self._robust(expected, ens, soc, state)
         # Trwa tania noc: pierwszeństwo ma poziom z poprzedniego planu, a nie jego nazwa. „Miejsce na słońce” do 60 % i do 90 % nazywa się tak samo.
         dawn = 0
         if self.last_level is not None and not self.moving and (w := self.tou_window) and w[0] != w[1]:
             dawn = next((i for i, s in enumerate(expected) if not _in_win(s.start.time(), *w)), 0)
-        evals, kept = [], []
-        for c in cands:
+        rows = []                                          # (Evaluation bez wagi ryzyka, opcja, czy to poprzedni plan, koszty w ocenie, % rano, dopłata za zmianę planu)
+        def judge(c: Candidate):
             costs, writes, wear, short = {}, 0.0, 0.0, 0.0
             for sc in scen:
                 played, w = self.follow(c, sc.slots, soc, state)
@@ -470,6 +511,7 @@ class Brain:
                     wear, short = self.wear(played), self.short(played)
                     grid = sum(p.import_kwh for p in played[:48] if p.state is BatteryState.CHARGE)
                     rano = played[dawn - 1].soc_end_kwh / self.site.battery.capacity_kwh if dawn else 0.0
+                    level = played[self._dawn - 1].soc_end_kwh / self.site.battery.capacity_kwh if self._dawn else None
             if c.key == "current_settings" and not self.moving:
                 writes = 0.0          # already set on the inverter: nothing to write
             if c.key == "plan_early":
@@ -500,42 +542,30 @@ class Brain:
                 same = rano <= now_ + .005 if now_ >= self.last_level - .02 else abs(rano - self.last_level) <= .03
             else:
                 same = self.last_key is None or c.key == self.last_key
-            kept.append(same)
             stick = 0.0 if same or c.key == "current_settings" and not self.moving and not dawn else self.SWITCH_COST_P
             if c.key == "plan_room":                   # zmienia tylko najbliższą noc, kolejne zostają jak w falowniku
                 pen = self.cfg.entry_penalty_p
                 writes = min(writes, sum(pen.get(s, DEFAULT_ENTRY_PENALTY[s]) for s in (BatteryState.CHARGE, BatteryState.NORMAL)))
-            evals.append(Evaluation(c.key, costs, exp_cost, worst, writes,
-                                    exp_cost + lam * (worst - exp_cost) + writes + stick + wear + short, grid,
-                                    wear_p=round(wear, 2), short_p=round(short, 1), futures=len(scen) + len(ens)))
-        if not self.moving and not dawn and self.last_key is not None and (stay := [e for e, k in zip(evals, kept) if k]):
-            # Pierwszeństwo poprzedniego planu chroni przed skakaniem o kilka pensów, a nie przed wyraźnie lepszym złym dniem.
-            # W trakcie nocy nie: każde 10 % więcej to ok. 20 p mniej w zły dzień, więc poziom rósłby krok po kroku do pełna,
-            # choć wieczorny plan już ten zły dzień policzył. Nowa, gorsza prognoza i tak zmieni wynik o więcej niż SWITCH_COST_P.
-            last = stay[0]
-            for e, k in zip(evals, kept):
-                if not k and e.key != "current_settings" and e.worst <= last.worst - self.BAD_DAY_P:
-                    e.score -= self.SWITCH_COST_P
-        # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
-        room = [(e, c) for e, c in zip(evals, cands) if c.key == "plan_room"]
-        if room:
-            low = min(e.score for e, _ in room)
-            keep = next(e for e, _ in room if e.score <= low + 1)
-            pairs = [(e, c) for e, c in zip(evals, cands) if c.key != "plan_room" or e is keep]
-            evals, cands = [e for e, _ in pairs], [c for _, c in pairs]
-        # lowest score wins; on a (near) tie prefer changing nothing, then the simplest plan
-        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early", "plan_room", "plan_robust"]
-        # plan odporny już sam porównał wszystkie ruchy we wszystkich przyszłościach i w ciągu dnia dopasowuje się do tego, co się
-        # dzieje; tu jest widać tylko jego pierwszy przebieg, więc ta ocena byłaby dla niego zaniżona
-        evals.sort(key=lambda e: (e.key != "plan_robust", round(e.score), order.index(e.key)))
-        # Prawie remis między planami, które i tak coś zmieniają: wygrywa ten, który mniej traci w zły dzień. Różnica 1–2 p na 48 h
-        # jest mniejsza niż błąd prognozy, a w zły dzień bywa to pół funta. Obecne ustawienia i plan odporny zostają, jak były.
-        if evals[0].key not in ("current_settings", "plan_robust"):
-            near = [e for e in evals if e.score <= evals[0].score + self.TIE_P and e.key not in ("current_settings", "plan_robust")]
-            safe = min(near, key=lambda e: round(e.worst))
-            evals.remove(safe)
-            evals.insert(0, safe)
-        chosen = next(c for c in cands if c.key == evals[0].key)
+            rows.append((Evaluation(c.key, costs, exp_cost, worst, writes, 0.0, grid, wear_p=round(wear, 2), short_p=round(short, 1),
+                                    futures=len(scen) + len(ens)), c, same, writes + wear + short, level, stick))
+            return rows[-1]
+
+        for c in cands:
+            judge(c)
+        modes, evals, base = {}, [], None
+        if self._need and self._level:                     # poziom bez zapasu już znamy: dokładamy opcje z zapasem dokładnie takim, jaki daje każde podejście
+            base = self._rank(rows, "bold", 0, None, False)[1]
+            for m in ("balanced", "cautious"):
+                q = self._target(m, base)
+                if q > base + self.LEVEL_TOL and (c := self._level(q, self._plans.get("plan_cautious" if m == "cautious" else "plan_expected"))) is not None:
+                    judge(c)
+        for m in MODES:
+            ranked, lv, must, out_ = self._rank(rows, m, dawn, base, m == self.risk)
+            modes[m] = (ranked[0][1], ranked[0][0], lv)
+            if m == self.risk:
+                evals, cands, needed = [e for e, _ in ranked], [c for _, c in ranked], must
+                reserve = out_                             # odpadły nie przez koszt, tylko dlatego, że nie pasują do wybranego podejścia
+        chosen = cands[0]
         self.last_key = chosen.key
 
         best, by = evals[0], {e.key: e for e in evals}
@@ -552,7 +582,9 @@ class Brain:
             reasons.append(("vs", {"name": runner.key, "diff": runner.score - best.score,
                                    "exp_diff": runner.expected - best.expected,
                                    "worst_diff": runner.worst - best.worst}))
-            if runner.expected < best.expected - 0.5 and best.key == "plan_robust":
+            if runner.expected < best.expected - 0.5 and runner.key in reserve:
+                reasons.append(("reserve", {"name": runner.key, "saving": best.expected - runner.expected}))
+            elif runner.expected < best.expected - 0.5 and best.key == "plan_robust":
                 reasons.append(("robust", {"name": runner.key, "saving": best.expected - runner.expected}))
             elif runner.expected < best.expected - 0.5:
                 # tańszy w typowym dniu, a jednak przegrał: wyjaśnij dlaczego (zapisy / ryzyko)
@@ -568,7 +600,79 @@ class Brain:
             reasons.append(("vs_current", {"saving": cur.expected - best.expected}))
         elif cur:
             reasons.append(("current_is_best", {}))
-        return Decision(chosen, evals, scen, reasons, cands)
+        return Decision(chosen, evals, scen, reasons, cands, modes, needed and chosen.key != "current_settings")
+
+    LEVEL_TOL = 0.01      # tyle (0..1) poziomu baterii to ten sam poziom
+    KEEP_TOL = 0.03       # dla mniejszej różnicy nie warto zmieniać ustawień falownika ani poziomu z poprzedniego planu
+
+    def _target(self, risk: str, base: float) -> float:
+        """Poziom (0..1) rano w tym podejściu: najtańszy średnio (base) i część tego, czego brakuje do pochmurnego dnia."""
+        return base + RESERVE[risk] * max(0.0, self._need / self.site.battery.capacity_kwh - base)
+
+    def _allowed(self, rows: list, risk: str, base: float | None, active: bool) -> list[bool]:
+        """Które opcje pasują do podejścia: rano w baterii tyle, ile ono każe. Gdy nie ma jednej taniej nocy (ceny zmieniają się kilka razy
+        na dobę), zamiast poziomu rano porównuje się, ile prądu z sieci opcja kupuje na zapas."""
+        cap = self.site.battery.capacity_kwh
+        if self._need:
+            if base is None:
+                return [True] * len(rows)
+            lo, got = self._target(risk, base), [r[4] for r in rows]
+            hi = {"bold": base, "balanced": self._target("cautious", base), "cautious": 1.0}[risk]
+            if active and self.last_level is not None and (risk != "cautious" or lo - self.last_level <= 2 * self.KEEP_TOL):
+                lo = min(lo, self.last_level - .02)        # trwa noc: poziom, do którego bateria już dochodzi, nie pnie się za jej stanem (te same 2 % co w „już jest” wyżej)
+                hi = max(hi, self.last_level)
+            tol = (self.LEVEL_TOL, self.KEEP_TOL)
+        else:
+            grid = {r[0].key: r[0].grid_charge_kwh for r in rows}
+            mid = grid.get("plan_expected", 0.0)
+            dull = max(mid, grid.get("plan_cautious", mid))
+            (lo, hi), got = {"bold": (0.0, mid), "balanced": (mid, dull), "cautious": (dull, math.inf)}[risk], [r[0].grid_charge_kwh for r in rows]
+            tol = (.02 * cap, .04 * cap)
+        lo, hi = min(lo, max(got)), max(hi, min(got))      # więcej niż się zdąży albo mniej niż już jest: najbliższa możliwa opcja
+        out = []
+        for (e, *_), g in zip(rows, got):
+            cur = e.key == "current_settings" and not self.moving
+            # obecne ustawienia nic nie kosztują, więc wolno im mieć więcej, niż trzeba – ale nie mniej
+            out.append(g >= lo - tol[cur] and (cur or g <= max(hi, lo) + tol[0]))
+        # życzenie użytkownika (pełna bateria na godzinę, zapas na burzę) jest ważniejsze niż podejście do ryzyka
+        wish = min(r[0].short_p for r in rows)
+        if any(r[0].short_p <= wish + 1 and not ok for r, ok in zip(rows, out)) and not any(r[0].short_p <= wish + 1 and ok for r, ok in zip(rows, out)):
+            out = [ok or r[0].short_p <= wish + 1 for r, ok in zip(rows, out)]
+        return out
+
+    def _rank(self, rows: list, risk: str, dawn: int, base: float | None, active: bool) -> tuple[list, float | None, bool, set]:
+        """Kolejność opcji w danym podejściu: najpierw te, które do niego pasują, od najlepszej. Zwraca ([(ocena, opcja)], % rano, czy obecne ustawienia odpadły, klucze opcji spoza podejścia)."""
+        rows = [r for r in rows if r[1].risk in (None, risk)]
+        lam, fits = RISK_LAMBDA[risk], self._allowed(rows, risk, base, active)
+        own = [(replace(e, score=e.expected + lam * (e.worst - e.expected) + extra + (stick if active else 0.0)), c, same, ok or e.key == "plan_robust", lv)
+               for (e, c, same, extra, lv, stick), ok in zip(rows, fits)]
+        if active and not self.moving and not dawn and self.last_key is not None and (stay := [e for e, _, same, _, _ in own if same]):
+            # Pierwszeństwo poprzedniego planu chroni przed skakaniem o kilka pensów, a nie przed wyraźnie lepszym złym dniem.
+            # W trakcie nocy nie: każde 10 % więcej to ok. 20 p mniej w zły dzień, więc poziom rósłby krok po kroku do pełna,
+            # choć wieczorny plan już ten zły dzień policzył. Nowa, gorsza prognoza i tak zmieni wynik o więcej niż SWITCH_COST_P.
+            for e, _, same, _, _ in own:
+                if not same and e.key != "current_settings" and e.worst <= stay[0].worst - self.BAD_DAY_P:
+                    e.score -= self.SWITCH_COST_P
+        # z poziomów „miejsca na słońce” zostaje jeden: najwyższy z tych, które kosztują prawie tyle samo co najlepszy
+        room = [x for x in own if x[0].key == "plan_room"]
+        if room:
+            room = [x for x in room if x[3]] or room
+            low = min(x[0].score for x in room)
+            keep = next(x for x in room if x[0].score <= low + 1)
+            own = [x for x in own if x[0].key != "plan_room" or x is keep]
+        # lowest score wins; on a (near) tie prefer changing nothing, then the simplest plan
+        order = ["current_settings", "plan_expected", "plan_cautious", "plan_bold", "no_grid_charge", "plan_early", "plan_room", "plan_robust"]
+        # plan odporny już sam porównał wszystkie ruchy we wszystkich przyszłościach i w ciągu dnia dopasowuje się do tego, co się
+        # dzieje; tu jest widać tylko jego pierwszy przebieg, więc ta ocena byłaby dla niego zaniżona
+        own.sort(key=lambda x: (x[0].key != "plan_robust", not x[3], round(x[0].score), order.index(x[0].key)))
+        # Prawie remis między planami, które i tak coś zmieniają: wygrywa ten, który mniej traci w zły dzień. Różnica 1–2 p na 48 h
+        # jest mniejsza niż błąd prognozy, a w zły dzień bywa to pół funta. Obecne ustawienia i plan odporny zostają, jak były.
+        if own[0][0].key not in ("current_settings", "plan_robust"):
+            near = [x for x in own if x[3] and x[0].score <= own[0][0].score + self.TIE_P and x[0].key not in ("current_settings", "plan_robust")]
+            safe = min(near, key=lambda x: round(x[0].worst))
+            own.remove(safe)
+            own.insert(0, safe)
+        return [(e, c) for e, c, *_ in own], own[0][4], any(e.key == "current_settings" and not ok for e, _, _, ok, _ in own), {e.key for e, _, _, ok, _ in own if not ok}
 
 
 def _same_price(plans: list[SlotPlan], i: int) -> list[SlotPlan]:

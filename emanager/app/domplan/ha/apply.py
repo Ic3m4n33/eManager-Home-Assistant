@@ -513,7 +513,7 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
     now_ = [w for w in out if w["rola"] == TOU_ROLE and (_num(w.get("bylo")) or 0) <= 0 and (_num(w["ustaw"]) or 0) > 0]
     if force:
         from .pilnuj import KEY_OF
-        g = (snap or {}).get("oszczednosc_p")
+        g = None if (snap or {}).get("wymagane") else (snap or {}).get("oszczednosc_p")
         for w in out:
             k = KEY_OF.get(w["rola"])
             if w not in now_ and k in force and (force[k] or k == "max_rozl" or g is None or g >= FLAP_MIN_P):
@@ -529,7 +529,7 @@ def anti_flap(store, inv: dict, out: list[dict], snap: dict | None, now: datetim
         twice = False
     else:
         twice = now - prev[1] >= timedelta(minutes=STABLE_MIN_MIN)
-    gain = (snap or {}).get("oszczednosc_p")
+    gain = None if (snap or {}).get("wymagane") else (snap or {}).get("oszczednosc_p")      # zapas wybranego podejścia do ryzyka: z definicji trochę kosztuje
     if gain is not None and gain < FLAP_MIN_P:
         return now_
     back = False                                                # powrót całego okna do taniego okna, które zaraz się zacznie
@@ -647,7 +647,7 @@ def guard_plan(store, snap: dict | None, cheap: str, calculated: datetime, now: 
             wants[k] = x.get("powinno")
             if flat or not (does_alone(x, cheap) or x.get("klucz") == "chg.discharge_restore"):
                 manual.add(k)
-    PI.note_plan(store, wants, now, snap.get("oszczednosc_p"), calculated, only=only, manual=manual)
+    PI.note_plan(store, wants, now, None if snap.get("wymagane") else snap.get("oszczednosc_p"), calculated, only=only, manual=manual)
 
 
 def decide(client, store, inv: dict, snap: dict | None, cheap: str, now: datetime, dry: bool = False, cap: int | None = None) -> dict | None:

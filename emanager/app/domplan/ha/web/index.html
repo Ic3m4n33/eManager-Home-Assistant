@@ -920,10 +920,11 @@ const T = {
   y_gain:"Co to daje", y_cheaper:"{v} taniej", y_cheaper_d:"Tyle mniej zapłacisz przez 48 godzin niż przy obecnych ustawieniach falownika.", y_same:"Nic nie zmieniamy", y_same_d:"Obecne ustawienia falownika są już najlepsze.",
   y_bad:"Gdy pogoda się pomyli", y_worse:"{v} drożej", y_worse_d:"O tyle wzrośnie koszt 48 godzin w zły dzień: pochmurno i większe zużycie.",
   why_title:"Skąd taki plan", 
-  opt_lead:"Koszt 48 godzin w wielu możliwych wersjach pogody, po odjęciu wartości prądu, który zostaje w baterii. Dlatego różni się od kwoty w Planie. eManager bierze pod uwagę obie kwoty: średnią i zły dzień.", opt_way:"Sposób", opt_night:"Rano w baterii", opt_exp:"Średnio", opt_base:"Na czym to policzono",
-  options:"Porównane sposoby", 
-  worst:"zły dzień", chosen:"Wybrano", writes:"zapisy do falownika",
+  opt_lead:"Każde podejście z Ustawień na tę samą noc. Koszt 48 godzin po odjęciu wartości prądu, który zostaje w baterii, dlatego różni się od kwoty w Planie. Średnio: w wielu możliwych wersjach pogody. Pochmurno: gdy słońca będzie mało, a zużycie większe.", opt_way:"Podejście", opt_night:"Rano w baterii", opt_exp:"Średnio", opt_base:"Na czym to policzono",
+  options:"Podejścia do ryzyka obok siebie", 
+  worst:"pochmurno", chosen:"Wybrano", writes:"zapisy do falownika",
   dearer:"drożej", cheaper:"taniej", same_cost:"tyle samo",
+  ro_bold:"Bez dodatkowego zapasu.", ro_balanced:"Mały zapas na gorszy dzień.", ro_cautious:"Zapas na cały pochmurny dzień.", ro_all:"Tej nocy wszystkie trzy podejścia robią to samo: najtańszy plan ma już cały zapas, który warto kupić.", y_reserve:"{v} na zapas", y_reserve_d:"O tyle więcej średnio kosztują te 48 godzin niż przy obecnych ustawieniach. Za to bateria ma zapas, który wybrane podejście trzyma na pochmurny dzień.", p_cur_less:"Ten plan ładuje baterię w nocy do {p}. Obecne ustawienia zostawiłyby w niej {v}, czyli mniej, niż chce wybrane podejście do ryzyka.", risk_err:"Nie udało się zapisać podejścia do ryzyka. Dalej działa poprzednie.",
   o_plan_expected:"Dopasowany do najbardziej prawdopodobnej pogody i zużycia.",
   o_plan_cautious:"Zakłada pochmurny dzień i większe zużycie – więcej zapasu w baterii.",
   o_plan_robust:"Sprawdza każdą godzinę ładowania na wszystkich wersjach pogody naraz i wybiera to, co średnio wychodzi najtaniej.",
@@ -941,7 +942,7 @@ const T = {
      ["Normalnie","Słońce zasila dom, nadwyżka ładuje baterię, a bateria pokrywa resztę."],
      ["Wstrzymanie","Bateria nie oddaje energii – zachowuje ją na później, gdy prąd jest droższy."],
      ["Sprzedaż do sieci","Bateria oddaje energię do sieci za opłatą eksportową."],
-     ["Zły dzień","Średni koszt z 20% najdroższych wersji pogody i zużycia."],
+     ["Pochmurno","Koszt, gdy słońca będzie mało, a dom zużyje więcej niż zwykle. Ile dokładnie, pokazuje „Na czym to policzono”."],
      ["Zapisy do falownika","Każda zmiana ustawień to zapis w pamięci falownika. Pamięć ma ograniczoną liczbę zapisów, więc eManager zmienia ustawienia tylko wtedy, gdy to się opłaca."]],
   fc_title:"Jak dobre są prognozy", fc_lead:"Sprawdzane codziennie na ostatnich 7 dniach: prognoza porównana z tym, co naprawdę zmierzył falownik.",
   g_bardzo_dobra:"Bardzo dobra", g_dobra:"Dobra", g_przecietna:"Przeciętna", g_slaba:"Słaba",
@@ -964,7 +965,7 @@ const T = {
   log:"Dziennik", log_lead:"Ostatnie wpisy – przydatne, gdy coś nie działa.", only_err:"Tylko błędy", copy:"Kopiuj", copied:"Skopiowano",
     version:"Wersja", batt_cap:"Pojemność baterii", pv_size:"Moc paneli", tariff:"Taryfa", export:"Eksport", cheap_win:"Tanie okno",
   risk:"Podejście do ryzyka", hist_days:"Dni historii", entities:"Encje Home Assistant", inverter:"Falownik (tylko odczyt)",
-  st_risk_l:"Prognoza słońca i zużycia nigdy nie jest pewna. Tu wybierasz, ile zapasu bateria ma mieć na gorszy dzień.", rk_auto:"Automatyczne", rk_auto_d:"eManager sprawdza na Twoich ostatnich dniach, które z trzech podejść wyszłoby najtaniej, i używa właśnie jego.", rk_cautious:"Ostrożne", rk_cautious_d:"W nocy kupuje więcej taniego prądu, żeby bateria starczyła także w pochmurny dzień. W słoneczny dzień część tego prądu może się nie przydać.", rk_balanced:"Zrównoważone", rk_balanced_d:"Kupuje tyle, ile potrzeba w najbardziej prawdopodobny dzień, z małym zapasem.", rk_bold:"Odważne", rk_bold_d:"Liczy na słońce i kupuje w nocy mniej. Najtaniej w słoneczne dni, ale w pochmurny trzeba dokupić drogi prąd.",
+  st_risk_l:"Prognoza słońca i zużycia nigdy nie jest pewna. Tu wybierasz, ile zapasu bateria ma mieć na gorszy dzień.", rk_auto:"Automatyczne", rk_auto_d:"eManager sprawdza na Twoich ostatnich dniach, które z trzech podejść wyszłoby najtaniej, i używa właśnie jego.", rk_cautious:"Ostrożne", rk_cautious_d:"Ładuje w nocy tyle, żeby bateria starczyła do następnego taniego prądu także w pochmurny dzień z większym zużyciem. W słoneczny dzień część tego prądu może się nie przydać.", rk_balanced:"Zrównoważone", rk_balanced_d:"Ładuje tyle, ile średnio wychodzi najtaniej, i dokłada mały zapas: jedną trzecią tego, co dokłada Ostrożne.", rk_bold:"Odważne", rk_bold_d:"Ładuje tylko tyle, ile średnio wychodzi najtaniej, bez dodatkowego zapasu. W pochmurny dzień częściej trzeba dokupić drogi prąd.",
   risk_cautious:"ostrożne", risk_balanced:"zrównoważone", risk_bold:"odważne", risk_auto:"automatyczne",
   loading:"Liczę pierwszy plan…", loading_lead:"Pierwsze uruchomienie pobiera historię z Home Assistant – zwykle do 2 minut.",
   failed:"Nie udało się policzyć planu", failed_lead:"Szczegóły poniżej. eManager spróbuje ponownie przy następnym przebiegu.",
@@ -1402,10 +1403,11 @@ const T = {
   y_gain:"What it gives you", y_cheaper:"{v} cheaper", y_cheaper_d:"What you save over 48 hours compared with your current inverter settings.", y_same:"No changes needed", y_same_d:"Your current inverter settings are already the best.",
   y_bad:"If the forecast is wrong", y_worse:"{v} more", y_worse_d:"How much the 48-hour cost rises on a bad day: dull weather and higher use.",
   why_title:"How this plan was chosen", 
-  opt_lead:"The 48-hour cost across many possible versions of the weather, minus the value of the energy left in the battery. That is why it differs from the amount in Plan. eManager weighs both amounts: the average and the bad day.", opt_way:"Way", opt_night:"Battery by morning", opt_exp:"Average", opt_base:"What this is based on",
-  options:"Ways compared", 
-  worst:"bad day", chosen:"Chosen", writes:"inverter writes",
+  opt_lead:"Each risk attitude from Settings for the same night. The 48-hour cost minus the value of the energy left in the battery, so it differs from the amount in Plan. Average: across many possible versions of the weather. Dull day: little sun and higher use.", opt_way:"Attitude", opt_night:"Battery by morning", opt_exp:"Average", opt_base:"What this is based on",
+  options:"Risk attitudes side by side", 
+  worst:"dull day", chosen:"Chosen", writes:"inverter writes",
   dearer:"more", cheaper:"less", same_cost:"same cost",
+  ro_bold:"No extra reserve.", ro_balanced:"A small reserve for a worse day.", ro_cautious:"Enough reserve for a whole dull day.", ro_all:"Tonight all three attitudes do the same: the cheapest plan already has all the reserve worth buying.", y_reserve:"{v} for the reserve", y_reserve_d:"How much more these 48 hours cost on average than with your current inverter settings. In return the battery holds the reserve your risk attitude keeps for a dull day.", p_cur_less:"This plan charges the battery to {p} tonight. The current settings would leave it at {v}, less than your risk attitude asks for.", risk_err:"The risk attitude could not be saved. The previous one still applies.",
   o_plan_expected:"Fitted to the most likely weather and use.",
   o_plan_cautious:"Assumes a dull, busy day – keeps more in the battery.",
   o_plan_robust:"Tests every charging hour against all the weather versions at once and picks what is cheapest on average.",
@@ -1423,7 +1425,7 @@ const T = {
      ["Normal","Solar powers the house, surplus charges the battery, the battery covers the rest."],
      ["Hold","The battery keeps its energy for later, when electricity is pricier."],
      ["Export","The battery sends energy to the grid for the export rate."],
-     ["Bad day","The average cost of the 20% most expensive versions of weather and use."],
+     ["Dull day","The cost when there is little sun and the house uses more than usual. “What this is based on” shows exactly how much."],
      ["Inverter writes","Each settings change is a write to inverter memory, which has a limited life, so eManager only changes settings when it pays."]],
   fc_title:"How good the forecasts are", fc_lead:"Checked daily on the last 7 days: forecast compared with what the inverter actually measured.",
   g_bardzo_dobra:"Very good", g_dobra:"Good", g_przecietna:"Fair", g_slaba:"Poor",
@@ -1446,7 +1448,7 @@ const T = {
   log:"Log", log_lead:"Latest entries – useful when something isn't working.", only_err:"Errors only", copy:"Copy", copied:"Copied",
     version:"Version", batt_cap:"Battery capacity", pv_size:"Solar size", tariff:"Tariff", export:"Export", cheap_win:"Cheap window",
   risk:"Risk attitude", hist_days:"History days", entities:"Home Assistant entities", inverter:"Inverter (read only)",
-  st_risk_l:"The sun and usage forecast is never certain. Here you choose how much reserve the battery keeps for a worse day.", rk_auto:"Automatic", rk_auto_d:"eManager checks on your recent days which of the three approaches would have cost least and uses that one.", rk_cautious:"Cautious", rk_cautious_d:"Buys more cheap power at night so the battery lasts through a cloudy day too. On a sunny day some of it may not be needed.", rk_balanced:"Balanced", rk_balanced_d:"Buys what the most likely day needs, with a small reserve.", rk_bold:"Bold", rk_bold_d:"Counts on the sun and buys less at night. Cheapest on sunny days, but on a cloudy one it has to buy dear power.",
+  st_risk_l:"The sun and usage forecast is never certain. Here you choose how much reserve the battery keeps for a worse day.", rk_auto:"Automatic", rk_auto_d:"eManager checks on your recent days which of the three approaches would have cost least and uses that one.", rk_cautious:"Cautious", rk_cautious_d:"Charges enough at night for the battery to last until the next cheap power on a dull, busy day too. On a sunny day some of it may not be needed.", rk_balanced:"Balanced", rk_balanced_d:"Charges what works out cheapest on average and adds a small reserve: a third of what Cautious adds.", rk_bold:"Bold", rk_bold_d:"Charges only what works out cheapest on average, with no extra reserve. On a dull day it has to buy dear power more often.",
   risk_cautious:"cautious", risk_balanced:"balanced", risk_bold:"bold", risk_auto:"automatic",
   loading:"Working out the first plan…", loading_lead:"The first run downloads history from Home Assistant – usually under 2 minutes.",
   failed:"Couldn't work out a plan", failed_lead:"Details below. eManager will try again at the next run.",
@@ -3451,9 +3453,10 @@ function setRisk(v) {
       const inv = devs.find((x) => x.rdzen && x.kategoria === "falownik");
       if (!inv) return;
       inv.parametry = {...(inv.parametry || {}), ryzyko: v};
-      await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(inv)});
-      await getJSON("api/przelicz", {method: "POST"});       // przelicz plan z nowym ryzykiem (w tle)
-    } catch (e) {}
+      const w = await fetch("api/urzadzenia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(inv)});
+      if (!w.ok) throw new Error(w.status);
+      try { await getJSON("api/przelicz", {method: "POST"}); } catch (e) {}      // przelicz plan z nowym podejściem (w tle); gdy się nie uda, zrobi to najbliższe przeliczenie
+    } catch (e) { toast(tr("risk_err")); }                      // toast rysuje ekran od nowa, więc zaznaczenie wraca na poprzednie
   })();
 }
 function bindSettings() {
@@ -4045,8 +4048,8 @@ function viewPlan() {
     ${tile(tr("dt_pv"), num(sum(plan, "pv"), 1) + " kWh", rng("pv_lo", "pv_hi"))}
     ${tile(tr("dt_use"), num(sum(plan, "zu"), 1) + " kWh", rng("zu_lo", "zu_hi"))}</div>`;
   // czym plan różni się od obecnych ustawień: poziom na koniec nocy (nie po pierwszej półgodzinie ładowania)
-  const nc = d.noc, cu = ((d.decyzja || {}).opcje || []).find((x) => x.klucz === "current_settings"), curTo = nc && cu && !cu.wybrana && cu.noc_proc >= nc.cel_proc + 2 ? cu.noc_proc : null;
-  const diffIn = curTo ? tr(nc.rodzaj === "none" ? "p_cur_none" : "p_cur_to", {v: `<b>${num(curTo)}%</b>`, p: `<b>${num(nc.cel_proc)}%</b>`})
+  const nc = d.noc, cu = ((d.decyzja || {}).opcje || []).find((x) => x.klucz === "current_settings"), curTo = nc && cu && !cu.wybrana && cu.noc_proc >= nc.cel_proc + 2 ? cu.noc_proc : null, curLess = d.wymagane && nc && cu && nc.cel_proc >= cu.noc_proc + 2;
+  const diffIn = curLess ? tr("p_cur_less", {v: `<b>${num(cu.noc_proc)}%</b>`, p: `<b>${num(nc.cel_proc)}%</b>`}) : curTo ? tr(nc.rodzaj === "none" ? "p_cur_none" : "p_cur_to", {v: `<b>${num(curTo)}%</b>`, p: `<b>${num(nc.cel_proc)}%</b>`})
     : d.oszczednosc_p >= 5 && d.nastepna_zmiana ? esc(tr("p_diff", {n: L(d.nastepna_zmiana)})) : cu ? esc(tr("p_cur_same")) : "";   // wiersz jest zawsze: strona pod nim nie skacze
   const diffTxt = diffIn ? `<p class="sunline" data-hold="plandiff">${icon("info", 15)}<span>${diffIn}</span></p>` : "";
   let day = null;
@@ -5117,7 +5120,7 @@ function riskText(d) {
 // „Jak z tej opcji skorzystać” – eManager tylko doradza, więc mówi, co ustawić w falowniku samemu
 function howTo(x) {
   const line = (t) => `<div class="row"><span class="muted">${esc(t)}</span></div>`;
-  if (x.klucz === "current_settings") return "";                 // opis obok już mówi: nic nie zmieniamy
+  if (x.klucz === "current_settings" || x.opcja === "current_settings") return "";      // opis obok już mówi: nic nie zmieniamy
   const items = (x.jak || []).length ? x.jak.map((c) => `<div class="row near"><span>${esc(L(c.co))}</span><span class="muted">${esc(c.teraz ?? "?")} → <b style="color:var(--text)">${esc(c.powinno)}</b></span></div>`)
     : [line(tr("how_same"))];
   if (x.zapisy_p > 0.05) items.push(`<div class="row near"><span class="muted">${esc(tr("writes"))}</span><span>≈ ${money(x.zapisy_p)}</span></div>`);
@@ -5134,15 +5137,19 @@ function nightWhy(d) {
   return out;
 }
 function viewWhy() {
-  const d = S.data, dc = d.decyzja, opts = dc.opcje.slice().sort((a, b) => (b.wybrana - a.wybrana) || (a.oczekiwany_p - b.oczekiwany_p));
+  const d = S.data, dc = d.decyzja, RO = ["bold", "balanced", "cautious"], cur0 = dc.opcje.find((x) => x.klucz === "current_settings");
+  // trzy podejścia z Ustawień pod tymi samymi nazwami i obecne ustawienia; wynik starszej wersji (przed pierwszym przeliczeniem) ma tylko opcje
+  const pd = (dc.podejscia || []).map((x) => ({...x, wybrana: x.wybrane, podejscie: true})).sort((a, b) => RO.indexOf(a.klucz) - RO.indexOf(b.klucz));
+  const opts = pd.length ? [...pd, ...(cur0 ? [{...cur0, wybrana: false}] : [])] : dc.opcje.slice().sort((a, b) => (b.wybrana - a.wybrana) || (a.oczekiwany_p - b.oczekiwany_p));
+  const dull0 = (x) => x.pochmurno_p ?? x.najgorszy_p, alike = pd.length && pd.every((x) => x.noc_proc === pd[0].noc_proc && Math.round(x.oczekiwany_p) === Math.round(pd[0].oczekiwany_p));
   const ch = opts.find((x) => x.wybrana) || opts[0], nc = d.noc, sv = d.oszczednosc_p, tariff0 = !nc;
   // trzy równe karty: co w nocy i dlaczego · co to daje · co, gdy prognoza się pomyli
   const card = (ic, col, l, t, txt, more = []) => `<section class="card s4"><div class="label" style="display:flex;align-items:center;gap:6px;color:${col}">${icon(ic, 16)}${esc(l)}</div><div class="bsub-t" style="font-size:21px;margin:8px 0 4px">${esc(t)}</div><div class="muted small">${esc(txt)}</div>${more.some(Boolean) ? `<div data-hold="why_${ic === "sun" ? "moon" : ic}">${more.filter(Boolean).map((x) => `<p class="ywhy">${x}</p>`).join("")}</div>` : ""}</section>`;
-  const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, Math.round(ch.najgorszy_p) - Math.round(ch.oczekiwany_p));
+  const nv = nc && {v: num(nc.cel_proc), pv: num(nc.pv_jutro_kwh, 1), use: num(nc.zuzycie_jutro_kwh, 1)}, risk = Math.max(0, Math.round(dull0(ch)) - Math.round(ch.oczekiwany_p));
   const dull = nc && nc.rodzaj !== "full" && nc.pochmurno_roznica_p !== undefined && !(nc.pochmurno_roznica_p <= 0.5 && nc.falownik_laduje === false) ? nc.pochmurno_roznica_p : null;
   const top = (tariff0 ? card("moon", "var(--blue)", tr("y_night"), tr("y_nonight"), tr("y_nonight_d"))
       : card(nc.rodzaj === "none" ? "sun" : "moon", nc.rodzaj === "none" ? "var(--yellow)" : "var(--blue)", tr("y_night"), tr("y_" + nc.rodzaj, nv), tr("y_use_d", nv), nightWhy(d)))
-    + (sv && sv > 0.5 ? card("pound", "var(--green)", tr("y_gain"), tr("y_cheaper", {v: money(sv)}), tr("y_cheaper_d")) : card("check", "var(--green)", tr("y_gain"), tr("y_same"), tr("y_same_d")))
+    + (d.wymagane && sv < -0.5 ? card("shield", "var(--blue)", tr("y_gain"), tr("y_reserve", {v: money(-sv)}), tr("y_reserve_d")) : sv && sv > 0.5 ? card("pound", "var(--green)", tr("y_gain"), tr("y_cheaper", {v: money(sv)}), tr("y_cheaper_d")) : card("check", "var(--green)", tr("y_gain"), tr("y_same"), tr("y_same_d")))
     + card("cloud", "var(--orange)", tr("y_bad"), tr("y_worse", {v: money(risk)}), tr("y_worse_d"), [dull === null ? "" : dull <= 0.5 ? esc(tr("n_safe")) : tr("y_dull", {v: `<b>${money(dull)}</b>`})]);
   // porównanie: jeden wiersz na sposób, liczby w równych kolumnach; różnica względem wybranego
   const chip = (c, t) => `<span class="chip" style="background:color-mix(in srgb,${c} 16%,transparent);color:${c}">${t}</span>`;
@@ -5150,8 +5157,8 @@ function viewWhy() {
     const v = Math.round(x.oczekiwany_p) - Math.round(ch.oczekiwany_p);          // z kwot, które widać obok: £4,82 − £4,81 = 1 p
     return Math.abs(v) < 0.5 ? chip("var(--gray)", esc(tr("same_cost"))) : chip(v > 0 ? "var(--orange)" : "var(--green)", `${money(Math.abs(v))} ${esc(tr(v > 0 ? "dearer" : "cheaper"))}`); };
   const cell = (l, v) => `<span class="r"><span class="m">${esc(l)}</span>${v}</span>`;
-  const rows = opts.map((x) => `<div class="cmpr"><div class="n"><b>${esc((L(x.nazwa) || "").replace(/ \([^)]*\)$/, ""))}</b> ${diff(x)}<div class="muted small">${esc(tr("o_" + x.klucz))}</div></div>
-      ${cell(tr("opt_night"), x.noc_proc === null || x.noc_proc === undefined ? "—" : num(x.noc_proc) + "%")}${cell(tr("opt_exp"), esc(money(x.oczekiwany_p)))}${cell(cap1(tr("worst")), esc(money(x.najgorszy_p)))}
+  const rows = opts.map((x) => `<div class="cmpr"><div class="n"><b>${esc(x.podejscie ? tr("rk_" + x.klucz) : (L(x.nazwa) || "").replace(/ \([^)]*\)$/, ""))}</b> ${diff(x)}<div class="muted small">${esc(tr((x.podejscie ? "ro_" : "o_") + x.klucz))}</div></div>
+      ${cell(tr("opt_night"), x.noc_proc === null || x.noc_proc === undefined ? "—" : num(x.noc_proc) + "%")}${cell(tr("opt_exp"), esc(money(x.oczekiwany_p)))}${cell(cap1(tr("worst")), esc(money(dull0(x))))}
       <div class="x">${howTo(x)}</div></div>`).join("");
   // z powodów mózgu tylko te, których nie ma w tabeli (tańszy sposób przegrał, kończy się olej)
   const ks = dc.powody_klucze || [], notes = (L(dc.powody) || []).filter((t, i) => ["not_worth", "not_worth_writes", "not_worth_switch", "robust", "oil_low"].includes(ks[i]));
@@ -5161,7 +5168,7 @@ function viewWhy() {
   return `<div class="grid"><h2 class="s12" style="margin:6px 4px -4px;font-size:21px">${esc(tr("why_title"))}</h2>${top}
     <section class="card s12"><h2>${esc(tr("options"))}</h2><p class="lead">${esc(tr("opt_lead"))}</p>
       <div class="cmpr head"><span>${esc(tr("opt_way"))}</span><span class="r">${esc(tr("opt_night"))}</span><span class="r">${esc(tr("opt_exp"))}</span><span class="r">${esc(cap1(tr("worst")))}</span></div>${rows}
-      ${notes.map((t) => `<p class="sunline">${icon("info", 15)}<span>${esc(t)}</span></p>`).join("")}
+      ${alike ? `<p class="sunline">${icon("info", 15)}<span>${esc(tr("ro_all"))}</span></p>` : ""}${notes.map((t) => `<p class="sunline">${icon("info", 15)}<span>${esc(t)}</span></p>`).join("")}
       <details><summary>${esc(tr("opt_base"))}</summary><p class="muted small" style="margin:10px 0 0">${esc(tr("scen_lead", {n: Math.max(0, ((dc.opcje || [])[0] || {}).przyszlosci - 3 || 0)}))}</p><div class="htiles w3">${sc}</div></details>
       <details><summary>${esc(tr("gloss"))}</summary><dl class="gloss" style="margin:0">${g}</dl></details></section>${sunPast()}</div>`;
 }

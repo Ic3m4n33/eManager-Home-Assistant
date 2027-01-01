@@ -118,6 +118,7 @@ class LiveResult:
     min_inverter: float | None = None                   # minimalny poziom baterii odczytany z falownika (%)
     inverter_view: dict | None = None                   # „Falownik teraz”: ustawienia z falownika + z czym liczy plan
     charge_report: dict | None = None                   # ostatnie nocne ładowanie + ładowania wymuszone (poranne sprawdzenie)
+    podejscia: dict = field(default_factory=dict)       # podejście do ryzyka → to samo
     options_how: dict = field(default_factory=dict)     # opcja → potrzebne zmiany w falowniku + % baterii po nocy
     meter: dict = field(default_factory=dict)          # {start: (pobór, oddanie) kWh} z liczników falownika
     days_stats: list = field(default_factory=list)      # ostatnie dni: słońce, zużycie, sieć, koszt, samowystarczalność
@@ -603,7 +604,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
     by_key = {e.key: e for e in d.evaluations}
     worth = (by_key["current_settings"].expected - by_key[d.chosen.key].expected) if "current_settings" in by_key else None
     wish = "current_settings" in by_key and by_key["current_settings"].short_p > by_key[d.chosen.key].short_p + 1   # życzenie użytkownika: liczy się, choć kosztuje
-    small = worth is not None and worth < MIN_WORTH_P and not wish
+    small = worth is not None and worth < MIN_WORTH_P and not wish and not d.must      # d.must: zapas wybranego podejścia do ryzyka też się liczy, choć kosztuje
     if d.chosen.key == "current_settings" or small:
         changes = [c for c in changes if c.what == "chg.discharge_restore"]
     # doradca: co ustawić ZAWCZASU, przed najbliższym ładowaniem (o 01:00 użytkownik śpi)
@@ -675,6 +676,13 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                 ch = [x for x in ch if x.what != "chg.window"] + [early_change(c)]
         options_how[c.key] = {"zmiany": [(x.what, x.current, x.wanted) for x in ch],
                               "noc_proc": _morning_pct(brain, c, typical, soc_kwh, state_now, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win))}
+    # trzy podejścia obok siebie: poziom rano i to, co trzeba by ustawić, gdyby użytkownik wybrał inne
+    podejscia = {}
+    for m, (c, _, _) in d.modes.items():
+        mine = c is d.chosen
+        ch = changes if mine else [] if c.key == "current_settings" else [x for x in adapter.describe(now, intent_from_plan(c.plan, cfg.battery_kwh), soc_pct) if x.needed]
+        podejscia[m] = {"zmiany": [(x.what, x.current, x.wanted) for x in ch if x.needed],
+                        "noc_proc": _morning_pct(brain, c, typical, soc_kwh, state_now, cfg.battery_kwh, lambda s: in_window(s.start.time(), *win))}
     upcoming = _first_difference(brain, d, soc_kwh, state_now, inv_open,
                                  now, cfg.battery_kwh, cfg.lang)
 
@@ -759,7 +767,7 @@ def run_once(cfg: LiveConfig, client: HAClient, now_utc: datetime | None = None,
                      risk_used=risk, solar_err=float(solar_err), pv_band=band,
                      pv_sources=_sources_info(sources, pv_used, learned), today_cost=today_cost, meter=meter or {},
                      oil_now=oil_now, oil_days_n=len(oil_days),
-                     capacity_found=capacity, own_w=own_w, options_how=options_how, charge_report=report, min_inverter=min_inv,
+                     capacity_found=capacity, own_w=own_w, options_how=options_how, podejscia=podejscia, charge_report=report, min_inverter=min_inv,
                      inverter_view=inverter_view(cfg, E.inverter or {}, states, site, min_inv, bms, m_bat),
                      days_stats=_days_stats(cfg, site, actual, soc_hist, soc_pct, slot_now,
                                             sky=lambda t: D.clear_sky_kwh(t, tz, lat, lon, cfg.pv_kwp), meter=meter),
@@ -854,6 +862,14 @@ def _morning_pct(brain, cand, slots, soc_kwh, state_now, cap, window_open) -> in
     return _night_target(brain.follow(cand, slots, soc_kwh, state_now)[0], cap, window_open)
 
 
+def _before(snap, cfg, now: datetime) -> tuple[str | None, float | None]:
+    """Poprzedni plan i jego poziom baterii rano. Po zmianie podejścia do ryzyka nic: wybór liczy się od nowa, bez pierwszeństwa starego planu."""
+    was = ((snap or {}).get("ryzyko") or {}).get("ustawienie")
+    if was is not None and was != cfg.risk:
+        return None, None
+    return ((snap or {}).get("decyzja") or {}).get("klucz"), _planned_morning(snap, now)
+
+
 def _planned_morning(snap, now: datetime) -> float | None:
     """Trwa tanie okno: do ilu (0..1) bateria miała dojść na jego koniec według poprzedniego planu. Poza oknem, bez planu albo ze starym planem None."""
     rows = [(datetime.fromisoformat(p["t"]).replace(tzinfo=None), p) for p in (snap or {}).get("plan") or []]
@@ -895,7 +911,7 @@ def _after_window(adapter, brain, cfg, fc, lo, hi, solar_err, soc_kwh, soc_pct, 
                           lambda s: charges and in_window(s.start.time(), start, end), oil_left)
         by = {e.key: e for e in d2.evaluations}
         gain = by["current_settings"].expected - by[d2.chosen.key].expected if "current_settings" in by else 0.0
-        if d2.chosen.key == "current_settings" or gain < MIN_WORTH_P:
+        if d2.chosen.key == "current_settings" or gain < MIN_WORTH_P and not d2.must:
             return [], None
         have, cur = {c.what for c in ahead}, ("chg.tou_zero", "chg.tou_current")
         # co z nowym oknem trzeba zmienić JUŻ TERAZ (gdy teraz jest w nowym oknie, np. 01:10) …
@@ -1691,7 +1707,7 @@ class Runner:
             r = run_once(self.cfg, self.client, publish=self.publish, cache_path=self.cache, every_min=self.store.control_copy().get("interwal_min") or self.every, user_amps=user_amps(self.store.writes_copy()), moc=self._moc(),
                          archive=self.store.forecasts_copy(), past=self.store.learn_days, past_lost=self.store.learn_lost, risk_auto=tuned,
                          mode=self.store.control_copy().get("tryb"), outside=self._outside(),
-                         previous=((self.store.latest or {}).get("decyzja") or {}).get("klucz"), previous_level=_planned_morning(self.store.latest, self.local_now()), sell=self._sell(), axle=self._axle(),
+                         previous=(was := _before(self.store.latest, self.cfg, self.local_now()))[0], previous_level=was[1], sell=self._sell(), axle=self._axle(),
                          devices=self._devices(), car={"ev": self.store.ev_copy(), "control": self.store.control_copy(), "eddi": self.store.eddi_copy(), "zapisy_dzis": PA.zapisane(self.store, self.local_now())},
                          intents=(zam := self.store.intents_copy()), prices=self.store.prices_copy(), measured=lambda rodzaj: OBW.typowy(self.store.obwody_copy(), rodzaj))
             if r.intents_state is not None:

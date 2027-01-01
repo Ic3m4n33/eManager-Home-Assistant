@@ -1122,26 +1122,28 @@ and names the biggest reason: less or more sun than forecast, different house us
 worked differently from the plan. Tap a day to see an earlier one. The grade compares the loss with what the day's power would have cost
 without solar and battery: under 3% very good, under 8% good, under 15% fair.
 
-## 8a. The options compared, and choosing one yourself
+## 8a. The risk attitudes compared, and choosing one yourself
 
-eManager compares several ways of running the battery for the next 48 hours:
+**Details** shows the three risk attitudes from Settings side by side for the same night, plus your current inverter settings:
 
-| Option | Idea |
+| Attitude | Battery in the morning |
 |---|---|
-| Plan for the expected day | fitted to the most likely weather and use |
-| Cautious plan | assumes a dull, busy day: more charge kept in the battery |
-| Bold plan | assumes sun and lower use: less grid charging |
-| Keep current settings | the inverter carries on exactly as it is set now |
-| No grid charging | the battery charges from solar only |
-| Leave room for the sun | the next night charges only to 50–95%, so the rest of the battery is left for the sun |
-| Use the battery earlier | the charge window ends as soon as charging is done, so the house runs on the battery for the rest of the cheap rate |
+| Bold | the level that works out cheapest on average, with no extra reserve |
+| Balanced | the same, plus a third of what is missing for a dull day |
+| Cautious | enough for the battery to last until the next cheap power on a dull, busy day |
 
-Each option is costed for an expected, a dull and a sunny day, and for 24 more realistic futures drawn from the
-forecasts' typical errors. eManager picks the cheapest one that stays safe on a **bad day** (the average of the 20%
-most expensive futures), and it counts the wear of every inverter write – and of the battery – as a small cost. Options often cost the
-same: when the battery is full, or when there is little sun, they end up doing the same thing.
+For each one you see the level in the morning, the average cost over many possible kinds of weather, and the cost if the day turns out
+dull. Cautious is never below Balanced, and Balanced never below Bold. All three can also come out the same: when the cheapest plan
+already covers a dull day, when the battery is full, or when cheap and dear power cost nearly the same, so a reserve would only lose money.
 
-**Leave room for the sun.** eManager prices seven levels between 50% and 95% in many possible kinds of weather and usage. It shows the highest
+To find the cheapest level eManager compares several ways of running the battery: a plan for the expected, the dull and the sunny day, no
+grid charging, charging only to part of the battery, and ending the charge window early. Each is costed for three named days and for 24
+more realistic futures drawn from the forecasts' typical errors, with the wear of every inverter write and of the battery as a small cost.
+
+On tariffs with several cheap periods a day there is no single morning level. There the attitude decides how much the dearest 20% of
+futures count when eManager picks the charging hours.
+
+**Leave room for the sun.** eManager prices levels between 50% and 95% in many possible kinds of weather and usage. It takes the highest
 one that costs practically the same as the cheapest, so the battery keeps as much reserve as it can for free. It pays when surplus sun is
 worth less in the grid or in the hot water than the cheap power you would not need to buy the next night.
 
@@ -1157,26 +1159,23 @@ would push solar out to the grid at the export price; using it first leaves room
 option can win. eManager then suggests the shorter window (for example *01:00–08:00 → 01:00–06:00*), and puts
 the full window back on a night when it needs it again.
 
-**Choosing one yourself:** open **How to use this option** under any option. It shows how full the battery will
-be after the night charge and which inverter settings would need changing (for example *TOU charge current
+**Choosing one yourself:** pick it in **Settings → Mode**, or open **How to set this** under it. It shows which inverter settings would need changing (for example *TOU charge current
 50 → 0*). eManager never changes the inverter itself, so you, your inverter app or your automation stay in
 control.
 
 ### Risk attitude / *Nastawienie do ryzyka*
 
-**Devices → Risk attitude** sets how boldly eManager uses the battery:
+**Settings → Mode → Inverter and battery → Risk attitude** sets how much reserve the battery keeps for a worse day:
 
 | Setting | What it does |
 |---|---|
-| **Automatic** (recommended) | each night eManager picks the cheapest of the options above for the forecast it has — cautious when the weather is uncertain, bolder when the sun is a safe bet |
-| **Cautious** | always plans for a dull, busy day: charges more from the grid and keeps more in reserve |
-| **Balanced** | always plans for the most likely day |
-| **Bold** | always assumes sun and lower use: charges less from the grid and leans more on the battery and solar |
+| **Automatic** (recommended) | every night eManager replays your recent days with each of the three attitudes and uses the one that would have cost least |
+| **Cautious** | charges enough at night for the battery to last until the next cheap power on a dull, busy day too |
+| **Balanced** | charges what works out cheapest on average and adds a third of that reserve |
+| **Bold** | charges only what works out cheapest on average; on a dull day it buys dear power more often |
 
-Leave it on **Automatic** unless you have a reason not to — a fixed choice overrides eManager's own judgement.
-**Bold** in a dark winter, for example, charges less from the grid betting on sun that does not come, so you
-reach a cold evening with a half-empty battery and buy at the day rate — usually dearer than Automatic.
-Automatic already turns bold by itself on the days when the sun is reliable, and stays cautious when it is not.
+A reserve costs money on average, because on most days part of it is not needed. Details shows how much. A change takes effect at the
+next calculation, which starts right away; the inverter itself changes once two calculations in a row agree.
 
 ### Inverter memory: Automatic or Protect / *Pamięć falownika*
 
