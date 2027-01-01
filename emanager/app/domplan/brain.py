@@ -554,7 +554,7 @@ class Brain:
             judge(c)
         modes, evals, base = {}, [], None
         if self._need and self._level:                     # poziom bez zapasu już znamy: dokładamy opcje z zapasem dokładnie takim, jaki daje każde podejście
-            base = self._rank(rows, "bold", 0, None, False)[1]
+            base = self._rank(rows, "bold", dawn, None, self.risk == "bold")[1]      # w „Odważnym” z pierwszeństwem poprzedniego planu, jak dotąd
             for m in ("balanced", "cautious"):
                 q = self._target(m, base)
                 if q > base + self.LEVEL_TOL and (c := self._level(q, self._plans.get("plan_cautious" if m == "cautious" else "plan_expected"))) is not None:
