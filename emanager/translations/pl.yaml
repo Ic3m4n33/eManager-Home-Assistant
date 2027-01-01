@@ -28,7 +28,7 @@ configuration:
     description: "auto = eManager co noc sprawdza na Twoich danych, które podejście byłoby najtańsze (zalecane). cautious = zapas na pochmurny dzień, balanced = zrównoważone, bold = zakłada dobrą prognozę."
   jezyk:
     name: Język
-    description: "Język czujników sensor.emanager_* i język eManagera, dopóki nie wybierzesz go w Ustawienia → Aplikacja. Potem dla wszystkich ekranów i powiadomień liczy się wybór w aplikacji."
+    description: "Język czujników sensor.emanager_* i domyślny język interfejsu (można go zmienić w Ustawienia → Aplikacja). Powiadomienia przychodzą w języku wybranym w aplikacji."
   co_ile_minut:
     name: Co ile minut
     description: Przebiegi wyrównane do slotów taryfy (np. 30 → o :01 i :31).

@@ -643,7 +643,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         return self._json({"ok": True, "przelicz": True, "id": nid})
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
-            if path == "/api/jezyk":                 # jeden język dla ekranów na wszystkich urządzeniach i powiadomień
+            if path == "/api/jezyk":                 # język powiadomień: ten, który ostatnio wybrano w aplikacji
                 try:
                     body = self._body()
                 except DV.DeviceError as e:
@@ -651,17 +651,21 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 if body.get("jezyk") not in ("pl", "en"):
                     return self._json({"ok": False, "blad": "pl | en"}, 400)
                 return self._json({"ok": True, "jezyk": store.set_lang(body["jezyk"], body.get("pierwszy") is True)})
-            if path in ("/api/powiadomienia", "/api/powiadomienia/test"):
+            if path in ("/api/powiadomienia", "/api/powiadomienia/test", "/api/powiadomienia/wieczorne"):
                 from . import notify as NT
                 try:
                     body = self._body()
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
-                if path.endswith("/test"):
+                if not path.endswith("/powiadomienia"):   # test albo wieczorna wiadomość jeszcze raz (nie zmienia tego, co już wysłano)
                     usl = NT.targets(body) or NT.targets(store.notify)
                     if not usl:
                         return self._json({"ok": False, "blad": "notify.*"}, 400)
-                    title, msg = NT.test_message(store.notify.get("jezyk") or (runner.cfg.lang if runner else "pl"))
+                    lang = store.notify.get("jezyk") or (runner.cfg.lang if runner else "pl")
+                    out = NT.test_message(lang) if path.endswith("/test") else NT.wieczorna(store.notify, runner.local_now(), store.snapshot(), lang)
+                    if not out:
+                        return self._json({"ok": False, "powod": "plan"}, 400)
+                    title, msg = out
                     bad = []
                     for svc in usl:                       # test na każdy wybrany telefon
                         try:

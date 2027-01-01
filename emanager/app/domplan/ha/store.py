@@ -419,12 +419,12 @@ class Store:
 
     # ---- powiadomienia ------------------------------------------------------------
     def app_lang(self, default: str) -> dict:
-        """Język eManagera. wspolny=False: po aktualizacji nikt go jeszcze nie ustalił, zrobi to pierwszy otwarty ekran."""
+        """Język powiadomień. wspolny=False: po aktualizacji nikt go jeszcze nie ustalił, zrobi to pierwszy otwarty ekran."""
         with self.lock:
             return {"jezyk": self.notify.get("jezyk") or default, "wspolny": bool(self.notify.get("jezyk_wspolny"))}
 
     def set_lang(self, lang: str, first: bool = False) -> str:
-        """Zapisz wspólny język. first: tylko gdy nikt go jeszcze nie ustalił. → język, który obowiązuje."""
+        """Zapisz język powiadomień. first: tylko gdy nikt go jeszcze nie ustalił. → język, który obowiązuje."""
         with self.lock:
             if not (first and self.notify.get("jezyk_wspolny")):
                 self.notify = {**self.notify, "jezyk": lang, "jezyk_wspolny": True}

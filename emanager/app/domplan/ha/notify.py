@@ -242,5 +242,12 @@ def due(settings: dict, sent: dict, now: datetime, snap: dict | None, alarm: dic
     return out
 
 
+def wieczorna(settings: dict, now: datetime, snap: dict | None, lang: str) -> tuple[str, str] | None:
+    """Wieczorna wiadomość na żądanie: obecny plan i język, także przed 21:00 i gdy dziś już poszła. None: nie ma planu na noc."""
+    s = {k: False if isinstance(v, bool) else v for k, v in {**DEFAULTS, **(settings or {})}.items()}
+    s.update(uslugi=targets(settings) or ["notify.x"], noc=True, noc_godz="00:00")
+    return next(((t, m) for k, t, m, _ in due(s, {}, now, snap, None, None, lang) if k == "noc" and m), None)
+
+
 def test_message(lang: str) -> tuple[str, str]:
     return ("eManager", "Powiadomienia działają ✓" if lang == "pl" else "Notifications work ✓")

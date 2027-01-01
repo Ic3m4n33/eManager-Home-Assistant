@@ -1,6 +1,6 @@
-"""Jeden język: powiadomienia, awarie, dzwonek, podsumowanie i test idą w języku ustawionym w aplikacji."""
+"""Powiadomienia, awarie, dzwonek, podsumowanie i test idą w języku ostatnio wybranym w aplikacji; wieczorna wiadomość jeszcze raz."""
 import json
-import threading
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
 
@@ -82,3 +82,28 @@ def test_wrong_language_is_refused(dom):
     with pytest.raises(urllib.error.HTTPError):
         post(dom, "jezyk", {"jezyk": "de"})
     assert jezyk(dom)["jezyk"] == "pl"
+
+
+def test_evening_message_again(dom):
+    post(dom, "jezyk", {"jezyk": "en"})
+    snap = {"noc": {"rodzaj": "full", "cel_proc": 100, "pv_jutro_kwh": 3, "zuzycie_jutro_kwh": 12}}
+    dom.store.snapshot = lambda: snap
+    dom.store.set_notify({**dom.store.notify, "noc": False, "noc_godz": "21:00"})
+    dom.store.mark_sent("noc", "2026-12-31")                                              # dziś już poszła
+    przed = dict(dom.store.notify_sent)
+    for jezyk_, tekst in (("en", "Tonight: charge"), ("pl", "Dziś w nocy: ładowanie")):   # 08:00, dwa razy, po zmianie języka
+        post(dom, "jezyk", {"jezyk": jezyk_})
+        dom.poszlo.clear()
+        assert post(dom, "powiadomienia/wieczorne", {"uslugi": [TEL]}) == {"ok": True, "wyslano": 1, "blad": None}
+        assert len(dom.poszlo) == 1 and dom.poszlo[0][0] == TEL and tekst in dom.poszlo[0][2]
+    assert dom.store.notify_sent == przed                                                 # zwykła wieczorna przyjdzie jak zawsze
+
+
+@pytest.mark.parametrize("co", ["telefon", "plan"])
+def test_evening_message_again_says_when_it_fails(dom, co):
+    dom.store.snapshot = lambda: {"noc": {"rodzaj": "none", "cel_proc": 20, "pv_jutro_kwh": 3, "zuzycie_jutro_kwh": 12}} if co == "telefon" else None
+    dom.zepsute = (TEL,) if co == "telefon" else ()
+    with pytest.raises(urllib.error.HTTPError) as e:
+        post(dom, "powiadomienia/wieczorne", {"uslugi": [TEL]})
+    r = json.loads(e.value.read())
+    assert r["ok"] is False and (r.get("powod") == "plan" if co == "plan" else TEL in r["blad"]) and not dom.poszlo
