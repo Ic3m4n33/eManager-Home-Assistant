@@ -418,8 +418,23 @@ class Store:
             return json.loads(json.dumps(self.halves))
 
     # ---- powiadomienia ------------------------------------------------------------
-    def set_notify(self, settings: dict) -> None:
+    def app_lang(self, default: str) -> dict:
+        """Język eManagera. wspolny=False: po aktualizacji nikt go jeszcze nie ustalił, zrobi to pierwszy otwarty ekran."""
         with self.lock:
+            return {"jezyk": self.notify.get("jezyk") or default, "wspolny": bool(self.notify.get("jezyk_wspolny"))}
+
+    def set_lang(self, lang: str, first: bool = False) -> str:
+        """Zapisz wspólny język. first: tylko gdy nikt go jeszcze nie ustalił. → język, który obowiązuje."""
+        with self.lock:
+            if not (first and self.notify.get("jezyk_wspolny")):
+                self.notify = {**self.notify, "jezyk": lang, "jezyk_wspolny": True}
+                self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
+            return self.notify["jezyk"]
+
+    def set_notify(self, settings: dict, keep_lang: bool = False) -> None:
+        with self.lock:
+            if keep_lang:
+                settings = {**settings, "jezyk": self.notify.get("jezyk") or "", "jezyk_wspolny": bool(self.notify.get("jezyk_wspolny"))}
             self.notify = settings
             self._save("powiadomienia.json", {"ustawienia": self.notify, "wyslane": self.notify_sent})
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.39.7
+**Notifications in the language of the app**
+
+- **Notifications could stay in Polish with the app in English.** They had their own saved language, which wasn't shown anywhere. Now eManager has one language: the screens on every device, all notifications, failures and the test use it.
+- **It corrects itself after the update.** The first screen you open sets the language you see on it.
+- **Change the language on one device and the others follow** within about 20 seconds. Two devices can no longer show different languages.
+- If the language can't be saved, you are told and the previous one stays. Before, nothing appeared.
+- On a tablet, the choices for language and theme were cut off. Now they always fit.
+
 ## 0.39.6
 **Every risk attitude now plans the day its own way**
 

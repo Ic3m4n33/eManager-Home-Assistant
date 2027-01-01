@@ -395,6 +395,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     stt["zmiany_poza"] = PI.view(store, runner.local_now() if runner else datetime.now())
                 except Exception:  # noqa: BLE001
                     stt["zmiany_poza"] = []
+                stt["jezyk_app"] = store.app_lang(runner.cfg.lang if runner else "pl")
                 stt["zamiary"] = store.intents_copy()      # to, co wpisał użytkownik – także zanim plan się przeliczy
                 return self._json({"status": stt, "wynik": store.snapshot()})
             if path == "/api/historia":
@@ -642,6 +643,14 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                         return self._json({"ok": True, "przelicz": True, "id": nid})
                 except DV.DeviceError as e:
                     return self._json({"ok": False, "blad": e.msg}, 400)
+            if path == "/api/jezyk":                 # jeden język dla ekranów na wszystkich urządzeniach i powiadomień
+                try:
+                    body = self._body()
+                except DV.DeviceError as e:
+                    return self._json({"ok": False, "blad": e.msg}, 400)
+                if body.get("jezyk") not in ("pl", "en"):
+                    return self._json({"ok": False, "blad": "pl | en"}, 400)
+                return self._json({"ok": True, "jezyk": store.set_lang(body["jezyk"], body.get("pierwszy") is True)})
             if path in ("/api/powiadomienia", "/api/powiadomienia/test"):
                 from . import notify as NT
                 try:
@@ -652,7 +661,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                     usl = NT.targets(body) or NT.targets(store.notify)
                     if not usl:
                         return self._json({"ok": False, "blad": "notify.*"}, 400)
-                    title, msg = NT.test_message(body.get("jezyk") or store.notify.get("jezyk") or (runner.cfg.lang if runner else "pl"))
+                    title, msg = NT.test_message(store.notify.get("jezyk") or (runner.cfg.lang if runner else "pl"))
                     bad = []
                     for svc in usl:                       # test na każdy wybrany telefon
                         try:
@@ -668,9 +677,7 @@ def serve(store, runner, host: str = "0.0.0.0", port: int = 8099, allow=INGRESS_
                 clean["uslugi"] = NT.targets(body)
                 if clean.get("zmiany_czest") not in NT.CZEST:
                     clean["zmiany_czest"] = "kazda"
-                if clean.get("jezyk") not in ("pl", "en"):
-                    clean["jezyk"] = ""                          # pusty = język z konfiguracji
-                store.set_notify(clean)
+                store.set_notify(clean, keep_lang=True)           # język zmienia tylko /api/jezyk; stara otwarta strona nie może go cofnąć
                 return self._json({"ok": True})
             if path == "/api/zmiana":                # zmiana zrobiona poza eManager: zostaw / wróć do planu / przywróć / ok
                 from . import apply as AP

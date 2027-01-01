@@ -104,6 +104,8 @@ if __name__ == "__main__":
                         "liczy": True, "dno": 30, "cel": 30, "kwh": 2.4, "start_proc": 88, "oplaca": True,
                         "historia": {"od": (a - timedelta(days=4)).isoformat()[:19], "do": (a - timedelta(days=4)).isoformat()[:19], "kto": "emanager", "kwh": 2.2, "p": 220.0, "koniec": None, "powod": None, "miesiac_p": 410.0, "ile": 2}}
     store.snapshot = lambda: snap
+    if "--jezyk" not in sys.argv:                                # pozostałe sprawdzenia otwierają naraz strony po polsku i angielsku
+        store.app_lang = lambda _d: None
     web.serve(store, Runner(house, cfg), "127.0.0.1", int(sys.argv[1]), allow=("127.0.0.1",))
     print("ready", flush=True)
     threading.Event().wait()

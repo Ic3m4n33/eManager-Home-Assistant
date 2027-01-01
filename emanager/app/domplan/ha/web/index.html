@@ -247,6 +247,7 @@ details.fold .card{background:var(--fill2);box-shadow:none;border:0}
 .sh svg{color:var(--text2)}
 .srow{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:11px 0;border-top:1px solid var(--sep);font-size:14.5px}
 .srow:first-of-type{border-top:0}
+.srow:has(>.seg2){flex-wrap:wrap;gap:8px 16px}.srow:has(>.seg2)>span{flex:1 1 180px}.srow>.seg2{flex:0 0 auto}   /* wybór nigdy ucięty: gdy brak miejsca, schodzi pod opis */
 .srow > span{color:var(--text2)}
 .srow b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums;line-height:1.5}
 .srow b.warnv,.srow .warnv{color:var(--orange)}
@@ -1177,7 +1178,7 @@ const T = {
   sc_title:"Status konfiguracji", sc_req:"Potrzebne do planu", sc_opt:"Opcjonalne — lepszy plan", sc_ok:"gotowe", sc_todo:"do ustawienia", sc_add:"Dodaj", sc_set:"Ustaw",
   dg_more:"Pokaż szczegóły", st_g_home:"Twój dom", st_more:"Więcej opcji",
   st_tech:"Szczegóły techniczne: falownik teraz, urządzenia i encje", st_tech_l:"Dokładne wartości z falownika, z jakich liczb liczy plan i z jakich encji Home Assistant korzysta eManager.",
-  tab_urzadzenia:"Urządzenia", set_ustawienia:"Tryb pracy", set_urzadzenia:"Urządzenia", set_powiadomienia:"Powiadomienia", set_diagnostyka:"Diagnostyka", set_aplikacja:"Aplikacja", dg_tab:"Stan", look_t:"Język i wygląd", lang_d:"Ekrany na tym urządzeniu i powiadomienia.", cur_t:"Waluta", cur_d:"Symbol w całej aplikacji i w raportach. To ta sama waluta co przy taryfie.", look_th:"Motyw", look_th_d:"Tylko na tym urządzeniu.", th_auto:"Automatyczny", th_light:"Jasny", th_dark:"Ciemny", set_zmiany:"Dziennik zmian", set_historia:"Historia",
+  tab_urzadzenia:"Urządzenia", set_ustawienia:"Tryb pracy", set_urzadzenia:"Urządzenia", set_powiadomienia:"Powiadomienia", set_diagnostyka:"Diagnostyka", set_aplikacja:"Aplikacja", dg_tab:"Stan", look_t:"Język i wygląd", lang_d:"Jeden dla całego eManagera: ekrany na wszystkich urządzeniach i wszystkie powiadomienia.", lang_err:"Nie udało się zapisać języka, więc zostaje poprzedni. Sprawdź połączenie i spróbuj ponownie.", cur_t:"Waluta", cur_d:"Symbol w całej aplikacji i w raportach. To ta sama waluta co przy taryfie.", look_th:"Motyw", look_th_d:"Tylko na tym urządzeniu.", th_auto:"Automatyczny", th_light:"Jasny", th_dark:"Ciemny", set_zmiany:"Dziennik zmian", set_historia:"Historia",
   dev_title:"Urządzenia", dev_lead:"Wszystko, co eManager widzi w Home Assistant. Dotknij urządzenia, żeby zmienić jego ustawienia.",
   dev_add:"Dodaj urządzenie", dev_core:"Podstawa planu", dev_power:"Moc baterii i falownika", d_cap:"Pojemność baterii", d_pv:"Panele łącznie", t_cheap_s:"Tanie okno", t_standing_s:"Opłata za dzień", t_fuse_s:"Główny bezpiecznik", dev_extra:"Inne urządzenia",
   dev_extra_empty:"Dodaj ładowarkę samochodu, Eddi, pompę ciepła albo gniazdko – eManager pokaże ich odczyty na żywo.",
@@ -1660,7 +1661,7 @@ const T = {
   sc_title:"Setup status", sc_req:"Needed for the plan", sc_opt:"Optional — better plan", sc_ok:"ready", sc_todo:"to set up", sc_add:"Add", sc_set:"Set",
   dg_more:"Show details", st_g_home:"Your home", st_more:"More options",
   st_tech:"Technical details: inverter now, devices and entities", st_tech_l:"Exact values from the inverter, the numbers the plan uses and the Home Assistant entities eManager reads.",
-  tab_urzadzenia:"Devices", set_ustawienia:"Mode", set_urzadzenia:"Devices", set_powiadomienia:"Notifications", set_diagnostyka:"Diagnostics", set_aplikacja:"App", dg_tab:"Status", look_t:"Language and appearance", lang_d:"Screens on this device, and notifications.", cur_t:"Currency", cur_d:"Symbol across the app and reports. Same currency as your tariff.", look_th:"Theme", look_th_d:"On this device only.", th_auto:"Automatic", th_light:"Light", th_dark:"Dark", set_zmiany:"Change log", set_historia:"History",
+  tab_urzadzenia:"Devices", set_ustawienia:"Mode", set_urzadzenia:"Devices", set_powiadomienia:"Notifications", set_diagnostyka:"Diagnostics", set_aplikacja:"App", dg_tab:"Status", look_t:"Language and appearance", lang_d:"One for all of eManager: the screens on every device and all notifications.", lang_err:"The language couldn't be saved, so the previous one stays. Check the connection and try again.", cur_t:"Currency", cur_d:"Symbol across the app and reports. Same currency as your tariff.", look_th:"Theme", look_th_d:"On this device only.", th_auto:"Automatic", th_light:"Light", th_dark:"Dark", set_zmiany:"Change log", set_historia:"History",
   dev_title:"Devices", dev_lead:"Everything eManager sees in Home Assistant. Tap a device to change its settings.",
   dev_add:"Add device", dev_core:"The basics", dev_power:"Battery and inverter power", d_cap:"Battery capacity", d_pv:"Solar size", t_cheap_s:"Cheap window", t_standing_s:"Daily charge", t_fuse_s:"Main fuse", dev_extra:"Other devices",
   dev_extra_empty:"Add an EV charger, Eddi, heat pump or smart plug – eManager will show their live readings.",
@@ -1829,8 +1830,9 @@ const inSettings = (t) => SETS.some(([k]) => k === setTab(t));
 
 async function getJSON(u, opt) { const r = await fetch(u, Object.assign({cache: "no-store"}, opt)); if (!r.ok) throw new Error(r.status); return r.json(); }
 async function loadState() {
+  const n = langNo;
   try { const j = await getJSON("api/stan"); S.status = j.status; S.data = j.wynik; S.offline = false; S.fails = 0;
-        if (S.data && S.data.jezyk && !store.get("emanager-jezyk")) LANG = S.data.jezyk; }
+        await sharedLang(n); }
   catch (e) { S.fails = (S.fails || 0) + 1; S.offline = !S.data || S.fails > 1; }      // jedno zgubione zapytanie to jeszcze nie awaria
   await loadHeat();
   if (S.tab === "historia") await loadHistory();
@@ -3394,13 +3396,34 @@ function viewApp() {
 }
 // Język: nazwy zawsze we własnym języku, żeby dało się wrócić z obcego
 const langSeg = () => `<div class="seg2" role="group" aria-label="Język / Language">${[["pl", "Polski"], ["en", "English"]].map(([v, l]) => `<button data-lang="${v}" lang="${v}" aria-pressed="${LANG === v}" aria-selected="${LANG === v}">${l}</button>`).join("")}</div>`;
-async function setLang(v) {
+// Jeden język na cały eManager (serwer): ekrany na wszystkich urządzeniach, powiadomienia i ich test. Pamięć przeglądarki służy tylko
+// do tego, żeby strona od razu otworzyła się we właściwym języku.
+let langNo = 0, langBusy = false;
+const postLang = async (b) => { const r = await fetch("api/jezyk", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)}); return r.json(); };
+function useLang(v) {
   LANG = v; store.set("emanager-jezyk", v);
   drop3d();                                                                        // makieta z napisami w nowym języku
   applyTheme(); render(); if (S.sheet) renderSheet();
-  try { const n = S.notif || await getJSON("api/powiadomienia"), u = {...n.ustawienia, jezyk: v};       // powiadomienia w tym samym języku
-    const r = await (await fetch("api/powiadomienia", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(u)})).json();
-    if (r.ok && S.notif) S.notif.ustawienia = u; } catch (e) {}
+}
+// Po każdym odczycie stanu: język z serwera. n = numer z chwili pytania; kliknięcie w międzyczasie unieważnia odpowiedź.
+async function sharedLang(n) {
+  const a = S.status && S.status.jezyk_app, own = store.get("emanager-jezyk") || (S.data && S.data.jezyk);
+  if (!a) { if (own) LANG = own; return; }
+  let v = a.jezyk;
+  if (!a.wspolny) {                                                                // pierwsze otwarcie po aktualizacji: zostaje język, który widać na tym ekranie
+    if (!own) return;
+    v = own; try { const r = await postLang({jezyk: own, pierwszy: true}); if (r.ok) v = r.jezyk; } catch (e) {}
+  }
+  if (langBusy || n !== langNo || v === LANG || S.sheet || typing()) return;       // otwarty formularz: przełączymy się przy następnym odczycie
+  useLang(v);
+}
+async function setLang(v) {
+  const was = LANG, n = ++langNo;
+  langBusy = true; useLang(v);
+  let ok = false; try { ok = (await postLang({jezyk: v})).ok === true; } catch (e) {}
+  if (n !== langNo) return;                                                        // w tym czasie kliknięto drugi raz – liczy się ostatnie
+  langBusy = false; langNo++;
+  if (!ok) { useLang(was); toast(tr("lang_err")); }                                // ekran nie może mówić innym językiem niż powiadomienia
 }
 async function setCurrency(code) {
   if (!CURRENCIES[code] || code === cur().kod) return;
@@ -4384,7 +4407,7 @@ async function loadNotify() {
   const phones = () => [...box.querySelectorAll("[data-nsvc]")].filter((el) => el.checked).map((el) => el.dataset.nsvc);
   const collect = () => ({uslugi: phones(), noc_godz: $("#ntime").value || "21:00", olej_prog: Number(($("#noil") || {}).value || u.olej_prog || 600),
     zmiany_czest: $("#nfreq").value || "kazda",
-    jezyk: u.jezyk || "", ...(hasOil() ? {} : {olej: !!u.olej}), ...Object.fromEntries([...box.querySelectorAll("[data-nk]")].map((el) => [el.dataset.nk, el.checked]))});
+    ...(hasOil() ? {} : {olej: !!u.olej}), ...Object.fromEntries([...box.querySelectorAll("[data-nk]")].map((el) => [el.dataset.nk, el.checked]))});
   const post = async (url, body) => { const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}); return r.json(); };
   // zapis od razu (jak w reszcie Ustawień): odświeżenie strony co 20 s nie może skasować niezapisanego wyboru
   box.onchange = async () => { const b = collect(); let ok = false; try { ok = (await post("api/powiadomienia", b)).ok; } catch (e) {}
@@ -4392,7 +4415,7 @@ async function loadNotify() {
     if (ok) S.notif.ustawienia = b;
     const w = $("#nawphone"), q = $("#nfreqBox"); if (w) w.hidden = b.uslugi.length > 0; if (q) q.hidden = !b.zmiany; };
   $("#ntest").onclick = async () => { const p = phones(); if (!p.length) { $("#nmsg").textContent = tr("nt_pick"); return; }
-    const r = await post("api/powiadomienia/test", {uslugi: p, jezyk: LANG});
+    const r = await post("api/powiadomienia/test", {uslugi: p});
     $("#nmsg").textContent = r.ok ? tr("nt_sent_n", {n: r.wyslano}) : tr("nt_err") + (r.blad ? " (" + r.blad + ")" : ""); };
 }
 function bindDevices() {

@@ -126,13 +126,13 @@ The tab bar has five tabs: **Now, Plan, Reports, Details, Learning**. Everything
 | **Settings → Mode / Tryb pracy** | Monitor, Trial or Control, the **risk attitude**, what eManager may control, and – under **More options** – how often it recalculates, and exactly what it may do in Home Assistant. The Trial log is in **Diagnostics → Change log** |
 | **Settings → Notifications / Powiadomienia** | which phones get messages, which kinds, how often and at what time, and a test. Choices are saved at once |
 | **Settings → Diagnostics / Diagnostyka** | **Status**: a list of checks with a coloured dot and a button to fix each problem; **Change log**; **History** (every calculation, the log, and **Clear errors and check again / Wyczyść błędy i sprawdź ponownie**). The technical view (inverter now, entities) is folded at the bottom of Status |
-| **Settings → App / Aplikacja** | language (screens on this device, and notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
+| **Settings → App / Aplikacja** | language (one for all of eManager: the screens on every device and all notifications), **currency** (GBP, EUR, PLN, USD — all amounts and the price symbol follow it), theme, version, backup, and **Download your data**: everything as JSON (your Home Assistant token is never included), history by day and half-hours as CSV |
 | **Reports / Raporty** | history by day / week / month / year in one chart (solar, house use, grid import and export, battery % and cost; tap the legend to show or hide each line, hover or touch the chart to see the values), with ‹ › arrows to go back to any earlier day, week, month or year (tap a day for its figures, tap a month in the year view to open it; in the year view the bars are whole months, with the cost written above each one; the day view shows solar, house use and battery % half-hour by half-hour for the last 62 days). Costs include your standing charge, so they match your bill; the month view also shows a forecast for the whole month and a comparison with last month; battery (measured capacity, health, cycles); solar panels (best days compared with your best days on record, so dirt or shade shows up; tap a day for its figures); heat: what 1 kWh of heat costs from oil, an immersion and a heat pump |
 | **Settings → Devices / Urządzenia** | every connected device, plus **Found in your home / Znalezione w Twoim domu** (devices eManager recognised, added with one tap), and your home and tariff (battery, panels, prices, fuse) |
 | **Details / Szczegóły** | three short answers: **tonight** (how far the battery charges and why), **what it gives you** (how much cheaper it is than leaving the inverter as it is) and **if the forecast is wrong** (how much more a bad day costs). Then **the ways compared** in one table: battery % by morning, average cost and the cost on a bad day; each row opens *How to set this*. Folded underneath: the weather variants checked and a glossary |
 | **Learning / Nauka** | **How much eManager saves** against what really happened; **forecast vs reality** for solar and house use, day by day; **your electricity use**: today so far against a typical day of the same kind (workday or weekend/bank holiday), hour by hour, workday vs day-off average, busiest hour; folded **technical details**: corrections, how accurate each solar forecast is, self-tuning |
 
-Change the language in **Settings → App**. The log follows the language too.
+Change the language in **Settings → App**. It applies to every phone, tablet and computer you open eManager on, and to all notifications. Other open screens switch within about 20 seconds. The log follows the language too.
 
 ---
 
@@ -1236,7 +1236,7 @@ minutes, the diagram every 5 seconds) and from different usage forecasts.
 ## 10. Sensors for your dashboards and automations
 
 Every sensor has the same English entity ID and attribute names for everyone, whatever the app language. The
-display name follows the app language.
+display name follows the **Language** option in the add-on's configuration.
 
 | Sensor | State | Useful attributes |
 |---|---|---|

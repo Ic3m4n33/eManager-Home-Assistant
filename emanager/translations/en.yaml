@@ -28,7 +28,7 @@ configuration:
     description: "auto = every night eManager checks on your own data which approach would have been cheapest (recommended). cautious = keeps a reserve for a dull day, balanced, bold = trusts a good forecast."
   jezyk:
     name: Language
-    description: "Language of the sensor.emanager_* sensors and the default interface language (switch any time with PL / EN in the interface)."
+    description: "Language of the sensor.emanager_* sensors and eManager's language until you choose one in Settings → App. After that, the choice in the app counts for all screens and notifications."
   co_ile_minut:
     name: Run every (minutes)
     description: Runs are aligned to tariff slots (e.g. 30 → at :01 and :31).
