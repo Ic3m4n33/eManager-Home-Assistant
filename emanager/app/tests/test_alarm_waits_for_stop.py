@@ -188,3 +188,24 @@ def test_refusing_inverter_is_retried_less_and_less_often(monkeypatch):
     n.d.odmowa = True
     n.do_(9, 0, lambda s: _time.sleep(.02))
     assert 3 <= len(prady(n)) <= 5 and "prad_powrot" in [k for _, k in n.uwagi] and "auto" not in [k for _, k in n.uwagi], (prady(n), n.uwagi)
+
+
+# ---- karta „Zmiana jest już zaplanowana” (zdjęcie Pawła z 05:05: „today after 11:00”) ----
+@pytest.mark.parametrize("czyje,od", [("auto", "08:01"), ("reczne", "11:00")])
+def test_card_says_when_the_current_really_comes_back(monkeypatch, czyje, od):
+    n = Noc(monkeypatch, od="05:01", soc=80.0)
+    n.d.nast["number.a"] = 0.0
+    n.s.add_write(wpis("02:05:00") | ({"zrodlo": "przycisk", "reczne": True} if czyje == "reczne" else {}))
+    x = n.do(5, 3).s.latest["pozniej"]
+    assert [z["klucz"] for z in x["zmiany"]] == ["chg.tou_current"] and (x["od"][8:], x["czas"][8:]) == ("01T" + od, "02T01:00"), x
+
+
+def test_card_keeps_the_plan_time_in_other_cases(monkeypatch):
+    n = Noc(monkeypatch)
+    t, termin, k = n.d.now.replace(hour=5), n.d.now.replace(day=2, hour=1), ["chg.tou_current"]
+    n.s.add_write(wpis("02:05:00"))
+    kiedy = lambda *a: ZA.kiedy_wroci(n.s, n.r.cfg, *a)                            # noqa: E731
+    assert kiedy(t, k, termin).strftime("%d %H:%M") == "01 08:01"
+    assert kiedy(t, ["chg.window", *k], termin) is None and kiedy(t, k, t.replace(hour=7)) is None
+    n.s.set_control({**n.s.control_copy(), "tryb": "doradca"})
+    assert kiedy(t, k, termin) is None

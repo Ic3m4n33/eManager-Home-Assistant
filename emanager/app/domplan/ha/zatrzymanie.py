@@ -88,15 +88,33 @@ def nasze_zero(store, cfg, now: datetime) -> bool:
     return False
 
 
+def wolno(store, cfg, now: datetime) -> bool:
+    """Czy eManager sam przywraca prąd w tym falowniku: Sterowanie, Solis albo SolaX, bez ustawienia zatrzymanego przez użytkownika."""
+    from . import pilnuj as PI
+    from .apply import TOU_ROLE
+    from .drivers import can_write, controller
+    brand, c = getattr(cfg, "inverter_brand", None), store.control_copy()
+    return bool(c.get("tryb") == "sterowanie" and (c.get("urzadzenia") or {}).get("falownik") and can_write(brand) and controller(brand) is None
+                and (cfg.entities.inverter or {}).get(TOU_ROLE) and "prad_tou" not in PI.blocked(store, now))
+
+
+def kiedy_wroci(store, cfg, now: datetime, klucze: list[str], termin: datetime) -> datetime | None:
+    """Karta „Zmiana jest już zaplanowana”: o której wróci prąd po 0 A wpisanym przez eManagera. None = godzina z planu, jak dotąd."""
+    if klucze != ["chg.tou_current"] or not wolno(store, cfg, now) or store.ev_copy().get("ogranicz"):
+        return None
+    do = cfg.cheap_window[1]
+    koniec = now.replace(hour=do.hour, minute=do.minute, second=0, microsecond=0) + timedelta(minutes=1)
+    if koniec <= now and not nasze_zero(store, cfg, now):
+        koniec += timedelta(days=1)                       # 0 A jest już na następną noc
+    return koniec if koniec < termin and nasze_zero(store, cfg, koniec) else None
+
+
 def oddaj_prad(client, store, cfg, states: dict, now: datetime, notice, verify: bool = True) -> dict | None:
     """Co minutę w trybie Sterowanie. → wpis zapisu albo None. Nie czeka na plan, drugie przeliczenie ani na to, czy następna noc ładuje."""
     from . import apply as AP
-    from . import pilnuj as PI
     from .adapter import ReadOnlyHAAdapter, in_window, user_amps
-    from .drivers import can_write, controller
-    brand, c, inv = getattr(cfg, "inverter_brand", None), store.control_copy(), dict(cfg.entities.inverter or {})
-    if c.get("tryb") != "sterowanie" or not (c.get("urzadzenia") or {}).get("falownik") or not can_write(brand) or controller(brand) is not None \
-            or not inv.get(AP.TOU_ROLE) or "prad_tou" in PI.blocked(store, now) or not nasze_zero(store, cfg, now):
+    inv = dict(cfg.entities.inverter or {})
+    if not wolno(store, cfg, now) or not nasze_zero(store, cfg, now):
         store._prad_od = None
         return None
     v = ReadOnlyHAAdapter(inv, cfg.cheap_window, user_amps=user_amps(store.writes_copy())).read(states)

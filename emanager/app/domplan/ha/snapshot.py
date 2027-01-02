@@ -14,7 +14,7 @@ from ..i18n import t as tx
 from .adapter import in_window
 from .live import next_change_text, shown_state
 
-VERSION = "0.39.9"
+VERSION = "0.39.10"
 LANGS = ("pl", "en")
 
 
@@ -222,6 +222,10 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
     from . import heating as HE
     dev_list = (store.devices_copy() or {}).get("dodatkowe", []) if store is not None else []
     it = res.intent
+    later = getattr(res, "later", None)
+    if later and store is not None:                       # 0 A z tej nocy znika zaraz po taniej taryfie, a nie na 14 godzin przed następną
+        from .zatrzymanie import kiedy_wroci
+        later = {**later, "od": kiedy_wroci(store, cfg, res.now, [c.what for c in later["zmiany"]], later["czas"]) or later["od"]}
     by = {e.key: e for e in d.evaluations}
     return {
         "wersja": VERSION, "jezyk": L, "tryb": "doradca",
@@ -260,9 +264,9 @@ def build(res, cfg, store=None, run_seconds: float | None = None) -> dict:
                          "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
                                     for c in res.ahead_changes]} if getattr(res, "ahead_at", None) else None,
         # to samo, ale do terminu jest jeszcze daleko: kiedy eManager się tym zajmie („od”) i na kiedy to potrzebne („czas”)
-        "pozniej": {"od": res.later["od"].strftime("%Y-%m-%dT%H:%M"), "czas": res.later["czas"].strftime("%Y-%m-%dT%H:%M"),
+        "pozniej": {"od": later["od"].strftime("%Y-%m-%dT%H:%M"), "czas": later["czas"].strftime("%Y-%m-%dT%H:%M"),
                     "zmiany": [{"klucz": c.what, "co": bi(lambda lg, w=c.what: tx(w, lg)), "encja": c.entity, "teraz": c.current, "powinno": c.wanted}
-                               for c in res.later["zmiany"]]} if getattr(res, "later", None) else None,
+                               for c in later["zmiany"]]} if later else None,
         "dzis": {"pv_kwh": round(res.pv_today_kwh, 1), "zu_kwh": round(res.load_today_kwh, 1)},
         "ciepla_woda": [{"zrodlo": k, "nazwa": bi(lambda lg, k=k: tx("heat." + k, lg)), "kwh": round(v, 1)}
                         for k, v in res.heat_plan.items()],

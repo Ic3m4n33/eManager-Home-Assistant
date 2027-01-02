@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.39.10
+**The right time on the "A change is already planned" card**
+
+- After a night stopped at 0 A, the card now says when your usual charge current really comes back: one minute after the cheap hours end, for example 08:01. It still showed the old time, 14 hours before the next charge.
+
 ## 0.39.9
 **No false alarm when charging ends, and the usual charge current back right after the cheap hours**
 
