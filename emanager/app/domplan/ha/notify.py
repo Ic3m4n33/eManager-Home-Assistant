@@ -28,7 +28,7 @@ ZWYKLE_KEYS = ("auto", "sprzedaz", "sprzedaz_koniec", "sprzedaz_test")
 # Ważniejsze, ale nie awarie: ten sam wyłącznik, za to zawsze od razu.
 WAZNE_KEYS = ("zewn", "auto_duzo", "auto_limit_dnia")
 # KAŻDY inny klucz to awaria (także nowy, o którym ktoś zapomni tu napisać): idzie zawsze i od razu, żaden wyłącznik jej nie wycisza.
-RAZ_DZIENNIE = ("auto_limit", "auto_limit_dnia", "auto_pauza", "auto_petla", "auto_duzo", "auto_oddanie", "ceny_brak")
+RAZ_DZIENNIE = ("auto_limit", "auto_limit_dnia", "auto_pauza", "auto_petla", "auto_duzo", "auto_oddanie", "ceny_brak", "prad_powrot")
 DZWONEK = "notify.persistent_notification"      # powiadomienia w samym Home Assistant: awaria trafia tu, gdy nie doszła na żaden telefon
 
 

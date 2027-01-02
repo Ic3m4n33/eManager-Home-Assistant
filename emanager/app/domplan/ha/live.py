@@ -1673,6 +1673,7 @@ class Runner:
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] historia decyzji: {e}", "en": f"[eManager] decision history: {e}"})
 
+    _stop_ladowania = None           # czy alarm ma poczekać, aż eManager skończy ładowanie (zatrzymanie.Zatrzymanie)
     _clock = None                    # stan zegara falownika (clock.Clock)
     _collector = None
 
@@ -2113,7 +2114,30 @@ class Runner:
                 self.log({"pl": f"[eManager] potwierdzone czujniki: {', '.join(new)}", "en": f"[eManager] sensors confirmed: {', '.join(new)}"})
         except Exception as e:  # noqa: BLE001
             self.log({"pl": f"[eManager] sprawdzanie czujników – błąd: {e}", "en": f"[eManager] sensor check – error: {e}"})
+        try:                                                  # po taniej taryfie zwykły prąd ładowania wraca do falownika od razu
+            from .zatrzymanie import oddaj_prad
+            if not selling and not self.store.ev_copy().get("ogranicz") and not (self.store.snapshot() or {}).get("okna_toczone"):
+                w = oddaj_prad(self.client, self.store, cfg, states, now, self.notice)
+                if w:
+                    self.log({"pl": f"[eManager] STEROWANIE: po taniej taryfie – {w['opis']['pl']} ({w['wynik']})",
+                              "en": f"[eManager] CONTROL: after the cheap hours – {w['opis']['en']} ({w['wynik']})"})
+        except Exception as e:  # noqa: BLE001 – nie może zatrzymać strażnika
+            self.log({"pl": f"[eManager] powrót prądu ładowania – błąd: {e}", "en": f"[eManager] restoring the charge current – error: {e}"})
+        start = None
+        try:                                                  # eManager sam dopiero kończy ładowanie: alarm czeka na potwierdzenie
+            from .zatrzymanie import Zatrzymanie
+            if self._stop_ladowania is None:
+                self._stop_ladowania = Zatrzymanie()
+            z = self._stop_ladowania
+            problem, budz = z.step(self.store, self.store.snapshot(), f, now, problem)
+            start = z.od
+            if budz and self.event_wake({"pl": "kończę ładowanie baterii", "en": "ending the battery charge"}):
+                z.obudzone = budz
+        except Exception as e:  # noqa: BLE001 – bez tego alarm działa po staremu
+            self.log({"pl": f"[eManager] koniec ładowania – błąd: {e}", "en": f"[eManager] end of charging – error: {e}"})
         alarm = wd.step(problem, now, f, plan_state)
+        if alarm and start and problem:
+            alarm["od"] = start.strftime("%H:%M")             # prawdziwy początek, także gdy alarm czekał
         prev = getattr(self.store, "alarm", None)
         self.store.alarm = alarm
         if alarm and not prev:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.39.9
+**No false alarm when charging ends, and the usual charge current back right after the cheap hours**
+
+- **The alarm "The battery is charging from the grid outside the plan" now waits for the same confirmation as the stop.** It could arrive a few minutes before eManager itself ended the charge. It still comes at once when the inverter refuses the change, and after 20 minutes at most when the charge doesn't end.
+- **Charging ends within a few minutes however rarely the plan is recalculated.** Before, with a long interval it could run on until the next calculation.
+- **After a night stopped at 0 A, your usual charge current returns one minute after the cheap hours end.** Before, it returned 14 hours before the next charge. Now a lost connection later in the day doesn't cost you the next night's charge.
+- If the inverter can't be reached then, eManager keeps trying and tells you after 15 minutes. A 0 A that you set yourself stays.
+
 ## 0.39.8
 **More detail in the evening, morning and Monday notifications**
 

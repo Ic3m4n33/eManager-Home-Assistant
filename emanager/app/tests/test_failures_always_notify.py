@@ -15,7 +15,7 @@ from domplan.ha.store import Store
 HA = Path(NT.__file__).parent
 TEL = "notify.mobile_app_tel"
 AWARIE = ("auto_licznik", "auto_panele", "ev_lacznosc", "ev_glucha", "auto_blad", "auto_pauza", "auto_petla", "auto_limit", "auto_oddanie", "eddi_glucha", "sprzedaz_blad",
-          "sprzedaz_pauza", "sprzedaz_problem", "axle_problem", "octopus_zapis", "zegar", "ceny_brak", "nauka_plik", "zewn_spor", "nowy_klucz")
+          "sprzedaz_pauza", "sprzedaz_problem", "axle_problem", "octopus_zapis", "zegar", "ceny_brak", "prad_powrot", "nauka_plik", "zewn_spor", "nowy_klucz")
 
 
 class Dom:
